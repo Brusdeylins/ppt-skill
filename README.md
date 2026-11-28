@@ -260,7 +260,8 @@ Read-before-write protocol: take `rev` from here and pass it to
 
 Checks a finished deck against every known PowerPoint **"repair" trigger**
 (dangling relationships, stale `docProps/app.xml`, shared notesSlides, broken
-content types, schema-order and reference errors). `apply` already self-verifies
+content types, schema-order and reference errors, animations targeting a
+missing shape). `apply` already self-verifies
 its own output before writing, so a freshly built deck is clean by construction;
 run `verify` as an explicit gate after a build, or on any `.pptx` whose origin
 you do not control.
@@ -299,8 +300,8 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   position; see the guide lint below). Not escalated, since it is found during
   the write: `W_REPAIRED` (the input deck carried PowerPoint repair
   triggers on a slide or a layout -- duplicate shape ids, dead or duplicate
-  relationships, references to missing relationships, a shared notes part
-  -- and pptc repaired it, naming what it removed; the deck is written,
+  relationships, references to missing relationships, animations of
+  missing shapes, a shared notes part -- and pptc repaired it, naming what it removed; the deck is written,
   tell the user) and `W_INPUT_DEFECT` (the input deck carries repair
   triggers pptc cannot repair, e.g. a slide listed twice; they stay as
   they were, only triggers pptc itself would add block the write), and
@@ -492,7 +493,7 @@ Recommended agent loop:
 | `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section` of a slide |
 | `slide.rm` / `slide.move` / `slide.copy` | structure edits |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
-| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells/rows and the stacking order -- see below |
+| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells/rows and the stacking order -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
@@ -528,7 +529,8 @@ then one shape up/down) and -- except connectors -- a
   `rightBracket`, `leftBrace`, `rightBrace`; flowchart
   `flowChartProcess`, `flowChartDecision`, `flowChartTerminator`,
   `flowChartDocument`, `flowChartPredefinedProcess`,
-  `flowChartConnector` (`state` reads it back as `shape`) --, `text`
+  `flowChartConnector` (`state` reads it back as `shape`; a `line`
+  without `border` takes the connector's default stroke) --, `text`
   (rich text), `fill`, `transparency`, `border`,
   `borderPt`, `fontColor`, `fontSize`, `lang`, `valign`, `margin`,
   `textDirection`, `hyperlink` (e.g. a back button to `slide:title:Agenda`).

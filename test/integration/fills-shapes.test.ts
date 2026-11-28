@@ -155,7 +155,7 @@ describe("text on a fill", () => {
 describe("shape presets", () => {
     it("writes every preset as its prstGeom and state reads it back", async () => {
         const deck = await freshDeck("shape-presets.pptx")
-        const presets = ShapeTypeSchema.options.filter((p) => p !== "line")
+        const presets = ShapeTypeSchema.options
         expect(presets.length).toBeGreaterThanOrEqual(45)
         await apply(deck, [ { op: "slide.add", layout: "DEFAULT" }, { op: "el.add", slide: "0", elements: presets.map((shape, i) => ({
             type: "shape", name: `P${i}`, shape, frame: { x: 0.2 + (i % 10) * 1.3, y: 0.3 + Math.floor(i / 10) * 1.4, w: 1, h: 1 }, fill: "accent1"
@@ -168,6 +168,26 @@ describe("shape presets", () => {
         })
         expect(await failure(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "smileyFace",
             frame: { x: 1, y: 1, w: 1, h: 1 } } ] } ])).toBe("E_SCHEMA")
+    })
+})
+
+describe("line shape", () => {
+    it("draws a line without a border in the connector's default stroke, with one in the border", async () => {
+        const deck = await freshDeck("shape-line.pptx")
+        await apply(deck, [ { op: "slide.add", layout: "DEFAULT" }, { op: "el.add", slide: "0", elements: [
+            { type: "shape", name: "Plain", shape: "line", frame: { x: 1, y: 1, w: 3, h: 0.5 } },
+            { type: "shape", name: "Thick", shape: "line", frame: { x: 1, y: 2, w: 3, h: 0.5 }, borderPt: 3 },
+            { type: "shape", name: "Red", shape: "line", frame: { x: 1, y: 3, w: 3, h: 0.5 }, border: "#FF0000" }
+        ] } ])
+        const doc = await slideDoc(deck, 0)
+        const stroke = (name: string): string[] => {
+            const ln = firstElement(firstElement(shapeNamed(doc, name), "p:spPr") as Element, "a:ln") as Element
+            return [ firstElement(shapeNamed(doc, name), "a:prstGeom")?.getAttribute("prst") ?? "", ln.getAttribute("w") ?? "",
+                firstElement(ln, "a:srgbClr")?.getAttribute("val") ?? "" ]
+        }
+        expect(stroke("Plain")).toEqual([ "line", "19050", "4A4A4A" ])
+        expect(stroke("Thick")).toEqual([ "line", "38100", "4A4A4A" ])
+        expect(stroke("Red")).toEqual([ "line", "12700", "FF0000" ])
     })
 })
 

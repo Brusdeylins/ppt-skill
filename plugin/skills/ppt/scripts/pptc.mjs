@@ -10251,12 +10251,12 @@ var require_grammar = __commonJS({
       reg(/\(/, S_OPT, PCDATA, S_OPT, /\)/)
     );
     var _children_quantity = /[?*+]?/;
-    var children3 = reg(
+    var children4 = reg(
       /\([^>]+\)/,
       _children_quantity
       /*regg(choice, '|', seq), _children_quantity*/
     );
-    var contentspec = regg("EMPTY", "|", "ANY", "|", Mixed, "|", children3);
+    var contentspec = regg("EMPTY", "|", "ANY", "|", Mixed, "|", children4);
     var ELEMENTDECL_START = "<!ELEMENT";
     var elementdecl = reg(ELEMENTDECL_START, S, regg(QName, "|", PEReference), S, regg(contentspec, "|", PEReference), S_OPT, ">");
     var NotationType = reg("NOTATION", S, /\(/, S_OPT, Name, regg(S_OPT, /\|/, S_OPT, Name), "*", S_OPT, /\)/);
@@ -40161,6 +40161,17 @@ var shapeIdDefects = (view) => {
   const dup = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
   return dup.map((id) => finding("shape-ids", view.part, `duplicate cNvPr id ${id}`));
 };
+var ANIMATION_TARGETS = ["p:spTgt", "p:inkTgt", "p:bldP", "p:bldDgm", "p:bldOleChart", "p:bldGraphic"];
+var shapeIdsOf = (doc) => new Set(elements(doc, "p:cNvPr").map((el) => el.getAttribute("id") ?? ""));
+var deadAnimationTargets = (doc) => {
+  const ids = shapeIdsOf(doc);
+  return [...new Set(elements(doc, "p:timing").flatMap((timing) => ANIMATION_TARGETS.flatMap((name) => elements(timing, name))).map((el) => el.getAttribute("spid") ?? "").filter((id) => !ids.has(id)))];
+};
+var animationDefects = (view) => {
+  if (view.doc === null || view.doc.documentElement?.nodeName !== "p:sld")
+    return [];
+  return deadAnimationTargets(view.doc).map((id) => finding("anim-target", view.part, `animation targets missing shape id ${id}`));
+};
 var relsDefects = (view, exists) => {
   const findings = [];
   const ids = view.rels.map((r) => r.id);
@@ -40180,7 +40191,7 @@ var refDefects = (view) => {
   const dangling = [...new Set(relRefs(root).map((ref) => ref.attr.value).filter((id) => id !== "" && !ids.has(id)))];
   return dangling.map((id) => finding("refs", view.part, `references missing relationship id ${id}`));
 };
-var partDefects = (view, exists) => [...relsDefects(view, exists), ...refDefects(view), ...shapeIdDefects(view)];
+var partDefects = (view, exists) => [...relsDefects(view, exists), ...refDefects(view), ...shapeIdDefects(view), ...animationDefects(view)];
 var notesOwner = (notes) => {
   const root = notes.doc?.documentElement ?? null;
   const used = new Set(root === null ? [] : relRefs(root).map((ref) => ref.attr.value));
@@ -41168,13 +41179,96 @@ var removeShape = (shape) => {
       doomed = up;
   doomed.parentNode?.removeChild(doomed);
 };
+var children = (el) => {
+  const out = [];
+  for (let n = el.firstChild; n !== null; n = n.nextSibling)
+    if (n.nodeType === 1)
+      out.push(n);
+  return out;
+};
+var EFFECT_NODES = ["clickEffect", "withEffect", "afterEffect"];
+var isEffect = (node2) => {
+  const cTn = node2.nodeName === "p:par" ? children(node2).find((c) => c.nodeName === "p:cTn") ?? null : null;
+  return cTn !== null && (cTn.hasAttribute("presetClass") || EFFECT_NODES.includes(cTn.getAttribute("nodeType") ?? ""));
+};
+var animationUnit = (el) => {
+  for (let n = el; n !== null && n.nodeType === 1; n = n.parentNode)
+    if (["p:audio", "p:video", "p:timing"].includes(n.nodeName) || isEffect(n) || n.nodeName === "p:seq" && children(n).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") === "interactiveSeq")
+      return n;
+  return null;
+};
+var effectKeys = (scope) => [...isEffect(scope) ? [scope] : [], ...elements(scope, "p:par").filter(isEffect)].flatMap((par) => {
+  const grp = children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("grpId") ?? "";
+  return elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`);
+});
+var removeTimeNode = (node2) => {
+  for (let gone = node2; gone !== null; ) {
+    const list = gone.parentNode;
+    list?.removeChild(gone);
+    gone = null;
+    if (list === null || children(list).length > 0)
+      break;
+    if (list.nodeName === "p:subTnLst" || list.nodeName === "p:tnLst")
+      list.parentNode?.removeChild(list);
+    else if (list.nodeName === "p:childTnLst") {
+      const owner = list.parentNode?.parentNode;
+      gone = owner?.nodeName === "p:cMediaNode" ? owner.parentNode : owner;
+    }
+  }
+};
+var removeAnimations = (timing, units, dead) => {
+  const removed = [];
+  const keys = /* @__PURE__ */ new Set();
+  for (const unit of units) {
+    if (!attached(unit, timing))
+      continue;
+    effectKeys(unit).forEach((key) => keys.add(key));
+    removed.push(unit);
+    if (unit === timing) {
+      timing.parentNode?.removeChild(timing);
+      return removed;
+    }
+    removeTimeNode(unit);
+  }
+  const kept = new Set(effectKeys(timing));
+  for (const bldLst of children(timing).filter((c) => c.nodeName === "p:bldLst")) {
+    for (const bld of children(bldLst).filter((c) => ANIMATION_TARGETS.includes(c.nodeName))) {
+      const spid = bld.getAttribute("spid") ?? "";
+      const key = `${spid}|${bld.getAttribute("grpId") ?? ""}`;
+      if (dead(spid) || keys.has(key) && !kept.has(key)) {
+        bldLst.removeChild(bld);
+        removed.push(bld);
+      }
+    }
+    if (children(bldLst).length === 0)
+      timing.removeChild(bldLst);
+  }
+  if (removed.length > 0 && !children(timing).some((c) => c.nodeName === "p:tnLst" || c.nodeName === "p:bldLst"))
+    timing.parentNode?.removeChild(timing);
+  return removed;
+};
+var dropAnimations = (slide, dead) => {
+  const refs = [];
+  for (const timing of elements(slide, "p:timing")) {
+    const units = ["p:spTgt", "p:inkTgt"].flatMap((name) => elements(timing, name)).filter((t) => dead(t.getAttribute("spid") ?? "")).map(animationUnit).filter((u) => u !== null);
+    for (const el of removeAnimations(timing, [...new Set(units)], dead))
+      refs.push(...relRefs(el).map((ref) => ref.attr.value));
+  }
+  return refs;
+};
 var SCOPES = [
   /*  a link or tag goes alone  */
   (el) => LINKS.includes(el.nodeName) ? { doomed: el, what: "a link" } : null,
-  /*  animations referencing a missing sound or target go as a whole  */
+  /*  an animation referencing a missing sound goes: its media node, else
+      its effect, its interactive sequence, else the whole timing  */
   (el) => {
-    const t = closest(el, ["p:timing"]);
-    return t === null ? null : { doomed: t, what: "the animations" };
+    const timing = closest(el, ["p:timing"]);
+    const unit = timing === null ? null : animationUnit(el);
+    return timing === null || unit === null ? null : {
+      doomed: unit,
+      what: unit === timing ? "the animations" : "an animation",
+      remove: () => void removeAnimations(timing, [unit], () => false)
+    };
   },
   /*  a dead fallback goes, its choice stays  */
   (el) => {
@@ -41244,7 +41338,9 @@ var dropDangling = (doc, rels) => {
     const scope = REQUIRED.includes(el.nodeName) ? null : SCOPES.map((rule) => rule(el)).find((s) => s !== null) ?? null;
     if (scope !== null) {
       take(scope.doomed);
-      if (scope.with !== void 0)
+      if (scope.remove !== void 0)
+        scope.remove();
+      else if (scope.with !== void 0)
         scope.doomed.parentNode?.replaceChild(scope.with(doc), scope.doomed);
       else
         scope.doomed.parentNode?.removeChild(scope.doomed);
@@ -41298,11 +41394,22 @@ var repairRels = (pkg, part, doc, rels, unused = /* @__PURE__ */ new Set(), forc
 };
 var repairContent = (pkg, part, doc, rels) => {
   const dropped = dropDangling(doc, rels);
-  repairRels(pkg, part, doc, rels, /* @__PURE__ */ new Set(), new Set(dropped.released));
   const actions = dropped.actions.map((what) => `removed ${what}`);
-  if (doc.documentElement?.nodeName === "p:sld" && uniquifyShapeIds(doc))
+  const released = [...dropped.released];
+  const slide = doc.documentElement?.nodeName === "p:sld" ? doc.documentElement : null;
+  const missing = slide === null ? [] : deadAnimationTargets(doc);
+  if (slide !== null && missing.length > 0) {
+    const ids = shapeIdsOf(doc);
+    const refs = dropAnimations(doc, (spid) => !ids.has(spid));
+    const still = new Set(relRefs(slide).map((ref) => ref.attr.value));
+    const valid = new Set(elements(rels, "Relationship").map((r) => r.getAttribute("Id") ?? ""));
+    released.push(...[...new Set(refs)].filter((id) => valid.has(id) && !still.has(id) && !released.includes(id)));
+    actions.push(`removed the animations of missing shape ids ${missing.join(",")}`);
+  }
+  repairRels(pkg, part, doc, rels, /* @__PURE__ */ new Set(), new Set(released));
+  if (slide !== null && uniquifyShapeIds(doc))
     actions.push("renumbered duplicate shape ids");
-  return { actions, released: dropped.released };
+  return { actions, released };
 };
 var repairPart = async (pkg, part) => {
   const rels = await pkg.rels(part);
@@ -41543,7 +41650,7 @@ var buildEmptyDeck = async (template) => {
 };
 
 // src/engine/text.ts
-var children = (parent, names) => {
+var children2 = (parent, names) => {
   const out = [];
   for (let n = parent.firstChild; n !== null; n = n.nextSibling)
     if (n.nodeType === 1 && names.includes(n.nodeName))
@@ -41555,7 +41662,7 @@ var setClickLink = (shape, target) => {
   const cNvPr = firstElement(shape, "p:cNvPr");
   if (cNvPr === null)
     return;
-  for (const old of children(cNvPr, ["a:hlinkClick"]))
+  for (const old of children2(cNvPr, ["a:hlinkClick"]))
     cNvPr.removeChild(old);
   if (target === null || target === "")
     return;
@@ -41612,10 +41719,10 @@ var RUN_FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattF
 var BULLETS = ["a:buNone", "a:buAutoNum", "a:buChar", "a:buBlip"];
 var BULLET_INDENT = 342900;
 var place = (parent, child, order, replaces) => {
-  for (const old of children(parent, replaces))
+  for (const old of children2(parent, replaces))
     parent.removeChild(old);
   const rank = order.indexOf(child.nodeName);
-  parent.insertBefore(child, children(parent, order.slice(rank + 1))[0] ?? null);
+  parent.insertBefore(child, children2(parent, order.slice(rank + 1))[0] ?? null);
 };
 var applyRunFormat = (doc, rPr, run, merge2) => {
   if (run.bold !== void 0)
@@ -41684,14 +41791,14 @@ var keptRunProps = (doc, kept, lang, deckLang2) => {
     if (attr !== null && attr.name !== "err")
       rPr.setAttribute(attr.name, attr.value);
   }
-  for (const child of children(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
+  for (const child of children2(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
     rPr.appendChild(doc.importNode(child, true));
   rPr.setAttribute("lang", lang ?? kept.getAttribute("lang") ?? deckLang2);
   return rPr;
 };
 var breakProps = (rPr) => {
   const props = rPr.cloneNode(true);
-  for (const link of children(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
+  for (const link of children2(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
     props.removeChild(link);
   return props;
 };
@@ -41736,14 +41843,14 @@ var paragraphRun = (p) => ({
   ...p.color !== void 0 && { color: p.color },
   ...p.highlight !== void 0 && { highlight: p.highlight }
 });
-var levelProps = (style, lvl) => style === null ? null : children(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
+var levelProps = (style, lvl) => style === null ? null : children2(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
 var ownListStyle = (shape) => {
-  const txBody = shape === null ? null : children(shape, ["p:txBody"])[0] ?? null;
-  return txBody === null ? null : children(txBody, ["a:lstStyle"])[0] ?? null;
+  const txBody = shape === null ? null : children2(shape, ["p:txBody"])[0] ?? null;
+  return txBody === null ? null : children2(txBody, ["a:lstStyle"])[0] ?? null;
 };
 var placeholdersOf = (doc) => {
   const tree = doc === null ? null : firstElement(doc, "p:spTree");
-  return (tree === null ? [] : children(tree, ["p:sp"])).flatMap((sp) => {
+  return (tree === null ? [] : children2(tree, ["p:sp"])).flatMap((sp) => {
     const ph = firstElement(sp, "p:ph");
     return ph === null ? [] : [{ sp, ph }];
   });
@@ -41758,13 +41865,13 @@ var placeholderListStyle = (shape, layout, master) => {
   const kind = ["title", "ctrTitle"].includes(type) ? "title" : ["dt", "ftr", "sldNum", "hdr"].includes(type) ? type : "body";
   const masterSp = placeholdersOf(master).find((p) => typeOf(p.ph) === kind)?.sp ?? null;
   const txStyles = master === null ? null : firstElement(master, "p:txStyles");
-  const textStyle = txStyles === null ? null : children(txStyles, [
+  const textStyle = txStyles === null ? null : children2(txStyles, [
     kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
   ])[0] ?? null;
   const chain = [ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle];
   return (lvl) => {
     const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
-    const bullet = levels.map((l) => children(l, BULLETS)[0]).find((b) => b !== void 0);
+    const bullet = levels.map((l) => children2(l, BULLETS)[0]).find((b) => b !== void 0);
     const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
     return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
   };
@@ -41789,13 +41896,13 @@ var applyBullet = (doc, pPr, bullet, style) => {
     place(pPr, num, PPR_ORDER, BULLETS);
     return;
   }
-  for (const old of children(pPr, ["a:buNone", "a:buAutoNum"]))
+  for (const old of children2(pPr, ["a:buNone", "a:buAutoNum"]))
     pPr.removeChild(old);
   if (style.bullet)
     return;
-  if (children(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+  if (children2(pPr, ["a:buChar", "a:buBlip"]).length > 0)
     return;
-  if (children(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
+  if (children2(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
     const size = doc.createElementNS(NS_A, "a:buSzPct");
     size.setAttribute("val", "100000");
     place(pPr, size, PPR_ORDER, []);
@@ -41818,7 +41925,7 @@ var buildParagraph = (doc, p, lang, kept, styleAt) => {
     }
     if (p.level !== void 0)
       pPr.setAttribute("lvl", String(p.level));
-    if (relevel && p.bullet === void 0 && children(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+    if (relevel && p.bullet === void 0 && children2(pPr, ["a:buChar", "a:buBlip"]).length > 0)
       applyBullet(doc, pPr, true, style);
     if (p.alignment !== void 0)
       pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p.alignment]);
@@ -41841,15 +41948,15 @@ var buildParagraph = (doc, p, lang, kept, styleAt) => {
 var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = false) => {
   const doc = txBody.ownerDocument;
   const styleAt = typeof styleBullets === "function" ? styleBullets : () => ({ bullet: styleBullets, hanging: false });
-  const first = children(txBody, ["a:p"])[0];
+  const first = children2(txBody, ["a:p"])[0];
   const kept = !keep || first === void 0 ? null : {
-    pPr: children(first, ["a:pPr"])[0] ?? null,
-    rPr: children(txBody, ["a:p"]).flatMap((p) => children(p, ["a:r"])).map((r) => children(r, ["a:rPr"])[0] ?? null)[0] ?? children(first, ["a:endParaRPr"])[0] ?? null
+    pPr: children2(first, ["a:pPr"])[0] ?? null,
+    rPr: children2(txBody, ["a:p"]).flatMap((p) => children2(p, ["a:r"])).map((r) => children2(r, ["a:rPr"])[0] ?? null)[0] ?? children2(first, ["a:endParaRPr"])[0] ?? null
   };
   if (!append) {
-    for (const p of children(txBody, ["a:p"]))
+    for (const p of children2(txBody, ["a:p"]))
       txBody.removeChild(p);
-    for (const fit of children(txBody, ["a:bodyPr"]).flatMap((bodyPr) => children(bodyPr, ["a:normAutofit"]))) {
+    for (const fit of children2(txBody, ["a:bodyPr"]).flatMap((bodyPr) => children2(bodyPr, ["a:normAutofit"]))) {
       fit.removeAttribute("fontScale");
       fit.removeAttribute("lnSpcReduction");
     }
@@ -41865,7 +41972,7 @@ var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) =
 var replaceInBody = (txBody, spec) => {
   let count = 0;
   const dropped = [];
-  for (const p of children(txBody, ["a:p"])) {
+  for (const p of children2(txBody, ["a:p"])) {
     const segments = [[]];
     for (let n = p.firstChild; n !== null; n = n.nextSibling)
       if (n.nodeType === 1 && n.nodeName === "a:r")
@@ -41873,7 +41980,7 @@ var replaceInBody = (txBody, spec) => {
       else if (n.nodeType === 1)
         segments.push([]);
     for (const runs of segments.filter((seg) => seg.length > 0)) {
-      const ts = runs.map((r) => children(r, ["a:t"])[0] ?? null);
+      const ts = runs.map((r) => children2(r, ["a:t"])[0] ?? null);
       const done = replaceRuns(ts.map((t) => t?.textContent ?? ""), spec);
       if (done.count === 0)
         continue;
@@ -41901,7 +42008,7 @@ import path5 from "node:path";
 var FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
 var NS_ASVG = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
 var SVG_EXT = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
-var children2 = (parent, names) => {
+var children3 = (parent, names) => {
   const out = [];
   for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
     if (n.nodeType === 1 && names.includes(n.nodeName))
@@ -41909,10 +42016,10 @@ var children2 = (parent, names) => {
   return out;
 };
 var insertOrdered = (parent, child, followers) => {
-  parent.insertBefore(child, children2(parent, followers)[0] ?? null);
+  parent.insertBefore(child, children3(parent, followers)[0] ?? null);
 };
 var ensureChild = (parent, name, followers) => {
-  const found = children2(parent, [name])[0];
+  const found = children3(parent, [name])[0];
   if (found !== void 0)
     return found;
   const el = parent.ownerDocument.createElementNS(NS_A, name);
@@ -41920,7 +42027,7 @@ var ensureChild = (parent, name, followers) => {
   return el;
 };
 var setSolidFill = (props, color, followers) => {
-  for (const old of children2(props, FILLS))
+  for (const old of children3(props, FILLS))
     props.removeChild(old);
   const fill = props.ownerDocument.createElementNS(NS_A, "a:solidFill");
   fill.appendChild(colorElement(props.ownerDocument, color));
@@ -41930,7 +42037,7 @@ var COLORS = ["a:scrgbClr", "a:srgbClr", "a:hslClr", "a:sysClr", "a:schemeClr", 
 var setAlpha = (color, transparency) => {
   if (color === null)
     return;
-  for (const old of children2(color, ["a:alpha"]))
+  for (const old of children3(color, ["a:alpha"]))
     color.removeChild(old);
   if (transparency <= 0)
     return;
@@ -41938,11 +42045,11 @@ var setAlpha = (color, transparency) => {
   alpha.setAttribute("val", String(Math.round((100 - transparency) * 1e3)));
   color.appendChild(alpha);
 };
-var shapeProps = (shape) => children2(shape, ["p:spPr", "p:grpSpPr"])[0] ?? null;
-var transformOf = (shape) => shape.nodeName === "p:graphicFrame" ? children2(shape, ["p:xfrm"])[0] ?? null : children2(shapeProps(shape), ["a:xfrm"])[0] ?? null;
+var shapeProps = (shape) => children3(shape, ["p:spPr", "p:grpSpPr"])[0] ?? null;
+var transformOf = (shape) => shape.nodeName === "p:graphicFrame" ? children3(shape, ["p:xfrm"])[0] ?? null : children3(shapeProps(shape), ["a:xfrm"])[0] ?? null;
 var boxOf = (xfrm) => {
-  const off = children2(xfrm, ["a:off"])[0];
-  const ext = children2(xfrm, ["a:ext"])[0];
+  const off = children3(xfrm, ["a:off"])[0];
+  const ext = children3(xfrm, ["a:ext"])[0];
   if (off === void 0 || ext === void 0)
     return null;
   const box = {
@@ -41953,10 +42060,10 @@ var boxOf = (xfrm) => {
   };
   return Object.values(box).every(Number.isFinite) ? box : null;
 };
-var rowsOf = (tbl) => children2(tbl, ["a:tr"]);
-var cellsOf = (tr) => children2(tr, ["a:tc"]);
+var rowsOf = (tbl) => children3(tbl, ["a:tr"]);
+var cellsOf = (tr) => children3(tr, ["a:tc"]);
 var scaleTable = (tbl, axis, total) => {
-  const items = axis === "w" ? children2(children2(tbl, ["a:tblGrid"])[0] ?? null, ["a:gridCol"]) : rowsOf(tbl);
+  const items = axis === "w" ? children3(children3(tbl, ["a:tblGrid"])[0] ?? null, ["a:gridCol"]) : rowsOf(tbl);
   const attr = axis === "w" ? "w" : "h";
   const sizes = items.map((el) => Number(el.getAttribute(attr) ?? "0") || 0);
   const sum = sizes.reduce((a, b) => a + b, 0);
@@ -42010,18 +42117,18 @@ var outlineOf = (shape) => {
   return ensureChild(props, "a:ln", ["a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst"]);
 };
 var runProps = (shape) => {
-  const txBody = children2(shape, ["p:txBody"])[0] ?? null;
+  const txBody = children3(shape, ["p:txBody"])[0] ?? null;
   const out = [];
-  for (const p of children2(txBody, ["a:p"])) {
-    for (const r of children2(p, ["a:r", "a:fld"])) {
-      let rPr = children2(r, ["a:rPr"])[0];
+  for (const p of children3(txBody, ["a:p"])) {
+    for (const r of children3(p, ["a:r", "a:fld"])) {
+      let rPr = children3(r, ["a:rPr"])[0];
       if (rPr === void 0) {
         rPr = shape.ownerDocument.createElementNS(NS_A, "a:rPr");
         r.insertBefore(rPr, r.firstChild);
       }
       out.push(rPr);
     }
-    out.push(...children2(p, ["a:endParaRPr"]));
+    out.push(...children3(p, ["a:endParaRPr"]));
   }
   return out;
 };
@@ -42035,7 +42142,7 @@ var setDescription = (shape, attr, value) => {
     cNvPr.setAttribute(attr, value);
 };
 var cellBody = (tc) => {
-  const found = children2(tc, ["a:txBody"])[0];
+  const found = children3(tc, ["a:txBody"])[0];
   if (found !== void 0)
     return found;
   const doc = tc.ownerDocument;
@@ -42057,7 +42164,7 @@ var editTable = (shape, set2, lang) => {
     if (tr !== void 0)
       tbl.removeChild(tr);
     if (row === 0)
-      children2(tbl, ["a:tblPr"])[0]?.removeAttribute("firstRow");
+      children3(tbl, ["a:tblPr"])[0]?.removeAttribute("firstRow");
   }
   if (set2.addRows !== void 0) {
     const rows = rowsOf(tbl);
@@ -42065,10 +42172,10 @@ var editTable = (shape, set2, lang) => {
     const model = at === 1 && rows.length > 1 ? rows[1] : rows[at > 0 ? at - 1 : 0];
     if (model === void 0)
       throw new PptcError("E_ENGINE", "table without rows");
-    const anchor2 = rows[at] ?? children2(tbl, ["a:extLst"])[0] ?? null;
+    const anchor2 = rows[at] ?? children3(tbl, ["a:extLst"])[0] ?? null;
     for (const values of set2.addRows.rows) {
       const tr = model.cloneNode(true);
-      for (const ext2 of children2(tr, ["a:extLst"]))
+      for (const ext2 of children3(tr, ["a:extLst"]))
         tr.removeChild(ext2);
       cellsOf(tr).forEach((tc, i) => {
         for (const attr of ["gridSpan", "rowSpan", "hMerge", "vMerge"])
@@ -42087,7 +42194,7 @@ var editTable = (shape, set2, lang) => {
     setBodyText(cellBody(tc), cell.text, false, lang, true);
   }
   const after = tableHeight(tbl);
-  const ext = children2(transformOf(shape), ["a:ext"])[0];
+  const ext = children3(transformOf(shape), ["a:ext"])[0];
   if (after !== before && ext !== void 0 && after > 0)
     ext.setAttribute("cy", String(after));
 };
@@ -42097,8 +42204,8 @@ var partDigest = async (pkg, part) => {
 };
 var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
   const doc = shape.ownerDocument;
-  const blipFill = children2(shape, ["p:blipFill"])[0] ?? null;
-  const blip = children2(blipFill, ["a:blip"])[0] ?? null;
+  const blipFill = children3(shape, ["p:blipFill"])[0] ?? null;
+  const blip = children3(blipFill, ["a:blip"])[0] ?? null;
   if (blipFill === null || blip === null)
     throw new PptcError("E_ADDR_NOTFOUND", `slide ${slidePart}: the picture has no image`);
   const targets = new Map(pkg.targets(slidePart, rels).map((t) => [t.id, t.target]));
@@ -42121,7 +42228,7 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
     const extEl = svg.parentNode;
     const extLst = extEl.parentNode;
     extLst.removeChild(extEl);
-    if (children2(extLst, ["a:ext"]).length === 0)
+    if (children3(extLst, ["a:ext"]).length === 0)
       extLst.parentNode?.removeChild(extLst);
   }
   if (ext === "svg") {
@@ -42134,8 +42241,8 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
     extLst.appendChild(extEl);
   }
   const box = boxOf(transformOf(shape));
-  if (box !== null && children2(blipFill, ["a:tile"]).length === 0) {
-    let srcRect = children2(blipFill, ["a:srcRect"])[0];
+  if (box !== null && children3(blipFill, ["a:tile"]).length === 0) {
+    let srcRect = children3(blipFill, ["a:srcRect"])[0];
     const contained = srcRect !== void 0 && ["l", "t", "r", "b"].some((a) => Number(srcRect?.getAttribute(a) ?? "0") < 0);
     const crop = fitImage(box, imageSize(bytes), contained ? "contain" : "crop");
     if (srcRect === void 0 && crop !== null)
@@ -42178,8 +42285,8 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
   const swap = set2.image === void 0 ? null : await replaceImage(pkg, slidePart, rels, shape, set2.image);
   if (set2.fill !== void 0 || set2.transparency !== void 0) {
     const props = shapeProps(shape);
-    const color = () => props === null ? null : children2(children2(props, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null;
-    const alpha = children2(color(), ["a:alpha"])[0]?.getAttribute("val") ?? null;
+    const color = () => props === null ? null : children3(children3(props, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null;
+    const alpha = children3(color(), ["a:alpha"])[0]?.getAttribute("val") ?? null;
     if (props !== null && set2.fill !== void 0)
       setSolidFill(props, set2.fill, ["a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst"]);
     const transparency = set2.transparency ?? (alpha === null ? 0 : (1e5 - Number(alpha)) / 1e3);
@@ -42230,7 +42337,7 @@ var replaceExisting = (slide, replace) => {
     for (const tbl of elements(shape, "a:tbl"))
       rowsOf(tbl).forEach((tr, row) => {
         cellsOf(tr).forEach((tc, col) => {
-          const body = children2(tc, ["a:txBody"])[0];
+          const body = children3(tc, ["a:txBody"])[0];
           if (body !== void 0 && !replace.skipCells.some((c) => c.name === name && c.row === row && (c.col === col || c.col === -1)))
             take(replaceInBody(body, replace));
         });
@@ -42338,12 +42445,16 @@ var adoptLayoutRels = async (pkg, part, rels, layoutPart, scope) => {
   }
   return images;
 };
+var goneIds = (slide, removed) => {
+  const present = shapeIdsOf(slide);
+  return removed.flatMap((shape) => elements(shape, "p:cNvPr")).map((el) => el.getAttribute("id") ?? "").filter((id) => !present.has(id));
+};
 var bandShapes2 = (slide, type) => elements(slide, "p:sp").filter((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === type);
 var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, content, lang) => {
   const refs = [];
   const spTree = firstElement(slide, "p:spTree");
   if (spTree === null)
-    return { images: [], removed: [], refs, clone: null };
+    return { images: [], removed: [], refs, gone: [], clone: null };
   const source = content === false || layoutPart === null || !pkg.has(layoutPart) ? void 0 : elements(await pkg.xml(layoutPart), "p:sp").find((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === type);
   if (content !== false && source === void 0) {
     if (typeof content === "string") {
@@ -42351,15 +42462,17 @@ var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, conten
         if (txBody2 !== null)
           setBodyText(txBody2, content, false, lang, false, true);
     }
-    return { images: [], removed: [], refs, clone: null };
+    return { images: [], removed: [], refs, gone: [], clone: null };
   }
-  for (const sp of bandShapes2(slide, type)) {
+  const old = bandShapes2(slide, type);
+  for (const sp of old) {
     refs.push(...relRefs(sp).map((ref) => ref.attr.value));
     sp.parentNode?.removeChild(sp);
   }
+  const gone = goneIds(slide, old);
   const removed = pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && refs.includes(t.id)).map((t) => t.target);
   if (source === void 0 || layoutPart === null)
-    return { images: [], removed, refs, clone: null };
+    return { images: [], removed, refs, gone, clone: null };
   const clone2 = slide.importNode(source, true);
   firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()));
   const txBody = firstElement(clone2, "p:txBody");
@@ -42370,7 +42483,7 @@ var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, conten
       props.setAttribute("lang", lang);
   const images = await adoptLayoutRels(pkg, part, rels, layoutPart, clone2);
   spTree.insertBefore(clone2, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
-  return { images, removed, refs, clone: clone2 };
+  return { images, removed, refs, gone, clone: clone2 };
 };
 var xfrmBox = (xfrm) => {
   const off = xfrm === null ? null : firstElement(xfrm, "a:off");
@@ -42637,6 +42750,7 @@ var editSlide = async (pkg, work) => {
     }
   for (const shape of doomed)
     removeShape(shape);
+  const gone = new Set(goneIds(slide, [...doomed]));
   const layoutPart = pkg.targets(part, rels).find((t) => t.kind === "slideLayout")?.target ?? null;
   const layoutDoc = layoutPart !== null && pkg.has(layoutPart) ? await pkg.xml(layoutPart) : null;
   const masterPart = layoutPart === null || layoutDoc === null ? null : pkg.targets(layoutPart, await pkg.rels(layoutPart)).find((t) => t.kind === "slideMaster")?.target ?? null;
@@ -42689,8 +42803,13 @@ var editSlide = async (pkg, work) => {
         clones.set(type, band.clone);
       for (const id of band.refs)
         unused.add(id);
+      band.gone.forEach((id) => gone.add(id));
     }
   await applyEdits(entry.edits.filter((e) => banded.has(e.name)));
+  const animated = gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid));
+  const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value));
+  const animReleased = [...new Set(animated)].filter((id) => !still.has(id));
+  animReleased.forEach((id) => unused.add(id));
   const notesReplaces = entry.notes === null ? entry.replaces.filter((r) => r.notes) : [];
   let notesReplaced = 0;
   if (entry.notes !== null)
@@ -42750,7 +42869,15 @@ var editSlide = async (pkg, work) => {
       adopted.push({ from, to: null });
     to.forEach((hash2, i) => adopted.push({ from: i === 0 ? from : [], to: hash2 }));
   }
-  return { ...repaired, swaps, adopted, replaced, runImages, notesReplaced };
+  return {
+    ...repaired,
+    released: [.../* @__PURE__ */ new Set([...repaired.released, ...animReleased])],
+    swaps,
+    adopted,
+    replaced,
+    runImages,
+    notesReplaced
+  };
 };
 
 // node_modules/pptxgenjs/dist/pptxgen.es.js
@@ -48566,6 +48693,9 @@ var addElement = (slide, gen, el, lang, colors) => {
           ...el.transparency !== void 0 && { transparency: el.transparency }
         } },
         ...el.border !== void 0 && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } },
+        /*  a line is nothing but its outline (PptxGenJS needs one):
+            without a border, the connector's default stroke  */
+        ...el.border === void 0 && el.shape === "line" && { line: { color: colors.gen("4A4A4A"), width: el.borderPt ?? 1.5 } },
         color: el.fontColor !== void 0 ? colors.gen(el.fontColor) : el.fill !== void 0 ? colors.onFill(el.fill, el.transparency) : colors.inherit,
         ...el.fontSize !== void 0 && { fontSize: el.fontSize }
       });

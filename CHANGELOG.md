@@ -323,6 +323,25 @@
   map and the layout's and slide's overrides; `state`, the template info
   (`tpl describe`) and the text color `el.add` picks on a fill (now per
   target slide's master) use it.
+- **Fix: removing an animated element made PowerPoint repair the deck.**
+  pptc ignored a slide's animations (`p:timing`): `el.rm` of an animated
+  shape, or a footer-band placeholder removed or set anew, left effects
+  and build entries pointing at the missing shape id. A shape leaving a
+  slide now takes exactly its animation effects along -- the effect, a
+  media node playing it, an interactive sequence it triggers, its
+  `p:bldP`/`p:bldGraphic`/`p:bldDgm`/`p:bldOleChart` entries -- with the
+  click groups and sequences that become empty; the timing goes only when
+  nothing is left of it, every other node keeps its bytes. `verify` and
+  the self-verify report an animation targeting a missing shape (rule
+  `anim-target`); an input deck carrying one is repaired the same
+  targeted way (`W_REPAIRED`). A dead sound reference inside the timing
+  now removes only its media node (else its effect) instead of all
+  animations of the slide. Duplicate shape ids keep their animations: the
+  first shape of an id keeps it.
+- **Fix: a `line` shape without `border` failed.** `el.add` of
+  `{type: "shape", shape: "line"}` without a border crashed in PptxGenJS
+  (`E_ENGINE`); it now takes the connector's default stroke (`4A4A4A`,
+  1.5 pt, `borderPt` sets the width).
 
 ## 1.1.0
 

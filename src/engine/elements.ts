@@ -650,6 +650,9 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
                 ...(el.fill !== undefined && { fill: { color: colors.gen(el.fill),
                     ...(el.transparency !== undefined && { transparency: el.transparency }) } }),
                 ...(el.border !== undefined && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } }),
+                /*  a line is nothing but its outline (PptxGenJS needs one):
+                    without a border, the connector's default stroke  */
+                ...(el.border === undefined && el.shape === "line" && { line: { color: colors.gen("4A4A4A"), width: el.borderPt ?? 1.5 } }),
                 color: el.fontColor !== undefined ? colors.gen(el.fontColor)
                     : el.fill !== undefined ? colors.onFill(el.fill, el.transparency) : colors.inherit,
                 ...(el.fontSize !== undefined && { fontSize: el.fontSize })

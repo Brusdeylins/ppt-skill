@@ -61,6 +61,46 @@ export const shapeIdDefects = (view: PartView): Finding[] => {
     return dup.map((id) => finding("shape-ids", view.part, `duplicate cNvPr id ${id}`))
 }
 
+/**  the elements of a slide's animations that name a shape by its id:
+     the targets of effects and media nodes, ink targets, build entries  */
+export const ANIMATION_TARGETS = [ "p:spTgt", "p:inkTgt", "p:bldP", "p:bldDgm", "p:bldOleChart", "p:bldGraphic" ]
+
+/**
+ *  The shape ids of a slide (every `p:cNvPr`, groups and fallbacks
+ *  included).
+ *
+ *  @param doc - the slide DOM
+ *  @returns the ids
+ */
+export const shapeIdsOf = (doc: Document): Set<string> =>
+    new Set(elements(doc, "p:cNvPr").map((el) => el.getAttribute("id") ?? ""))
+
+/**
+ *  The shape ids a slide's animations name but no shape of the slide
+ *  carries.
+ *
+ *  @param doc - the slide DOM
+ *  @returns the missing ids, each once, in document order
+ */
+export const deadAnimationTargets = (doc: Document): string[] => {
+    const ids = shapeIdsOf(doc)
+    return [ ...new Set(elements(doc, "p:timing").flatMap((timing) => ANIMATION_TARGETS.flatMap((name) => elements(timing, name)))
+        .map((el) => el.getAttribute("spid") ?? "").filter((id) => !ids.has(id))) ]
+}
+
+/**
+ *  Animations of a slide targeting a missing shape (an effect, a media
+ *  node or a build entry naming a shape id the slide does not have).
+ *
+ *  @param view - the part
+ *  @returns findings, empty when clean
+ */
+export const animationDefects = (view: PartView): Finding[] => {
+    if (view.doc === null || view.doc.documentElement?.nodeName !== "p:sld")
+        return []
+    return deadAnimationTargets(view.doc).map((id) => finding("anim-target", view.part, `animation targets missing shape id ${id}`))
+}
+
 /**
  *  Duplicate relationship ids and dead internal targets of a part.
  *
@@ -106,7 +146,7 @@ export const refDefects = (view: PartView): Finding[] => {
  *  @returns findings, empty when clean
  */
 export const partDefects = (view: PartView, exists: (part: string) => boolean): Finding[] =>
-    [ ...relsDefects(view, exists), ...refDefects(view), ...shapeIdDefects(view) ]
+    [ ...relsDefects(view, exists), ...refDefects(view), ...shapeIdDefects(view), ...animationDefects(view) ]
 
 /**
  *  The slide a notes part belongs to: the target of its slide relationship

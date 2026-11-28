@@ -5,13 +5,16 @@
 **
 **  engine/inplace/repair: the repairs of the triggers engine/defects
 **  detects -- duplicate and dead relationships, references to missing
-**  relationships, duplicate shape ids -- on any part (slides, their notes
-**  and charts, layouts, masters, the presentation). A dead reference takes
-**  down the smallest element that keeps the XML schema-valid, and every
-**  repair names what it removed.
+**  relationships, duplicate shape ids, animations of missing shapes -- on
+**  any part (slides, their notes and charts, layouts, masters, the
+**  presentation). A dead reference takes down the smallest element that
+**  keeps the XML schema-valid, and every repair names what it removed.
+**  The animation removal is shared with the slide pass: shapes leaving a
+**  slide take exactly their animation effects along.
 */
 
 import type { Document, Element } from "@xmldom/xmldom"
+import { ANIMATION_TARGETS, deadAnimationTargets, shapeIdsOf } from "../defects.js"
 import { PartAllocator, RELS, relIs } from "../parts.js"
 import { NS_A, elements, firstElement, inFallback, relRefs } from "../xml.js"
 import type { Package } from "./package.js"
@@ -58,15 +61,147 @@ export const removeShape = (shape: Element): void => {
     doomed.parentNode?.removeChild(doomed)
 }
 
+/**  the element children of an element  */
+const children = (el: Element): Element[] => {
+    const out: Element[] = []
+    for (let n = el.firstChild; n !== null; n = n.nextSibling)
+        if (n.nodeType === 1)
+            out.push(n as Element)
+    return out
+}
+
+/**  the time nodes of one animation effect, as PowerPoint marks them  */
+const EFFECT_NODES = [ "clickEffect", "withEffect", "afterEffect" ]
+
+/**  whether a time node is one animation effect: a `p:par` whose common
+     time node carries a preset class or an effect node type  */
+const isEffect = (node: Element): boolean => {
+    const cTn = node.nodeName === "p:par" ? children(node).find((c) => c.nodeName === "p:cTn") ?? null : null
+    return cTn !== null && (cTn.hasAttribute("presetClass") || EFFECT_NODES.includes(cTn.getAttribute("nodeType") ?? ""))
+}
+
+/**  the smallest part of a slide's animations an element inside them takes
+     along: its media node (a sound, a video), its effect, its interactive
+     sequence (a shape trigger), else the whole timing  */
+const animationUnit = (el: Element): Element | null => {
+    for (let n: Element | null = el; n !== null && n.nodeType === 1; n = n.parentNode as Element | null)
+        if ([ "p:audio", "p:video", "p:timing" ].includes(n.nodeName) || isEffect(n)
+            || (n.nodeName === "p:seq" && children(n).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") === "interactiveSeq"))
+            return n
+    return null
+}
+
+/**  the effects in a subtree by their target shape and build group
+     (`<spid>|<grpId>`), as the build list names them  */
+const effectKeys = (scope: Element): string[] =>
+    [ ...isEffect(scope) ? [ scope ] : [], ...elements(scope, "p:par").filter(isEffect) ].flatMap((par) => {
+        const grp = children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("grpId") ?? ""
+        return elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`)
+    })
+
+/**  remove a time node with the containers it leaves empty -- a click or
+     effect group, a sequence, a media node, the slide's root time node and
+     its list (a time node list must not be empty); an empty sub-list goes
+     alone  */
+const removeTimeNode = (node: Element): void => {
+    for (let gone: Element | null = node; gone !== null;) {
+        const list = gone.parentNode as Element | null
+        list?.removeChild(gone)
+        gone = null
+        if (list === null || children(list).length > 0)
+            break
+        if (list.nodeName === "p:subTnLst" || list.nodeName === "p:tnLst")
+            list.parentNode?.removeChild(list)
+        else if (list.nodeName === "p:childTnLst") {
+            const owner = list.parentNode?.parentNode as Element | null
+            gone = owner?.nodeName === "p:cMediaNode" ? owner.parentNode as Element | null : owner
+        }
+    }
+}
+
+/**
+ *  Remove parts of a slide's animations (as `animationUnit` finds them)
+ *  with the time nodes they leave empty, the build entries of shapes that
+ *  are gone and of removed effects no remaining effect keeps, and the
+ *  timing when nothing is left of it. Everything else stays as it was.
+ *
+ *  @param timing - the slide's `p:timing`
+ *  @param units - the parts to remove
+ *  @param dead - whether a shape id is gone from the slide
+ *  @returns the removed elements
+ */
+const removeAnimations = (timing: Element, units: Element[], dead: (spid: string) => boolean): Element[] => {
+    const removed: Element[] = []
+    const keys = new Set<string>()
+    for (const unit of units) {
+        if (!attached(unit, timing))
+            continue
+        effectKeys(unit).forEach((key) => keys.add(key))
+        removed.push(unit)
+        if (unit === timing) {
+            timing.parentNode?.removeChild(timing)
+            return removed
+        }
+        removeTimeNode(unit)
+    }
+    const kept = new Set(effectKeys(timing))
+    for (const bldLst of children(timing).filter((c) => c.nodeName === "p:bldLst")) {
+        for (const bld of children(bldLst).filter((c) => ANIMATION_TARGETS.includes(c.nodeName))) {
+            const spid = bld.getAttribute("spid") ?? ""
+            const key = `${spid}|${bld.getAttribute("grpId") ?? ""}`
+            if (dead(spid) || (keys.has(key) && !kept.has(key))) {
+                bldLst.removeChild(bld)
+                removed.push(bld)
+            }
+        }
+        if (children(bldLst).length === 0)
+            timing.removeChild(bldLst)
+    }
+    if (removed.length > 0 && !children(timing).some((c) => c.nodeName === "p:tnLst" || c.nodeName === "p:bldLst"))
+        timing.parentNode?.removeChild(timing)
+    return removed
+}
+
+/**
+ *  Remove the animations of shapes that left a slide: exactly their
+ *  effects, media nodes and shape triggers (with the groups and sequences
+ *  they leave empty) and their build entries; the timing goes only when
+ *  nothing is left of it, every other node keeps its bytes.
+ *
+ *  @param slide - the slide DOM (edited in place)
+ *  @param dead - whether a shape id is gone from the slide
+ *  @returns the relationship ids the removed animations referenced (a
+ *           sound) -- unused unless something else references them
+ */
+export const dropAnimations = (slide: Document, dead: (spid: string) => boolean): string[] => {
+    const refs: string[] = []
+    for (const timing of elements(slide, "p:timing")) {
+        const units = [ "p:spTgt", "p:inkTgt" ].flatMap((name) => elements(timing, name))
+            .filter((t) => dead(t.getAttribute("spid") ?? "")).map(animationUnit).filter((u): u is Element => u !== null)
+        for (const el of removeAnimations(timing, [ ...new Set(units) ], dead))
+            refs.push(...relRefs(el).map((ref) => ref.attr.value))
+    }
+    return refs
+}
+
 /**  what a dead reference takes down -- the first rule that applies
-     decides; `with` replaces the doomed element where the schema needs one  */
-type Scope = { doomed: Element, what: string, with?: (doc: Document) => Element }
+     decides; `with` replaces the doomed element where the schema needs
+     one, `remove` removes it where more goes along  */
+type Scope = { doomed: Element, what: string, with?: (doc: Document) => Element, remove?: () => void }
 const SCOPES: ((el: Element) => Scope | null)[] = [
     /*  a link or tag goes alone  */
     (el) => LINKS.includes(el.nodeName) ? { doomed: el, what: "a link" } : null,
 
-    /*  animations referencing a missing sound or target go as a whole  */
-    (el) => { const t = closest(el, [ "p:timing" ]); return t === null ? null : { doomed: t, what: "the animations" } },
+    /*  an animation referencing a missing sound goes: its media node, else
+        its effect, its interactive sequence, else the whole timing  */
+    (el) => {
+        const timing = closest(el, [ "p:timing" ])
+        const unit = timing === null ? null : animationUnit(el)
+        return timing === null || unit === null ? null : {
+            doomed: unit, what: unit === timing ? "the animations" : "an animation",
+            remove: () => void removeAnimations(timing, [ unit ], () => false)
+        }
+    },
 
     /*  a dead fallback goes, its choice stays  */
     (el) => { const f = closest(el, [ "mc:Fallback" ]); return f === null ? null : { doomed: f, what: "a fallback" } },
@@ -141,7 +276,9 @@ const dropDangling = (doc: Document, rels: Document): Repair => {
         const scope = REQUIRED.includes(el.nodeName) ? null : SCOPES.map((rule) => rule(el)).find((s) => s !== null) ?? null
         if (scope !== null) {
             take(scope.doomed)
-            if (scope.with !== undefined)
+            if (scope.remove !== undefined)
+                scope.remove()
+            else if (scope.with !== undefined)
                 scope.doomed.parentNode?.replaceChild(scope.with(doc), scope.doomed)
             else
                 scope.doomed.parentNode?.removeChild(scope.doomed)
@@ -165,7 +302,8 @@ const dropDangling = (doc: Document, rels: Document): Repair => {
 }
 
 /**  make cNvPr shape ids unique within a slide (duplicates trigger repair);
-     an `mc:Fallback` repeats the ids of its choice by design
+     an `mc:Fallback` repeats the ids of its choice by design. The first
+     shape of an id keeps it, so the animations naming it stay with it
      @returns whether an id changed  */
 const uniquifyShapeIds = (slide: Document): boolean => {
     const nextId = PartAllocator.shapeIds(slide)
@@ -217,9 +355,9 @@ export const repairRels = (pkg: Package, part: string, doc: Document | null, rel
 }
 
 /**
- *  Drop the references to missing relationships of a part, then the
- *  relationships only the dropped content used, and renumber duplicate
- *  shape ids of a slide.
+ *  Drop the references to missing relationships of a part and the
+ *  animations of missing shapes of a slide, then the relationships only
+ *  the dropped content used, and renumber duplicate shape ids of a slide.
  *
  *  @param pkg - the deck package
  *  @param part - the part
@@ -229,17 +367,31 @@ export const repairRels = (pkg: Package, part: string, doc: Document | null, rel
  */
 export const repairContent = (pkg: Package, part: string, doc: Document, rels: Document): Repair => {
     const dropped = dropDangling(doc, rels)
-    repairRels(pkg, part, doc, rels, new Set(), new Set(dropped.released))
     const actions = dropped.actions.map((what) => `removed ${what}`)
-    if (doc.documentElement?.nodeName === "p:sld" && uniquifyShapeIds(doc))
+    const released = [ ...dropped.released ]
+
+    /*  the animations of shapes the slide does not have (any more)  */
+    const slide = doc.documentElement?.nodeName === "p:sld" ? doc.documentElement : null
+    const missing = slide === null ? [] : deadAnimationTargets(doc)
+    if (slide !== null && missing.length > 0) {
+        const ids = shapeIdsOf(doc)
+        const refs = dropAnimations(doc, (spid) => !ids.has(spid))
+        const still = new Set(relRefs(slide).map((ref) => ref.attr.value))
+        const valid = new Set(elements(rels, "Relationship").map((r) => r.getAttribute("Id") ?? ""))
+        released.push(...[ ...new Set(refs) ].filter((id) => valid.has(id) && !still.has(id) && !released.includes(id)))
+        actions.push(`removed the animations of missing shape ids ${missing.join(",")}`)
+    }
+    repairRels(pkg, part, doc, rels, new Set(), new Set(released))
+    if (slide !== null && uniquifyShapeIds(doc))
         actions.push("renumbered duplicate shape ids")
-    return { actions, released: dropped.released }
+    return { actions, released }
 }
 
 /**
  *  Repair a part carrying repair triggers (engine/defects): duplicate and
  *  dead relationships go, what references a missing relationship goes,
- *  duplicate shape ids of a slide are renumbered.
+ *  the animations of missing shapes of a slide go, duplicate shape ids of
+ *  a slide are renumbered.
  *
  *  @param pkg - the deck package
  *  @param part - the part to repair (a slide's notes or chart, a layout, a

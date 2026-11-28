@@ -225,7 +225,8 @@ The box edge counts, not the text: a textbox whose text must start flush
 with the guide gets `margin: [0, t, 0, b]` (or `margin: 0`).
 
 `el.set` changes an element IN PLACE (keeps its id, animations and links --
-prefer it over `el.rm` + `el.add`); at least one field, each checked
+prefer it over `el.rm` + `el.add`: `el.rm` removes the element's animation
+effects, the slide's others stay); at least one field, each checked
 against the element's type (authoritative: `schema el.set`):
 
 ```text
