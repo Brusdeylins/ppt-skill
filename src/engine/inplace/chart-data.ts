@@ -212,13 +212,16 @@ const make = (doc: Document, name: string, val?: string): Element => {
     return el
 }
 
-/**  replace the points of a cache or literal by the given values  */
-const setPoints = (doc: Document, data: Element, values: (string | number)[]): void => {
+/**  replace the points of a cache or literal by the given values (an
+     empty point, null, has no `c:pt`; the point count covers it)  */
+const setPoints = (doc: Document, data: Element, values: (string | number | null)[]): void => {
     for (const old of childrenOf(data, [ "c:ptCount", "c:pt" ]))
         data.removeChild(old)
     const anchor = childOf(data, [ "c:extLst" ])
     data.insertBefore(make(doc, "c:ptCount", String(values.length)), anchor)
     values.forEach((value, i) => {
+        if (value === null)
+            return
         const pt = make(doc, "c:pt")
         pt.setAttribute("idx", String(i))
         const v = make(doc, "c:v")
@@ -235,12 +238,12 @@ const setPoints = (doc: Document, data: Element, values: (string | number)[]): v
  *
  *  @param doc - the chart part DOM
  *  @param source - the data source element (`c:cat`, `c:val`, ...)
- *  @param values - the new values
+ *  @param values - the new values (null: an empty point)
  *  @param text - whether to write them as text
  *  @param formula - the new formula; undefined keeps the old one, null
  *                   writes a literal
  */
-const writeSource = (doc: Document, source: Element, values: (string | number)[], text: boolean,
+const writeSource = (doc: Document, source: Element, values: (string | number | null)[], text: boolean,
     formula: string | null | undefined): void => {
     const old = childOf(source, SOURCES)
     const f = formula === undefined ? (old === null ? null : childOf(old, [ "c:f" ])?.textContent ?? null) : formula
@@ -302,6 +305,8 @@ const writeSource = (doc: Document, source: Element, values: (string | number)[]
             level.removeChild(pt)
         const anchor = childOf(level, [ "c:extLst" ])
         values.forEach((value, i) => {
+            if (value === null)
+                return
             const pt = make(doc, "c:pt")
             pt.setAttribute("idx", String(i))
             pt.appendChild(make(doc, "c:v")).textContent = String(value)
@@ -492,6 +497,7 @@ export const setChartData = async (pkg: Package, slidePart: string, rels: Docume
     /*  names, data sources and formulas, series by series  */
     const count = data.series[0]?.values?.length ?? data.series[0]?.x?.length ?? 0
     const writes: SheetEdit["writes"] = []
+    const gaps: SheetEdit["clear"] = []
     const end = layout === null ? 0 : layout.first + count - 1
     all.forEach((ser, i) => {
         const s = data.series[i] as ChartDataPatch["series"][number]
@@ -506,10 +512,18 @@ export const setChartData = async (pkg: Package, slidePart: string, rels: Docume
             return cloned ? null : undefined
         }
         const txLine = lines?.get("c:tx")
-        writeName(doc, ser, s.name, formulaFor("c:tx", layout?.header ?? 0, layout?.header ?? 0))
-        if (layout !== null && txLine !== undefined && layout.header !== null)
-            writes.push({ ...cellOf(layout, txLine, layout.header), value: s.name })
-        const sources: [ DataRole, (string | number)[] | undefined ][] = [
+        const header = layout !== null && txLine !== undefined && layout.header !== null
+            ? cellOf(layout, txLine, layout.header) : null
+        /*  a name in a header cell is never blank (the workbook's table
+            names its columns by them): an empty one is "Series N"  */
+        let name = s.name
+        for (let n = i + 1; header !== null && name.trim() === ""; n++)
+            if (!data.series.some((other) => other.name === `Series ${n}`))
+                name = `Series ${n}`
+        writeName(doc, ser, name, formulaFor("c:tx", layout?.header ?? 0, layout?.header ?? 0))
+        if (header !== null)
+            writes.push({ ...header, value: name })
+        const sources: [ DataRole, (string | number | null)[] | undefined ][] = [
             [ "c:cat", data.categories ], [ "c:val", s.values ], [ "c:xVal", s.x ], [ "c:yVal", s.y ], [ "c:bubbleSize", s.size ] ]
         for (const [ role, values ] of sources) {
             if (values === undefined || !rolesOf(ser).includes(role))
@@ -521,7 +535,11 @@ export const setChartData = async (pkg: Package, slidePart: string, rels: Docume
             const line = lines?.get(role)
             if (layout !== null && line !== undefined)
                 values.forEach((value, k) => {
-                    writes.push({ ...cellOf(layout, line, layout.first + k), value })
+                    /*  an empty point empties its cell  */
+                    if (value === null)
+                        gaps.push(cellOf(layout, line, layout.first + k))
+                    else
+                        writes.push({ ...cellOf(layout, line, layout.first + k), value })
                 })
         }
         /*  kept categories: as many points as before  */
@@ -562,7 +580,7 @@ export const setChartData = async (pkg: Package, slidePart: string, rels: Docume
     const clear = [ ...layout.old ].map((key) => {
         const [ line, pos ] = key.split(",").map(Number) as [ number, number ]
         return cellOf(layout, line, pos)
-    }).filter((c) => !fresh.has(`${c.col},${c.row}`))
+    }).filter((c) => !fresh.has(`${c.col},${c.row}`)).concat(gaps)
     try {
         const bytes = await bytesOf(pkg.zip, book.target) as Buffer
         pkg.write(book.target, await editWorkbook(bytes, { sheet: layout.name, writes, clear, before: layout.before,

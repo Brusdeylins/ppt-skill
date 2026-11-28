@@ -395,15 +395,17 @@ export const ChartSchema = z.object({
 /**  New data of an existing or planned chart (el.set `data`), in el.add's
      vocabulary: `categories` and series `values` for a category chart,
      series `x`, `y` (and bubble `size`) for a scatter or bubble chart.
-     Without `categories` a category chart keeps its own.  */
+     Without `categories` a category chart keeps its own. A `null` value
+     is an empty point (a gap): the chart caches no point there, its
+     workbook cell is empty.  */
 export const ChartDataPatchSchema = z.object({
     categories: z.array(z.union([XmlStringSchema, z.number()])).min(1).optional(),
     series: z.array(z.object({
         name: XmlStringSchema,
-        values: z.array(z.number()).min(1).optional(),
-        x: z.array(z.number()).min(1).optional(),
-        y: z.array(z.number()).min(1).optional(),
-        size: z.array(z.number()).min(1).optional()
+        values: z.array(z.number().nullable()).min(1).optional(),
+        x: z.array(z.number().nullable()).min(1).optional(),
+        y: z.array(z.number().nullable()).min(1).optional(),
+        size: z.array(z.number().nullable()).min(1).optional()
     }).strict()).min(1)
 }).strict().superRefine((d, ctx) => {
     const issue = (path: (string | number)[], message: string): void => {

@@ -371,3 +371,66 @@ describe("el.set data on a chart written like PowerPoint", () => {
         expect(linked).toEqual([ expect.objectContaining({ code: "W_CHART_WORKBOOK", message: expect.stringContaining("linked") as unknown }) ])
     })
 })
+
+/**  a part of a chart's embedded workbook  */
+const bookPart = async (name: string, inner: string): Promise<Document> => {
+    const { book, zip } = await chartParts(name)
+    const pkg = await JSZip.loadAsync(await (zip.file(book as string) as JSZip.JSZipObject).async("nodebuffer"))
+    return parseXml(await (pkg.file(inner) as JSZip.JSZipObject).async("string"))
+}
+
+describe("el.set data: empty points and the workbook's leftovers", () => {
+    it("takes null as an empty point: no cached point, the point count stays, the cell is emptied", async () => {
+        await apply(deck, [ setData("Bars", { series: [ { name: "A", values: [ 7, null, 9 ] }, { name: "B", values: [ 1, 2, 3 ] } ] }) ])
+        const { doc } = await chartParts("Bars")
+        const val = firstElement(elements(doc, "c:ser")[0] as Element, "c:val") as Element
+        expect(attrs(val, "c:pt", "idx")).toEqual([ "0", "2" ])
+        expect(attrs(val, "c:ptCount", "val")).toEqual([ "3" ])
+        const book = await workbook("Bars")
+        expect(book.cells.B3).toBeUndefined()
+        expect(book.cells).toMatchObject({ B2: "7", B4: "9", C3: "2" })
+        expect(await readBack("Bars")).toMatchObject({ series: [ { name: "A", values: [ 7, null, 9 ] }, { name: "B" } ] })
+    })
+
+    it("writes back the data state reads of a chart with a gap", async () => {
+        /*  a gap as PowerPoint writes it: the point is missing from the cache  */
+        const { part } = await chartParts("Bars")
+        await rewrite(part, (doc) => {
+            const val = firstElement(elements(doc, "c:ser")[1] as Element, "c:val") as Element
+            const pt = elements(val, "c:pt").find((p) => p.getAttribute("idx") === "1") as Element
+            pt.parentNode?.removeChild(pt)
+        })
+        const data = await readBack("Bars") as { categories: string[], series: { name: string, values: (number | null)[] }[] }
+        expect(data.series[1]?.values).toEqual([ 4, null, 6 ])
+        await apply(deck, [ setData("Bars", { categories: data.categories, series: data.series }) ])
+        expect(await readBack("Bars")).toEqual(data)
+        expect(await failure(deck, [ { op: "el.add", slide: "0", elements: [ { type: "chart", name: "New", frame: { x: 1, y: 4, w: 3, h: 2 },
+            data: { type: "bar", categories: [ "a" ], series: [ { name: "n", values: [ 1 ] } ] } } ] },
+        setData("New", { series: [ { name: "n", values: [ null ] } ] }) ])).toBe("E_SCHEMA")
+    })
+
+    it("drops shared strings no cell uses any more and keeps the counts right", async () => {
+        await apply(deck, [ setData("Bars", { categories: [ "H1", "H2", "H3" ], series: [ { name: "X", values: [ 1, 2, 3 ] },
+            { name: "Y", values: [ 4, 5, 6 ] } ] }) ])
+        const sst = await bookPart("Bars", "xl/sharedStrings.xml")
+        const texts = elements(sst, "si").map((si) => elements(si, "t").map((t) => t.textContent ?? "").join(""))
+        expect(texts).not.toContain("Q1")
+        expect(texts).not.toContain("A")
+        /*  "": the empty corner cell A1 the generator writes  */
+        expect([ ...texts ].sort()).toEqual([ "", "H1", "H2", "H3", "X", "Y" ])
+        const sheet = await bookPart("Bars", "xl/worksheets/sheet1.xml")
+        const refs = elements(sheet, "c").filter((c) => c.getAttribute("t") === "s")
+        expect(sst.documentElement?.getAttribute("count")).toBe(String(refs.length))
+        expect(sst.documentElement?.getAttribute("uniqueCount")).toBe(String(texts.length))
+        expect((await workbook("Bars")).cells).toMatchObject({ A2: "H1", B1: "X", C1: "Y", C4: "6" })
+    })
+
+    it("names a series without a name 'Series N' in its header cell, its table column and the chart", async () => {
+        await apply(deck, [ setData("Bars", { series: [ { name: "A", values: [ 1, 2, 3 ] }, { name: "", values: [ 4, 5, 6 ] } ] }) ])
+        const book = await workbook("Bars")
+        expect(book.cells.C1).toBe("Series 2")
+        const table = await bookPart("Bars", "xl/tables/table1.xml")
+        expect(attrs(table.documentElement as Element, "tableColumn", "name")[2]).toBe("Series 2")
+        expect(await readBack("Bars")).toMatchObject({ series: [ { name: "A" }, { name: "Series 2" } ] })
+    })
+})

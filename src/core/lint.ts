@@ -25,7 +25,7 @@ export type SlideAddr = { id: number | null, index: number, title: string | null
 export interface LintWarning {
     /**  stable warning code  */
     code: "W_TEXT_OVERFLOW" | "W_ELEMENT_OVERLAP" | "W_FONT_TOO_SMALL" | "W_REPAIRED" | "W_INPUT_DEFECT"
-        | "W_REPLACE_SKIPPED" | "W_OFF_GUIDE" | "W_CHART_WORKBOOK"
+        | "W_REPLACE_SKIPPED" | "W_OFF_GUIDE" | "W_OFF_SLIDE" | "W_CHART_WORKBOOK"
     /**  slide address the finding refers to  */
     slide: SlideAddr
     /**  placeholder idx the finding refers to (overflow, font-too-small)  */
@@ -114,14 +114,39 @@ export const guideGrid = (info: TemplateInfo): GuideGrid | null => {
     }
 }
 
+/**  the band between two adjacent horizontal guides above or below the
+     content area that holds a frame from top to bottom (a source line, a
+     note, a kicker), null when it lies in none  */
+const guideBand = (top: number, bottom: number | null, grid: GuideGrid): [ number, number ] | null => {
+    const ca = grid.contentArea
+    if (ca === null || bottom === null)
+        return null
+    const lines = grid.horizontal
+    for (let i = 0; i + 1 < lines.length; i++) {
+        const lo = lines[i] as number
+        const hi = lines[i + 1] as number
+        const outside = hi <= ca.y + GUIDE_TOLERANCE || lo >= ca.y + ca.h - GUIDE_TOLERANCE
+        if (outside && top >= lo - GUIDE_TOLERANCE && bottom <= hi + GUIDE_TOLERANCE)
+            return [ lo, hi ]
+    }
+    return null
+}
+
 /**
  *  Check an element's frame against the template's guides: every edge
- *  must lie inside the content area and either on a guide (or a
- *  content-area edge) or clearly away from one -- an edge near but not
- *  on a guide is a misplacement. An element placed at a slide edge
- *  (full-bleed) is exempt; the callers exempt elements at the back,
- *  lines, connectors and prompt boxes. A textbox whose box edge lies on
- *  the guide passes whatever its inner margin.
+ *  must lie inside the content area -- or the element completely inside
+ *  a band between two adjacent horizontal guides above or below it (a
+ *  source line, a note: its top and bottom only checked against the
+ *  band) --, and an edge near but not on a content-area edge is a
+ *  misplacement. Inner guides divide the content area: columns sit
+ *  around them with gutters, so they are no near-miss targets; without a
+ *  content area the outermost guides take its place. An edge whose
+ *  opposite edge already lies on the
+ *  target is never snapped to it (that would collapse a narrow element).
+ *  An element placed at a slide edge (full-bleed) is exempt; the callers
+ *  exempt elements at the back, lines, connectors and prompt boxes. A
+ *  textbox whose box edge lies on the guide passes whatever its inner
+ *  margin.
  *
  *  @param name - display name of the element
  *  @param frame - its frame in inches (an auto-height table without `h`)
@@ -142,15 +167,23 @@ export const lintGuides = (
         || (bottom !== null && bottom >= grid.slide.h - GUIDE_TOLERANCE))
         return null
     const ca = grid.contentArea
-    const checks: [ GuideEdge["edge"], number | null, number[], number | null, number | null ][] = [
-        [ "left", frame.x, grid.vertical, ca?.x ?? null, null ],
-        [ "right", right, grid.vertical, null, ca === null ? null : ca.x + ca.w ],
-        [ "top", frame.y, grid.horizontal, ca?.y ?? null, null ],
-        [ "bottom", bottom, grid.horizontal, null, ca === null ? null : ca.y + ca.h ]
+    const outer = (lines: number[], from: number | null, to: number | null): number[] =>
+        from !== null && to !== null ? [ from, to ]
+            : lines.length === 0 ? [] : [ lines[0] as number, lines[lines.length - 1] as number ]
+    const band = guideBand(frame.y, bottom, grid)
+    const vertical = outer(grid.vertical, ca?.x ?? null, ca === null ? null : ca.x + ca.w)
+    const horizontal = band !== null ? [] : outer(grid.horizontal, ca?.y ?? null, ca === null ? null : ca.y + ca.h)
+    const ceiling = band?.[0] ?? ca?.y ?? null
+    const floor = band?.[1] ?? (ca === null ? null : ca.y + ca.h)
+    const checks: [ GuideEdge["edge"], number | null, number[], number | null, number | null, number | null ][] = [
+        [ "left", frame.x, vertical, ca?.x ?? null, null, right ],
+        [ "right", right, vertical, null, ca === null ? null : ca.x + ca.w, frame.x ],
+        [ "top", frame.y, horizontal, ceiling, null, bottom ],
+        [ "bottom", bottom, horizontal, null, floor, frame.y ]
     ]
     const round = (v: number): number => Math.round(v * 100) / 100
     const edges: GuideEdge[] = []
-    for (const [ edge, at, lines, min, max ] of checks) {
+    for (const [ edge, at, lines, min, max, opposite ] of checks) {
         if (at === null)
             continue
         if (min !== null && at < min - GUIDE_TOLERANCE)
@@ -161,7 +194,8 @@ export const lintGuides = (
             const near = lines.reduce<number | null>((best, v) =>
                 best === null || Math.abs(v - at) < Math.abs(best - at) ? v : best, null)
             const d = near === null ? Infinity : Math.abs(near - at)
-            if (near !== null && d > GUIDE_TOLERANCE && d < GUIDE_SNAP)
+            if (near !== null && d > GUIDE_TOLERANCE && d < GUIDE_SNAP
+                && (opposite === null || Math.abs(opposite - near) > GUIDE_TOLERANCE))
                 edges.push({ edge, at: round(at), snapTo: round(near), outside: false })
         }
     }
@@ -175,6 +209,34 @@ export const lintGuides = (
         message: `element '${name}' is off the template's guides: `
             + edges.map((e) => `${e.edge} edge at ${e.at}" ${e.outside ? "leaves the content area" : "is near a guide"}`
                 + ` -- snap it to ${e.snapTo}"`).join("; ")
+    }
+}
+
+/**
+ *  Check that an element a table edit resized (rows or columns added)
+ *  stays on the slide.
+ *
+ *  @param name - display name of the element
+ *  @param frame - its new frame in inches
+ *  @param slideSize - the slide size in inches
+ *  @param slide - slide address for the report
+ *  @returns a warning naming how far it leaves the slide, otherwise null
+ */
+export const lintSlideBounds = (name: string, frame: Frame, slideSize: { w: number, h: number },
+    slide: SlideAddr): LintWarning | null => {
+    const round = (v: number): number => Math.round(v * 100) / 100
+    const beyond = [
+        frame.x + frame.w > slideSize.w + GUIDE_TOLERANCE
+            ? `its right edge at ${round(frame.x + frame.w)}" passes the slide's width (${slideSize.w}")` : null,
+        frame.y + frame.h > slideSize.h + GUIDE_TOLERANCE
+            ? `its bottom edge at ${round(frame.y + frame.h)}" passes the slide's height (${slideSize.h}")` : null
+    ].filter((m): m is string => m !== null)
+    return beyond.length === 0 ? null : {
+        code: "W_OFF_SLIDE",
+        slide,
+        element: name,
+        message: `element '${name}' leaves the slide: ${beyond.join(", ")} -- narrow its columns, `
+            + "remove rows or columns, or move it (el.set frame)"
     }
 }
 
@@ -271,8 +333,21 @@ export const lintPlaceholderText = (
 ): LintWarning | null => {
     if (ph.capacity === null)
         return null
-    /*  a vertical tab is a line break inside the paragraph: a line of its own  */
-    const used = estimateUsedLines(richTextToPlain(text).flatMap((line) => line.split("\v")), ph.capacity)
+    /*  a paragraph with an explicit font size takes lines of its size: its
+        lines measured in the placeholder's lines (wider glyphs, taller
+        lines); a vertical tab is a line break inside the paragraph: a line
+        of its own  */
+    const capacity = ph.capacity
+    const base = capacity.fontSizePt
+    const plain = richTextToPlain(text)
+    const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p) =>
+        p.runs === undefined || p.runs.length === 0 ? p.size ?? base : Math.max(...p.runs.map((r) => r.size ?? base)))
+    const used = Math.ceil(plain.reduce((sum, para, i) => {
+        const scale = (sizes[i] ?? base) / base
+        const lines = para.split("\v")
+        return sum + (scale === 1 ? estimateUsedLines(lines, capacity)
+            : estimateUsedLines(lines, { ...capacity, charsPerLine: Math.max(1, capacity.charsPerLine / scale) }) * scale)
+    }, 0) - 1e-9)
     if (used <= ph.capacity.lines)
         return null
     return {

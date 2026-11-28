@@ -45,9 +45,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// node_modules/process-nextick-args/index.js
+// ../../../node_modules/process-nextick-args/index.js
 var require_process_nextick_args = __commonJS({
-  "node_modules/process-nextick-args/index.js"(exports, module) {
+  "../../../node_modules/process-nextick-args/index.js"(exports, module) {
     "use strict";
     if (typeof process === "undefined" || !process.version || process.version.indexOf("v0.") === 0 || process.version.indexOf("v1.") === 0 && process.version.indexOf("v1.8.") !== 0) {
       module.exports = { nextTick };
@@ -90,9 +90,9 @@ var require_process_nextick_args = __commonJS({
   }
 });
 
-// node_modules/isarray/index.js
+// ../../../node_modules/isarray/index.js
 var require_isarray = __commonJS({
-  "node_modules/isarray/index.js"(exports, module) {
+  "../../../node_modules/isarray/index.js"(exports, module) {
     var toString = {}.toString;
     module.exports = Array.isArray || function(arr) {
       return toString.call(arr) == "[object Array]";
@@ -100,16 +100,16 @@ var require_isarray = __commonJS({
   }
 });
 
-// node_modules/readable-stream/lib/internal/streams/stream.js
+// ../../../node_modules/readable-stream/lib/internal/streams/stream.js
 var require_stream = __commonJS({
-  "node_modules/readable-stream/lib/internal/streams/stream.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/internal/streams/stream.js"(exports, module) {
     module.exports = __require("stream");
   }
 });
 
-// node_modules/safe-buffer/index.js
+// ../../../node_modules/safe-buffer/index.js
 var require_safe_buffer = __commonJS({
-  "node_modules/safe-buffer/index.js"(exports, module) {
+  "../../../node_modules/safe-buffer/index.js"(exports, module) {
     var buffer = __require("buffer");
     var Buffer2 = buffer.Buffer;
     function copyProps(src, dst) {
@@ -164,9 +164,9 @@ var require_safe_buffer = __commonJS({
   }
 });
 
-// node_modules/core-util-is/lib/util.js
+// ../../../node_modules/core-util-is/lib/util.js
 var require_util = __commonJS({
-  "node_modules/core-util-is/lib/util.js"(exports) {
+  "../../../node_modules/core-util-is/lib/util.js"(exports) {
     function isArray(arg) {
       if (Array.isArray) {
         return Array.isArray(arg);
@@ -234,9 +234,9 @@ var require_util = __commonJS({
   }
 });
 
-// node_modules/inherits/inherits_browser.js
+// ../../../node_modules/inherits/inherits_browser.js
 var require_inherits_browser = __commonJS({
-  "node_modules/inherits/inherits_browser.js"(exports, module) {
+  "../../../node_modules/inherits/inherits_browser.js"(exports, module) {
     if (typeof Object.create === "function") {
       module.exports = function inherits(ctor, superCtor) {
         if (superCtor) {
@@ -266,9 +266,9 @@ var require_inherits_browser = __commonJS({
   }
 });
 
-// node_modules/inherits/inherits.js
+// ../../../node_modules/inherits/inherits.js
 var require_inherits = __commonJS({
-  "node_modules/inherits/inherits.js"(exports, module) {
+  "../../../node_modules/inherits/inherits.js"(exports, module) {
     try {
       util = __require("util");
       if (typeof util.inherits !== "function") throw "";
@@ -280,9 +280,9 @@ var require_inherits = __commonJS({
   }
 });
 
-// node_modules/readable-stream/lib/internal/streams/BufferList.js
+// ../../../node_modules/readable-stream/lib/internal/streams/BufferList.js
 var require_BufferList = __commonJS({
-  "node_modules/readable-stream/lib/internal/streams/BufferList.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/internal/streams/BufferList.js"(exports, module) {
     "use strict";
     function _classCallCheck(instance, Constructor) {
       if (!(instance instanceof Constructor)) {
@@ -358,9 +358,9 @@ var require_BufferList = __commonJS({
   }
 });
 
-// node_modules/readable-stream/lib/internal/streams/destroy.js
+// ../../../node_modules/readable-stream/lib/internal/streams/destroy.js
 var require_destroy = __commonJS({
-  "node_modules/readable-stream/lib/internal/streams/destroy.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/internal/streams/destroy.js"(exports, module) {
     "use strict";
     var pna = require_process_nextick_args();
     function destroy(err, cb) {
@@ -427,16 +427,16 @@ var require_destroy = __commonJS({
   }
 });
 
-// node_modules/util-deprecate/node.js
+// ../../../node_modules/util-deprecate/node.js
 var require_node = __commonJS({
-  "node_modules/util-deprecate/node.js"(exports, module) {
+  "../../../node_modules/util-deprecate/node.js"(exports, module) {
     module.exports = __require("util").deprecate;
   }
 });
 
-// node_modules/readable-stream/lib/_stream_writable.js
+// ../../../node_modules/readable-stream/lib/_stream_writable.js
 var require_stream_writable = __commonJS({
-  "node_modules/readable-stream/lib/_stream_writable.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/_stream_writable.js"(exports, module) {
     "use strict";
     var pna = require_process_nextick_args();
     module.exports = Writable;
@@ -874,9 +874,9 @@ var require_stream_writable = __commonJS({
   }
 });
 
-// node_modules/readable-stream/lib/_stream_duplex.js
+// ../../../node_modules/readable-stream/lib/_stream_duplex.js
 var require_stream_duplex = __commonJS({
-  "node_modules/readable-stream/lib/_stream_duplex.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/_stream_duplex.js"(exports, module) {
     "use strict";
     var pna = require_process_nextick_args();
     var objectKeys = Object.keys || function(obj) {
@@ -951,9 +951,9 @@ var require_stream_duplex = __commonJS({
   }
 });
 
-// node_modules/string_decoder/lib/string_decoder.js
+// ../../../node_modules/string_decoder/lib/string_decoder.js
 var require_string_decoder = __commonJS({
-  "node_modules/string_decoder/lib/string_decoder.js"(exports) {
+  "../../../node_modules/string_decoder/lib/string_decoder.js"(exports) {
     "use strict";
     var Buffer2 = require_safe_buffer().Buffer;
     var isEncoding = Buffer2.isEncoding || function(encoding) {
@@ -1189,9 +1189,9 @@ var require_string_decoder = __commonJS({
   }
 });
 
-// node_modules/readable-stream/lib/_stream_readable.js
+// ../../../node_modules/readable-stream/lib/_stream_readable.js
 var require_stream_readable = __commonJS({
-  "node_modules/readable-stream/lib/_stream_readable.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/_stream_readable.js"(exports, module) {
     "use strict";
     var pna = require_process_nextick_args();
     module.exports = Readable;
@@ -1875,9 +1875,9 @@ var require_stream_readable = __commonJS({
   }
 });
 
-// node_modules/readable-stream/lib/_stream_transform.js
+// ../../../node_modules/readable-stream/lib/_stream_transform.js
 var require_stream_transform = __commonJS({
-  "node_modules/readable-stream/lib/_stream_transform.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/_stream_transform.js"(exports, module) {
     "use strict";
     module.exports = Transform;
     var Duplex = require_stream_duplex();
@@ -1975,9 +1975,9 @@ var require_stream_transform = __commonJS({
   }
 });
 
-// node_modules/readable-stream/lib/_stream_passthrough.js
+// ../../../node_modules/readable-stream/lib/_stream_passthrough.js
 var require_stream_passthrough = __commonJS({
-  "node_modules/readable-stream/lib/_stream_passthrough.js"(exports, module) {
+  "../../../node_modules/readable-stream/lib/_stream_passthrough.js"(exports, module) {
     "use strict";
     module.exports = PassThrough;
     var Transform = require_stream_transform();
@@ -1994,9 +1994,9 @@ var require_stream_passthrough = __commonJS({
   }
 });
 
-// node_modules/readable-stream/readable.js
+// ../../../node_modules/readable-stream/readable.js
 var require_readable = __commonJS({
-  "node_modules/readable-stream/readable.js"(exports, module) {
+  "../../../node_modules/readable-stream/readable.js"(exports, module) {
     var Stream = __require("stream");
     if (process.env.READABLE_STREAM === "disable" && Stream) {
       module.exports = Stream;
@@ -2019,9 +2019,9 @@ var require_readable = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/support.js
+// ../../../node_modules/jszip/lib/support.js
 var require_support = __commonJS({
-  "node_modules/jszip/lib/support.js"(exports) {
+  "../../../node_modules/jszip/lib/support.js"(exports) {
     "use strict";
     exports.base64 = true;
     exports.array = true;
@@ -2059,9 +2059,9 @@ var require_support = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/base64.js
+// ../../../node_modules/jszip/lib/base64.js
 var require_base64 = __commonJS({
-  "node_modules/jszip/lib/base64.js"(exports) {
+  "../../../node_modules/jszip/lib/base64.js"(exports) {
     "use strict";
     var utils = require_utils();
     var support = require_support();
@@ -2136,9 +2136,9 @@ var require_base64 = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/nodejsUtils.js
+// ../../../node_modules/jszip/lib/nodejsUtils.js
 var require_nodejsUtils = __commonJS({
-  "node_modules/jszip/lib/nodejsUtils.js"(exports, module) {
+  "../../../node_modules/jszip/lib/nodejsUtils.js"(exports, module) {
     "use strict";
     module.exports = {
       /**
@@ -2192,9 +2192,9 @@ var require_nodejsUtils = __commonJS({
   }
 });
 
-// node_modules/immediate/lib/index.js
+// ../../../node_modules/immediate/lib/index.js
 var require_lib = __commonJS({
-  "node_modules/immediate/lib/index.js"(exports, module) {
+  "../../../node_modules/immediate/lib/index.js"(exports, module) {
     "use strict";
     var Mutation = global.MutationObserver || global.WebKitMutationObserver;
     var scheduleDrain;
@@ -2266,9 +2266,9 @@ var require_lib = __commonJS({
   }
 });
 
-// node_modules/lie/lib/index.js
+// ../../../node_modules/lie/lib/index.js
 var require_lib2 = __commonJS({
-  "node_modules/lie/lib/index.js"(exports, module) {
+  "../../../node_modules/lie/lib/index.js"(exports, module) {
     "use strict";
     var immediate = require_lib();
     function INTERNAL() {
@@ -2536,9 +2536,9 @@ var require_lib2 = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/external.js
+// ../../../node_modules/jszip/lib/external.js
 var require_external = __commonJS({
-  "node_modules/jszip/lib/external.js"(exports, module) {
+  "../../../node_modules/jszip/lib/external.js"(exports, module) {
     "use strict";
     var ES6Promise = null;
     if (typeof Promise !== "undefined") {
@@ -2552,9 +2552,9 @@ var require_external = __commonJS({
   }
 });
 
-// node_modules/setimmediate/setImmediate.js
+// ../../../node_modules/setimmediate/setImmediate.js
 var require_setImmediate = __commonJS({
-  "node_modules/setimmediate/setImmediate.js"(exports) {
+  "../../../node_modules/setimmediate/setImmediate.js"(exports) {
     (function(global2, undefined2) {
       "use strict";
       if (global2.setImmediate) {
@@ -2700,9 +2700,9 @@ var require_setImmediate = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/utils.js
+// ../../../node_modules/jszip/lib/utils.js
 var require_utils = __commonJS({
-  "node_modules/jszip/lib/utils.js"(exports) {
+  "../../../node_modules/jszip/lib/utils.js"(exports) {
     "use strict";
     var support = require_support();
     var base643 = require_base64();
@@ -3025,9 +3025,9 @@ var require_utils = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/stream/GenericWorker.js
+// ../../../node_modules/jszip/lib/stream/GenericWorker.js
 var require_GenericWorker = __commonJS({
-  "node_modules/jszip/lib/stream/GenericWorker.js"(exports, module) {
+  "../../../node_modules/jszip/lib/stream/GenericWorker.js"(exports, module) {
     "use strict";
     function GenericWorker(name) {
       this.name = name || "default";
@@ -3252,9 +3252,9 @@ var require_GenericWorker = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/utf8.js
+// ../../../node_modules/jszip/lib/utf8.js
 var require_utf8 = __commonJS({
-  "node_modules/jszip/lib/utf8.js"(exports) {
+  "../../../node_modules/jszip/lib/utf8.js"(exports) {
     "use strict";
     var utils = require_utils();
     var support = require_support();
@@ -3442,9 +3442,9 @@ var require_utf8 = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/stream/ConvertWorker.js
+// ../../../node_modules/jszip/lib/stream/ConvertWorker.js
 var require_ConvertWorker = __commonJS({
-  "node_modules/jszip/lib/stream/ConvertWorker.js"(exports, module) {
+  "../../../node_modules/jszip/lib/stream/ConvertWorker.js"(exports, module) {
     "use strict";
     var GenericWorker = require_GenericWorker();
     var utils = require_utils();
@@ -3463,9 +3463,9 @@ var require_ConvertWorker = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/nodejs/NodejsStreamOutputAdapter.js
+// ../../../node_modules/jszip/lib/nodejs/NodejsStreamOutputAdapter.js
 var require_NodejsStreamOutputAdapter = __commonJS({
-  "node_modules/jszip/lib/nodejs/NodejsStreamOutputAdapter.js"(exports, module) {
+  "../../../node_modules/jszip/lib/nodejs/NodejsStreamOutputAdapter.js"(exports, module) {
     "use strict";
     var Readable = require_readable().Readable;
     var utils = require_utils();
@@ -3494,9 +3494,9 @@ var require_NodejsStreamOutputAdapter = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/stream/StreamHelper.js
+// ../../../node_modules/jszip/lib/stream/StreamHelper.js
 var require_StreamHelper = __commonJS({
-  "node_modules/jszip/lib/stream/StreamHelper.js"(exports, module) {
+  "../../../node_modules/jszip/lib/stream/StreamHelper.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var ConvertWorker = require_ConvertWorker();
@@ -3654,9 +3654,9 @@ var require_StreamHelper = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/defaults.js
+// ../../../node_modules/jszip/lib/defaults.js
 var require_defaults = __commonJS({
-  "node_modules/jszip/lib/defaults.js"(exports) {
+  "../../../node_modules/jszip/lib/defaults.js"(exports) {
     "use strict";
     exports.base64 = false;
     exports.binary = false;
@@ -3671,9 +3671,9 @@ var require_defaults = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/stream/DataWorker.js
+// ../../../node_modules/jszip/lib/stream/DataWorker.js
 var require_DataWorker = __commonJS({
-  "node_modules/jszip/lib/stream/DataWorker.js"(exports, module) {
+  "../../../node_modules/jszip/lib/stream/DataWorker.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var GenericWorker = require_GenericWorker();
@@ -3759,9 +3759,9 @@ var require_DataWorker = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/crc32.js
+// ../../../node_modules/jszip/lib/crc32.js
 var require_crc32 = __commonJS({
-  "node_modules/jszip/lib/crc32.js"(exports, module) {
+  "../../../node_modules/jszip/lib/crc32.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     function makeTable() {
@@ -3806,9 +3806,9 @@ var require_crc32 = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/stream/Crc32Probe.js
+// ../../../node_modules/jszip/lib/stream/Crc32Probe.js
 var require_Crc32Probe = __commonJS({
-  "node_modules/jszip/lib/stream/Crc32Probe.js"(exports, module) {
+  "../../../node_modules/jszip/lib/stream/Crc32Probe.js"(exports, module) {
     "use strict";
     var GenericWorker = require_GenericWorker();
     var crc32 = require_crc32();
@@ -3826,9 +3826,9 @@ var require_Crc32Probe = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/stream/DataLengthProbe.js
+// ../../../node_modules/jszip/lib/stream/DataLengthProbe.js
 var require_DataLengthProbe = __commonJS({
-  "node_modules/jszip/lib/stream/DataLengthProbe.js"(exports, module) {
+  "../../../node_modules/jszip/lib/stream/DataLengthProbe.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var GenericWorker = require_GenericWorker();
@@ -3849,9 +3849,9 @@ var require_DataLengthProbe = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/compressedObject.js
+// ../../../node_modules/jszip/lib/compressedObject.js
 var require_compressedObject = __commonJS({
-  "node_modules/jszip/lib/compressedObject.js"(exports, module) {
+  "../../../node_modules/jszip/lib/compressedObject.js"(exports, module) {
     "use strict";
     var external = require_external();
     var DataWorker = require_DataWorker();
@@ -3894,9 +3894,9 @@ var require_compressedObject = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/zipObject.js
+// ../../../node_modules/jszip/lib/zipObject.js
 var require_zipObject = __commonJS({
-  "node_modules/jszip/lib/zipObject.js"(exports, module) {
+  "../../../node_modules/jszip/lib/zipObject.js"(exports, module) {
     "use strict";
     var StreamHelper = require_StreamHelper();
     var DataWorker = require_DataWorker();
@@ -4011,9 +4011,9 @@ var require_zipObject = __commonJS({
   }
 });
 
-// node_modules/pako/lib/utils/common.js
+// ../../../node_modules/pako/lib/utils/common.js
 var require_common = __commonJS({
-  "node_modules/pako/lib/utils/common.js"(exports) {
+  "../../../node_modules/pako/lib/utils/common.js"(exports) {
     "use strict";
     var TYPED_OK = typeof Uint8Array !== "undefined" && typeof Uint16Array !== "undefined" && typeof Int32Array !== "undefined";
     function _has(obj, key) {
@@ -4102,9 +4102,9 @@ var require_common = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/trees.js
+// ../../../node_modules/pako/lib/zlib/trees.js
 var require_trees = __commonJS({
-  "node_modules/pako/lib/zlib/trees.js"(exports) {
+  "../../../node_modules/pako/lib/zlib/trees.js"(exports) {
     "use strict";
     var utils = require_common();
     var Z_FIXED = 4;
@@ -4744,9 +4744,9 @@ var require_trees = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/adler32.js
+// ../../../node_modules/pako/lib/zlib/adler32.js
 var require_adler32 = __commonJS({
-  "node_modules/pako/lib/zlib/adler32.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/adler32.js"(exports, module) {
     "use strict";
     function adler32(adler, buf, len, pos) {
       var s1 = adler & 65535 | 0, s2 = adler >>> 16 & 65535 | 0, n = 0;
@@ -4766,9 +4766,9 @@ var require_adler32 = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/crc32.js
+// ../../../node_modules/pako/lib/zlib/crc32.js
 var require_crc322 = __commonJS({
-  "node_modules/pako/lib/zlib/crc32.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/crc32.js"(exports, module) {
     "use strict";
     function makeTable() {
       var c, table = [];
@@ -4794,9 +4794,9 @@ var require_crc322 = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/messages.js
+// ../../../node_modules/pako/lib/zlib/messages.js
 var require_messages = __commonJS({
-  "node_modules/pako/lib/zlib/messages.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/messages.js"(exports, module) {
     "use strict";
     module.exports = {
       2: "need dictionary",
@@ -4821,9 +4821,9 @@ var require_messages = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/deflate.js
+// ../../../node_modules/pako/lib/zlib/deflate.js
 var require_deflate = __commonJS({
-  "node_modules/pako/lib/zlib/deflate.js"(exports) {
+  "../../../node_modules/pako/lib/zlib/deflate.js"(exports) {
     "use strict";
     var utils = require_common();
     var trees = require_trees();
@@ -5870,9 +5870,9 @@ var require_deflate = __commonJS({
   }
 });
 
-// node_modules/pako/lib/utils/strings.js
+// ../../../node_modules/pako/lib/utils/strings.js
 var require_strings = __commonJS({
-  "node_modules/pako/lib/utils/strings.js"(exports) {
+  "../../../node_modules/pako/lib/utils/strings.js"(exports) {
     "use strict";
     var utils = require_common();
     var STR_APPLY_OK = true;
@@ -6012,9 +6012,9 @@ var require_strings = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/zstream.js
+// ../../../node_modules/pako/lib/zlib/zstream.js
 var require_zstream = __commonJS({
-  "node_modules/pako/lib/zlib/zstream.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/zstream.js"(exports, module) {
     "use strict";
     function ZStream() {
       this.input = null;
@@ -6034,9 +6034,9 @@ var require_zstream = __commonJS({
   }
 });
 
-// node_modules/pako/lib/deflate.js
+// ../../../node_modules/pako/lib/deflate.js
 var require_deflate2 = __commonJS({
-  "node_modules/pako/lib/deflate.js"(exports) {
+  "../../../node_modules/pako/lib/deflate.js"(exports) {
     "use strict";
     var zlib_deflate = require_deflate();
     var utils = require_common();
@@ -6195,9 +6195,9 @@ var require_deflate2 = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/inffast.js
+// ../../../node_modules/pako/lib/zlib/inffast.js
 var require_inffast = __commonJS({
-  "node_modules/pako/lib/zlib/inffast.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/inffast.js"(exports, module) {
     "use strict";
     var BAD = 30;
     var TYPE = 12;
@@ -6424,9 +6424,9 @@ var require_inffast = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/inftrees.js
+// ../../../node_modules/pako/lib/zlib/inftrees.js
 var require_inftrees = __commonJS({
-  "node_modules/pako/lib/zlib/inftrees.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/inftrees.js"(exports, module) {
     "use strict";
     var utils = require_common();
     var MAXBITS = 15;
@@ -6740,9 +6740,9 @@ var require_inftrees = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/inflate.js
+// ../../../node_modules/pako/lib/zlib/inflate.js
 var require_inflate = __commonJS({
-  "node_modules/pako/lib/zlib/inflate.js"(exports) {
+  "../../../node_modules/pako/lib/zlib/inflate.js"(exports) {
     "use strict";
     var utils = require_common();
     var adler32 = require_adler32();
@@ -7979,9 +7979,9 @@ var require_inflate = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/constants.js
+// ../../../node_modules/pako/lib/zlib/constants.js
 var require_constants = __commonJS({
-  "node_modules/pako/lib/zlib/constants.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/constants.js"(exports, module) {
     "use strict";
     module.exports = {
       /* Allowed flush values; see deflate() and inflate() below for details */
@@ -8026,9 +8026,9 @@ var require_constants = __commonJS({
   }
 });
 
-// node_modules/pako/lib/zlib/gzheader.js
+// ../../../node_modules/pako/lib/zlib/gzheader.js
 var require_gzheader = __commonJS({
-  "node_modules/pako/lib/zlib/gzheader.js"(exports, module) {
+  "../../../node_modules/pako/lib/zlib/gzheader.js"(exports, module) {
     "use strict";
     function GZheader() {
       this.text = 0;
@@ -8046,9 +8046,9 @@ var require_gzheader = __commonJS({
   }
 });
 
-// node_modules/pako/lib/inflate.js
+// ../../../node_modules/pako/lib/inflate.js
 var require_inflate2 = __commonJS({
-  "node_modules/pako/lib/inflate.js"(exports) {
+  "../../../node_modules/pako/lib/inflate.js"(exports) {
     "use strict";
     var zlib_inflate = require_inflate();
     var utils = require_common();
@@ -8220,9 +8220,9 @@ var require_inflate2 = __commonJS({
   }
 });
 
-// node_modules/pako/index.js
+// ../../../node_modules/pako/index.js
 var require_pako = __commonJS({
-  "node_modules/pako/index.js"(exports, module) {
+  "../../../node_modules/pako/index.js"(exports, module) {
     "use strict";
     var assign = require_common().assign;
     var deflate = require_deflate2();
@@ -8234,9 +8234,9 @@ var require_pako = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/flate.js
+// ../../../node_modules/jszip/lib/flate.js
 var require_flate = __commonJS({
-  "node_modules/jszip/lib/flate.js"(exports) {
+  "../../../node_modules/jszip/lib/flate.js"(exports) {
     "use strict";
     var USE_TYPEDARRAY = typeof Uint8Array !== "undefined" && typeof Uint16Array !== "undefined" && typeof Uint32Array !== "undefined";
     var pako = require_pako();
@@ -8293,9 +8293,9 @@ var require_flate = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/compressions.js
+// ../../../node_modules/jszip/lib/compressions.js
 var require_compressions = __commonJS({
-  "node_modules/jszip/lib/compressions.js"(exports) {
+  "../../../node_modules/jszip/lib/compressions.js"(exports) {
     "use strict";
     var GenericWorker = require_GenericWorker();
     exports.STORE = {
@@ -8311,9 +8311,9 @@ var require_compressions = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/signature.js
+// ../../../node_modules/jszip/lib/signature.js
 var require_signature = __commonJS({
-  "node_modules/jszip/lib/signature.js"(exports) {
+  "../../../node_modules/jszip/lib/signature.js"(exports) {
     "use strict";
     exports.LOCAL_FILE_HEADER = "PK";
     exports.CENTRAL_FILE_HEADER = "PK";
@@ -8324,9 +8324,9 @@ var require_signature = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/generate/ZipFileWorker.js
+// ../../../node_modules/jszip/lib/generate/ZipFileWorker.js
 var require_ZipFileWorker = __commonJS({
-  "node_modules/jszip/lib/generate/ZipFileWorker.js"(exports, module) {
+  "../../../node_modules/jszip/lib/generate/ZipFileWorker.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var GenericWorker = require_GenericWorker();
@@ -8608,9 +8608,9 @@ var require_ZipFileWorker = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/generate/index.js
+// ../../../node_modules/jszip/lib/generate/index.js
 var require_generate = __commonJS({
-  "node_modules/jszip/lib/generate/index.js"(exports) {
+  "../../../node_modules/jszip/lib/generate/index.js"(exports) {
     "use strict";
     var compressions = require_compressions();
     var ZipFileWorker = require_ZipFileWorker();
@@ -8649,9 +8649,9 @@ var require_generate = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/nodejs/NodejsStreamInputAdapter.js
+// ../../../node_modules/jszip/lib/nodejs/NodejsStreamInputAdapter.js
 var require_NodejsStreamInputAdapter = __commonJS({
-  "node_modules/jszip/lib/nodejs/NodejsStreamInputAdapter.js"(exports, module) {
+  "../../../node_modules/jszip/lib/nodejs/NodejsStreamInputAdapter.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var GenericWorker = require_GenericWorker();
@@ -8708,9 +8708,9 @@ var require_NodejsStreamInputAdapter = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/object.js
+// ../../../node_modules/jszip/lib/object.js
 var require_object = __commonJS({
-  "node_modules/jszip/lib/object.js"(exports, module) {
+  "../../../node_modules/jszip/lib/object.js"(exports, module) {
     "use strict";
     var utf8 = require_utf8();
     var utils = require_utils();
@@ -8981,9 +8981,9 @@ var require_object = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/reader/DataReader.js
+// ../../../node_modules/jszip/lib/reader/DataReader.js
 var require_DataReader = __commonJS({
-  "node_modules/jszip/lib/reader/DataReader.js"(exports, module) {
+  "../../../node_modules/jszip/lib/reader/DataReader.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     function DataReader(data) {
@@ -9103,9 +9103,9 @@ var require_DataReader = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/reader/ArrayReader.js
+// ../../../node_modules/jszip/lib/reader/ArrayReader.js
 var require_ArrayReader = __commonJS({
-  "node_modules/jszip/lib/reader/ArrayReader.js"(exports, module) {
+  "../../../node_modules/jszip/lib/reader/ArrayReader.js"(exports, module) {
     "use strict";
     var DataReader = require_DataReader();
     var utils = require_utils();
@@ -9145,9 +9145,9 @@ var require_ArrayReader = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/reader/StringReader.js
+// ../../../node_modules/jszip/lib/reader/StringReader.js
 var require_StringReader = __commonJS({
-  "node_modules/jszip/lib/reader/StringReader.js"(exports, module) {
+  "../../../node_modules/jszip/lib/reader/StringReader.js"(exports, module) {
     "use strict";
     var DataReader = require_DataReader();
     var utils = require_utils();
@@ -9175,9 +9175,9 @@ var require_StringReader = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/reader/Uint8ArrayReader.js
+// ../../../node_modules/jszip/lib/reader/Uint8ArrayReader.js
 var require_Uint8ArrayReader = __commonJS({
-  "node_modules/jszip/lib/reader/Uint8ArrayReader.js"(exports, module) {
+  "../../../node_modules/jszip/lib/reader/Uint8ArrayReader.js"(exports, module) {
     "use strict";
     var ArrayReader = require_ArrayReader();
     var utils = require_utils();
@@ -9198,9 +9198,9 @@ var require_Uint8ArrayReader = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/reader/NodeBufferReader.js
+// ../../../node_modules/jszip/lib/reader/NodeBufferReader.js
 var require_NodeBufferReader = __commonJS({
-  "node_modules/jszip/lib/reader/NodeBufferReader.js"(exports, module) {
+  "../../../node_modules/jszip/lib/reader/NodeBufferReader.js"(exports, module) {
     "use strict";
     var Uint8ArrayReader = require_Uint8ArrayReader();
     var utils = require_utils();
@@ -9218,9 +9218,9 @@ var require_NodeBufferReader = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/reader/readerFor.js
+// ../../../node_modules/jszip/lib/reader/readerFor.js
 var require_readerFor = __commonJS({
-  "node_modules/jszip/lib/reader/readerFor.js"(exports, module) {
+  "../../../node_modules/jszip/lib/reader/readerFor.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var support = require_support();
@@ -9245,9 +9245,9 @@ var require_readerFor = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/zipEntry.js
+// ../../../node_modules/jszip/lib/zipEntry.js
 var require_zipEntry = __commonJS({
-  "node_modules/jszip/lib/zipEntry.js"(exports, module) {
+  "../../../node_modules/jszip/lib/zipEntry.js"(exports, module) {
     "use strict";
     var readerFor = require_readerFor();
     var utils = require_utils();
@@ -9463,9 +9463,9 @@ var require_zipEntry = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/zipEntries.js
+// ../../../node_modules/jszip/lib/zipEntries.js
 var require_zipEntries = __commonJS({
-  "node_modules/jszip/lib/zipEntries.js"(exports, module) {
+  "../../../node_modules/jszip/lib/zipEntries.js"(exports, module) {
     "use strict";
     var readerFor = require_readerFor();
     var utils = require_utils();
@@ -9661,9 +9661,9 @@ var require_zipEntries = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/load.js
+// ../../../node_modules/jszip/lib/load.js
 var require_load = __commonJS({
-  "node_modules/jszip/lib/load.js"(exports, module) {
+  "../../../node_modules/jszip/lib/load.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var external = require_external();
@@ -9740,9 +9740,9 @@ var require_load = __commonJS({
   }
 });
 
-// node_modules/jszip/lib/index.js
+// ../../../node_modules/jszip/lib/index.js
 var require_lib3 = __commonJS({
-  "node_modules/jszip/lib/index.js"(exports, module) {
+  "../../../node_modules/jszip/lib/index.js"(exports, module) {
     "use strict";
     function JSZip9() {
       if (!(this instanceof JSZip9)) {
@@ -9777,9 +9777,9 @@ var require_lib3 = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/conventions.js
+// ../../../node_modules/@xmldom/xmldom/lib/conventions.js
 var require_conventions = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/conventions.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/conventions.js"(exports) {
     "use strict";
     function find(list, predicate, ac) {
       if (ac === void 0) {
@@ -9986,9 +9986,9 @@ var require_conventions = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/errors.js
+// ../../../node_modules/@xmldom/xmldom/lib/errors.js
 var require_errors = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/errors.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/errors.js"(exports) {
     "use strict";
     var conventions = require_conventions();
     function extendError(constructor, writableName) {
@@ -10145,9 +10145,9 @@ var require_errors = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/grammar.js
+// ../../../node_modules/@xmldom/xmldom/lib/grammar.js
 var require_grammar = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/grammar.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/grammar.js"(exports) {
     "use strict";
     function detectUnicodeSupport(RegExpImpl) {
       try {
@@ -10352,9 +10352,9 @@ var require_grammar = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/dom.js
+// ../../../node_modules/@xmldom/xmldom/lib/dom.js
 var require_dom = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/dom.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/dom.js"(exports) {
     "use strict";
     var conventions = require_conventions();
     var find = conventions.find;
@@ -13019,9 +13019,9 @@ var require_dom = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/entities.js
+// ../../../node_modules/@xmldom/xmldom/lib/entities.js
 var require_entities = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/entities.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/entities.js"(exports) {
     "use strict";
     var freeze = require_conventions().freeze;
     exports.XML_ENTITIES = freeze({
@@ -15162,9 +15162,9 @@ var require_entities = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/sax.js
+// ../../../node_modules/@xmldom/xmldom/lib/sax.js
 var require_sax = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/sax.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/sax.js"(exports) {
     "use strict";
     var conventions = require_conventions();
     var g = require_grammar();
@@ -15944,9 +15944,9 @@ var require_sax = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/dom-parser.js
+// ../../../node_modules/@xmldom/xmldom/lib/dom-parser.js
 var require_dom_parser = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/dom-parser.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/dom-parser.js"(exports) {
     "use strict";
     var conventions = require_conventions();
     var dom = require_dom();
@@ -16212,9 +16212,9 @@ var require_dom_parser = __commonJS({
   }
 });
 
-// node_modules/@xmldom/xmldom/lib/index.js
+// ../../../node_modules/@xmldom/xmldom/lib/index.js
 var require_lib4 = __commonJS({
-  "node_modules/@xmldom/xmldom/lib/index.js"(exports) {
+  "../../../node_modules/@xmldom/xmldom/lib/index.js"(exports) {
     "use strict";
     var conventions = require_conventions();
     exports.assign = conventions.assign;
@@ -16362,8 +16362,11 @@ Options:
                     readable minimum -- enlarge it), W_OFF_GUIDE (on a
                     template with guides an el.add or moved element
                     leaves the content area or has an edge near but not
-                    on a guide -- snap the named edge to the given
-                    position; see 'pptc help ops'). Not escalated, as
+                    on a contentArea edge -- snap the named edge to the
+                    given position; see 'pptc help ops'), W_OFF_SLIDE
+                    (el.set rows or columns push a table past the
+                    slide's edge -- narrow it, remove some, or move it).
+                    Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -16526,7 +16529,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                hand keeps its own), unmatched ones with content stay, empty
                ones go, the new layout's missing ones come empty (footer
                band excepted); the op's fills and later ops address the
-               new layout. Only on the user's request -- never to fix
+               new layout; a slot holding a picture, table or chart
+               takes no text (E_SCHEMA -- check 'state' after a layout
+               change). Only on the user's request -- never to fix
                overflow
   slide.rm     { "op": "slide.rm",   "slide": SEL }
   slide.move   { "op": "slide.move", "slide": SEL, "to": 2 }
@@ -16592,8 +16597,14 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  at the back) warns for each element lying over it
                W_OFF_GUIDE (templates with guides, 'tpl inspect'): an
                  edge outside the contentArea, or near (0.02-0.25")
-                 but not on a guide or contentArea edge -- snap it to
-                 the named position; exempt: zOrder "back", lines,
+                 but not on a contentArea edge -- snap it to the named
+                 position; inner guides take gutters (columns around
+                 them, equal gaps), a narrow element is never snapped
+                 to the guide its other edge lies on, an element inside
+                 a band between two adjacent horizontal guides above or
+                 below the contentArea (a source line) may lie there;
+                 also a table whose rows or columns el.set changes (past
+                 the slide's edge: W_OFF_SLIDE); exempt: zOrder "back", lines,
                  connectors, prompt boxes, elements at a slide edge
                  (full-bleed). A textbox counts by its box; text flush
                  with the guide: "margin": [0, t, 0, b]
@@ -16635,7 +16646,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  chart: "data": { "categories", "series": [{ "name",
                    "values" }] } (scatter/bubble: series "x", "y", "size";
                    one "x" for all) -- without "categories" the chart
-                   keeps its own; caches, formulas and the embedded
+                   keeps its own; null is an empty point (a gap: no
+                   cached point, empty cell -- never 0; an unnamed
+                   series is "Series N"); caches, formulas and the embedded
                    workbook follow, type/format/colours/labels stay; a new
                    series copies the last one (next colour), trailing
                    ones go; read the data first ('state --level full'),
@@ -16955,21 +16968,41 @@ var guideGrid = (info) => {
     slide: info.slideSize
   };
 };
+var guideBand = (top, bottom, grid) => {
+  const ca = grid.contentArea;
+  if (ca === null || bottom === null)
+    return null;
+  const lines = grid.horizontal;
+  for (let i = 0; i + 1 < lines.length; i++) {
+    const lo = lines[i];
+    const hi = lines[i + 1];
+    const outside = hi <= ca.y + GUIDE_TOLERANCE || lo >= ca.y + ca.h - GUIDE_TOLERANCE;
+    if (outside && top >= lo - GUIDE_TOLERANCE && bottom <= hi + GUIDE_TOLERANCE)
+      return [lo, hi];
+  }
+  return null;
+};
 var lintGuides = (name, frame, grid, slide) => {
   const right = frame.w === void 0 ? null : frame.x + frame.w;
   const bottom = frame.h === void 0 ? null : frame.y + frame.h;
   if (frame.x <= GUIDE_TOLERANCE || frame.y <= GUIDE_TOLERANCE || right !== null && right >= grid.slide.w - GUIDE_TOLERANCE || bottom !== null && bottom >= grid.slide.h - GUIDE_TOLERANCE)
     return null;
   const ca = grid.contentArea;
+  const outer = (lines, from, to) => from !== null && to !== null ? [from, to] : lines.length === 0 ? [] : [lines[0], lines[lines.length - 1]];
+  const band = guideBand(frame.y, bottom, grid);
+  const vertical = outer(grid.vertical, ca?.x ?? null, ca === null ? null : ca.x + ca.w);
+  const horizontal = band !== null ? [] : outer(grid.horizontal, ca?.y ?? null, ca === null ? null : ca.y + ca.h);
+  const ceiling = band?.[0] ?? ca?.y ?? null;
+  const floor = band?.[1] ?? (ca === null ? null : ca.y + ca.h);
   const checks = [
-    ["left", frame.x, grid.vertical, ca?.x ?? null, null],
-    ["right", right, grid.vertical, null, ca === null ? null : ca.x + ca.w],
-    ["top", frame.y, grid.horizontal, ca?.y ?? null, null],
-    ["bottom", bottom, grid.horizontal, null, ca === null ? null : ca.y + ca.h]
+    ["left", frame.x, vertical, ca?.x ?? null, null, right],
+    ["right", right, vertical, null, ca === null ? null : ca.x + ca.w, frame.x],
+    ["top", frame.y, horizontal, ceiling, null, bottom],
+    ["bottom", bottom, horizontal, null, floor, frame.y]
   ];
   const round = (v) => Math.round(v * 100) / 100;
   const edges = [];
-  for (const [edge, at, lines, min, max] of checks) {
+  for (const [edge, at, lines, min, max, opposite] of checks) {
     if (at === null)
       continue;
     if (min !== null && at < min - GUIDE_TOLERANCE)
@@ -16979,7 +17012,7 @@ var lintGuides = (name, frame, grid, slide) => {
     else {
       const near = lines.reduce((best, v) => best === null || Math.abs(v - at) < Math.abs(best - at) ? v : best, null);
       const d = near === null ? Infinity : Math.abs(near - at);
-      if (near !== null && d > GUIDE_TOLERANCE && d < GUIDE_SNAP)
+      if (near !== null && d > GUIDE_TOLERANCE && d < GUIDE_SNAP && (opposite === null || Math.abs(opposite - near) > GUIDE_TOLERANCE))
         edges.push({ edge, at: round(at), snapTo: round(near), outside: false });
     }
   }
@@ -16991,6 +17024,19 @@ var lintGuides = (name, frame, grid, slide) => {
     element: name,
     edges,
     message: `element '${name}' is off the template's guides: ` + edges.map((e) => `${e.edge} edge at ${e.at}" ${e.outside ? "leaves the content area" : "is near a guide"} -- snap it to ${e.snapTo}"`).join("; ")
+  };
+};
+var lintSlideBounds = (name, frame, slideSize, slide) => {
+  const round = (v) => Math.round(v * 100) / 100;
+  const beyond = [
+    frame.x + frame.w > slideSize.w + GUIDE_TOLERANCE ? `its right edge at ${round(frame.x + frame.w)}" passes the slide's width (${slideSize.w}")` : null,
+    frame.y + frame.h > slideSize.h + GUIDE_TOLERANCE ? `its bottom edge at ${round(frame.y + frame.h)}" passes the slide's height (${slideSize.h}")` : null
+  ].filter((m) => m !== null);
+  return beyond.length === 0 ? null : {
+    code: "W_OFF_SLIDE",
+    slide,
+    element: name,
+    message: `element '${name}' leaves the slide: ${beyond.join(", ")} -- narrow its columns, remove rows or columns, or move it (el.set frame)`
   };
 };
 var intersectionArea = (a, b) => {
@@ -17036,7 +17082,15 @@ var richTextSizes = (text) => {
 var lintPlaceholderText = (text, ph, slide) => {
   if (ph.capacity === null)
     return null;
-  const used = estimateUsedLines(richTextToPlain(text).flatMap((line) => line.split("\v")), ph.capacity);
+  const capacity = ph.capacity;
+  const base = capacity.fontSizePt;
+  const plain = richTextToPlain(text);
+  const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p) => p.runs === void 0 || p.runs.length === 0 ? p.size ?? base : Math.max(...p.runs.map((r) => r.size ?? base)));
+  const used = Math.ceil(plain.reduce((sum, para, i) => {
+    const scale = (sizes[i] ?? base) / base;
+    const lines = para.split("\v");
+    return sum + (scale === 1 ? estimateUsedLines(lines, capacity) : estimateUsedLines(lines, { ...capacity, charsPerLine: Math.max(1, capacity.charsPerLine / scale) }) * scale);
+  }, 0) - 1e-9);
   if (used <= ph.capacity.lines)
     return null;
   return {
@@ -17283,6 +17337,23 @@ var existingShapes = (ctx, entry) => {
   const part = entry.source.part;
   return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? [];
 };
+var heldGraphic = (ctx, entry, idx) => {
+  if (entry.source.kind !== "self")
+    return null;
+  const part = entry.source.part;
+  const shapes = existingShapes(ctx, entry);
+  const slots = entry.relayout?.slots ?? ctx.deck.slides.find((s) => s.part === part)?.slots ?? shapes.flatMap((sh) => sh.placeholderIdx === null ? [] : [{ name: sh.name, idx: sh.placeholderIdx }]);
+  for (const slot of slots.filter((s) => s.idx === idx && !entry.removeNames.includes(s.name))) {
+    const type = shapes.find((sh) => sh.name === slot.name)?.type;
+    if (type === "picture" || type === "table" || type === "chart")
+      return { name: slot.name, what: `a ${type}` };
+    if (type === "other")
+      return { name: slot.name, what: "a graphic" };
+    if (entry.fills.some((f) => f.phName === slot.name && f.image !== void 0))
+      return { name: slot.name, what: "a picture" };
+  }
+  return null;
+};
 var bandShapes = (ctx, entry) => existingShapes(ctx, entry).filter((sh) => sh.placeholderKind !== null && isFooterKind(sh.placeholderKind));
 var planFill = (ctx, entry, fill, added = false) => {
   const layout = entryLayout(ctx, entry);
@@ -17303,6 +17374,9 @@ var planFill = (ctx, entry, fill, added = false) => {
         "E_SCHEMA",
         `placeholder ${ph.idx} ('${ph.name}') is a picture placeholder, cannot take text`
       );
+    const held = content.text === void 0 ? null : heldGraphic(ctx, entry, ph.idx);
+    if (held !== null)
+      throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') holds ${held.what} ('${held.name}') -- it takes no text; put the text into a text placeholder or a textbox (state shows what each placeholder holds)`);
     if (content.text !== void 0) {
       const slideAddr = slideAddrOf(ctx, entry);
       const warning = lintPlaceholderText(content.text, ph, slideAddr);
@@ -18110,7 +18184,8 @@ var planRelayout = (ctx, entry, layoutIndex) => {
           ctx.plan.warnings.push(warning);
       });
     }
-    const orphanFrame = action.action === "orphan" ? shape?.frame ?? null : null;
+    const wasOrphan = plan.steps.some((s) => s.actions.some((a) => a.action === "orphan" && (a.rename ?? a.name) === slot.name));
+    const orphanFrame = action.action === "orphan" || wasOrphan && frame === null ? shape?.frame ?? null : null;
     if (orphanFrame !== null && shape !== void 0)
       lints.push(() => {
         const overlap = lintElementOverlap(shape.name, orphanFrame, overlapObstacles(ctx, entry, shape.name), addr);
@@ -18207,7 +18282,7 @@ var slideCopy = {
   }
 };
 
-// node_modules/zod/v4/classic/external.js
+// ../../../node_modules/zod/v4/classic/external.js
 var external_exports = {};
 __export(external_exports, {
   $brand: () => $brand,
@@ -18470,7 +18545,7 @@ __export(external_exports, {
   xor: () => xor
 });
 
-// node_modules/zod/v4/core/index.js
+// ../../../node_modules/zod/v4/core/index.js
 var core_exports2 = {};
 __export(core_exports2, {
   $ZodAny: () => $ZodAny,
@@ -18787,7 +18862,7 @@ __export(core_exports2, {
   withParser: () => withParser
 });
 
-// node_modules/zod/v4/core/util.js
+// ../../../node_modules/zod/v4/core/util.js
 var util_exports = {};
 __export(util_exports, {
   BIGINT_FORMAT_RANGES: () => BIGINT_FORMAT_RANGES,
@@ -19643,7 +19718,7 @@ function constantCatch(value) {
   return fn;
 }
 
-// node_modules/zod/v4/core/core.js
+// ../../../node_modules/zod/v4/core/core.js
 var _a;
 var NEVER = /* @__PURE__ */ Object.freeze({
   status: "aborted"
@@ -19765,7 +19840,7 @@ function config(newConfig) {
   return globalConfig;
 }
 
-// node_modules/zod/v4/core/errors.js
+// ../../../node_modules/zod/v4/core/errors.js
 function _getMessage() {
   const internals = this._zod;
   internals.message ?? (internals.message = JSON.stringify(internals.def, jsonStringifyReplacer, 2));
@@ -19957,7 +20032,7 @@ function prettifyError(error62) {
   return lines.join("\n");
 }
 
-// node_modules/zod/v4/core/parse.js
+// ../../../node_modules/zod/v4/core/parse.js
 function finalizeParams(callee, params) {
   return { callee: params?.callee ?? callee, Err: params?.Err };
 }
@@ -20117,7 +20192,7 @@ var _safeDecodeAsync = (_Err) => async (schema, value, _ctx) => {
 };
 var safeDecodeAsync = /* @__PURE__ */ _safeDecodeAsync($ZodRealError);
 
-// node_modules/zod/v4/core/regexes.js
+// ../../../node_modules/zod/v4/core/regexes.js
 var regexes_exports = {};
 __export(regexes_exports, {
   anyString: () => anyString,
@@ -20289,7 +20364,7 @@ var sha512_hex = /^[0-9a-fA-F]{128}$/;
 var sha512_base64 = /* @__PURE__ */ fixedBase64(86, "==");
 var sha512_base64url = /* @__PURE__ */ fixedBase64url(86);
 
-// node_modules/zod/v4/core/checks.js
+// ../../../node_modules/zod/v4/core/checks.js
 var $ZodCheck = /* @__PURE__ */ $constructor("$ZodCheck", (inst, def) => {
   var _a3;
   inst._zod ?? (inst._zod = {});
@@ -20765,7 +20840,7 @@ var $ZodCheckOverwrite = /* @__PURE__ */ $constructor("$ZodCheckOverwrite", (ins
   };
 });
 
-// node_modules/zod/v4/core/doc.js
+// ../../../node_modules/zod/v4/core/doc.js
 var Doc = class {
   constructor(args = [], closed = {}) {
     this.content = [];
@@ -20806,14 +20881,14 @@ ${content.join("\n")}
   }
 };
 
-// node_modules/zod/v4/core/versions.js
+// ../../../node_modules/zod/v4/core/versions.js
 var version = {
   major: 4,
   minor: 6,
   patch: 6
 };
 
-// node_modules/zod/v4/core/schemas.js
+// ../../../node_modules/zod/v4/core/schemas.js
 var $ZodType = /* @__PURE__ */ $constructor("$ZodType", (inst, def) => {
   var _a3;
   inst ?? (inst = {});
@@ -23255,7 +23330,7 @@ function handleRefineResult(result, payload, input2, inst) {
   }
 }
 
-// node_modules/zod/v4/core/memoizer.js
+// ../../../node_modules/zod/v4/core/memoizer.js
 var $ZodCyclicError = class extends Error {
   constructor() {
     super(`Cannot parse a reference cycle that closes through a transform`);
@@ -23532,7 +23607,7 @@ function isBackEdge(ctx, value) {
   return backEdges !== void 0 && isRef(value) && backEdges.has(value);
 }
 
-// node_modules/zod/v4/locales/index.js
+// ../../../node_modules/zod/v4/locales/index.js
 var locales_exports = {};
 __export(locales_exports, {
   ar: () => ar_default,
@@ -23600,7 +23675,7 @@ __export(locales_exports, {
   zhTW: () => zh_TW_default
 });
 
-// node_modules/zod/v4/locales/ar.js
+// ../../../node_modules/zod/v4/locales/ar.js
 var error = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0641", verb: "\u0623\u0646 \u064A\u062D\u0648\u064A" },
@@ -23712,7 +23787,7 @@ function ar_default() {
   };
 }
 
-// node_modules/zod/v4/locales/az.js
+// ../../../node_modules/zod/v4/locales/az.js
 var error2 = () => {
   const Sizable = {
     string: { unit: "simvol", verb: "olmal\u0131d\u0131r" },
@@ -23823,7 +23898,7 @@ function az_default() {
   };
 }
 
-// node_modules/zod/v4/locales/be.js
+// ../../../node_modules/zod/v4/locales/be.js
 function getBelarusianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -23992,7 +24067,7 @@ function be_default() {
   };
 }
 
-// node_modules/zod/v4/locales/bg.js
+// ../../../node_modules/zod/v4/locales/bg.js
 var error4 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0430", verb: "\u0434\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430" },
@@ -24118,7 +24193,7 @@ function bg_default() {
   };
 }
 
-// node_modules/zod/v4/locales/bn.js
+// ../../../node_modules/zod/v4/locales/bn.js
 var error5 = () => {
   const Sizable = {
     string: { unit: "\u0985\u0995\u09CD\u09B7\u09B0", verb: "\u09A5\u09BE\u0995\u09A4\u09C7 \u09B9\u09AC\u09C7" },
@@ -24232,7 +24307,7 @@ function bn_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ca.js
+// ../../../node_modules/zod/v4/locales/ca.js
 var error6 = () => {
   const Sizable = {
     string: { unit: "car\xE0cters", verb: "contenir" },
@@ -24346,7 +24421,7 @@ function ca_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ckb.js
+// ../../../node_modules/zod/v4/locales/ckb.js
 var error7 = () => {
   const Sizable = {
     string: { unit: "\u067E\u06CC\u062A", verb: "\u0628\u06CE\u062A" },
@@ -24479,7 +24554,7 @@ function ckb_default() {
   };
 }
 
-// node_modules/zod/v4/locales/cs.js
+// ../../../node_modules/zod/v4/locales/cs.js
 var error8 = () => {
   const Sizable = {
     string: { unit: "znak\u016F", verb: "m\xEDt" },
@@ -24596,7 +24671,7 @@ function cs_default() {
   };
 }
 
-// node_modules/zod/v4/locales/da.js
+// ../../../node_modules/zod/v4/locales/da.js
 var error9 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "havde" },
@@ -24717,7 +24792,7 @@ function da_default() {
   };
 }
 
-// node_modules/zod/v4/locales/de.js
+// ../../../node_modules/zod/v4/locales/de.js
 var error10 = () => {
   const Sizable = {
     string: { unit: "Zeichen", verb: "zu haben" },
@@ -24831,7 +24906,7 @@ function de_default() {
   };
 }
 
-// node_modules/zod/v4/locales/el.js
+// ../../../node_modules/zod/v4/locales/el.js
 var error11 = () => {
   const Sizable = {
     string: { unit: "\u03C7\u03B1\u03C1\u03B1\u03BA\u03C4\u03AE\u03C1\u03B5\u03C2", verb: "\u03BD\u03B1 \u03AD\u03C7\u03B5\u03B9" },
@@ -24944,7 +25019,7 @@ function el_default() {
   };
 }
 
-// node_modules/zod/v4/locales/en.js
+// ../../../node_modules/zod/v4/locales/en.js
 var error12 = () => {
   const Sizable = {
     string: { unit: "characters", verb: "to have" },
@@ -25069,7 +25144,7 @@ function en_default() {
   };
 }
 
-// node_modules/zod/v4/locales/eo.js
+// ../../../node_modules/zod/v4/locales/eo.js
 var error13 = () => {
   const Sizable = {
     string: { unit: "karaktrojn", verb: "havi" },
@@ -25184,7 +25259,7 @@ function eo_default() {
   };
 }
 
-// node_modules/zod/v4/locales/es.js
+// ../../../node_modules/zod/v4/locales/es.js
 var error14 = () => {
   const Sizable = {
     string: { unit: "caracteres", verb: "tener" },
@@ -25321,7 +25396,7 @@ function es_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fa.js
+// ../../../node_modules/zod/v4/locales/fa.js
 var error15 = () => {
   const Sizable = {
     string: { unit: "\u06A9\u0627\u0631\u0627\u06A9\u062A\u0631", verb: "\u062F\u0627\u0634\u062A\u0647 \u0628\u0627\u0634\u062F" },
@@ -25441,7 +25516,7 @@ function fa_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fi.js
+// ../../../node_modules/zod/v4/locales/fi.js
 var error16 = () => {
   const Sizable = {
     string: { unit: "merkki\xE4", subject: "merkkijonon" },
@@ -25559,7 +25634,7 @@ function fi_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fr.js
+// ../../../node_modules/zod/v4/locales/fr.js
 var error17 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -25689,7 +25764,7 @@ function fr_default() {
   };
 }
 
-// node_modules/zod/v4/locales/fr-CA.js
+// ../../../node_modules/zod/v4/locales/fr-CA.js
 var error18 = () => {
   const Sizable = {
     string: { unit: "caract\xE8res", verb: "avoir" },
@@ -25802,7 +25877,7 @@ function fr_CA_default() {
   };
 }
 
-// node_modules/zod/v4/locales/gu.js
+// ../../../node_modules/zod/v4/locales/gu.js
 var error19 = () => {
   const Sizable = {
     string: { unit: "\u0A85\u0A95\u0ACD\u0AB7\u0AB0", verb: "\u0AB9\u0ACB\u0AB5\u0ABE \u0A9C\u0ACB\u0A88\u0A8F" },
@@ -25916,7 +25991,7 @@ function gu_default() {
   };
 }
 
-// node_modules/zod/v4/locales/he.js
+// ../../../node_modules/zod/v4/locales/he.js
 var error20 = () => {
   const TypeNames = {
     string: { label: "\u05DE\u05D7\u05E8\u05D5\u05D6\u05EA", gender: "f" },
@@ -26118,7 +26193,7 @@ function he_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hi.js
+// ../../../node_modules/zod/v4/locales/hi.js
 var error21 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0930\u0916\u0928\u0947 \u0915\u0947 \u0932\u093F\u090F" },
@@ -26230,7 +26305,7 @@ function hi_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hr.js
+// ../../../node_modules/zod/v4/locales/hr.js
 var error22 = () => {
   const Sizable = {
     string: { unit: "znakova", verb: "imati" },
@@ -26357,7 +26432,7 @@ function hr_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hu.js
+// ../../../node_modules/zod/v4/locales/hu.js
 var error23 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "legyen" },
@@ -26471,7 +26546,7 @@ function hu_default() {
   };
 }
 
-// node_modules/zod/v4/locales/hy.js
+// ../../../node_modules/zod/v4/locales/hy.js
 function getArmenianPlural(count, one, many) {
   return Math.abs(count) === 1 ? one : many;
 }
@@ -26630,7 +26705,7 @@ function hy_default() {
   };
 }
 
-// node_modules/zod/v4/locales/id.js
+// ../../../node_modules/zod/v4/locales/id.js
 var error25 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "memiliki" },
@@ -26742,7 +26817,7 @@ function id_default() {
   };
 }
 
-// node_modules/zod/v4/locales/is.js
+// ../../../node_modules/zod/v4/locales/is.js
 var error26 = () => {
   const Sizable = {
     string: { unit: "stafi", verb: "a\xF0 hafa" },
@@ -26857,7 +26932,7 @@ function is_default() {
   };
 }
 
-// node_modules/zod/v4/locales/it.js
+// ../../../node_modules/zod/v4/locales/it.js
 var error27 = () => {
   const Sizable = {
     string: { unit: "caratteri", verb: "avere" },
@@ -26971,7 +27046,7 @@ function it_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ja.js
+// ../../../node_modules/zod/v4/locales/ja.js
 var error28 = () => {
   const Sizable = {
     string: { unit: "\u6587\u5B57", verb: "\u3067\u3042\u308B" },
@@ -27084,7 +27159,7 @@ function ja_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ka.js
+// ../../../node_modules/zod/v4/locales/ka.js
 var error29 = () => {
   const Sizable = {
     string: { unit: "\u10E1\u10D8\u10DB\u10D1\u10DD\u10DA\u10DD", verb: "\u10E3\u10DC\u10D3\u10D0 \u10E8\u10D4\u10D8\u10EA\u10D0\u10D5\u10D3\u10D4\u10E1" },
@@ -27202,7 +27277,7 @@ function ka_default() {
   };
 }
 
-// node_modules/zod/v4/locales/km.js
+// ../../../node_modules/zod/v4/locales/km.js
 var error30 = () => {
   const Sizable = {
     string: { unit: "\u178F\u17BD\u17A2\u1780\u17D2\u179F\u179A", verb: "\u1782\u17BD\u179A\u1798\u17B6\u1793" },
@@ -27318,12 +27393,12 @@ function km_default() {
   };
 }
 
-// node_modules/zod/v4/locales/kh.js
+// ../../../node_modules/zod/v4/locales/kh.js
 function kh_default() {
   return km_default();
 }
 
-// node_modules/zod/v4/locales/kn.js
+// ../../../node_modules/zod/v4/locales/kn.js
 var error31 = () => {
   const Sizable = {
     string: { unit: "\u0C85\u0C95\u0CCD\u0CB7\u0CB0\u0C97\u0CB3\u0CC1", verb: "\u0CB9\u0CCA\u0C82\u0CA6\u0CB2\u0CC1" },
@@ -27439,7 +27514,7 @@ function kn_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ko.js
+// ../../../node_modules/zod/v4/locales/ko.js
 var error32 = () => {
   const Sizable = {
     string: { unit: "\uBB38\uC790", verb: "to have" },
@@ -27556,7 +27631,7 @@ function ko_default() {
   };
 }
 
-// node_modules/zod/v4/locales/lt.js
+// ../../../node_modules/zod/v4/locales/lt.js
 var capitalizeFirstCharacter = (text) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
@@ -27764,7 +27839,7 @@ function lt_default() {
   };
 }
 
-// node_modules/zod/v4/locales/mk.js
+// ../../../node_modules/zod/v4/locales/mk.js
 var error34 = () => {
   const Sizable = {
     string: { unit: "\u0437\u043D\u0430\u0446\u0438", verb: "\u0434\u0430 \u0438\u043C\u0430\u0430\u0442" },
@@ -27879,7 +27954,7 @@ function mk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ms.js
+// ../../../node_modules/zod/v4/locales/ms.js
 var error35 = () => {
   const Sizable = {
     string: { unit: "aksara", verb: "mempunyai" },
@@ -27992,7 +28067,7 @@ function ms_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ne.js
+// ../../../node_modules/zod/v4/locales/ne.js
 var error36 = () => {
   const Sizable = {
     string: { unit: "\u0905\u0915\u094D\u0937\u0930", verb: "\u0939\u0941\u0928\u0941\u092A\u0930\u094D\u091B" },
@@ -28104,7 +28179,7 @@ function ne_default() {
   };
 }
 
-// node_modules/zod/v4/locales/nl.js
+// ../../../node_modules/zod/v4/locales/nl.js
 var error37 = () => {
   const Sizable = {
     string: { unit: "tekens", verb: "heeft" },
@@ -28220,7 +28295,7 @@ function nl_default() {
   };
 }
 
-// node_modules/zod/v4/locales/nn.js
+// ../../../node_modules/zod/v4/locales/nn.js
 var error38 = () => {
   const Sizable = {
     string: { unit: "teikn", verb: "\xE5 ha" },
@@ -28334,7 +28409,7 @@ function nn_default() {
   };
 }
 
-// node_modules/zod/v4/locales/no.js
+// ../../../node_modules/zod/v4/locales/no.js
 var error39 = () => {
   const Sizable = {
     string: { unit: "tegn", verb: "\xE5 ha" },
@@ -28448,7 +28523,7 @@ function no_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ota.js
+// ../../../node_modules/zod/v4/locales/ota.js
 var error40 = () => {
   const Sizable = {
     string: { unit: "harf", verb: "olmal\u0131d\u0131r" },
@@ -28563,7 +28638,7 @@ function ota_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ps.js
+// ../../../node_modules/zod/v4/locales/ps.js
 var error41 = () => {
   const Sizable = {
     string: { unit: "\u062A\u0648\u06A9\u064A", verb: "\u0648\u0644\u0631\u064A" },
@@ -28683,7 +28758,7 @@ function ps_default() {
   };
 }
 
-// node_modules/zod/v4/locales/pl.js
+// ../../../node_modules/zod/v4/locales/pl.js
 var error42 = () => {
   const Sizable = {
     string: { unit: "znak\xF3w", verb: "mie\u0107" },
@@ -28798,7 +28873,7 @@ function pl_default() {
   };
 }
 
-// node_modules/zod/v4/locales/pt.js
+// ../../../node_modules/zod/v4/locales/pt.js
 var error43 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -28942,7 +29017,7 @@ function pt_default() {
   };
 }
 
-// node_modules/zod/v4/locales/pt-BR.js
+// ../../../node_modules/zod/v4/locales/pt-BR.js
 var error44 = () => {
   const Sizable = {
     string: { unit: "caracteres" },
@@ -29087,7 +29162,7 @@ function pt_BR_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ro.js
+// ../../../node_modules/zod/v4/locales/ro.js
 var error45 = () => {
   const Sizable = {
     string: { unit: "caractere", verb: "s\u0103 aib\u0103" },
@@ -29210,7 +29285,7 @@ function ro_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ru.js
+// ../../../node_modules/zod/v4/locales/ru.js
 function getRussianPlural(count, one, few, many) {
   const absCount = Math.abs(count);
   const lastDigit = absCount % 10;
@@ -29379,7 +29454,7 @@ function ru_default() {
   };
 }
 
-// node_modules/zod/v4/locales/sk.js
+// ../../../node_modules/zod/v4/locales/sk.js
 var error47 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "ma\u0165" },
@@ -29496,7 +29571,7 @@ function sk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/sl.js
+// ../../../node_modules/zod/v4/locales/sl.js
 var error48 = () => {
   const Sizable = {
     string: { unit: "znakov", verb: "imeti" },
@@ -29611,7 +29686,7 @@ function sl_default() {
   };
 }
 
-// node_modules/zod/v4/locales/sv.js
+// ../../../node_modules/zod/v4/locales/sv.js
 var error49 = () => {
   const Sizable = {
     string: { unit: "tecken", verb: "att ha" },
@@ -29727,7 +29802,7 @@ function sv_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ta.js
+// ../../../node_modules/zod/v4/locales/ta.js
 var error50 = () => {
   const Sizable = {
     string: { unit: "\u0B8E\u0BB4\u0BC1\u0BA4\u0BCD\u0BA4\u0BC1\u0B95\u0BCD\u0B95\u0BB3\u0BCD", verb: "\u0B95\u0BCA\u0BA3\u0BCD\u0B9F\u0BBF\u0BB0\u0BC1\u0B95\u0BCD\u0B95 \u0BB5\u0BC7\u0BA3\u0BCD\u0B9F\u0BC1\u0BAE\u0BCD" },
@@ -29843,7 +29918,7 @@ function ta_default() {
   };
 }
 
-// node_modules/zod/v4/locales/tg.js
+// ../../../node_modules/zod/v4/locales/tg.js
 var error51 = () => {
   const Sizable = {
     string: { unit: "\u0430\u043B\u043E\u043C\u0430\u0442", verb: "\u0434\u043E\u0448\u0442\u0430 \u0431\u043E\u0448\u0430\u0434" },
@@ -29960,7 +30035,7 @@ function tg_default() {
   };
 }
 
-// node_modules/zod/v4/locales/th.js
+// ../../../node_modules/zod/v4/locales/th.js
 var error52 = () => {
   const Sizable = {
     string: { unit: "\u0E15\u0E31\u0E27\u0E2D\u0E31\u0E01\u0E29\u0E23", verb: "\u0E04\u0E27\u0E23\u0E21\u0E35" },
@@ -30076,7 +30151,7 @@ function th_default() {
   };
 }
 
-// node_modules/zod/v4/locales/tk.js
+// ../../../node_modules/zod/v4/locales/tk.js
 var error53 = () => {
   const Sizable = {
     string: { unit: "simwol", verb: "bolmaly" },
@@ -30184,7 +30259,7 @@ function tk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/tr.js
+// ../../../node_modules/zod/v4/locales/tr.js
 var error54 = () => {
   const Sizable = {
     string: { unit: "karakter", verb: "olmal\u0131" },
@@ -30295,7 +30370,7 @@ function tr_default() {
   };
 }
 
-// node_modules/zod/v4/locales/uk.js
+// ../../../node_modules/zod/v4/locales/uk.js
 var error55 = () => {
   const Sizable = {
     string: { unit: "\u0441\u0438\u043C\u0432\u043E\u043B\u0456\u0432", verb: "\u043C\u0430\u0442\u0438\u043C\u0435" },
@@ -30409,12 +30484,12 @@ function uk_default() {
   };
 }
 
-// node_modules/zod/v4/locales/ua.js
+// ../../../node_modules/zod/v4/locales/ua.js
 function ua_default() {
   return uk_default();
 }
 
-// node_modules/zod/v4/locales/ur.js
+// ../../../node_modules/zod/v4/locales/ur.js
 var error56 = () => {
   const Sizable = {
     string: { unit: "\u062D\u0631\u0648\u0641", verb: "\u06C1\u0648\u0646\u0627" },
@@ -30530,7 +30605,7 @@ function ur_default() {
   };
 }
 
-// node_modules/zod/v4/locales/uz.js
+// ../../../node_modules/zod/v4/locales/uz.js
 var error57 = () => {
   const Sizable = {
     string: { unit: "belgi", verb: "bo\u2018lishi kerak" },
@@ -30644,7 +30719,7 @@ function uz_default() {
   };
 }
 
-// node_modules/zod/v4/locales/vi.js
+// ../../../node_modules/zod/v4/locales/vi.js
 var error58 = () => {
   const Sizable = {
     string: { unit: "k\xFD t\u1EF1", verb: "c\xF3" },
@@ -30758,7 +30833,7 @@ function vi_default() {
   };
 }
 
-// node_modules/zod/v4/locales/zh-CN.js
+// ../../../node_modules/zod/v4/locales/zh-CN.js
 var error59 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u7B26", verb: "\u5305\u542B" },
@@ -30873,7 +30948,7 @@ function zh_CN_default() {
   };
 }
 
-// node_modules/zod/v4/locales/zh-TW.js
+// ../../../node_modules/zod/v4/locales/zh-TW.js
 var error60 = () => {
   const Sizable = {
     string: { unit: "\u5B57\u5143", verb: "\u64C1\u6709" },
@@ -30986,7 +31061,7 @@ function zh_TW_default() {
   };
 }
 
-// node_modules/zod/v4/locales/yo.js
+// ../../../node_modules/zod/v4/locales/yo.js
 var error61 = () => {
   const Sizable = {
     string: { unit: "\xE0mi", verb: "n\xED" },
@@ -31099,7 +31174,7 @@ function yo_default() {
   };
 }
 
-// node_modules/zod/v4/core/registries.js
+// ../../../node_modules/zod/v4/core/registries.js
 var _a2;
 var $output = /* @__PURE__ */ Symbol("ZodOutput");
 var $input = /* @__PURE__ */ Symbol("ZodInput");
@@ -31149,7 +31224,7 @@ function registry() {
 (_a2 = globalThis).__zod_globalRegistry ?? (_a2.__zod_globalRegistry = registry());
 var globalRegistry = globalThis.__zod_globalRegistry;
 
-// node_modules/zod/v4/core/compile.js
+// ../../../node_modules/zod/v4/core/compile.js
 var INVALID = /* @__PURE__ */ Symbol.for("zod.compile.invalid");
 var FALLBACK_FLAG = /* @__PURE__ */ Symbol.for("zod.compile.fallback");
 var ZodCompileAsyncError = class extends Error {
@@ -32759,7 +32834,7 @@ function generateTransformCheck(doc, ctx, schema, accessor) {
   return accessor;
 }
 
-// node_modules/zod/v4/core/api.js
+// ../../../node_modules/zod/v4/core/api.js
 function snapshotChecks(def) {
   if (def.checks)
     def.checks = [...def.checks];
@@ -33818,7 +33893,7 @@ function _stringFormat(Class2, format, fnOrRegex, _params = {}) {
   return inst;
 }
 
-// node_modules/zod/v4/core/to-json-schema.js
+// ../../../node_modules/zod/v4/core/to-json-schema.js
 function assignProps(target, ...sources) {
   for (const source of sources) {
     for (const key of Reflect.ownKeys(source)) {
@@ -34348,7 +34423,7 @@ var createStandardJSONSchemaMethod = (schema, io, processors = {}) => (params) =
   return finalize(ctx, schema);
 };
 
-// node_modules/zod/v4/core/json-schema-processors.js
+// ../../../node_modules/zod/v4/core/json-schema-processors.js
 var narrowMin = (agg, key, value) => {
   if (agg[key] === void 0 || value > agg[key])
     agg[key] = value;
@@ -35096,7 +35171,7 @@ function toJSONSchema(input2, params) {
   return finalize(ctx, input2);
 }
 
-// node_modules/zod/v4/core/json-schema-generator.js
+// ../../../node_modules/zod/v4/core/json-schema-generator.js
 var JSONSchemaGenerator = class {
   /** @deprecated Access via ctx instead */
   get metadataRegistry() {
@@ -35174,10 +35249,10 @@ var JSONSchemaGenerator = class {
   }
 };
 
-// node_modules/zod/v4/core/json-schema.js
+// ../../../node_modules/zod/v4/core/json-schema.js
 var json_schema_exports = {};
 
-// node_modules/zod/v4/classic/schemas.js
+// ../../../node_modules/zod/v4/classic/schemas.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -35358,7 +35433,7 @@ __export(schemas_exports2, {
   xor: () => xor
 });
 
-// node_modules/zod/v4/classic/checks.js
+// ../../../node_modules/zod/v4/classic/checks.js
 var checks_exports2 = {};
 __export(checks_exports2, {
   endsWith: () => _endsWith,
@@ -35393,7 +35468,7 @@ __export(checks_exports2, {
   uppercase: () => _uppercase
 });
 
-// node_modules/zod/v4/classic/errors.js
+// ../../../node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
 function _lazyMethod(proto, key, make2) {
   Object.defineProperty(proto, key, {
@@ -35439,7 +35514,7 @@ var ZodRealError = /* @__PURE__ */ $constructor("ZodError", initializer2, void 0
   Parent: Error
 });
 
-// node_modules/zod/v4/classic/parse.js
+// ../../../node_modules/zod/v4/classic/parse.js
 var parse2 = /* @__PURE__ */ _parse(ZodRealError);
 var parseAsync2 = /* @__PURE__ */ _parseAsync(ZodRealError);
 var safeParse2 = /* @__PURE__ */ _safeParse(ZodRealError);
@@ -35453,7 +35528,7 @@ var safeDecode2 = /* @__PURE__ */ _safeDecode(ZodRealError);
 var safeEncodeAsync2 = /* @__PURE__ */ _safeEncodeAsync(ZodRealError);
 var safeDecodeAsync2 = /* @__PURE__ */ _safeDecodeAsync(ZodRealError);
 
-// node_modules/zod/v4/classic/schemas.js
+// ../../../node_modules/zod/v4/classic/schemas.js
 function _ensureDefaultLocale() {
   if (!globalConfig.localeError)
     config(en_default());
@@ -36918,7 +36993,7 @@ function preprocess(fn, schema) {
   });
 }
 
-// node_modules/zod/v4/classic/compat.js
+// ../../../node_modules/zod/v4/classic/compat.js
 var ZodIssueCode = {
   invalid_type: "invalid_type",
   too_big: "too_big",
@@ -36944,7 +37019,7 @@ var ZodFirstPartyTypeKind;
 /* @__PURE__ */ (function(ZodFirstPartyTypeKind2) {
 })(ZodFirstPartyTypeKind || (ZodFirstPartyTypeKind = {}));
 
-// node_modules/zod/v4/classic/iso.js
+// ../../../node_modules/zod/v4/classic/iso.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -36969,7 +37044,7 @@ function duration2(params) {
   return _isoDuration(ZodISODuration, params);
 }
 
-// node_modules/zod/v4/classic/from-json-schema.js
+// ../../../node_modules/zod/v4/classic/from-json-schema.js
 var z = {
   ...schemas_exports2,
   ...checks_exports2,
@@ -37702,7 +37777,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/zod/v4/core/visit.js
+// ../../../node_modules/zod/v4/core/visit.js
 var RESOLVING = /* @__PURE__ */ Symbol("z.visit/resolving");
 function visit(schema, fnOrHandlers) {
   const fn = typeof fnOrHandlers === "function" ? fnOrHandlers : (node2, rewritten) => {
@@ -37857,7 +37932,7 @@ function visit(schema, fnOrHandlers) {
   return run(schema);
 }
 
-// node_modules/zod/v4/classic/deep-partial.js
+// ../../../node_modules/zod/v4/classic/deep-partial.js
 function deepPartial(schema) {
   return visit(schema, {
     object: (s) => s.partial(),
@@ -37869,7 +37944,7 @@ function deepPartial(schema) {
   });
 }
 
-// node_modules/zod/v4/classic/in-out.js
+// ../../../node_modules/zod/v4/classic/in-out.js
 function withChecks(side, checks) {
   if (!checks?.length)
     return side;
@@ -37899,7 +37974,7 @@ function output(schema) {
   });
 }
 
-// node_modules/zod/v4/classic/coerce.js
+// ../../../node_modules/zod/v4/classic/coerce.js
 var coerce_exports = {};
 __export(coerce_exports, {
   bigint: () => bigint3,
@@ -38207,10 +38282,10 @@ var ChartDataPatchSchema = external_exports.object({
   categories: external_exports.array(external_exports.union([XmlStringSchema, external_exports.number()])).min(1).optional(),
   series: external_exports.array(external_exports.object({
     name: XmlStringSchema,
-    values: external_exports.array(external_exports.number()).min(1).optional(),
-    x: external_exports.array(external_exports.number()).min(1).optional(),
-    y: external_exports.array(external_exports.number()).min(1).optional(),
-    size: external_exports.array(external_exports.number()).min(1).optional()
+    values: external_exports.array(external_exports.number().nullable()).min(1).optional(),
+    x: external_exports.array(external_exports.number().nullable()).min(1).optional(),
+    y: external_exports.array(external_exports.number().nullable()).min(1).optional(),
+    size: external_exports.array(external_exports.number().nullable()).min(1).optional()
   }).strict()).min(1)
 }).strict().superRefine((d, ctx) => {
   const issue2 = (path11, message) => {
@@ -38463,6 +38538,10 @@ var checkFields = (name, type, fields, allowed) => {
     if (!allowed[field].includes(type))
       throw new PptcError("E_SCHEMA", `element '${name}' is a ${type} -- '${field}' applies to ${allowed[field].join(", ")} only`);
 };
+var scaleTo = (sizes, total) => {
+  const sum = sizes.reduce((a, b) => a + b, 0);
+  return sum > 0 ? sizes.map((v) => v * total / sum) : sizes;
+};
 var mergeAt = (merges, row, col) => merges.find((m) => m.row <= row && row < m.row + m.rowspan && m.col <= col && col < m.col + m.colspan) ?? null;
 var spansInto = (merges, row) => merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null;
 var spansAcross = (merges, col) => merges.find((m) => m.colspan > 1 && m.col < col && col < m.col + m.colspan) ?? null;
@@ -38496,6 +38575,10 @@ var applyTableEdit = (model, set2, name) => {
   const fail = (message) => {
     throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
   };
+  if (set2.frame?.w !== void 0)
+    model.widths = scaleTo(model.widths, set2.frame.w);
+  if (set2.frame?.h !== void 0)
+    model.heights = scaleTo(model.heights, set2.frame.h);
   if (set2.removeRows !== void 0) {
     const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
     for (const row of rows) {
@@ -38511,12 +38594,14 @@ var applyTableEdit = (model, set2, name) => {
       model.header = false;
     for (const row of rows) {
       model.origin.splice(row, 1);
+      model.heights.splice(row, 1);
       model.merges = model.merges.filter((m) => m.row !== row).map((m) => m.row > row ? { ...m, row: m.row - 1 } : m);
     }
   }
   if (set2.removeCols !== void 0)
     for (const col of columnsToRemove(set2, model.cols, model.merges, fail)) {
       model.colOrigin.splice(col, 1);
+      model.widths.splice(col, 1);
       model.cols--;
       model.merges = model.merges.filter((m) => m.col !== col).map((m) => m.col > col ? { ...m, col: m.col - 1 } : m);
     }
@@ -38533,12 +38618,15 @@ var applyTableEdit = (model, set2, name) => {
       if (row.length !== model.cols)
         fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`);
     const n = set2.addRows.rows.length;
+    const like = model.heights[at === 1 && model.heights.length > 1 ? 1 : at > 0 ? at - 1 : 0] ?? 0;
     model.origin.splice(at, 0, ...new Array(n).fill(null));
+    model.heights.splice(at, 0, ...new Array(n).fill(like));
     model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m);
   }
   if (set2.addCols !== void 0) {
     const { at, n } = columnsToAdd(set2.addCols, model.cols, model.origin.length, model.merges, fail);
     model.colOrigin.splice(at, 0, ...new Array(n).fill(null));
+    model.widths.splice(at, 0, ...new Array(n).fill(model.widths[at > 0 ? at - 1 : 0] ?? 0));
     model.cols += n;
     model.merges = model.merges.map((m) => m.col >= at ? { ...m, col: m.col + n } : m);
   }
@@ -38565,7 +38653,9 @@ var tableModel = (shape, edits) => {
     cols,
     merges: (shape.merges ?? []).map((m) => ({ ...m })),
     overwritten: /* @__PURE__ */ new Set(),
-    header: shape.headerRow === true
+    header: shape.headerRow === true,
+    widths: [...shape.colWidths ?? new Array(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols))],
+    heights: new Array(rows.length).fill((shape.frame?.h ?? 0) / Math.max(1, rows.length))
   };
   for (const edit of edits)
     if (edit.name === shape.name)
@@ -38780,6 +38870,8 @@ var patchChart = (spec, data, name) => {
     multiLevel: false,
     series: spec.data.series.length
   }, data);
+  if (data.series.some((s) => [s.values, s.x, s.y, s.size].some((v) => v?.includes(null) === true)))
+    throw new PptcError("E_SCHEMA", `chart '${name}' is added in this document -- give its points as numbers (an empty point, null, applies to an existing chart)`);
   const parsed = ChartSchema.safeParse({
     ...spec.data,
     ...data.categories !== void 0 && { categories: data.categories },
@@ -38936,23 +39028,41 @@ var elSet = {
       imageFill.image = set2.image;
       delete set2.image;
     }
+    const resized = type === "table" && [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
     if (set2.frame !== void 0) {
       set2.frame = completeFrame(ctx, entry, target, set2.frame);
       const before = plannedFrame(entry, target.name, target.frame);
       const f = { ...before, ...Object.fromEntries(Object.entries(set2.frame).filter(([, v]) => v !== void 0)) };
       const frame = rotatedBox(f);
-      if (!prompt && frame !== null && set2.zOrder !== "back") {
+      if (!prompt && frame !== null && set2.zOrder !== "back" && !resized) {
         const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
-      if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, target.name))
+      if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, target.name) && !resized)
         lintPlacement(ctx, target.name, f, slideAddr);
     }
     if (set2.transparency !== void 0 && set2.fill === void 0 && target.fill === void 0 && !entry.edits.some((e) => e.name === target.name && e.set.fill !== void 0))
       throw new PptcError("E_SCHEMA", `element '${target.name}' has no solid fill of its own -- give 'fill' with 'transparency'`);
-    if (type === "table")
-      applyTableEdit(tableModel(target, entry.edits), set2, target.name);
+    if (type === "table") {
+      const model = tableModel(target, entry.edits);
+      applyTableEdit(model, set2, target.name);
+      const at = plannedFrame(entry, target.name, target.frame);
+      if (resized && at !== null) {
+        const sum = (sizes) => sizes.reduce((a, b) => a + b, 0);
+        const frame = { x: set2.frame?.x ?? at.x, y: set2.frame?.y ?? at.y, w: sum(model.widths), h: sum(model.heights) };
+        const back = set2.zOrder === "back" || set2.zOrder === void 0 && plannedAtBack(entry, target.name);
+        if (!back) {
+          const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr);
+          if (overlap !== null)
+            ctx.plan.warnings.push(overlap);
+          lintPlacement(ctx, target.name, frame, slideAddr);
+        }
+        const outside = lintSlideBounds(target.name, frame, ctx.deck.slideSize, slideAddr);
+        if (outside !== null)
+          ctx.plan.warnings.push(outside);
+      }
+    }
     if (set2.style !== void 0)
       set2.style = tableStyleId(set2.style, target.name, ctx.deck.tableStyles ?? []);
     if (set2.data !== void 0) {
@@ -40477,6 +40587,13 @@ var masterFontSizes = async (archive) => {
     return fallback;
   }
 };
+var ownFontSize = (sp) => {
+  const txBody = firstElement(sp, "p:txBody");
+  const lstStyle = txBody === null ? null : firstElement(txBody, "a:lstStyle");
+  const lvl1 = lstStyle === null ? null : firstElement(lstStyle, "a:lvl1pPr");
+  const sz = Number((lvl1 === null ? null : firstElement(lvl1, "a:defRPr"))?.getAttribute("sz") ?? "");
+  return Number.isFinite(sz) && sz > 0 ? sz / 100 : null;
+};
 var readSlideSize = async (archive) => {
   const pres = await archive.xml("ppt/presentation.xml");
   const sldSz = firstElement(pres, "p:sldSz");
@@ -40517,7 +40634,7 @@ var readLayouts = async (archive) => {
         continue;
       }
       const frame = resolveFrame(sp, ph.kind, ph.idx);
-      const fontSize = ph.kind === "title" ? sizes.title : sizes.body;
+      const fontSize = ownFontSize(sp) ?? (ph.kind === "title" ? sizes.title : sizes.body);
       const vert = firstElement(sp, "a:bodyPr")?.getAttribute("vert") ?? "";
       const textFrame = frame !== null && (vert === "vert" || vert === "vert270") ? { ...frame, w: frame.h, h: frame.w } : frame;
       placeholders2.push({
@@ -42160,6 +42277,13 @@ var isEffect = (node2) => {
   const cTn = node2.nodeName === "p:par" ? children(node2).find((c) => c.nodeName === "p:cTn") ?? null : null;
   return cTn !== null && (cTn.hasAttribute("presetClass") || EFFECT_NODES.includes(cTn.getAttribute("nodeType") ?? ""));
 };
+var nodeTypeOf = (par) => children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") ?? null;
+var clickGroupOf = (node2) => {
+  for (let n = node2; n !== null && n.nodeType === 1; n = n.parentNode)
+    if (n.nodeName === "p:par" && n.parentNode?.parentNode?.parentNode?.nodeName === "p:seq")
+      return n;
+  return null;
+};
 var animationUnit = (el) => {
   for (let n = el; n !== null && n.nodeType === 1; n = n.parentNode)
     if (["p:audio", "p:video", "p:timing"].includes(n.nodeName) || isEffect(n) || n.nodeName === "p:seq" && children(n).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") === "interactiveSeq")
@@ -42188,16 +42312,25 @@ var removeTimeNode = (node2) => {
 var removeAnimations = (timing, units, dead) => {
   const removed = [];
   const keys = /* @__PURE__ */ new Set();
+  const clicked = /* @__PURE__ */ new Set();
   for (const unit of units) {
     if (!attached(unit, timing))
       continue;
     effectKeys(unit).forEach((key) => keys.add(key));
+    const group = clickGroupOf(unit);
+    if (group !== null && [unit, ...elements(unit, "p:par")].some((par) => isEffect(par) && nodeTypeOf(par) === "clickEffect"))
+      clicked.add(group);
     removed.push(unit);
     if (unit === timing) {
       timing.parentNode?.removeChild(timing);
       return removed;
     }
     removeTimeNode(unit);
+  }
+  for (const group of clicked) {
+    const first = attached(group, timing) ? elements(group, "p:par").find(isEffect) : void 0;
+    if (first !== void 0 && nodeTypeOf(first) !== "clickEffect" && !elements(group, "p:par").some((par) => isEffect(par) && nodeTypeOf(par) === "clickEffect"))
+      children(first).find((c) => c.nodeName === "p:cTn")?.setAttribute("nodeType", "clickEffect");
   }
   const kept = new Set(effectKeys(timing));
   for (const bldLst of children(timing).filter((c) => c.nodeName === "p:bldLst")) {
@@ -42937,9 +43070,20 @@ var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = fals
     txBody.appendChild(buildParagraph(doc, paragraph, lang, kept, styleAt));
 };
 var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) => {
-  const txBody = firstElement(shape, "p:txBody");
-  if (txBody !== null)
-    setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true);
+  let txBody = firstElement(shape, "p:txBody");
+  if (txBody === null && shape.nodeName === "p:sp") {
+    const doc = shape.ownerDocument;
+    txBody = doc.createElementNS(shape.namespaceURI, "p:txBody");
+    txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
+    txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
+    let anchor2 = shape.firstChild;
+    while (anchor2 !== null && !(anchor2.nodeType === 1 && anchor2.nodeName === "p:extLst"))
+      anchor2 = anchor2.nextSibling;
+    shape.insertBefore(txBody, anchor2);
+  }
+  if (txBody === null)
+    throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' (${shape.nodeName}) has no text body to take text`);
+  setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true);
 };
 var replaceInBody = (txBody, spec) => {
   let count = 0;
@@ -44146,6 +44290,9 @@ var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
         throw new PptcError("E_ENGINE", `slide ${part}: layout ${layoutPart} has no placeholder idx ${idx}`);
       const clone2 = slide.importNode(source, true);
       emptyPlaceholder(clone2, name);
+      const xfrm = transformOf(clone2);
+      if (xfrm !== null)
+        xfrm.parentNode?.removeChild(xfrm);
       firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()));
       spTree.insertBefore(clone2, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
       created.push({ shape: clone2, layout: layoutPart });
@@ -44247,6 +44394,51 @@ var cellText2 = (c, sst) => {
   return v;
 };
 var relOf = async (zip, owner, kind) => (await readRels(zip, owner)).find((r) => r.kind === kind && r.target !== null)?.target ?? null;
+var compactStrings = async (zip, wbRels, edited, sheet, sst, write) => {
+  const sheets = [];
+  for (const rel of wbRels.filter((r) => r.kind === "worksheet" && r.target !== null)) {
+    const part = rel.target;
+    if (part === edited) {
+      sheets.push({ part, doc: sheet });
+      continue;
+    }
+    if (findPart(zip, part) === null)
+      continue;
+    try {
+      sheets.push({ part, doc: parseXml(await partText(zip, part)) });
+    } catch {
+      return false;
+    }
+  }
+  const refs = sheets.flatMap(({ part, doc }) => all(doc, "c").filter((c) => c.getAttribute("t") === "s").map((c) => ({ part, v: kids(c, "v")[0] })));
+  const used = new Set(refs.map((r) => Number(r.v?.textContent ?? "")));
+  const items = kids(sst.doc.documentElement, "si");
+  if ([...used].some((i) => !Number.isInteger(i) || i < 0 || i >= items.length))
+    return false;
+  const renumber = /* @__PURE__ */ new Map();
+  items.forEach((si, i) => {
+    if (used.has(i))
+      renumber.set(i, renumber.size);
+    else
+      si.parentNode?.removeChild(si);
+  });
+  const changed = /* @__PURE__ */ new Set();
+  for (const { part, v } of refs) {
+    const old = Number(v?.textContent ?? "");
+    const now = renumber.get(old);
+    if (v !== void 0 && now !== void 0 && now !== old) {
+      v.textContent = String(now);
+      changed.add(part);
+    }
+  }
+  for (const { part, doc } of sheets)
+    if (changed.has(part))
+      write(part, doc);
+  const root = sst.doc.documentElement;
+  root.setAttribute("count", String(refs.length));
+  root.setAttribute("uniqueCount", String(renumber.size));
+  return true;
+};
 var editWorkbook = async (bytes, edit) => {
   let zip;
   try {
@@ -44429,10 +44621,12 @@ var editWorkbook = async (bytes, edit) => {
   }
   if (sst !== null && sstPart !== null) {
     const root = sst.doc.documentElement;
-    const count = Number(root.getAttribute("count") ?? "");
-    if (Number.isInteger(count))
-      root.setAttribute("count", String(Math.max(0, count + sharedRefs)));
-    root.setAttribute("uniqueCount", String(sst.texts.length));
+    if (!await compactStrings(zip, wbRels, sheetPart, sheet, sst, write)) {
+      const count = Number(root.getAttribute("count") ?? "");
+      if (Number.isInteger(count))
+        root.setAttribute("count", String(Math.max(0, count + sharedRefs)));
+      root.setAttribute("uniqueCount", String(kids(root, "si").length));
+    }
     write(sstPart, sst.doc);
   }
   const chain = formulas ? wbRels.find((r) => r.kind === "calcChain" && r.target !== null) : void 0;
@@ -44593,6 +44787,8 @@ var setPoints = (doc, data, values) => {
   const anchor2 = childOf(data, ["c:extLst"]);
   data.insertBefore(make(doc, "c:ptCount", String(values.length)), anchor2);
   values.forEach((value, i) => {
+    if (value === null)
+      return;
     const pt = make(doc, "c:pt");
     pt.setAttribute("idx", String(i));
     const v = make(doc, "c:v");
@@ -44657,6 +44853,8 @@ var writeSource = (doc, source, values, text, formula) => {
       level.removeChild(pt);
     const anchor2 = childOf(level, ["c:extLst"]);
     values.forEach((value, i) => {
+      if (value === null)
+        return;
       const pt = make(doc, "c:pt");
       pt.setAttribute("idx", String(i));
       pt.appendChild(make(doc, "c:v")).textContent = String(value);
@@ -44795,6 +44993,7 @@ var setChartData = async (pkg, slidePart, rels, shape, data) => {
   }
   const count = data.series[0]?.values?.length ?? data.series[0]?.x?.length ?? 0;
   const writes = [];
+  const gaps = [];
   const end = layout === null ? 0 : layout.first + count - 1;
   all2.forEach((ser, i) => {
     const s = data.series[i];
@@ -44807,9 +45006,14 @@ var setChartData = async (pkg, slidePart, rels, shape, data) => {
       return cloned ? null : void 0;
     };
     const txLine = lines2?.get("c:tx");
-    writeName(doc, ser, s.name, formulaFor("c:tx", layout?.header ?? 0, layout?.header ?? 0));
-    if (layout !== null && txLine !== void 0 && layout.header !== null)
-      writes.push({ ...cellOf(layout, txLine, layout.header), value: s.name });
+    const header = layout !== null && txLine !== void 0 && layout.header !== null ? cellOf(layout, txLine, layout.header) : null;
+    let name2 = s.name;
+    for (let n = i + 1; header !== null && name2.trim() === ""; n++)
+      if (!data.series.some((other) => other.name === `Series ${n}`))
+        name2 = `Series ${n}`;
+    writeName(doc, ser, name2, formulaFor("c:tx", layout?.header ?? 0, layout?.header ?? 0));
+    if (header !== null)
+      writes.push({ ...header, value: name2 });
     const sources = [
       ["c:cat", data.categories],
       ["c:val", s.values],
@@ -44827,7 +45031,10 @@ var setChartData = async (pkg, slidePart, rels, shape, data) => {
       const line = lines2?.get(role);
       if (layout !== null && line !== void 0)
         values.forEach((value, k) => {
-          writes.push({ ...cellOf(layout, line, layout.first + k), value });
+          if (value === null)
+            gaps.push(cellOf(layout, line, layout.first + k));
+          else
+            writes.push({ ...cellOf(layout, line, layout.first + k), value });
         });
     }
     dropPoints(ser, count);
@@ -44862,7 +45069,7 @@ var setChartData = async (pkg, slidePart, rels, shape, data) => {
   const clear = [...layout.old].map((key) => {
     const [line, pos] = key.split(",").map(Number);
     return cellOf(layout, line, pos);
-  }).filter((c) => !fresh.has(`${c.col},${c.row}`));
+  }).filter((c) => !fresh.has(`${c.col},${c.row}`)).concat(gaps);
   try {
     const bytes = await bytesOf(pkg.zip, book.target);
     pkg.write(book.target, await editWorkbook(bytes, {
@@ -45417,7 +45624,7 @@ var editSlide = async (pkg, work) => {
   };
 };
 
-// node_modules/pptxgenjs/dist/pptxgen.es.js
+// ../../../node_modules/pptxgenjs/dist/pptxgen.es.js
 var import_jszip7 = __toESM(require_lib3());
 function __awaiter(thisArg, _arguments, P, generator) {
   function adopt(value) {

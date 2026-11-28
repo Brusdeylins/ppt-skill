@@ -66,7 +66,9 @@ Language and footer
     the deck language (de: "Bilder mit KI generiert", en: "Images
     AI-generated"), appended to the footer. Layouts without a footer
     placeholder (typically title/closing) get the note as a small
-    discreet textbox near the bottom edge instead (`el.add`).
+    discreet textbox near the bottom edge instead (`el.add`) -- on a
+    template with guides inside the band between two horizontal guides
+    below the content area, its left edge on the `contentArea`'s.
 
 Elements (tables, charts, free shapes)
 --------------------------------------
@@ -121,6 +123,11 @@ Elements (tables, charts, free shapes)
     misalignment against the template's own placeholders. Columns of
     cards share guide-aligned outer edges: the first card starts on the
     left guide, the last one ends on the right guide, equal gaps between.
+    A guide inside the content area (e.g. the centre guide) is a gutter
+    axis, not an edge: place the columns symmetric around it with equal
+    gaps (two columns: each ends/starts half a gap from it). Source
+    lines, notes and kickers may sit in a band between two adjacent
+    horizontal guides above or below the content area.
     A textbox's text starts 0.1" inside its box (the default inner
     margin): when the TEXT must align with the guide, give the textbox
     `margin: [0, t, 0, b]` (or `margin: 0`) with its box edge on the

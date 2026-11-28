@@ -118,8 +118,11 @@ Options:
                     readable minimum -- enlarge it), W_OFF_GUIDE (on a
                     template with guides an el.add or moved element
                     leaves the content area or has an edge near but not
-                    on a guide -- snap the named edge to the given
-                    position; see 'pptc help ops'). Not escalated, as
+                    on a contentArea edge -- snap the named edge to the
+                    given position; see 'pptc help ops'), W_OFF_SLIDE
+                    (el.set rows or columns push a table past the
+                    slide's edge -- narrow it, remove some, or move it).
+                    Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -294,7 +297,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                hand keeps its own), unmatched ones with content stay, empty
                ones go, the new layout's missing ones come empty (footer
                band excepted); the op's fills and later ops address the
-               new layout. Only on the user's request -- never to fix
+               new layout; a slot holding a picture, table or chart
+               takes no text (E_SCHEMA -- check 'state' after a layout
+               change). Only on the user's request -- never to fix
                overflow
   slide.rm     { "op": "slide.rm",   "slide": SEL }
   slide.move   { "op": "slide.move", "slide": SEL, "to": 2 }
@@ -360,8 +365,14 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  at the back) warns for each element lying over it
                W_OFF_GUIDE (templates with guides, 'tpl inspect'): an
                  edge outside the contentArea, or near (0.02-0.25")
-                 but not on a guide or contentArea edge -- snap it to
-                 the named position; exempt: zOrder "back", lines,
+                 but not on a contentArea edge -- snap it to the named
+                 position; inner guides take gutters (columns around
+                 them, equal gaps), a narrow element is never snapped
+                 to the guide its other edge lies on, an element inside
+                 a band between two adjacent horizontal guides above or
+                 below the contentArea (a source line) may lie there;
+                 also a table whose rows or columns el.set changes (past
+                 the slide's edge: W_OFF_SLIDE); exempt: zOrder "back", lines,
                  connectors, prompt boxes, elements at a slide edge
                  (full-bleed). A textbox counts by its box; text flush
                  with the guide: "margin": [0, t, 0, b]
@@ -403,7 +414,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  chart: "data": { "categories", "series": [{ "name",
                    "values" }] } (scatter/bubble: series "x", "y", "size";
                    one "x" for all) -- without "categories" the chart
-                   keeps its own; caches, formulas and the embedded
+                   keeps its own; null is an empty point (a gap: no
+                   cached point, empty cell -- never 0; an unnamed
+                   series is "Series N"); caches, formulas and the embedded
                    workbook follow, type/format/colours/labels stay; a new
                    series copies the last one (next colour), trailing
                    ones go; read the data first ('state --level full'),

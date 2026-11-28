@@ -161,3 +161,23 @@ describe("el.set table cells and rows", () => {
             { op: "el.set", slide: "0", name: "N2", cells: [ { row: 1, col: 1, text: "covered" } ] } ])).toBe("E_SCHEMA")
     })
 })
+
+describe("el.set table rows and columns: the resized frame is placed", () => {
+    it("warns when added columns push the table over another element and off the slide", async () => {
+        const file = await freshDeck("table-edit-grow.pptx")
+        await apply(file, [
+            { op: "slide.add", layout: "DEFAULT", ref: "s" },
+            { op: "el.add", slide: "$s", elements: [
+                { type: "table", name: "Wide", frame: { x: 0.5, y: 2, w: 8 }, data: { rows: [ [ "a", "b", "c" ], [ "d", "e", "f" ] ] } },
+                { type: "textbox", name: "Side", frame: { x: 8.7, y: 2, w: 1, h: 0.5 }, text: "Note" } ] }
+        ])
+        const grown = await apply(file, [ { op: "el.set", slide: "0", name: "Wide", addCols: { count: 2 } } ]) as
+            { code: string, element?: string, covers?: string, message: string }[]
+        expect(grown.map((w) => w.code).sort()).toEqual([ "W_ELEMENT_OVERLAP", "W_OFF_SLIDE" ])
+        expect(grown.find((w) => w.code === "W_OFF_SLIDE")?.message).toMatch(/right edge at 13\.8\d" passes the slide.s width/)
+        expect(grown.find((w) => w.code === "W_ELEMENT_OVERLAP")?.covers).toMatch(/^Side/)
+        /*  removing the columns again fits; rows keep the width  */
+        expect(await apply(file, [ { op: "el.set", slide: "0", name: "Wide", removeCols: [ 3, 4 ] } ])).toEqual([])
+        expect(await apply(file, [ { op: "el.set", slide: "0", name: "Wide", addRows: { rows: [ [ "g", "h", "i" ] ] } } ])).toEqual([])
+    })
+})

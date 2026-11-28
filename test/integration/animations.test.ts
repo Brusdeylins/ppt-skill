@@ -254,3 +254,29 @@ describe("edits keep the animations", () => {
             expect(effectOf(after, box)).toBe(kept)
         })
 })
+
+describe("a click group losing its click effect", () => {
+    it("makes its first remaining effect the click effect", async () => {
+        const doc = await slideDoc(deck, 0)
+        const [ pic, box ] = [ idOf(doc, "Bild"), idOf(doc, "Text") ]
+        /*  one click: Fade on the picture, Appear on the text box with it  */
+        const withEffect = "<p:par><p:cTn id=\"22\" presetID=\"1\" presetClass=\"entr\" presetSubtype=\"0\" fill=\"hold\" grpId=\"0\" "
+            + "nodeType=\"withEffect\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr>"
+            + "<p:cTn id=\"23\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst></p:cTn>"
+            + `<p:tgtEl><p:spTgt spid="${box}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst>`
+            + "</p:cBhvr><p:to><p:strVal val=\"visible\"/></p:to></p:set></p:childTnLst></p:cTn></p:par>"
+        const close = "</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"
+        const group = clickEffect(3, pic, "fade", false)
+        expect(group.endsWith(close)).toBe(true)
+        const both = group.slice(0, group.length - close.length) + withEffect + close
+        await craftSlide(deck, 0, (xml) => xml.replace(/<p:timing>[\s\S]*<\/p:timing>/, timing(pic, box)
+            .replace(clickEffect(3, pic, "fade", false) + clickEffect(10, box, "appear", true), both)
+            .replace(/<p:bldLst>[\s\S]*<\/p:bldLst>/, "")))
+        expect(await verifyFile(deck)).toEqual([])
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "Bild" } ])
+        const after = await slideDoc(deck, 0)
+        const effects = elements(after, "p:cTn").filter((c) => c.hasAttribute("presetClass"))
+        expect(effects.map((c) => [ c.getAttribute("id"), c.getAttribute("nodeType") ])).toEqual([ [ "22", "clickEffect" ] ])
+        expect(spids(after)).toEqual([ box ])
+    })
+})

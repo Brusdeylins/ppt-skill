@@ -75,7 +75,10 @@ Execution Rules
   blindly. Exit 7 = lint failure: W_TEXT_OVERFLOW -> shorten or split,
   W_ELEMENT_OVERLAP -> reposition the element, W_FONT_TOO_SMALL -> enlarge
   the font (sizes come from the template, see content-rules.md),
-  W_OFF_GUIDE -> snap the named edge to the position it gives. A
+  W_OFF_GUIDE -> snap the named edge to the position it gives,
+  W_OFF_SLIDE (rows or columns pushed a table past the slide's edge) ->
+  narrow its columns (el.set frame w), remove rows/columns or split the
+  table. A
   W_REPAIRED warning on a successful apply means the deck carried
   PowerPoint repair triggers on that slide and pptc repaired them -- tell
   the user which slide and what the message says was removed, do not hide
@@ -226,11 +229,17 @@ lines/connectors, prompt boxes, textboxes and shapes WITHOUT text (a panel
 SAME document (a panel that gets text later counts again). A panel that
 el.set gives text (not at the back) warns for each element lying over it.
 
-W_OFF_GUIDE (only on templates with guides): an el.add element or a new
-el.set frame whose edge leaves the `contentArea` or lies near (0.02-0.25")
-but not on a guide or `contentArea` edge; it names the edge and the
-position to snap it to. Exempt: zOrder back (panels, bleeding images),
-lines, connectors, prompt boxes, elements at a slide edge (full-bleed).
+W_OFF_GUIDE (only on templates with guides): an el.add element, a new
+el.set frame or a table whose rows/columns el.set changes, with an edge
+that leaves the `contentArea` or lies near (0.02-0.25") but not on a
+`contentArea` edge; it names the edge and the position to snap it to.
+Guides inside the content area take gutters: columns sit symmetric
+around an inner guide with equal gaps, their outer edges on the
+`contentArea` edges. An element completely inside a band between two
+adjacent horizontal guides above or below the content area (a source
+line, the AI-image note) may lie there. Exempt: zOrder back (panels,
+bleeding images), lines, connectors, prompt boxes, elements at a slide
+edge (full-bleed).
 The box edge counts, not the text: a textbox whose text must start flush
 with the guide gets `margin: [0, t, 0, b]` (or `margin: 0`).
 
@@ -277,7 +286,8 @@ banding      table: {firstRow, lastRow, firstCol, lastCol, bandRow,
              style, banding, cells)
 data         chart: {categories, series: [{name, values}]} -- scatter/bubble
              {series: [{name, x, y, size}]}, one x for all; without
-             categories the chart keeps its own (see "Chart data" below)
+             categories the chart keeps its own; null = an empty point
+             (see "Chart data" below)
 zOrder       any element: front|back|forward|backward, in op order
 ```
 
@@ -292,7 +302,8 @@ from it -- keep series and categories the user did not mention, change
 only what they gave you. Every series needs one value per category: when
 a value is missing (a new quarter for only one of three series, an
 unclear unit), ask the user (Asking the User procedure) -- never invent,
-interpolate or zero-fill numbers. Leave out `categories` to keep them
+interpolate or zero-fill numbers. A point `state` reads as `null` is an
+empty point (a gap): pass it back as `null`, never as 0. Leave out `categories` to keep them
 (values only). What stays: chart type, colours, labels, number formats,
 axes, legend, title; a new series copies the last one's format with the
 next colour, removed series go at the end; the embedded workbook follows,
@@ -368,7 +379,9 @@ ones go; free elements stay. The op's `placeholders` and later ops
 address the NEW layout (`PptcPh-<idx>` names follow the idx); the new
 layout's placeholders the slide lacks come EMPTY (prompt text in
 PowerPoint) -- fill them, now or in a later apply, or `el.rm` the ones
-the user does not want. Read `state` after it.
+the user does not want. Read `state` after it: a placeholder that holds
+a picture, table or chart (one the change moved into a content slot)
+takes no text (E_SCHEMA) -- put the text into a text placeholder.
 
 Slide links: `hyperlink: "slide:$ref"` (or `slide:title:<exact>`,
 `slide:id:N`) jumps to that slide -- on a run, or on a textbox, shape or
@@ -724,6 +737,9 @@ with `E_TEMPLATE`; then drop `--template`.
     or `contentArea` edge from `tpl inspect`) -- move `x`/`y` or resize
     `w`/`h` -- then re-validate. A background panel or full-bleed image
     goes to `zOrder: "back"` instead.</if>
+    <if condition="exit 7 / W_OFF_SLIDE">the table grew past the slide's
+    edge -- narrow its columns (`el.set` `frame` `w`), remove rows or
+    columns, or split it over two slides, then re-validate.</if>
     <if condition="exit 7 / W_FONT_TOO_SMALL">an explicit run/element font
     is below the readability floor -- raise it to the template's scale
     (content-rules.md), never lower the floor to silence the finding.</if>

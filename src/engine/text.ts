@@ -11,7 +11,8 @@
 **  body's runs.
 */
 
-import type { Document, Element } from "@xmldom/xmldom"
+import type { Document, Element, Node } from "@xmldom/xmldom"
+import { PptcError } from "../infra/errors.js"
 import { NS_A, colorElement, firstElement } from "./xml.js"
 import type { Paragraph, RichText, Run } from "../schema/payloads.js"
 import { replaceRuns, type ReplaceSpec } from "../core/text-replace.js"
@@ -443,12 +444,27 @@ export const setBodyText = (txBody: Element, text: RichText, append: boolean, la
  *                format, its own fields merged in (el.set)
  *  @param listStyle - the list style a placeholder inherits
  *                (`placeholderListStyle`); unknown: bullets at every level
+ *  @throws PptcError E_ENGINE when the shape takes no text (a picture or
+ *          graphic frame) -- the planner rejects that before
  */
 export const setShapeText = (shape: Element, text: RichText, append: boolean, lang: string, keep = false,
     listStyle: ListStyle | null = null): void => {
-    const txBody = firstElement(shape, "p:txBody")
-    if (txBody !== null)
-        setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true)
+    let txBody = firstElement(shape, "p:txBody")
+    if (txBody === null && shape.nodeName === "p:sp") {
+        /*  a shape without a text body gets one (after its style)  */
+        const doc = shape.ownerDocument as Document
+        txBody = doc.createElementNS(shape.namespaceURI, "p:txBody")
+        txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"))
+        txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"))
+        let anchor: Node | null = shape.firstChild
+        while (anchor !== null && !(anchor.nodeType === 1 && anchor.nodeName === "p:extLst"))
+            anchor = anchor.nextSibling
+        shape.insertBefore(txBody, anchor)
+    }
+    if (txBody === null)
+        throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' `
+            + `(${shape.nodeName}) has no text body to take text`)
+    setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true)
 }
 
 /**

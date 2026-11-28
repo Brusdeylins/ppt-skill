@@ -23,7 +23,7 @@ import { ChartSchema, type ChartDataPatch, type ElementSpec, type Paragraph, typ
     type TableCell } from "../../schema/payloads.js"
 import type { DeckTableStyle } from "../table-styles.js"
 import { seedPlaceholderName, type ChartInfo, type Frame, type ShapeInfo } from "../model.js"
-import { lintElementOverlap, lintFontSize, richTextSizes, richTextToPlain } from "../lint.js"
+import { lintElementOverlap, lintFontSize, lintSlideBounds, richTextSizes, richTextToPlain } from "../lint.js"
 import { layoutTable } from "../table-grid.js"
 import { entryLayout, resolveEntry } from "./fill-common.js"
 import { PROMPT_BOX_PREFIX, blank, checkTable, coveringOverlaps, existingShapes, lintPlacement, nameMatches,
@@ -117,6 +117,17 @@ export interface TableModel {
     overwritten: Set<string>
     /**  whether row 0 is the table's header row  */
     header: boolean
+    /**  the column widths and (estimated: the frame's height shared
+         evenly) row heights in inches, as the engine sizes them -- the
+         frame follows their sums  */
+    widths: number[]
+    heights: number[]
+}
+
+/**  scale sizes to a total, as the engine scales a table to its frame  */
+const scaleTo = (sizes: number[], total: number): number[] => {
+    const sum = sizes.reduce((a, b) => a + b, 0)
+    return sum > 0 ? sizes.map((v) => v * total / sum) : sizes
 }
 
 /**  the merge a grid cell lies in, null outside every merge  */
@@ -182,6 +193,11 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
     const fail = (message: string): never => {
         throw new PptcError("E_SCHEMA", `table '${name}': ${message}`)
     }
+    /*  a new frame scales the rows and columns first  */
+    if (set.frame?.w !== undefined)
+        model.widths = scaleTo(model.widths, set.frame.w)
+    if (set.frame?.h !== undefined)
+        model.heights = scaleTo(model.heights, set.frame.h)
     if (set.removeRows !== undefined) {
         const rows = [ ...new Set(set.removeRows) ].sort((a, b) => b - a)
         for (const row of rows) {
@@ -197,6 +213,7 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
             model.header = false
         for (const row of rows) {
             model.origin.splice(row, 1)
+            model.heights.splice(row, 1)
             model.merges = model.merges.filter((m) => m.row !== row)
                 .map((m) => m.row > row ? { ...m, row: m.row - 1 } : m)
         }
@@ -204,6 +221,7 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
     if (set.removeCols !== undefined)
         for (const col of columnsToRemove(set, model.cols, model.merges, fail)) {
             model.colOrigin.splice(col, 1)
+            model.widths.splice(col, 1)
             model.cols--
             model.merges = model.merges.filter((m) => m.col !== col)
                 .map((m) => m.col > col ? { ...m, col: m.col - 1 } : m)
@@ -221,12 +239,15 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
             if (row.length !== model.cols)
                 fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`)
         const n = set.addRows.rows.length
+        const like = model.heights[at === 1 && model.heights.length > 1 ? 1 : at > 0 ? at - 1 : 0] ?? 0
         model.origin.splice(at, 0, ...new Array<null>(n).fill(null))
+        model.heights.splice(at, 0, ...new Array<number>(n).fill(like))
         model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m)
     }
     if (set.addCols !== undefined) {
         const { at, n } = columnsToAdd(set.addCols, model.cols, model.origin.length, model.merges, fail)
         model.colOrigin.splice(at, 0, ...new Array<null>(n).fill(null))
+        model.widths.splice(at, 0, ...new Array<number>(n).fill(model.widths[at > 0 ? at - 1 : 0] ?? 0))
         model.cols += n
         model.merges = model.merges.map((m) => m.col >= at ? { ...m, col: m.col + n } : m)
     }
@@ -263,7 +284,9 @@ export const tableModel = (shape: ShapeInfo, edits: PlannedEdit[]): TableModel =
         cols,
         merges: (shape.merges ?? []).map((m) => ({ ...m })),
         overwritten: new Set(),
-        header: shape.headerRow === true
+        header: shape.headerRow === true,
+        widths: [ ...shape.colWidths ?? new Array<number>(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols)) ],
+        heights: new Array<number>(rows.length).fill((shape.frame?.h ?? 0) / Math.max(1, rows.length))
     }
     for (const edit of edits)
         if (edit.name === shape.name)
@@ -534,6 +557,9 @@ const chartFacts = (shape: ShapeInfo, edits: PlannedEdit[]): ChartFacts | null =
 const patchChart = (spec: Extract<ElementSpec, { type: "chart" }>, data: ChartDataPatch, name: string): void => {
     checkChartData(name, { type: spec.data.type, categories: spec.data.categories?.length ?? null, multiLevel: false,
         series: spec.data.series.length }, data)
+    if (data.series.some((s) => [ s.values, s.x, s.y, s.size ].some((v) => v?.includes(null) === true)))
+        throw new PptcError("E_SCHEMA", `chart '${name}' is added in this document -- give its points as numbers `
+            + "(an empty point, null, applies to an existing chart)")
     const parsed = ChartSchema.safeParse({ ...spec.data, ...(data.categories !== undefined && { categories: data.categories }),
         series: data.series })
     if (!parsed.success) {
@@ -722,12 +748,16 @@ export const elSet: OpHandler<ElSetOp> = {
             imageFill.image = set.image
             delete set.image
         }
+        /*  rows or columns added or removed resize the table: its new
+            frame is linted below, once  */
+        const resized = type === "table"
+            && [ set.addRows, set.removeRows, set.addCols, set.removeCols ].some((f) => f !== undefined)
         if (set.frame !== undefined) {
             set.frame = completeFrame(ctx, entry, target, set.frame)
             const before = plannedFrame(entry, target.name, target.frame)
             const f = { ...before, ...Object.fromEntries(Object.entries(set.frame).filter(([ , v ]) => v !== undefined)) }
             const frame = rotatedBox(f as Frame & { rotation?: number })
-            if (!prompt && frame !== null && set.zOrder !== "back") {
+            if (!prompt && frame !== null && set.zOrder !== "back" && !resized) {
                 const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr)
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
@@ -735,7 +765,7 @@ export const elSet: OpHandler<ElSetOp> = {
             /*  the moved element's edges against the template's guides --
                 not a line or connector, nor one at the back  */
             if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number"
-                && set.zOrder !== "back" && !plannedAtBack(entry, target.name))
+                && set.zOrder !== "back" && !plannedAtBack(entry, target.name) && !resized)
                 lintPlacement(ctx, target.name, f as Frame & { rotation?: number }, slideAddr)
         }
         /*  a transparency applies to a solid fill: the new one, one an
@@ -744,8 +774,27 @@ export const elSet: OpHandler<ElSetOp> = {
             && !entry.edits.some((e) => e.name === target.name && e.set.fill !== undefined))
             throw new PptcError("E_SCHEMA", `element '${target.name}' has no solid fill of its own -- `
                 + "give 'fill' with 'transparency'")
-        if (type === "table")
-            applyTableEdit(tableModel(target, entry.edits), set, target.name)
+        if (type === "table") {
+            const model = tableModel(target, entry.edits)
+            applyTableEdit(model, set, target.name)
+            const at = plannedFrame(entry, target.name, target.frame)
+            if (resized && at !== null) {
+                /*  the frame follows the rows and columns: the placement
+                    lints of a moved element, and the slide's bounds  */
+                const sum = (sizes: number[]): number => sizes.reduce((a, b) => a + b, 0)
+                const frame = { x: set.frame?.x ?? at.x, y: set.frame?.y ?? at.y, w: sum(model.widths), h: sum(model.heights) }
+                const back = set.zOrder === "back" || (set.zOrder === undefined && plannedAtBack(entry, target.name))
+                if (!back) {
+                    const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr)
+                    if (overlap !== null)
+                        ctx.plan.warnings.push(overlap)
+                    lintPlacement(ctx, target.name, frame, slideAddr)
+                }
+                const outside = lintSlideBounds(target.name, frame, ctx.deck.slideSize, slideAddr)
+                if (outside !== null)
+                    ctx.plan.warnings.push(outside)
+            }
+        }
         if (set.style !== undefined)
             set.style = tableStyleId(set.style, target.name, ctx.deck.tableStyles ?? [])
         if (set.data !== undefined) {

@@ -368,9 +368,9 @@ describe("slide.fill layout", () => {
         let phs = await placeholdersOf(file, 0)
         let tab = [ ...phs.entries() ].find(([ n ]) => n.startsWith("Tab"))?.[1]
         expect(tab).toMatchObject({ type: "obj", idx: 1, xfrm: before?.xfrm })
-        /*  the placeholder the table holds is no empty one to fill  */
+        /*  the placeholder the table holds takes no text  */
         await expect(executeOps(file, { ops: [ { op: "slide.fill", slide: "0", placeholders: { "1": { text: "x" } } } ] }, opts))
-            .rejects.toMatchObject({ code: "E_ADDR_NOTFOUND" })
+            .rejects.toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("holds a table") })
         await apply(file, [ { op: "slide.fill", slide: "0", layout: "Title Only" } ])
         phs = await placeholdersOf(file, 0)
         tab = [ ...phs.entries() ].find(([ n ]) => n.startsWith("Tab"))?.[1]
@@ -395,6 +395,48 @@ describe("slide.fill layout", () => {
         for (const [ i, p ] of others.entries())
             expect((await (after.file(p) as JSZip.JSZipObject).async("nodebuffer")).equals(before[i] as Buffer), p).toBe(true)
         expect((await slideOf(file, 1)).layoutName).toBe("TWO_COLUMN")
+    })
+
+    it("a placeholder holding a picture after a layout change takes no text (E_SCHEMA), also in the same document", async () => {
+        const file = await deckWith("text-into-picture", [ { op: "slide.add", layout: "PICTURE", placeholders: {
+            title: { text: "Photo" }, image: { image: IMAGE } } } ])
+        const bytes = readFileSync(file)
+        const holds = { code: "E_SCHEMA", message: expect.stringContaining("holds a picture") }
+        await expect(executeOps(file, { ops: [ { op: "slide.fill", slide: "0", layout: "CONTENT",
+            placeholders: { body: { text: "lost" } } } ] }, opts)).rejects.toMatchObject(holds)
+        await expect(executeOps(file, { ops: [ { op: "slide.fill", slide: "0", layout: "CONTENT" },
+            { op: "slide.fill", slide: "0", placeholders: { "1": { text: "lost" } } } ] }, opts)).rejects.toMatchObject(holds)
+        expect(readFileSync(file).equals(bytes)).toBe(true)
+        await apply(file, [ { op: "slide.fill", slide: "0", layout: "CONTENT" } ])
+        await expect(executeOps(file, { ops: [ { op: "slide.fill", slide: "0", placeholders: { body: { text: "lost" } } } ] }, opts))
+            .rejects.toMatchObject(holds)
+        await expect(executeOps(file, { ops: [ { op: "el.set", slide: "0", name: "PptcPh-1", text: "lost" } ] }, opts))
+            .rejects.toMatchObject({ code: "E_SCHEMA" })
+        /*  the title still takes text  */
+        await apply(file, [ { op: "slide.fill", slide: "0", placeholders: { title: { text: "New" } } } ])
+        expect((await slideOf(file, 0)).title).toBe("New")
+    })
+
+    it("a placeholder a layout change creates inherits its frame from the layout", async () => {
+        const file = await deckWith("created-inherits", [ CONTENT_SLIDE ])
+        await apply(file, [ { op: "slide.fill", slide: "0", layout: "Comparison" } ])
+        const phs = await placeholdersOf(file, 0)
+        const created = [ ...phs.entries() ].filter(([ n ]) => n === "PptcPh-3" || n === "PptcPh-4")
+        expect(created).toHaveLength(2)
+        for (const [ , ph ] of created)
+            expect(ph.xfrm).toBeNull()
+        expect((await slideOf(file, 0)).shapes.find((s) => s.name === "PptcPh-3")?.frame).toBeNull()
+    })
+
+    it("chained layout changes: an earlier orphan the newest layout takes is checked against its placeholders", async () => {
+        const file = await deckWith("chained-orphan", [ { op: "slide.add", layout: "PICTURE", placeholders: {
+            title: { text: "Photo" }, image: { image: IMAGE }, body: { text: "Caption" } } } ])
+        const result = await executeOps(file, { ops: [ { op: "slide.fill", slide: "0", layout: "CONTENT" },
+            { op: "slide.fill", slide: "0", layout: "TWO_COLUMN" } ] }, { ...opts, dryRun: true })
+        const overlaps = result.warnings.filter((w) => w.code === "W_ELEMENT_OVERLAP" && w.element === "PptcPh-2")
+        /*  the caption keeps its frame across both changes: it covers the
+            content placeholder (first change) and the left column (second)  */
+        expect(overlaps.map((w) => w.message)).toEqual([ expect.stringContaining("~5.0 in"), expect.stringContaining("~2.5 in") ])
     })
 
     it("an unknown layout fails with E_ADDR_NOTFOUND, a slide added in the document with E_SCHEMA", async () => {

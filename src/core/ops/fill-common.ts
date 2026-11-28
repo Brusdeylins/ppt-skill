@@ -165,6 +165,29 @@ export const existingShapes = (ctx: PlanContext, entry: SlidePlanEntry): ShapeIn
     return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? []
 }
 
+/**  what the slide shape of a placeholder holds when it can take no text
+     -- a picture, table, chart or other graphic in its slot (a layout
+     change may have moved one there, a fill of the document may give it
+     an image) --, null when it takes text  */
+const heldGraphic = (ctx: PlanContext, entry: SlidePlanEntry, idx: number): { name: string, what: string } | null => {
+    if (entry.source.kind !== "self")
+        return null
+    const part = entry.source.part
+    const shapes = existingShapes(ctx, entry)
+    const slots = entry.relayout?.slots ?? ctx.deck.slides.find((s) => s.part === part)?.slots
+        ?? shapes.flatMap((sh) => sh.placeholderIdx === null ? [] : [ { name: sh.name, idx: sh.placeholderIdx } ])
+    for (const slot of slots.filter((s) => s.idx === idx && !entry.removeNames.includes(s.name))) {
+        const type = shapes.find((sh) => sh.name === slot.name)?.type
+        if (type === "picture" || type === "table" || type === "chart")
+            return { name: slot.name, what: `a ${type}` }
+        if (type === "other")
+            return { name: slot.name, what: "a graphic" }
+        if (entry.fills.some((f) => f.phName === slot.name && f.image !== undefined))
+            return { name: slot.name, what: "a picture" }
+    }
+    return null
+}
+
 /**  the footer-band placeholders (footer, slide number, date) of a kept
      slide  */
 const bandShapes = (ctx: PlanContext, entry: SlidePlanEntry): ShapeInfo[] =>
@@ -195,6 +218,11 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
         if (content.text !== undefined && ph.kind === "picture")
             throw new PptcError("E_SCHEMA",
                 `placeholder ${ph.idx} ('${ph.name}') is a picture placeholder, cannot take text`)
+        const held = content.text === undefined ? null : heldGraphic(ctx, entry, ph.idx)
+        if (held !== null)
+            throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') holds ${held.what} `
+                + `('${held.name}') -- it takes no text; put the text into a text placeholder or a textbox `
+                + "(state shows what each placeholder holds)")
         if (content.text !== undefined) {
             const slideAddr = slideAddrOf(ctx, entry)
             const warning = lintPlaceholderText(content.text, ph, slideAddr)

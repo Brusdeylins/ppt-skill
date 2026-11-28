@@ -159,6 +159,68 @@ const relOf = async (zip: JSZip, owner: string, kind: string): Promise<string | 
     (await readRels(zip, owner)).find((r) => r.kind === kind && r.target !== null)?.target ?? null
 
 /**
+ *  Drop the shared strings no cell of the workbook references any more
+ *  (the old names and categories an edit replaced) and renumber the
+ *  string cells of every sheet; `count` and `uniqueCount` follow.
+ *
+ *  @param zip - the workbook package
+ *  @param wbRels - the workbook's relationships
+ *  @param edited - the part of the sheet the edit changed
+ *  @param sheet - that sheet's DOM
+ *  @param sst - the shared strings (changed in place)
+ *  @param write - writes a changed part
+ *  @returns false when a sheet cannot be read (nothing changed then)
+ */
+const compactStrings = async (zip: JSZip, wbRels: { kind: string, target: string | null }[], edited: string,
+    sheet: Document, sst: SharedStrings, write: (part: string, doc: Document) => void): Promise<boolean> => {
+    const sheets: { part: string, doc: Document }[] = []
+    for (const rel of wbRels.filter((r) => r.kind === "worksheet" && r.target !== null)) {
+        const part = rel.target as string
+        if (part === edited) {
+            sheets.push({ part, doc: sheet })
+            continue
+        }
+        if (findPart(zip, part) === null)
+            continue
+        try {
+            sheets.push({ part, doc: parseXml(await partText(zip, part)) })
+        }
+        catch {
+            return false
+        }
+    }
+    const refs = sheets.flatMap(({ part, doc }) => all(doc, "c").filter((c) => c.getAttribute("t") === "s")
+        .map((c) => ({ part, v: kids(c, "v")[0] })))
+    const used = new Set(refs.map((r) => Number(r.v?.textContent ?? "")))
+    const items = kids(sst.doc.documentElement, "si")
+    if ([ ...used ].some((i) => !Number.isInteger(i) || i < 0 || i >= items.length))
+        return false
+    const renumber = new Map<number, number>()
+    items.forEach((si, i) => {
+        if (used.has(i))
+            renumber.set(i, renumber.size)
+        else
+            si.parentNode?.removeChild(si)
+    })
+    const changed = new Set<string>()
+    for (const { part, v } of refs) {
+        const old = Number(v?.textContent ?? "")
+        const now = renumber.get(old)
+        if (v !== undefined && now !== undefined && now !== old) {
+            v.textContent = String(now)
+            changed.add(part)
+        }
+    }
+    for (const { part, doc } of sheets)
+        if (changed.has(part))
+            write(part, doc)
+    const root = sst.doc.documentElement as Element
+    root.setAttribute("count", String(refs.length))
+    root.setAttribute("uniqueCount", String(renumber.size))
+    return true
+}
+
+/**
  *  Rewrite the data cells of an embedded workbook.
  *
  *  @param bytes - the workbook package
@@ -359,10 +421,12 @@ export const editWorkbook = async (bytes: Buffer, edit: SheetEdit): Promise<Buff
 
     if (sst !== null && sstPart !== null) {
         const root = sst.doc.documentElement as Element
-        const count = Number(root.getAttribute("count") ?? "")
-        if (Number.isInteger(count))
-            root.setAttribute("count", String(Math.max(0, count + sharedRefs)))
-        root.setAttribute("uniqueCount", String(sst.texts.length))
+        if (!await compactStrings(zip, wbRels, sheetPart, sheet, sst, write)) {
+            const count = Number(root.getAttribute("count") ?? "")
+            if (Number.isInteger(count))
+                root.setAttribute("count", String(Math.max(0, count + sharedRefs)))
+            root.setAttribute("uniqueCount", String(kids(root, "si").length))
+        }
         write(sstPart, sst.doc)
     }
 

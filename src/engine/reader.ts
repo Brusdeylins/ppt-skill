@@ -227,6 +227,17 @@ const masterFontSizes = async (archive: DeckArchive): Promise<{ title: number, b
     }
 }
 
+/**  the first-level font size in pt a layout placeholder sets for its
+     text (`a:lstStyle/a:lvl1pPr/a:defRPr@sz`), null when it inherits the
+     master's  */
+const ownFontSize = (sp: Element): number | null => {
+    const txBody = firstElement(sp, "p:txBody")
+    const lstStyle = txBody === null ? null : firstElement(txBody, "a:lstStyle")
+    const lvl1 = lstStyle === null ? null : firstElement(lstStyle, "a:lvl1pPr")
+    const sz = Number((lvl1 === null ? null : firstElement(lvl1, "a:defRPr"))?.getAttribute("sz") ?? "")
+    return Number.isFinite(sz) && sz > 0 ? sz / 100 : null
+}
+
 /**  read the slide dimensions from presentation.xml (EMU to inch)  */
 const readSlideSize = async (archive: DeckArchive): Promise<{ w: number, h: number }> => {
     const pres = await archive.xml("ppt/presentation.xml")
@@ -281,7 +292,7 @@ const readLayouts = async (archive: DeckArchive): Promise<Layout[]> => {
                 continue
             }
             const frame = resolveFrame(sp, ph.kind, ph.idx)
-            const fontSize = ph.kind === "title" ? sizes.title : sizes.body
+            const fontSize = ownFontSize(sp) ?? (ph.kind === "title" ? sizes.title : sizes.body)
             /*  text rotated by 90 or 270 degrees runs along the height  */
             const vert = firstElement(sp, "a:bodyPr")?.getAttribute("vert") ?? ""
             const textFrame = frame !== null && (vert === "vert" || vert === "vert270")

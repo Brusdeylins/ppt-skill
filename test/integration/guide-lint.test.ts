@@ -88,6 +88,33 @@ describe("W_OFF_GUIDE", () => {
             .toEqual([])
     })
 
+    it("leaves gutters around inner guides alone, a near miss of a content-area edge still warns", async () => {
+        /*  two columns around the centre guide 4.75" with a 0.3" gutter  */
+        expect(await addOnNewSlide(guided, [ box(0.75, 1.75, 3.85, 1, { name: "Left" }),
+            box(4.9, 1.75, 4.35, 1, { name: "Right" }) ])).toEqual([])
+        const warnings = await addOnNewSlide(guided, [ box(0.75, 3, 8.35, 1) ])
+        expect(warnings.map((w) => w.edges)).toEqual([ [ { edge: "right", at: 9.1, snapTo: 9.25, outside: false } ] ])
+    })
+
+    it("never snaps a narrow element's edge onto the guide its other edge lies on", async () => {
+        /*  a bracket 0.2" wide ending on the right content-area edge  */
+        expect(await addOnNewSlide(guided, [ box(9.05, 3, 0.2, 1, { name: "Bracket" }) ])).toEqual([])
+    })
+
+    it("allows an element inside a guide band outside the content area", async () => {
+        const banded = await freshDeck("guide-lint-band.pptx")
+        const zip = await JSZip.loadAsync(readFileSync(banded))
+        const xml = await (zip.file(MASTER) as JSZip.JSZipObject).async("string")
+        /*  an extra horizontal guide at 7.0": a band 6.75"-7.0" below the content area  */
+        zip.file(MASTER, xml.replace("</p:sldMaster>", GUIDES.replace("</p15:sldGuideLst>",
+            "<p15:guide id=\"6\" orient=\"horz\" pos=\"4032\"/></p15:sldGuideLst>") + "</p:sldMaster>"))
+        writeFileSync(banded, await zip.generateAsync({ type: "nodebuffer" }))
+        expect(await addOnNewSlide(banded, [ box(0.75, 6.8, 4, 0.2, { name: "Note" }) ])).toEqual([])
+        /*  crossing the band's lower guide leaves it  */
+        const warnings = await addOnNewSlide(banded, [ box(0.75, 6.8, 4, 0.4, { name: "Tall" }) ])
+        expect(warnings.map((w) => w.edges?.map((e) => [ e.edge, e.outside ]))).toEqual([ [ [ "top", false ], [ "bottom", true ] ] ])
+    })
+
     it("does not warn for edges clearly away from every guide", async () => {
         expect(await addOnNewSlide(guided, [ box(2, 3, 1.5, 1) ])).toEqual([])
     })
@@ -117,11 +144,11 @@ describe("W_OFF_GUIDE", () => {
         const index = (await stateOf(guided)).slides.length - 1
         const moved = offGuide(await apply(guided, [
             { op: "el.set", slide: `index:${index}`, name: "Existing", frame: { x: 0.85 } },
-            { op: "el.add", slide: `index:${index}`, elements: [ box(0.75, 3, 4, 1, { name: "Planned" }) ] },
-            { op: "el.set", slide: `index:${index}`, name: "Planned", frame: { w: 3.9 } }
+            { op: "el.add", slide: `index:${index}`, elements: [ box(4.75, 3, 4.5, 1, { name: "Planned" }) ] },
+            { op: "el.set", slide: `index:${index}`, name: "Planned", frame: { w: 4.4 } }
         ]))
         expect(moved.map((w) => [ w.element?.replace(/-[0-9a-f-]+$/, ""), w.edges?.map((e) => e.edge) ])).toEqual([
-            [ "Existing", [ "left", "right" ] ],
+            [ "Existing", [ "left" ] ],
             [ "Planned", [ "right" ] ]
         ])
         expect(offGuide(await apply(guided, [

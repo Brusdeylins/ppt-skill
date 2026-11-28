@@ -76,8 +76,8 @@ Suitability: one content area -- prose, bullets, table or chart
 ----------------------------------------
 \`\`\`
 
-- Title (idx \`0\`, "Title 1") — left half, lower area (13% of slide) — ~1 lines of ~24 chars
-- Text area (idx \`1\`, "Text Placeholder 2") — left half, middle area (14% of slide) — ~2 lines of ~33 chars
+- Title (idx \`0\`, "Title 1") — left half, lower area (13% of slide) — ~1 lines of ~26 chars
+- Text area (idx \`1\`, "Text Placeholder 2") — left half, middle area (14% of slide) — ~3 lines of ~53 chars
 
 ## Layout 3: "TWO_COLUMN"
 
@@ -100,8 +100,8 @@ Suitability: 2 text columns -- comparison/juxtaposition
 \`\`\`
 
 - Title (idx \`0\`, "Title 1") — left half, upper area (11% of slide) — ~1 lines of ~25 chars
-- Text area (idx \`1\`, "Content Placeholder 2") — left column, middle area (22% of slide) — ~8 lines of ~17 chars
-- Text area (idx \`2\`, "Content Placeholder 3") — center column, middle area (22% of slide) — ~8 lines of ~17 chars
+- Text area (idx \`1\`, "Content Placeholder 2") — left column, middle area (22% of slide) — ~9 lines of ~19 chars
+- Text area (idx \`2\`, "Content Placeholder 3") — center column, middle area (22% of slide) — ~9 lines of ~19 chars
 
 ## Layout 4: "Comparison"
 
@@ -124,10 +124,10 @@ Suitability: 4 parallel text areas -- list of equal-rank aspects
 \`\`\`
 
 - Title (idx \`0\`, "Title 1") — left half, upper area (11% of slide) — ~1 lines of ~25 chars
-- Text area (idx \`1\`, "Text Placeholder 2") — left column, upper area (3% of slide) — ~1 lines of ~17 chars
-- Text area (idx \`2\`, "Content Placeholder 3") — left column, middle area (19% of slide) — ~6 lines of ~17 chars
-- Text area (idx \`3\`, "Text Placeholder 4") — center column, upper area (3% of slide) — ~1 lines of ~17 chars
-- Text area (idx \`4\`, "Content Placeholder 5") — center column, middle area (19% of slide) — ~6 lines of ~17 chars
+- Text area (idx \`1\`, "Text Placeholder 2") — left column, upper area (3% of slide) — ~1 lines of ~22 chars
+- Text area (idx \`2\`, "Content Placeholder 3") — left column, middle area (19% of slide) — ~9 lines of ~22 chars
+- Text area (idx \`3\`, "Text Placeholder 4") — center column, upper area (3% of slide) — ~1 lines of ~22 chars
+- Text area (idx \`4\`, "Content Placeholder 5") — center column, middle area (19% of slide) — ~9 lines of ~22 chars
 
 ## Layout 5: "Title Only"
 
@@ -192,9 +192,9 @@ Suitability: 2 text columns -- comparison/juxtaposition
 ----------------------------------------
 \`\`\`
 
-- Title (idx \`0\`, "Title 1") — left column, upper area (4% of slide) — ~1 lines of ~9 chars
+- Title (idx \`0\`, "Title 1") — left column, upper area (4% of slide) — ~2 lines of ~20 chars
 - Text area (idx \`1\`, "Content Placeholder 2") — center column, full height (36% of slide) — ~10 lines of ~21 chars
-- Text area (idx \`2\`, "Text Placeholder 3") — left column, middle area (17% of slide) — ~8 lines of ~12 chars
+- Text area (idx \`2\`, "Text Placeholder 3") — left column, middle area (17% of slide) — ~19 lines of ~28 chars
 
 ## Layout 8: "PICTURE"
 
@@ -216,9 +216,9 @@ Suitability: large picture + text -- infographic with explanation
 ----------------------------------------
 \`\`\`
 
-- Title (idx \`0\`, "Title 1") — left half, lower area (4% of slide) — ~1 lines of ~17 chars
+- Title (idx \`0\`, "Title 1") — left half, lower area (4% of slide) — ~1 lines of ~37 chars
 - Picture (idx \`1\`, "Picture Placeholder 2") — left half, middle area (27% of slide) — aspect ratio ~4:3
-- Text area (idx \`2\`, "Text Placeholder 3") — left half, lower area (5% of slide) — ~1 lines of ~23 chars
+- Text area (idx \`2\`, "Text Placeholder 3") — left half, lower area (5% of slide) — ~2 lines of ~53 chars
 
 ## Layout 9: "Title and Vertical Text"
 

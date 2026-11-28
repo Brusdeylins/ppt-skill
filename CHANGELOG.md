@@ -448,6 +448,62 @@
   `{type: "shape", shape: "line"}` without a border crashed in PptxGenJS
   (`E_ENGINE`); it now takes the connector's default stroke (`4A4A4A`,
   1.5 pt, `borderPt` sets the width).
+- **Fix: text into a placeholder holding a picture, table or chart was
+  lost.** After a layout change moved a picture (or a table or chart)
+  into a content placeholder, `slide.fill` text into that placeholder
+  succeeded and wrote nothing. It now fails at plan time with `E_SCHEMA`
+  naming the placeholder and what it holds -- also when the layout change
+  is in the same document; `el.set` `text` on such an element already
+  failed. The engine backstop: text into a picture or graphic frame fails
+  with `E_ENGINE`, a shape without a text body gets one.
+- **Fix: `W_OFF_GUIDE` flagged normal gutters and narrow elements.** An
+  edge near (but not on) an inner guide -- the half gap of two columns
+  around a centre guide -- warned, so `--strict` failed on correct
+  layouts. Near misses now count only against the `contentArea` edges;
+  inner guides take gutters (columns symmetric around them, equal gaps).
+  A narrow element (an edge on a guide, the other one closer than 0.25")
+  is no longer told to snap its other edge onto the same guide. An
+  element completely inside a band between two adjacent horizontal
+  guides above or below the content area (a source line, the AI-image
+  note) no longer warns as leaving the content area.
+- **Chart data with empty points.** `el.set` `data` takes `null` for a
+  value (`values`, `x`, `y`, `size`): an empty point, as `state` reads a
+  gap -- the chart caches no point there (the point count stays), the
+  workbook cell is emptied. Before, a chart with a gap could not be
+  written back without zero-filling it. A chart planned in the same
+  document takes numbers only.
+- **Fix: a table growing by `el.set` went unchecked.** `addCols`/`addRows`
+  (and their removals) resize the table frame; the new frame now gets the
+  placement lints of a moved element (`W_ELEMENT_OVERLAP`, `W_OFF_GUIDE`)
+  and a new slide-bounds check: a table pushed past the slide's edge
+  warns with `W_OFF_SLIDE` (escalated by `--strict`).
+- **Fix: chained layout changes missed an overlap.** A placeholder
+  orphaned by an earlier layout change of the document and taken by a
+  placeholder of the next one keeps its frame; it is now checked against
+  the newest layout's placeholders (`W_ELEMENT_OVERLAP`).
+- **Fix: placeholders a layout change creates carried a fixed frame.**
+  They were cloned with the layout's `a:xfrm`; they now inherit their
+  frame, so a later layout change moves them along.
+- **Fix: chart workbooks kept leftovers.** After `el.set` `data` the
+  embedded workbook dropped no shared strings: the old names and
+  categories stayed in `sharedStrings.xml`. Strings no cell uses any more
+  go now (the string cells of every sheet renumbered), `count` and
+  `uniqueCount` are exact. A series without a name whose name lives in
+  the header row is named `Series N` there and in the chart: the
+  workbook's table names its columns by the header cells and Excel needs
+  them unique and non-empty.
+- **Fix: a click group could start with a "with previous" effect.**
+  Removing the click effect of a click group (an `el.rm` of its shape)
+  left the group's next effect as `withEffect`/`afterEffect` behind a
+  click trigger; that effect is now the group's `clickEffect`.
+- **Fix: text capacity ignored the layout's own font size.** The capacity
+  of a placeholder took the master's title or body size even when the
+  layout placeholder sets its own (a 20 pt caption title, a 72 pt
+  closing title), so `W_TEXT_OVERFLOW` missed real overflows and `tpl
+  describe` reported wrong line counts. It now takes the layout
+  placeholder's first-level size (`a:lstStyle/a:lvl1pPr/a:defRPr@sz`),
+  else the master's; and a paragraph with an explicit `size` takes lines
+  of that size in the overflow lint.
 
 ## 1.1.0
 

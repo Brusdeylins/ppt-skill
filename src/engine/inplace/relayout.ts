@@ -156,6 +156,11 @@ export const applyRelayout = async (pkg: Package, part: string, slide: Document,
                 throw new PptcError("E_ENGINE", `slide ${part}: layout ${layoutPart} has no placeholder idx ${idx}`)
             const clone = slide.importNode(source, true) as Element
             emptyPlaceholder(clone, name)
+            /*  it inherits its frame from the layout (so a later layout
+                change moves it along)  */
+            const xfrm = transformOf(clone)
+            if (xfrm !== null)
+                xfrm.parentNode?.removeChild(xfrm)
             firstElement(clone, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()))
             spTree.insertBefore(clone, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null)
             created.push({ shape: clone, layout: layoutPart })

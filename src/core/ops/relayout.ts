@@ -283,7 +283,11 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
                     ctx.plan.warnings.push(warning)
             })
         }
-        const orphanFrame = action.action === "orphan" ? shape?.frame ?? null : null
+        /*  an orphan of an earlier layout change of the document that a
+            placeholder of this layout takes keeps its frame: it may
+            cover this layout's placeholders as well  */
+        const wasOrphan = plan.steps.some((s) => s.actions.some((a) => a.action === "orphan" && (a.rename ?? a.name) === slot.name))
+        const orphanFrame = action.action === "orphan" || (wasOrphan && frame === null) ? shape?.frame ?? null : null
         if (orphanFrame !== null && shape !== undefined)
             lints.push(() => {
                 const overlap = lintElementOverlap(shape.name, orphanFrame, overlapObstacles(ctx, entry, shape.name), addr)

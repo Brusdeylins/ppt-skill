@@ -80,6 +80,19 @@ const isEffect = (node: Element): boolean => {
     return cTn !== null && (cTn.hasAttribute("presetClass") || EFFECT_NODES.includes(cTn.getAttribute("nodeType") ?? ""))
 }
 
+/**  the effect node type of an effect (`clickEffect`, `withEffect`, ...)  */
+const nodeTypeOf = (par: Element): string | null =>
+    children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") ?? null
+
+/**  the click group of a time node: the `p:par` directly in a sequence's
+     time node list (main or interactive sequence), null outside one  */
+const clickGroupOf = (node: Element): Element | null => {
+    for (let n: Element | null = node; n !== null && n.nodeType === 1; n = n.parentNode as Element | null)
+        if (n.nodeName === "p:par" && (n.parentNode?.parentNode?.parentNode as Element | null)?.nodeName === "p:seq")
+            return n
+    return null
+}
+
 /**  the smallest part of a slide's animations an element inside them takes
      along: its media node (a sound, a video), its effect, its interactive
      sequence (a shape trigger), else the whole timing  */
@@ -133,16 +146,29 @@ const removeTimeNode = (node: Element): void => {
 const removeAnimations = (timing: Element, units: Element[], dead: (spid: string) => boolean): Element[] => {
     const removed: Element[] = []
     const keys = new Set<string>()
+    const clicked = new Set<Element>()
     for (const unit of units) {
         if (!attached(unit, timing))
             continue
         effectKeys(unit).forEach((key) => keys.add(key))
+        const group = clickGroupOf(unit)
+        if (group !== null && [ unit, ...elements(unit, "p:par") ].some((par) => isEffect(par) && nodeTypeOf(par) === "clickEffect"))
+            clicked.add(group)
         removed.push(unit)
         if (unit === timing) {
             timing.parentNode?.removeChild(timing)
             return removed
         }
         removeTimeNode(unit)
+    }
+
+    /*  a click group whose click effect went starts with its first
+        remaining effect: that one is the click effect now  */
+    for (const group of clicked) {
+        const first = attached(group, timing) ? elements(group, "p:par").find(isEffect) : undefined
+        if (first !== undefined && nodeTypeOf(first) !== "clickEffect" && !elements(group, "p:par").some((par) =>
+            isEffect(par) && nodeTypeOf(par) === "clickEffect"))
+            children(first).find((c) => c.nodeName === "p:cTn")?.setAttribute("nodeType", "clickEffect")
     }
     const kept = new Set(effectKeys(timing))
     for (const bldLst of children(timing).filter((c) => c.nodeName === "p:bldLst")) {

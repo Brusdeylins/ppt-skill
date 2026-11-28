@@ -303,10 +303,12 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   `W_ELEMENT_OVERLAP` (an `el.add` or moved element covers a text-bearing
   shape, incl. the footer/slide-number area -- reposition it; see the
   overlap lint below for what counts), `W_FONT_TOO_SMALL` (an explicit run/element font is below the
-  readable minimum -- enlarge it) and `W_OFF_GUIDE` (on a template with
+  readable minimum -- enlarge it), `W_OFF_GUIDE` (on a template with
   drawing guides, an `el.add` or moved element leaves the content area or
-  has an edge near but not on a guide -- snap the named edge to the given
-  position; see the guide lint below). Not escalated, since it is found during
+  has an edge near but not on a content-area edge -- snap the named edge
+  to the given position; see the guide lint below) and `W_OFF_SLIDE` (an
+  `el.set` that adds rows or columns to a table pushes it past the slide's
+  edge -- narrow it, remove rows or columns, or move it). Not escalated, since it is found during
   the write: `W_REPAIRED` (the input deck carried PowerPoint repair
   triggers on a slide or a layout -- duplicate shape ids, dead or duplicate
   relationships, references to missing relationships, animations of
@@ -617,17 +619,26 @@ existing or added in the document -- covers its text. An element sent to the bac
 is not checked, and the elements after it in the same document may cover
 it (text on a background panel) -- until a later move takes it out of
 the back; in a later apply such a panel counts only if it carries text.
-The capacity of a placeholder with vertical text (rotated by 90 or
-270 degrees in the layout) swaps its width and height, and a `\v` line
-break counts as a line.
+The capacity of a placeholder takes the font size its layout gives it
+(the layout placeholder's own first-level size, else the master's title
+or body style); one with vertical text (rotated by 90 or 270 degrees in
+the layout) swaps its width and height, a `\v` line break counts as a
+line, and a paragraph with an explicit `size` takes lines of that size.
 
 The guide lint (`W_OFF_GUIDE`) runs on decks whose slide master carries
 drawing guides (`p15:sldGuideLst`; `tpl inspect` reports them with the
 guide-aligned `contentArea`). An `el.add` element, or an element `el.set`
-gives a new frame, warns when an edge lies outside the content area or
-near but not on a guide or content-area edge (more than 0.02" and less
-than 0.25" away); the message names the edge and the position to snap it
-to. Exempt are elements at the back (`zOrder: "back"`: panels and images
+gives a new frame (or a table whose rows or columns it changes), warns
+when an edge lies outside the content area or near but not on a
+content-area edge (more than 0.02" and less than 0.25" away); the message
+names the edge and the position to snap it to. The guides inside the
+content area divide it: columns sit around them with gutters (equal gaps,
+the outer edges on the content-area edges), so they are no snap targets,
+and an edge is never snapped onto the guide its opposite edge lies on (a
+narrow element). An element completely inside a band between two
+adjacent horizontal guides above or below the content area (a source
+line, a note, a kicker) may lie there; its left and right edges are
+checked as usual. Exempt are elements at the back (`zOrder: "back"`: panels and images
 may bleed), lines and connectors, prompt boxes, and elements placed at a
 slide edge (full-bleed). A textbox counts by its box: its edge on the
 guide is enough -- give it `margin: [0, t, 0, b]` when its text must start
@@ -652,11 +663,11 @@ field; each is checked against the element's type (`E_SCHEMA` otherwise):
 | `cells` | table | `[{row, col, text, fill, transparency, color, bold, align}]` -- 0-based grid position, header row 0; at least one field besides the position; the text keeps the cell's format, a `fill` replaces the cell's and its text takes `dk1`/`lt1` by contrast unless `color` is given; a cell covered by a merge fails |
 | `addRows` | table | `{at?, rows}` -- rows inserted at `at` (default: appended) in the format of the neighbouring body row (the row above; at 1, below the header row 0, the first body row; the first row at 0 -- not above a header row: `E_SCHEMA`); one value per column |
 | `removeRows` | table | `[indices]` -- rows taken out; a row of a vertical merge fails; removing row 0 of a table with a header row leaves it without one |
-| `addCols` | table | `{at?, cols}` or `{at?, count}` -- columns inserted at `at` (default: appended): `cols` one array per new column with one value per row, header row first, `count` empty columns; each takes the format of its left neighbour (the first column at 0) and its width, the frame widens; not inside a horizontal merge |
+| `addCols` | table | `{at?, cols}` or `{at?, count}` -- columns inserted at `at` (default: appended): `cols` one array per new column with one value per row, header row first, `count` empty columns; each takes the format of its left neighbour (the first column at 0) and its width, the frame widens (checked like a moved element; past the slide's edge: `W_OFF_SLIDE`); not inside a horizontal merge |
 | `removeCols` | table | `[indices]` -- columns taken out, the frame narrows by their width; a column of a horizontal merge fails, a table keeps one column |
 | `style` | table | the table style (as on `el.add`): the cells' own fills (a picture fill stays), borders, text colours and bold go, so the style shows |
 | `banding` | table | `{firstRow, lastRow, firstCol, lastCol, bandRow, bandCol}` -- the given style options change, the others stay; `firstRow: false` lets `addRows` insert at 0 |
-| `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; see below |
+| `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; `null` is an empty point; see below |
 | `zOrder` | every element | stacking order: `front`/`back` to the top/bottom of the slide's shapes, `forward`/`backward` one shape up/down; the moves follow the op order, after the elements the document adds are placed |
 
 Chart `data` rewrites the chart in place -- one made by pptc or in
@@ -666,7 +677,12 @@ the chart's own sheet) and the cells of its embedded workbook (names in the
 header row, categories in the first column, one value column per series,
 shared strings, the table over the data), so PowerPoint's *Edit Data*
 shows the new data. Type, axes, labels, number formats, colours, legend
-and extensions stay. A series beyond the old ones is a copy of the last
+and extensions stay. A `null` value is an empty point (a gap, as `state`
+reads it): the chart caches no point there, the workbook cell is empty --
+never fill a gap with 0. Shared strings no cell uses any more go; a
+series without a name whose name lives in the workbook's header row is
+named `Series N` there and in the chart (the workbook's table names its
+columns by the header cells). A series beyond the old ones is a copy of the last
 one (its format; the next colour: the next theme accent, pptc's next
 default colour, else PowerPoint's automatic one), trailing series go with
 their labels and trendlines; per-point formats and labels of points that
@@ -678,7 +694,7 @@ multi-level categories (leave them out: values only), a combination of
 scatter/bubble and other types. A workbook pptc cannot rewrite (linked
 from another file, unreadable, data not in one table) stays as it is with
 `W_CHART_WORKBOOK`. A chart planned earlier in the same document gets
-its `data` replaced (checked as an `el.add` chart). Read the current data
+its `data` replaced (checked as an `el.add` chart: numbers only). Read the current data
 with `state --level full` (`chart`) first.
 
 Table fields apply in the order `removeRows`, `removeCols`, `addRows`,
@@ -767,14 +783,16 @@ kind or a content placeholder; same idx first, then in idx order:
   layout uses its own) -- `W_ELEMENT_OVERLAP` names a new placeholder it
   covers; an empty one goes;
 - the new layout's placeholders the slide lacks come **empty** (named
-  `PptcPh-<idx>`, PowerPoint shows their prompt) -- fill them in the same
+  `PptcPh-<idx>`, inheriting their frame, PowerPoint shows their prompt) -- fill them in the same
   op or in any later apply; the footer band is not created (`slideNumber`,
   `date`, `footer` keep their rules);
 - other elements stay as they are.
 
 The op's `placeholders` and every later op of the document address the
 NEW layout; text that no longer fits its new frame warns
-(`W_TEXT_OVERFLOW`). pptc's own placeholder names follow the idx
+(`W_TEXT_OVERFLOW`). A placeholder whose slot holds a picture, table or
+chart (one the change moved into a content placeholder) takes no text
+(`E_SCHEMA`) -- check `state` after a layout change. pptc's own placeholder names follow the idx
 (`PptcPh-<idx>`, when free); `state` reports the new layout. The slide's
 other parts (notes, images, charts) and every other slide stay as they
 are. A slide added in the same document takes its layout from its
