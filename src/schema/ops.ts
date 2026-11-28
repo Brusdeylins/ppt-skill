@@ -10,8 +10,8 @@
 */
 
 import { z } from "zod"
-import { ChartDataPatchSchema, ColorSchema, ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TextStringSchema,
-    TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
+import { CellAlignSchema, ChartDataPatchSchema, ColorSchema, ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema,
+    TableBandingSchema, TableStyleSchema, TextStringSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
 
 /**
  *  Slide selector grammar:
@@ -139,7 +139,10 @@ const RowCellSchema = z.union([RichTextSchema, z.number(), z.boolean()])
 
 /**  the fields of `el.set` that change something  */
 const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "fontColor", "altText", "title",
-    "hyperlink", "image", "cells", "addRows", "removeRows", "data", "zOrder" ] as const
+    "hyperlink", "image", "cells", "addRows", "removeRows", "addCols", "removeCols", "style", "banding", "data", "zOrder" ] as const
+
+/**  the fields of an el.set cell that change something  */
+const CELL_FIELDS = [ "text", "fill", "color", "bold", "align" ] as const
 
 /**  Op: change a named element on a slide in place -- its text, frame,
      style, alt text, picture, table cells/rows, chart data or stacking
@@ -175,12 +178,24 @@ export const ElSetSchema = z.object({
          frame and animations stay, the image is cropped centered to fit the
          frame (an image of unknown size stretches)  */
     image: z.string().min(1).optional(),
-    /**  table: set cell texts by 0-based grid position (header row 0)  */
+    /**  table: set cell texts and formats by 0-based grid position
+         (header row 0): the text keeps the cell's format, a `fill`
+         (with its `transparency`) replaces the cell's, its text then
+         contrasting with it (`dk1`/`lt1`) unless `color` is given  */
     cells: z.array(z.object({
         row: z.number().int().min(0),
         col: z.number().int().min(0),
-        text: RichTextSchema
-    }).strict()).min(1).optional(),
+        text: RichTextSchema.optional(),
+        fill: ColorSchema.optional(),
+        /**  transparency of `fill` in percent (0-100)  */
+        transparency: TransparencySchema.optional(),
+        color: ColorSchema.optional(),
+        bold: z.boolean().optional(),
+        align: CellAlignSchema.optional()
+    }).strict().refine((c) => CELL_FIELDS.some((f) => c[f] !== undefined),
+        `a cell needs at least one of ${CELL_FIELDS.join(", ")}`)
+        .refine((c) => c.transparency === undefined || c.fill !== undefined,
+            { message: "'transparency' needs a 'fill'", path: [ "transparency" ] })).min(1).optional(),
     /**  table: insert rows at a 0-based row position (default: append);
          they take the format of the neighbouring body row: the row above
          (the first body row at 1, below the header row 0; the first row
@@ -191,6 +206,27 @@ export const ElSetSchema = z.object({
     }).strict().optional(),
     /**  table: remove rows by 0-based index (before addRows and cells)  */
     removeRows: z.array(z.number().int().min(0)).min(1).optional(),
+    /**  table: insert columns at a 0-based column position (default:
+         append) -- `cols`: one array per new column with one value per
+         row from the top (header row first), or `count` empty columns;
+         they take the format and width of the neighbouring column (the
+         one to the left; the first column at 0), the frame widens  */
+    addCols: z.object({
+        at: z.number().int().min(0).optional(),
+        cols: z.array(z.array(RowCellSchema).min(1)).min(1).optional(),
+        count: z.number().int().min(1).optional()
+    }).strict().refine((a) => (a.cols !== undefined) !== (a.count !== undefined), "addCols needs either 'cols' or 'count'")
+        .optional(),
+    /**  table: remove columns by 0-based index (after removeRows, before
+         addRows); the frame narrows by their width  */
+    removeCols: z.array(z.number().int().min(0)).min(1).optional(),
+    /**  table: the table style (built-in name or GUID, or the deck's) --
+         the cells' own fills, borders, text colours and bold go, so the
+         style shows; applied after rows and columns, before `cells`  */
+    style: TableStyleSchema.optional(),
+    /**  table: the table style options (header row, total row, first and
+         last column, banded rows and columns); the given flags change  */
+    banding: TableBandingSchema.optional(),
     /**  chart: new data in el.add's vocabulary -- `categories` and series
          `values` (category charts; without `categories` the chart keeps
          its own), series `x`/`y`/`size` (scatter, bubble); the chart's

@@ -21,6 +21,7 @@ import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextTo
     type Obstacle, type SlideAddr } from "../lint.js"
 import { nearestAspect } from "../describe/position.js"
 import { layoutTable } from "../table-grid.js"
+import { resolveTableStyle, unknownTableStyle, type DeckTableStyle } from "../table-styles.js"
 
 /**  shape-name prefix of generated prompt boxes (removable via el.rm)  */
 export const PROMPT_BOX_PREFIX = "PptcPromptBox"
@@ -87,6 +88,22 @@ export const checkTable = (spec: Extract<ElementSpec, { type: "table" }>, name: 
             throw new PptcError("E_SCHEMA",
                 `table '${name}': '${field}' has ${values.length} value(s), the table has ${grid.cols} column(s)`)
     }
+}
+
+/**
+ *  The GUID of a table's style (E_SCHEMA when neither built in nor the
+ *  deck's).
+ *
+ *  @param style - the style as given (name or GUID)
+ *  @param name - the table's name for messages
+ *  @param styles - the table styles the deck defines
+ *  @returns the style's GUID
+ */
+export const tableStyleId = (style: string, name: string, styles: DeckTableStyle[]): string => {
+    const id = resolveTableStyle(style, styles)
+    if (id === null)
+        throw new PptcError("E_SCHEMA", `table '${name}': ${unknownTableStyle(style, styles)}`)
+    return id
 }
 
 /**  every explicitly set font size (pt) an element carries, for the readability
@@ -273,8 +290,11 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
         for (const spec of op.elements) {
             const frame = specFrame(spec)
             const name = spec.name ?? spec.type
-            if (spec.type === "table")
+            if (spec.type === "table") {
                 checkTable(spec, name)
+                if (spec.style !== undefined)
+                    spec.style = tableStyleId(spec.style, name, ctx.deck.tableStyles ?? [])
+            }
             /*  prompt boxes are exempt from both checks -- they overlay picture
                 placeholders by design and their footer-scale caption is intentional  */
             if (!name.startsWith(PROMPT_BOX_PREFIX)) {

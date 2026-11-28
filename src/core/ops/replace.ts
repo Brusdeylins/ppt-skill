@@ -54,7 +54,7 @@ const skipped = (ctx: PlanContext, entry: SlidePlanEntry): Pick<PlannedReplace, 
     ]
     const skipCells: PlannedReplace["skipCells"] = []
     const tables = new Set(entry.edits.filter((e) => e.set.cells !== undefined || e.set.addRows !== undefined
-        || e.set.removeRows !== undefined).map((e) => e.name))
+        || e.set.removeRows !== undefined || e.set.addCols !== undefined || e.set.removeCols !== undefined).map((e) => e.name))
     for (const shape of existingShapes(ctx, entry).filter((sh) => tables.has(sh.name))) {
         const model = tableModel(shape, entry.edits)
         for (const cell of model.overwritten) {
@@ -64,6 +64,9 @@ const skipped = (ctx: PlanContext, entry: SlidePlanEntry): Pick<PlannedReplace, 
         for (let row = 0; row < (shape.table ?? []).length; row++)
             if (!model.origin.includes(row))
                 skipCells.push({ name: shape.name, row, col: -1 })
+        for (let col = 0, cols = tableModel(shape, []).cols; col < cols; col++)
+            if (!model.colOrigin.includes(col))
+                skipCells.push({ name: shape.name, row: -1, col })
     }
     return { skip: [ ...new Set(skip) ], skipCells }
 }
@@ -96,10 +99,13 @@ export const textReplace: OpHandler<TextReplaceOp> = {
                 if (set.text !== undefined)
                     set.text = rich(set.text)
                 if (set.cells !== undefined)
-                    set.cells = set.cells.map((cell) => ({ ...cell, text: rich(cell.text) }))
+                    set.cells = set.cells.map((cell) => cell.text === undefined ? cell : { ...cell, text: rich(cell.text) })
                 if (set.addRows !== undefined)
                     set.addRows = { ...set.addRows, rows: set.addRows.rows.map((row) =>
                         row.map((cell) => replaceCell(cell, rich) as RichText | number | boolean)) }
+                if (set.addCols?.cols !== undefined)
+                    set.addCols = { ...set.addCols, cols: set.addCols.cols.map((col) =>
+                        col.map((cell) => replaceCell(cell, rich) as RichText | number | boolean)) }
             }
             for (const planned of entry.elements)
                 replaceSpec(planned.spec, rich)

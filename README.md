@@ -236,8 +236,11 @@ The deck read model and the **`rev` token** for optimistic locking.
   order), with geometry and styling: type,
   name, `frame`, text, table cells + column widths (`colWidths`), merged
   cells (`merges`: row, col, rowspan, colspan; covered cells read as `""`),
-  vertical cell text (`cellTextDirections`) and a header row
-  (`headerRow: true`), autoshape
+  vertical cell text (`cellTextDirections`), a header row
+  (`headerRow: true`), the table `style` (name of a built-in or deck
+  style, else its GUID), the style options that are on (`banding`) and
+  the cells with a fill of their own (`cellFills`: row, col, fill,
+  `transparency`), autoshape
   preset/fill (with its `transparency`)/border/font, the `textDirection`, `valign` and `margin` of a
   text body, the `rotation`, `altText` and `title` of a shape, its click
   target (`hyperlink`: URL or `slide:id:N`), connector
@@ -252,6 +255,9 @@ The deck read model and the **`rev` token** for optimistic locking.
   `slide.fill`) -- enough to recreate or edit a styled table, diagram or
   code block without touching the raw XML. Colors read as RRGGBB, theme
   colors resolved against the deck's theme
+  `--level full` also lists the deck's table styles (`tableStyles`:
+  `default` -- the style PowerPoint gives new tables -- and the styles
+  the deck `defined` in `ppt/tableStyles.xml`)
 - `--slide SEL` -- restrict to one slide
 
 Read-before-write protocol: take `rev` from here and pass it to
@@ -500,7 +506,7 @@ Recommended agent loop:
 | `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section` of a slide; `layout` changes its layout -- see below |
 | `slide.rm` / `slide.move` / `slide.copy` | structure edits |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
-| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells/rows, chart data and the stacking order -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes) |
+| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells, rows, columns, style and style options, chart data and the stacking order -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
@@ -556,6 +562,21 @@ then one shape up/down) and -- except connectors -- a
   the template's, on a cell fill or `altRowBg` `dk1` or `lt1` by contrast.
   Rows that do not fill the grid, and `colWidths`/`colAlign`
   of the wrong length, fail with `E_SCHEMA`.
+  `style` gives the table a table style: one of PowerPoint's 74 built-in
+  styles by name -- `Light Style 1`-`3`, `Medium Style 1`-`4` and `Dark
+  Style 1`, each plain or `- Accent 1` to `- Accent 6` (`"Medium Style 2 -
+  Accent 1"`), `Themed Style 1`/`2 - Accent 1`-`6`, `Dark Style 2` with
+  `- Accent 1/Accent 2`, `3/4`, `5/6`, `No Style, No Grid`, `No Style,
+  Table Grid` (also `Table Grid`); case and spacing do not count -- or
+  GUID, or a style of the deck's `ppt/tableStyles.xml` by name or GUID
+  (`state --level full` lists them); unknown: `E_SCHEMA`. A styled table
+  gets none of pptc's own format (no bold white header on dark gray, no
+  cell borders): only the fills, colours and borders the payload gives,
+  so the style draws the rest. `banding: {firstRow, lastRow, firstCol,
+  lastCol, bandRow, bandCol}` sets PowerPoint's *Table Style Options*;
+  unless given, `firstRow` follows `headers` and a styled table has
+  banded rows (`bandRow`). PowerPoint and LibreOffice draw a built-in
+  style from its GUID; pptc copies no definition into the deck.
 - **`chart`**: `data: {type, categories, series, title, colors, legend,
   fontSize, labels, axes, stacked, smooth, holeSize}`. `type` is `bar`,
   `barStacked`, `column`, `columnStacked`, `line`, `lineMarkers`, `pie`,
@@ -628,9 +649,13 @@ field; each is checked against the element's type (`E_SCHEMA` otherwise):
 | `altText`, `title` | every element | alt text (`cNvPr@descr`) and title; `""` removes them |
 | `hyperlink` | placeholder, textbox, shape, picture | click target of the whole element: a URL or a slide link (`slide:SEL`); `""` removes it |
 | `image` | picture, filled picture placeholder | another image in place: the frame and animations stay, the image is cropped centered to fit the frame (like a picture placeholder fill; an image of unknown size stretches) -- a picture fitted with `contain` (a negative crop inset) gets the new image contained; an SVG shows through PowerPoint's SVG extension |
-| `cells` | table | `[{row, col, text}]` -- 0-based grid position, header row 0; a cell covered by a merge fails |
+| `cells` | table | `[{row, col, text, fill, transparency, color, bold, align}]` -- 0-based grid position, header row 0; at least one field besides the position; the text keeps the cell's format, a `fill` replaces the cell's and its text takes `dk1`/`lt1` by contrast unless `color` is given; a cell covered by a merge fails |
 | `addRows` | table | `{at?, rows}` -- rows inserted at `at` (default: appended) in the format of the neighbouring body row (the row above; at 1, below the header row 0, the first body row; the first row at 0 -- not above a header row: `E_SCHEMA`); one value per column |
 | `removeRows` | table | `[indices]` -- rows taken out; a row of a vertical merge fails; removing row 0 of a table with a header row leaves it without one |
+| `addCols` | table | `{at?, cols}` or `{at?, count}` -- columns inserted at `at` (default: appended): `cols` one array per new column with one value per row, header row first, `count` empty columns; each takes the format of its left neighbour (the first column at 0) and its width, the frame widens; not inside a horizontal merge |
+| `removeCols` | table | `[indices]` -- columns taken out, the frame narrows by their width; a column of a horizontal merge fails, a table keeps one column |
+| `style` | table | the table style (as on `el.add`): the cells' own fills (a picture fill stays), borders, text colours and bold go, so the style shows |
+| `banding` | table | `{firstRow, lastRow, firstCol, lastCol, bandRow, bandCol}` -- the given style options change, the others stay; `firstRow: false` lets `addRows` insert at 0 |
 | `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; see below |
 | `zOrder` | every element | stacking order: `front`/`back` to the top/bottom of the slide's shapes, `forward`/`backward` one shape up/down; the moves follow the op order, after the elements the document adds are placed |
 
@@ -656,9 +681,13 @@ from another file, unreadable, data not in one table) stays as it is with
 its `data` replaced (checked as an `el.add` chart). Read the current data
 with `state --level full` (`chart`) first.
 
-Table fields apply in the order `removeRows`, `addRows`, `cells`, each seeing
-the result of the one before; the table style and the cell formatting
-stay, and the frame's height follows the rows. An element generated or a
+Table fields apply in the order `removeRows`, `removeCols`, `addRows`,
+`addCols`, `style`, `banding`, `cells`, each seeing the result of the one
+before; the table style and the cell formatting stay (but for `style`),
+the frame's height follows the rows and its width the columns. A table
+whose body rows are banded by their own fills (`el.add` `altRowBg`) is
+banded again after rows came or went (fill and text colour; a cell's own
+highlight stays); a table its style bands (`bandRow`) needs nothing. An element generated or a
 picture placeholder filled earlier in the same document is changed in its
 plan instead (the `el.add` vocabulary: a planned connector takes `border`/
 `borderPt` as its `color`/`widthPt` but no `frame` -- its `from`/`to`

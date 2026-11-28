@@ -259,6 +259,25 @@ export const TableSchema = z.object({
     }).strict().optional()
 }).strict()
 
+/**  A table style: a built-in PowerPoint style by name ("Medium Style 2 -
+     Accent 1", "Light Style 1", "No Style, Table Grid") or GUID, or a
+     style the deck defines (ppt/tableStyles.xml) by name or GUID --
+     checked against the deck when planned  */
+export const TableStyleSchema = XmlStringSchema.min(1).max(255)
+
+/**  PowerPoint's Table Style Options of a table (`a:tblPr` attributes):
+     the header row, a total row, the first and last column set apart and
+     banded rows and columns, as its table style draws them  */
+export const TableBandingSchema = z.object({
+    firstRow: z.boolean().optional(),
+    lastRow: z.boolean().optional(),
+    firstCol: z.boolean().optional(),
+    lastCol: z.boolean().optional(),
+    bandRow: z.boolean().optional(),
+    bandCol: z.boolean().optional()
+}).strict().refine((b) => Object.values(b).some((v) => v !== undefined),
+    "banding needs at least one of firstRow, lastRow, firstCol, lastCol, bandRow, bandCol")
+
 /**  Chart types supported by the chart element (PptxGenJS naming).  */
 export const ChartTypeSchema = z.enum([
     "bar", "barStacked", "column", "columnStacked", "line", "lineMarkers",
@@ -496,6 +515,13 @@ export const ElementSchema = z.discriminatedUnion("type", [
         textDirection: TextDirectionSchema.optional(),
         /**  text language of every cell  */
         lang: LangSchema.optional(),
+        /**  table style (built-in name or GUID, or the deck's): the style
+             draws header, banding, borders and fills -- only the fills,
+             colours and borders the payload gives are written  */
+        style: TableStyleSchema.optional(),
+        /**  the table style options; unless given, the header row follows
+             `headers` and -- with a `style` -- the rows are banded  */
+        banding: TableBandingSchema.optional(),
         ...describedProps,
         ...orderedProps,
         name: XmlStringSchema.optional()
@@ -567,6 +593,7 @@ export type Paragraph = z.infer<typeof ParagraphSchema>
 export type Run = z.infer<typeof RunSchema>
 export type TableData = z.infer<typeof TableSchema>
 export type TableCell = z.infer<typeof TableCellSchema>
+export type TableBanding = z.infer<typeof TableBandingSchema>
 export type TextDirection = z.infer<typeof TextDirectionSchema>
 export type ChartData = z.infer<typeof ChartSchema>
 export type ChartDataPatch = z.infer<typeof ChartDataPatchSchema>

@@ -461,7 +461,7 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             -- not with text.replace otherwise (run text only, paragraph
             properties stay) nor with added rows (copies)  */
         textReplaced: entry.edits.some((e) => e.set.text !== undefined || e.set.cells !== undefined
-            || e.set.removeRows !== undefined)
+            || e.set.removeRows !== undefined || e.set.removeCols !== undefined)
             || entry.fills.some((f) => f.text !== undefined && !f.append) || runImages,
         replaced: replacedImages,
         charts,
@@ -490,8 +490,12 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
     const lang = await deckLang(pkg.zip, plan.customProps)
     const themes = new ThemeResolver(pkg.zip)
     const palettes = new Map<SlidePlanEntry, Awaited<ReturnType<typeof readPalette>>>()
+    /*  the theme of a slide: for generated elements and for the text
+        on a table cell an el.set fills  */
+    const cellFill = (entry: SlidePlanEntry): boolean =>
+        entry.edits.some((e) => e.set.cells?.some((c) => c.fill !== undefined && c.color === undefined) === true)
     for (const s of states)
-        if (s.entry.elements.length > 0 && !palettes.has(s.entry))
+        if ((s.entry.elements.length > 0 || cellFill(s.entry)) && !palettes.has(s.entry))
             palettes.set(s.entry, await readPalette(pkg.zip, s.part, themes))
     const generated = plan.entries.some((e) => e.elements.length > 0)
         ? await generateElements(plan.entries, lang, palettes) : null
@@ -508,7 +512,7 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
         }
         const own = await editSlide(pkg, {
             part: s.part, entry: s.entry, removed, notesMaster: deck.notesMaster ?? "", generated, sharedNotes: s.sharedNotes, lang, links,
-            layouts
+            layouts, palette: palettes.get(s.entry) ?? {}
         })
         actions.push(...own.actions)
         s.replacedImages = [ ...own.swaps, ...own.adopted ]

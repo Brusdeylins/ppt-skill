@@ -21,6 +21,7 @@ import { normalizeRelTargets, optText, relMap, relTargets, relsPartOf, slideList
 import { ThemeResolver, schemeColors } from "./theme.js"
 import { readChart } from "./chart.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
+import { tableStyleName, type DeckTableStyle } from "../core/table-styles.js"
 import type {
     ChartInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
@@ -486,27 +487,78 @@ const tableCells = (frame: Element): string[][] =>
 const textDirectionOf = (vert: string | null | undefined): TextDirectionInfo | undefined =>
     ({ vert: "rotate90", vert270: "rotate270", wordArtVert: "stacked" } as Record<string, TextDirectionInfo>)[vert ?? ""]
 
-/**  the merged cells and the cells with vertical text of a table, by grid
-     position (`gridSpan`/`rowSpan` on the top-left cell, `tcPr@vert`)  */
-const tableLayout = (frame: Element): Pick<ShapeInfo, "merges" | "cellTextDirections" | "headerRow"> => {
+/**  the table style options of `a:tblPr`, in el.add's order  */
+const BANDING = [ "firstRow", "lastRow", "firstCol", "lastCol", "bandRow", "bandCol" ] as const
+
+/**  whether an OOXML boolean attribute is on  */
+const on = (value: string | null | undefined): boolean => value === "1" || value === "true" || value === "on"
+
+/**  the merged cells, the cells with vertical text and those with a fill
+     of their own of a table, by grid position (`gridSpan`/`rowSpan` on
+     the top-left cell, `tcPr@vert`, a `tcPr` solid fill), its style and
+     style options  */
+const tableLayout = (frame: Element, colors: Record<string, string>, styles: DeckTableStyle[]):
+    Pick<ShapeInfo, "merges" | "cellTextDirections" | "headerRow" | "style" | "banding" | "cellFills"> => {
     const merges: NonNullable<ShapeInfo["merges"]> = []
     const directions: NonNullable<ShapeInfo["cellTextDirections"]> = []
+    const fills: NonNullable<ShapeInfo["cellFills"]> = []
     elements(frame, "a:tr").forEach((tr, row) => {
         elements(tr, "a:tc").filter((tc) => tc.parentNode === tr).forEach((tc, col) => {
             const colspan = Number(tc.getAttribute("gridSpan") ?? "1") || 1
             const rowspan = Number(tc.getAttribute("rowSpan") ?? "1") || 1
             if (colspan > 1 || rowspan > 1)
                 merges.push({ row, col, rowspan, colspan })
-            const textDirection = textDirectionOf(directChild(tc, ["a:tcPr"])?.getAttribute("vert"))
+            const tcPr = directChild(tc, ["a:tcPr"])
+            const textDirection = textDirectionOf(tcPr?.getAttribute("vert"))
             if (textDirection !== undefined)
                 directions.push({ row, col, textDirection })
+            const solid = on(tc.getAttribute("hMerge")) || on(tc.getAttribute("vMerge")) ? null : directChild(tcPr, ["a:solidFill"])
+            const fill = colorOf(solid, colors)
+            if (fill !== undefined) {
+                const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN)
+                fills.push({ row, col, fill, ...(Number.isFinite(alpha) && alpha < 100000
+                    && { transparency: Math.round((100000 - alpha) / 10) / 100 }) })
+            }
         })
     })
-    const firstRow = firstElement(frame, "a:tblPr")?.getAttribute("firstRow")
+    const tblPr = firstElement(frame, "a:tblPr")
+    const styleId = firstElement(tblPr ?? frame, "a:tableStyleId")?.textContent?.trim() ?? ""
+    const banding = Object.fromEntries(BANDING.filter((flag) => on(tblPr?.getAttribute(flag))).map((flag) => [ flag, true ]))
     return {
         ...(merges.length > 0 && { merges }),
         ...(directions.length > 0 && { cellTextDirections: directions }),
-        ...((firstRow === "1" || firstRow === "true") && { headerRow: true })
+        ...(banding.firstRow === true && { headerRow: true }),
+        ...(styleId !== "" && { style: tableStyleName(styleId, styles) }),
+        ...(Object.keys(banding).length > 0 && { banding }),
+        ...(fills.length > 0 && { cellFills: fills })
+    }
+}
+
+/**
+ *  The table styles a deck defines (its `ppt/tableStyles.xml`, found
+ *  through the presentation's relationships) and its default style.
+ *
+ *  @param archive - the deck archive
+ *  @param rels - the presentation's relationships
+ *  @returns the styles (GUID, name) and the default style's GUID
+ */
+const readTableStyles = async (archive: DeckArchive, rels: ReturnType<typeof relTargets>):
+    Promise<{ styles: DeckTableStyle[], def: string | null }> => {
+    const part = rels.find((r) => r.kind === "tableStyles")?.target ?? null
+    const text = part === null ? null : await archive.text(part)
+    if (text === null)
+        return { styles: [], def: null }
+    try {
+        const doc = parseXml(text)
+        const styles = elements(doc, "a:tblStyle").flatMap((st) => {
+            const id = st.getAttribute("styleId") ?? ""
+            return id === "" ? [] : [ { id, name: st.getAttribute("styleName") ?? id } ]
+        })
+        const def = doc.documentElement?.getAttribute("def") ?? ""
+        return { styles, def: def === "" ? null : def }
+    }
+    catch {
+        return { styles: [], def: null }
     }
 }
 
@@ -766,8 +818,10 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
     /*  a sldId without its slide part is no slide (an apply removes it)  */
     const slides: SlideInfo[] = []
     const hashParts: string[] = []
-    const listed = slideList(archive.zip, pres, relTargets("ppt/presentation.xml", presRels, archive.zip))
+    const presTargets = relTargets("ppt/presentation.xml", presRels, archive.zip)
+    const listed = slideList(archive.zip, pres, presTargets)
         .flatMap((s) => s.part === null ? [] : [ { id: s.id, part: s.part } ])
+    const tableStyles = await readTableStyles(archive, presTargets)
     const idOfPart = new Map(listed.map((s) => [ s.part, s.id ]))
     const sections = readSections(pres)
     const sectionOf = new Map<number, string>()
@@ -880,7 +934,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                     if (grid !== null)
                         shape.colWidths = elements(grid, "a:gridCol")
                             .map((c) => emuToInch(Number(c.getAttribute("w"))))
-                    Object.assign(shape, tableLayout(node))
+                    Object.assign(shape, tableLayout(node, colors, tableStyles.styles))
                 }
                 if (shape.type === "chart") {
                     const rid = firstElement(node, "c:chart")?.getAttribute("r:id") ?? ""
@@ -935,6 +989,8 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         slides,
         sections,
         customProps,
-        layoutSlots: await readLayoutSlots(archive)
+        layoutSlots: await readLayoutSlots(archive),
+        ...(tableStyles.styles.length > 0 && { tableStyles: tableStyles.styles }),
+        ...(tableStyles.def !== null && { defaultTableStyle: tableStyles.def })
     }
 }

@@ -5,8 +5,9 @@
 **
 **  engine/inplace/edits: the in-place changes of existing elements on one
 **  slide DOM -- el.set (text with the kept format, frame, fill, border,
-**  font color, alt text and title, the image of a picture, table cells and
-**  rows; a chart's data: inplace/chart-data) and text.replace on the
+**  font color, alt text and title, the image of a picture, a table's cells
+**  (text and format), rows, columns, style and style options; a chart's
+**  data: inplace/chart-data) and text.replace on the
 **  content the slide carried before the apply (shapes, placeholders,
 **  table cells, notes; never fields).
 */
@@ -17,7 +18,8 @@ import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import { inchToEmu } from "../../core/model.js"
 import type { PlannedEdit, PlannedReplace } from "../../core/ops/registry.js"
-import type { RichText } from "../../schema/payloads.js"
+import type { RichText, SchemeColor } from "../../schema/payloads.js"
+import { contrastSlot } from "../elements.js"
 import { digestBytes } from "../guard.js"
 import { fitImage, imageSize, type ImageFit, type ImageSize } from "../image-size.js"
 import { REL } from "../parts.js"
@@ -175,16 +177,24 @@ const outlineOf = (shape: Element): Element => {
     return ensureChild(props, "a:ln", [ "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst" ])
 }
 
+/**  the children of `a:rPr` that follow its fill (schema order)  */
+const RUN_FILL_FOLLOWERS = [ "a:effectLst", "a:effectDag", "a:highlight", "a:uLnTx", "a:uLn", "a:uFillTx", "a:uFill", "a:latin",
+    "a:ea", "a:cs", "a:sym", "a:hlinkClick", "a:hlinkMouseOver", "a:rtl", "a:extLst" ]
+
 /**  the run property elements of a shape's text (runs, fields, paragraph
      ends); a run without properties gets them  */
-const runProps = (shape: Element): Element[] => {
-    const txBody = children(shape, [ "p:txBody" ])[0] ?? null
+const runProps = (shape: Element): Element[] =>
+    bodyRunProps(children(shape, [ "p:txBody" ])[0] ?? null)
+
+/**  the run property elements of a text body (runs, fields, paragraph
+     ends); a run without properties gets them  */
+const bodyRunProps = (txBody: Element | null): Element[] => {
     const out: Element[] = []
     for (const p of children(txBody, [ "a:p" ])) {
         for (const r of children(p, [ "a:r", "a:fld" ])) {
             let rPr = children(r, [ "a:rPr" ])[0]
             if (rPr === undefined) {
-                rPr = (shape.ownerDocument as Document).createElementNS(NS_A, "a:rPr")
+                rPr = (r.ownerDocument as Document).createElementNS(NS_A, "a:rPr")
                 r.insertBefore(rPr, r.firstChild)
             }
             out.push(rPr)
@@ -192,6 +202,12 @@ const runProps = (shape: Element): Element[] => {
         out.push(...children(p, [ "a:endParaRPr" ]))
     }
     return out
+}
+
+/**  set the text color of every run of a text body  */
+const setRunColor = (txBody: Element | null, color: string): void => {
+    for (const rPr of bodyRunProps(txBody))
+        setSolidFill(rPr, color, RUN_FILL_FOLLOWERS)
 }
 
 /**  set or clear (empty value) an attribute of `p:cNvPr`  */
@@ -219,17 +235,200 @@ const cellBody = (tc: Element): Element => {
     return txBody
 }
 
-/**  the text of a row cell value  */
+/**  the text of a row or column cell value  */
 const cellText = (value: RichText | number | boolean): RichText =>
     typeof value === "number" || typeof value === "boolean" ? String(value) : value
 
-/**  remove rows, add rows in the format of the neighbouring body row, set cells;
-     the frame's height follows the rows  */
-const editTable = (shape: Element, set: PlannedEdit["set"], lang: string): void => {
+/**  the children of `a:tcPr` that follow its fill (schema order)  */
+const CELL_FILL_FOLLOWERS = [ "a:headers", "a:extLst" ]
+
+/**  the cell borders of `a:tcPr` (sides and diagonals)  */
+const CELL_BORDERS = [ "a:lnL", "a:lnR", "a:lnT", "a:lnB", "a:lnTlToBr", "a:lnBlToTr" ]
+
+/**  the cell fills a table style replaces (a picture fill stays)  */
+const STYLED_FILLS = [ "a:noFill", "a:solidFill", "a:gradFill", "a:pattFill" ]
+
+/**  the table style options of `a:tblPr`  */
+const BANDING = [ "firstRow", "lastRow", "firstCol", "lastCol", "bandRow", "bandCol" ] as const
+
+/**  whether an OOXML boolean attribute is on  */
+const isOn = (el: Element | null, attr: string): boolean => [ "1", "true", "on" ].includes(el?.getAttribute(attr) ?? "")
+
+/**  whether a cell is covered by a merge (its content shows in another)  */
+const covered = (tc: Element): boolean => isOn(tc, "hMerge") || isOn(tc, "vMerge")
+
+/**  the properties of a cell, created in schema order when missing  */
+const cellProps = (tc: Element): Element => ensureChild(tc, "a:tcPr", [ "a:extLst" ])
+
+/**  the cell showing the content of a grid position: the top-left cell
+     of the merge covering it, else the cell itself  */
+const originCell = (rows: Element[], row: number, col: number): Element | undefined => {
+    let [ r, c ] = [ row, col ]
+    for (;;) {
+        const tc = cellsOf(rows[r] as Element)[c]
+        if (tc !== undefined && isOn(tc, "hMerge") && c > 0)
+            c--
+        else if (tc !== undefined && isOn(tc, "vMerge") && r > 0)
+            r--
+        else
+            return tc
+    }
+}
+
+/**  the look of a cell for the row banding: its own fill and the color
+     of its first run, as XML (empty: none)  */
+interface CellLook { fill: Element | null, color: Element | null, key: string }
+
+/**  the look of a cell  */
+const lookOf = (tc: Element): CellLook => {
+    const fill = children(children(tc, [ "a:tcPr" ])[0] ?? null, FILLS)[0] ?? null
+    const rPr = firstElement(children(tc, [ "a:txBody" ])[0] ?? tc, "a:rPr")
+    const color = children(rPr, [ "a:solidFill" ])[0] ?? null
+    return { fill, color, key: `${fill === null ? "" : fill.toString()}|${color === null ? "" : color.toString()}` }
+}
+
+/**  the look most cells of a row have (ties: the first), null without
+     uncovered cells  */
+const rowLook = (tr: Element): CellLook | null => {
+    const looks = cellsOf(tr).filter((tc) => !covered(tc)).map(lookOf)
+    const count = (key: string): number => looks.filter((l) => l.key === key).length
+    return looks.reduce<CellLook | null>((best, l) => best === null || count(l.key) > count(best.key) ? l : best, null)
+}
+
+/**  the body rows of a table: without a header row (`firstRow`) and a
+     total row (`lastRow`)  */
+const bodyRows = (tbl: Element): Element[] => {
+    const tblPr = children(tbl, [ "a:tblPr" ])[0] ?? null
+    const rows = rowsOf(tbl)
+    return rows.slice(isOn(tblPr, "firstRow") ? 1 : 0, rows.length - (isOn(tblPr, "lastRow") ? 1 : 0))
+}
+
+/**  the explicit row banding of a table: the looks of its even and odd
+     body rows when they alternate (at least three body rows, or two
+     with a fill on the second only -- el.add's `altRowBg`), null when
+     the rows are not banded by their own fills  */
+const rowBanding = (tbl: Element): [ CellLook, CellLook ] | null => {
+    const looks = bodyRows(tbl).map(rowLook)
+    const [ even, odd ] = looks
+    if (even === null || odd === null || even === undefined || odd === undefined || even.key === odd.key)
+        return null
+    if (looks.length === 2 && !(even.fill === null && odd.fill !== null))
+        return null
+    return looks.every((l, i) => l?.key === (i % 2 === 0 ? even : odd).key) ? [ even, odd ] : null
+}
+
+/**  give a cell a look: its fill and the color of every run  */
+const setLook = (tc: Element, look: CellLook): void => {
+    const tcPr = cellProps(tc)
+    for (const old of children(tcPr, FILLS))
+        tcPr.removeChild(old)
+    if (look.fill !== null)
+        insertOrdered(tcPr, look.fill.cloneNode(true) as Element, CELL_FILL_FOLLOWERS)
+    for (const rPr of bodyRunProps(children(tc, [ "a:txBody" ])[0] ?? null)) {
+        for (const old of children(rPr, [ "a:solidFill" ]))
+            rPr.removeChild(old)
+        if (look.color !== null)
+            insertOrdered(rPr, look.color.cloneNode(true) as Element, RUN_FILL_FOLLOWERS)
+    }
+}
+
+/**  band the body rows of a table again after rows went or came: each
+     row's cells that have the row's look take the look of its parity  */
+const reband = (tbl: Element, banding: [ CellLook, CellLook ]): void => {
+    bodyRows(tbl).forEach((tr, i) => {
+        const want = banding[i % 2] as CellLook
+        const now = rowLook(tr)
+        if (now === null || now.key === want.key)
+            return
+        for (const tc of cellsOf(tr))
+            if (!covered(tc) && lookOf(tc).key === now.key)
+                setLook(tc, want)
+    })
+}
+
+/**  a cell taken out of its merges, links and row id: a copy for a new
+     row or column  */
+const freshCell = (tc: Element): Element => {
+    const copy = tc.cloneNode(true) as Element
+    for (const attr of [ "gridSpan", "rowSpan", "hMerge", "vMerge" ])
+        copy.removeAttribute(attr)
+    for (const link of [ ...elements(copy, "a:hlinkClick"), ...elements(copy, "a:hlinkMouseOver") ])
+        link.parentNode?.removeChild(link)
+    return copy
+}
+
+/**  give a table a style: `a:tableStyleId` (an inline style goes), the
+     cells lose the fills, borders, text colors and bold the style draws  */
+const setTableStyle = (tbl: Element, style: string): void => {
+    const doc = tbl.ownerDocument as Document
+    const tblPr = ensureChild(tbl, "a:tblPr", [ "a:tblGrid", "a:tr", "a:extLst" ])
+    for (const old of children(tblPr, [ "a:tableStyle", "a:tableStyleId" ]))
+        tblPr.removeChild(old)
+    const id = doc.createElementNS(NS_A, "a:tableStyleId")
+    id.appendChild(doc.createTextNode(style))
+    insertOrdered(tblPr, id, [ "a:extLst" ])
+    for (const tc of rowsOf(tbl).flatMap(cellsOf)) {
+        const tcPr = children(tc, [ "a:tcPr" ])[0] ?? null
+        for (const old of children(tcPr, [ ...CELL_BORDERS, ...STYLED_FILLS ]))
+            tcPr?.removeChild(old)
+        for (const rPr of bodyRunProps(children(tc, [ "a:txBody" ])[0] ?? null)) {
+            rPr.removeAttribute("b")
+            for (const old of children(rPr, [ "a:solidFill" ]))
+                rPr.removeChild(old)
+        }
+    }
+}
+
+/**  the paragraph alignment of a cell alignment  */
+const ALIGN: Record<string, string> = { left: "l", center: "ctr", right: "r" }
+
+/**  format a cell: its text in its own format, a fill (its text then
+     contrasting with it unless a color is given), text color, bold and
+     alignment of every run and paragraph  */
+const setCell = (tc: Element, cell: NonNullable<PlannedEdit["set"]["cells"]>[number], lang: string,
+    palette: Partial<Record<SchemeColor, string>>): void => {
+    if (cell.text !== undefined)
+        setBodyText(cellBody(tc), cell.text, false, lang, true)
+    if (cell.fill !== undefined) {
+        const tcPr = cellProps(tc)
+        setSolidFill(tcPr, cell.fill, CELL_FILL_FOLLOWERS)
+        setAlpha(children(children(tcPr, [ "a:solidFill" ])[0] ?? null, COLORS)[0] ?? null, cell.transparency ?? 0)
+    }
+    const color = cell.color ?? (cell.fill === undefined ? undefined : contrastSlot(cell.fill, cell.transparency, palette))
+    const body = color === undefined && cell.bold === undefined && cell.align === undefined ? null : cellBody(tc)
+    if (color !== undefined)
+        setRunColor(body, color)
+    if (cell.bold !== undefined)
+        for (const rPr of bodyRunProps(body))
+            rPr.setAttribute("b", cell.bold ? "1" : "0")
+    if (cell.align !== undefined)
+        for (const p of children(body, [ "a:p" ])) {
+            let pPr = children(p, [ "a:pPr" ])[0]
+            if (pPr === undefined) {
+                pPr = (tc.ownerDocument as Document).createElementNS(NS_A, "a:pPr")
+                p.insertBefore(pPr, p.firstChild)
+            }
+            pPr.setAttribute("algn", ALIGN[cell.align] as string)
+        }
+}
+
+/**  the sum of a table's column widths  */
+const tableWidth = (tbl: Element): number =>
+    children(children(tbl, [ "a:tblGrid" ])[0] ?? null, [ "a:gridCol" ])
+        .reduce((sum, gc) => sum + (Number(gc.getAttribute("w") ?? "0") || 0), 0)
+
+/**  edit a table in the planner's order: remove rows, then columns, add
+     rows (in the format of the neighbouring body row), then columns (in
+     the format and width of the neighbouring column), band the body rows
+     again when their own fills banded them, set the style and its
+     options, set cells; the frame's height and width follow  */
+const editTable = (shape: Element, set: PlannedEdit["set"], lang: string, palette: Partial<Record<SchemeColor, string>>): void => {
     const tbl = firstElement(shape, "a:tbl")
     if (tbl === null)
         throw new PptcError("E_ENGINE", "table element without a:tbl")
-    const before = tableHeight(tbl)
+    const doc = shape.ownerDocument as Document
+    const before = { h: tableHeight(tbl), w: tableWidth(tbl) }
+    const banding = set.removeRows !== undefined || set.addRows !== undefined ? rowBanding(tbl) : null
     for (const row of [ ...new Set(set.removeRows ?? []) ].sort((a, b) => b - a)) {
         const tr = rowsOf(tbl)[row]
         if (tr !== undefined)
@@ -238,6 +437,17 @@ const editTable = (shape: Element, set: PlannedEdit["set"], lang: string): void 
         /*  without its header row the table has none  */
         if (row === 0)
             children(tbl, [ "a:tblPr" ])[0]?.removeAttribute("firstRow")
+    }
+    const grid = children(tbl, [ "a:tblGrid" ])[0] ?? null
+    for (const col of [ ...new Set(set.removeCols ?? []) ].sort((a, b) => b - a)) {
+        const gridCol = children(grid, [ "a:gridCol" ])[col]
+        if (gridCol !== undefined)
+            grid?.removeChild(gridCol)
+        for (const tr of rowsOf(tbl)) {
+            const tc = cellsOf(tr)[col]
+            if (tc !== undefined)
+                tr.removeChild(tc)
+        }
     }
     if (set.addRows !== undefined) {
         const rows = rowsOf(tbl)
@@ -256,25 +466,67 @@ const editTable = (shape: Element, set: PlannedEdit["set"], lang: string): void 
             for (const ext of children(tr, [ "a:extLst" ]))
                 tr.removeChild(ext)
             cellsOf(tr).forEach((tc, i) => {
-                for (const attr of [ "gridSpan", "rowSpan", "hMerge", "vMerge" ])
-                    tc.removeAttribute(attr)
-                setBodyText(cellBody(tc), cellText(values[i] ?? ""), false, lang, true)
-                for (const link of [ ...elements(tc, "a:hlinkClick"), ...elements(tc, "a:hlinkMouseOver") ])
-                    link.parentNode?.removeChild(link)
+                const fresh = freshCell(tc)
+                tr.replaceChild(fresh, tc)
+                setBodyText(cellBody(fresh), cellText(values[i] ?? ""), false, lang, true)
             })
             tbl.insertBefore(tr, anchor)
+        }
+    }
+    if (set.addCols !== undefined && grid !== null) {
+        const gridCols = children(grid, [ "a:gridCol" ])
+        const at = set.addCols.at ?? gridCols.length
+        const n = set.addCols.cols?.length ?? set.addCols.count ?? 0
+        const model = at > 0 ? at - 1 : 0
+
+        /*  the new columns take the width of their neighbour  */
+        const anchor = gridCols[at] ?? children(grid, [ "a:extLst" ])[0] ?? null
+        for (let i = 0; i < n; i++) {
+            const gridCol = doc.createElementNS(NS_A, "a:gridCol")
+            gridCol.setAttribute("w", gridCols[model]?.getAttribute("w") ?? "0")
+            grid.insertBefore(gridCol, anchor)
+        }
+
+        /*  and in each row the format of the cell showing the neighbour  */
+        const rows = rowsOf(tbl)
+        rows.forEach((tr, r) => {
+            const source = originCell(rows, r, model)
+            if (source === undefined)
+                throw new PptcError("E_ENGINE", `table row ${r} without column ${model}`)
+            const next = cellsOf(tr)[at] ?? children(tr, [ "a:extLst" ])[0] ?? null
+            for (let i = 0; i < n; i++) {
+                const tc = freshCell(source)
+                setBodyText(cellBody(tc), cellText(set.addCols?.cols?.[i]?.[r] ?? ""), false, lang, true)
+                tr.insertBefore(tc, next)
+            }
+        })
+    }
+    if (banding !== null)
+        reband(tbl, banding)
+    if (set.style !== undefined)
+        setTableStyle(tbl, set.style)
+    if (set.banding !== undefined) {
+        const tblPr = ensureChild(tbl, "a:tblPr", [ "a:tblGrid", "a:tr", "a:extLst" ])
+        for (const flag of BANDING) {
+            const value = set.banding[flag]
+            if (value === true)
+                tblPr.setAttribute(flag, "1")
+            else if (value === false)
+                tblPr.removeAttribute(flag)
         }
     }
     for (const cell of set.cells ?? []) {
         const tc = cellsOf(rowsOf(tbl)[cell.row] as Element)[cell.col]
         if (tc === undefined)
             throw new PptcError("E_ENGINE", `table cell ${cell.row},${cell.col} not found`)
-        setBodyText(cellBody(tc), cell.text, false, lang, true)
+        setCell(tc, cell, lang, palette)
     }
-    const after = tableHeight(tbl)
+    const after = { h: tableHeight(tbl), w: tableWidth(tbl) }
     const ext = children(transformOf(shape), [ "a:ext" ])[0]
-    if (after !== before && ext !== undefined && after > 0)
-        ext.setAttribute("cy", String(after))
+    if (after.h !== before.h && ext !== undefined && after.h > 0)
+        ext.setAttribute("cy", String(after.h))
+    if (after.w !== before.w && ext !== undefined && after.w > 0)
+        ext.setAttribute("cx", String(after.w))
 }
 
 /**  the content hash of a part, null when it is missing  */
@@ -385,18 +637,19 @@ export const fitToFrame = (shape: Element, size: ImageSize | null, fit: ImageFit
  *  @param lang - the language of runs that state none
  *  @param listStyle - the list style the element inherits when it is a
  *                     placeholder (bullets by level), null when unknown
+ *  @param palette - the slide's theme slots as RRGGBB, for the text
+ *                   color on a table cell's new fill
  *  @returns the image the edit replaced, null when it replaced none
  */
 export const applyEdit = async (pkg: Package, slidePart: string, rels: Document, shape: Element,
-    edit: PlannedEdit, lang: string, listStyle: ListStyle | null = null): Promise<ImageSwap | null> => {
+    edit: PlannedEdit, lang: string, listStyle: ListStyle | null = null,
+    palette: Partial<Record<SchemeColor, string>> = {}): Promise<ImageSwap | null> => {
     const { set } = edit
     if (set.text !== undefined)
         setShapeText(shape, set.text, false, lang, true, listStyle)
     if (set.fontColor !== undefined)
         for (const rPr of runProps(shape))
-            setSolidFill(rPr, set.fontColor, [ "a:effectLst", "a:effectDag", "a:highlight", "a:uLnTx", "a:uLn",
-                "a:uFillTx", "a:uFill", "a:latin", "a:ea", "a:cs", "a:sym", "a:hlinkClick", "a:hlinkMouseOver",
-                "a:rtl", "a:extLst" ])
+            setSolidFill(rPr, set.fontColor, RUN_FILL_FOLLOWERS)
 
     /*  the frame first: a new image is cut to fit the final frame  */
     if (set.frame !== undefined)
@@ -425,8 +678,8 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
         setDescription(shape, "title", set.title)
     if (set.hyperlink !== undefined)
         setClickLink(shape, set.hyperlink)
-    if (set.cells !== undefined || set.addRows !== undefined || set.removeRows !== undefined)
-        editTable(shape, set, lang)
+    if ([ set.cells, set.addRows, set.removeRows, set.addCols, set.removeCols, set.style, set.banding ].some((f) => f !== undefined))
+        editTable(shape, set, lang, palette)
     return swap
 }
 
@@ -463,7 +716,7 @@ export const replaceExisting = (slide: Document, replace: PlannedReplace): { cou
             rowsOf(tbl).forEach((tr, row) => {
                 cellsOf(tr).forEach((tc, col) => {
                     const body = children(tc, [ "a:txBody" ])[0]
-                    if (body !== undefined && !replace.skipCells.some((c) => c.name === name && c.row === row
+                    if (body !== undefined && !replace.skipCells.some((c) => c.name === name && (c.row === row || c.row === -1)
                         && (c.col === col || c.col === -1)))
                         take(replaceInBody(body, replace))
                 })

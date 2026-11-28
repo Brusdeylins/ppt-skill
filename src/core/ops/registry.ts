@@ -88,8 +88,8 @@ export interface PlannedReplace {
          an earlier op set  */
     skip: string[]
     /**  table cells whose original text an earlier el.set replaced or
-         removed (`col` -1: the whole row), by their position before the
-         apply  */
+         removed (`col` -1: the whole row, `row` -1: the whole column), by
+         their position before the apply  */
     skipCells: { name: string, row: number, col: number }[]
 }
 

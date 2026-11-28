@@ -128,17 +128,32 @@ Elements (tables, charts, free shapes)
     the element, the edge and the position to snap it to (exempt:
     background panels and images at the back, lines, connectors,
     full-bleed elements at a slide edge).
--   **Uniform tables.** Across the deck all tables share ONE look: header
-    fill = the template's primary accent (default `accent1`; honor a
-    sidecar primary-slot override, see `color-roles.md`) with white text,
-    single-line headers, a light `altRowBg`, a subtle `border`, and a
-    FIXED `headerHeight`/`rowHeight` (table `style`) so header bands and
-    row heights match on every slide. Give theme colors by slot name
-    (`"headerBg": "accent1"`, `"headerFg": "bg1"`) -- they then follow the
-    template. Set `colWidths` when columns differ in content (a narrow
-    number column, a wide text column) and `colAlign` to right-align
-    number columns; merge cells (`colspan`/`rowspan`) only for real group
-    headers.
+-   **Uniform tables.** Across the deck all tables share ONE look, and
+    that look is the template's TABLE STYLE, not hand-colouring: give
+    every table the same `style` -- the deck's default table style
+    (`state --level full` -> `tableStyles.default`), else a style the
+    template defines (`tableStyles.defined`), else the built-in accent
+    style of the primary slot (`"Medium Style 2 - Accent 1"`; honor a
+    sidecar primary-slot override, see `color-roles.md`: Accent N) -- and
+    leave `headerBg`/`headerFg`/`altRowBg`/`border` and cell fills out,
+    as every given colour overrides the style. Banding: header row with
+    `headers` (automatic), banded rows from four body rows on (automatic
+    with a style; `bandRow: false` for short tables), `firstCol` when the
+    first column names the rows, `lastRow` for a total row. Only when no
+    template style fits, hand-colour ONE look for all tables: header fill
+    = the primary accent with white text (`"headerBg": "accent1"`,
+    `"headerFg": "bg1"` -- slot names follow the template), a light
+    `altRowBg`, a subtle `border`. Either way: single-line headers and a
+    FIXED `headerHeight`/`rowHeight` (data `style`) so header bands and
+    row heights match on every slide. Set `colWidths` when columns differ
+    in content (a narrow number column, a wide text column) and
+    `colAlign` to right-align number columns; merge cells
+    (`colspan`/`rowspan`) only for real group headers. A cell `fill`
+    signals something (the key figure, a status) -- one or two per table,
+    never decoration; its text contrasts automatically. An existing table
+    keeps its look: edit cells, rows and columns in place (`el.set`), and
+    restyle it (`el.set` `style`) only on the user's request or to bring
+    a hand-coloured pptc table onto the template's style.
 -   **Alt text.** Every image and chart carries an `altText` in the deck
     language that says what it shows (screen readers, accessibility
     checks); decorative shapes need none. Missing alt text on an existing

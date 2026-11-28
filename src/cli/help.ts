@@ -31,7 +31,11 @@ Options:
                    order), with geometry AND styling --
                    type, name, frame, text, table cells + column widths
                    (colWidths) + merged cells (merges) + vertical cell
-                   text (cellTextDirections) + header row (headerRow),
+                   text (cellTextDirections) + header row (headerRow)
+                   + table style (style: name, else GUID), the style
+                   options that are on (banding) and the cells with a
+                   fill of their own (cellFills), the deck's table
+                   styles (tableStyles: default, defined),
                    autoshape preset/fill (with its transparency)/
                    border/font, textDirection, valign and margin of a
                    text body, rotation, altText and title, the click
@@ -320,7 +324,16 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "transparency", "color", "align", "valign", "colspan",
                  "rowspan", "textDirection" }
                  -- cells covered by a span are left out (as in HTML);
-                 "headers" make the first row the header row
+                 "headers" make the first row the header row;
+                 "style": a table style -- built-in by name ("Medium
+                 Style 2 - Accent 1", "Light Style 1", "Themed Style 1 -
+                 Accent 2", "Dark Style 2 - Accent 1/Accent 2", "No
+                 Style, Table Grid") or GUID, or the deck's own (state
+                 --level full: tableStyles); a styled table gets no
+                 pptc header format or borders, only the fills/colours
+                 given; "banding": { "firstRow", "lastRow", "firstCol",
+                 "lastCol", "bandRow", "bandCol" } (default: firstRow
+                 with headers, bandRow with a style)
                chart: "data": { "type", "categories", "series", "title",
                  "colors", "legend": true|top|bottom|left|right,
                  "labels": { "value", "percent", "format", "position" },
@@ -373,10 +386,20 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    and animations stay, the image is cropped centered to
                    fit the frame -- a contain-fitted picture gets the new
                    image contained -- only on explicit request),
-                 table: "cells": [{ "row", "col", "text" }] (0-based,
-                   header row 0), "addRows": { "at", "rows" } (format of
+                 table: "cells": [{ "row", "col", "text", "fill",
+                   "transparency", "color", "bold", "align" }] (0-based,
+                   header row 0; text on a new fill by contrast unless
+                   "color"), "addRows": { "at", "rows" } (format of
                    the neighbouring body row; never above a header row),
-                   "removeRows": [ 2 ],
+                   "removeRows": [ 2 ], "addCols": { "at", "cols": [[one
+                   value per row]] } or { "at", "count": 1 } (format and
+                   width of the left neighbour; the frame widens),
+                   "removeCols": [ 1 ], "style" (the cells' own fills,
+                   borders, colours and bold go), "banding" (the given
+                   flags change); order: removeRows, removeCols,
+                   addRows, addCols, style, banding, cells; a table
+                   banded by its own fills is banded again after row
+                   changes,
                  chart: "data": { "categories", "series": [{ "name",
                    "values" }] } (scatter/bubble: series "x", "y", "size";
                    one "x" for all) -- without "categories" the chart

@@ -16,8 +16,10 @@
 **  relationship, target), on the "Phase 6" slide the stacking order with
 **  preset geometries, fill transparency and theme fonts (el.add, el.set),
 **  on the "Phase 7" slides the layout changes (layout, placeholder types,
-**  idx and frames); the generic fingerprint carries the sections and the
-**  cached chart values (el.set data on the "Phase 3" charts).
+**  idx and frames), on the "Phase 8" slide the tables (style, style
+**  options, grid, cell fills, run colours and texts); the generic
+**  fingerprint carries the sections and the cached chart values (el.set
+**  data on the "Phase 3" charts).
 */
 
 import { describe, expect, it } from "vitest"
@@ -127,6 +129,30 @@ const stackFacts = (shape: Element): string => [
     `fonts=${[ "a:latin", "a:ea", "a:cs" ].flatMap((t) => elements(shape, t).map((f) => f.getAttribute("typeface"))).join(",")}`
 ].join("|")
 
+/**  the facts of a table of the 1.2 table slide ("Phase 8"): its style
+     and style options, grid and per row the cells' fill, first run colour,
+     bold, alignment and text  */
+const tableFacts = (shape: Element): string[] => {
+    const tblPr = firstElement(shape, "a:tblPr")
+    const color = (el: Element | null): string => el === null ? "-"
+        : (firstElement(el, "a:srgbClr") ?? firstElement(el, "a:schemeClr"))?.getAttribute("val") ?? "?"
+    const direct = (parent: Element | null, tag: string): Element | null =>
+        parent === null ? null : elements(parent, tag).find((el) => el.parentNode === parent) ?? null
+    return [
+        maskName(firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""),
+        `style=${firstElement(tblPr ?? shape, "a:tableStyleId")?.textContent ?? "-"} ${attrList(tblPr,
+            [ "firstRow", "firstCol", "lastRow", "lastCol", "bandRow", "bandCol" ])}`,
+        `grid=${elements(shape, "a:gridCol").map((g) => g.getAttribute("w")).join(",")} cx=${firstElement(firstElement(shape, "p:xfrm") ?? shape,
+            "a:ext")?.getAttribute("cx") ?? "-"} borders=${elements(shape, "a:lnL").length}`,
+        ...elements(shape, "a:tr").map((tr) => elements(tr, "a:tc").map((tc) => {
+            const rPr = firstElement(tc, "a:rPr")
+            return [ color(direct(firstElement(tc, "a:tcPr"), "a:solidFill")), color(direct(rPr, "a:solidFill")),
+                rPr?.getAttribute("b") ?? "-", firstElement(tc, "a:pPr")?.getAttribute("algn") ?? "-",
+                elements(tc, "a:t").map((t) => t.textContent).join("") ].join("/")
+        }).join(" | "))
+    ]
+}
+
 /**  the facts of a chart part: grouping, labels, legend, axes, colors  */
 const chartFacts = (chart: Element): string[] => {
     const vals = (tag: string): string => [ ...new Set(elements(chart, tag).map((el) => el.getAttribute("val"))) ].join(",")
@@ -180,6 +206,10 @@ const featurePrint = async (deck: string): Promise<unknown[]> => {
         if (slide.title === "Phase 6") {
             out.push({ pictures, runs, order: elements(doc, "p:cNvPr").filter((c) => c.parentNode?.parentNode?.parentNode?.nodeName === "p:spTree")
                 .map((c) => maskName(c.getAttribute("name") ?? "")), facts: elements(doc, "p:sp").map(stackFacts) })
+            continue
+        }
+        if (slide.title === "Phase 8") {
+            out.push({ pictures, runs, tables: elements(doc, "p:graphicFrame").map(tableFacts) })
             continue
         }
         if (slide.title?.startsWith("Phase 7") === true) {
@@ -397,7 +427,29 @@ describe("golden 1.2 features", () => {
                 { op: "el.set", slide: "6", name: "F-Percent", data: { series: [ { name: "a", values: [ 2, 2 ] }, { name: "b", values: [ 1, 3 ] } ] } },
                 { op: "el.set", slide: "6", name: "F-Scatter", data: { series: [ { name: "s", x: [ 1, 2 ], y: [ 2, 1 ] } ] } }
             ] },
-            { ops: [ { op: "el.set", slide: "6", name: "F-Doughnut", data: { series: [ { name: "s", values: [ 1 ] } ] } } ], fails: "E_SCHEMA" }
+            { ops: [ { op: "el.set", slide: "6", name: "F-Doughnut", data: { series: [ { name: "s", values: [ 1 ] } ] } } ], fails: "E_SCHEMA" },
+            /*  phase 8: table styles, style options, columns and cell
+                formats (el.add, el.set on a planned and an existing table),
+                the row banding of a table banded by its own fills  */
+            { ops: [
+                { op: "slide.add", layout: "Title Only", ref: "p8", slideNumber: false, date: false, placeholders: { title: { text: "Phase 8" } } },
+                { op: "el.add", slide: "$p8", elements: [
+                    { type: "table", name: "T-Style", frame: { x: 0.5, y: 1.6, w: 6 }, style: "Medium Style 2 - Accent 1",
+                        banding: { firstCol: true }, data: { headers: [ "A", "B" ], rows: [ [ "1", "2" ], [ "3", { text: "4", fill: "accent2" } ] ] } },
+                    { type: "table", name: "T-Alt", frame: { x: 0.5, y: 4, w: 6 }, colWidths: [ 1, 2 ],
+                        data: { headers: [ "K", "V" ], style: { altRowBg: "DDDDDD" }, rows: [ [ "a", "1" ], [ "b", "2" ], [ "c", "3" ] ] } },
+                    { type: "table", name: "T-Plan", frame: { x: 7, y: 1.6, w: 4 }, data: { rows: [ [ "x", "y" ] ] } } ] },
+                { op: "el.set", slide: "$p8", name: "T-Plan", style: "Light Style 1", addCols: { cols: [ [ "z" ] ] },
+                    cells: [ { row: 0, col: 0, bold: true, fill: "accent1" } ] }
+            ] },
+            { ops: [
+                { op: "el.set", slide: "title:Phase 8", name: "T-Style", style: "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}",
+                    banding: { bandRow: false, lastRow: true } },
+                { op: "el.set", slide: "title:Phase 8", name: "T-Alt", removeCols: [ 0 ], addRows: { at: 2, rows: [ [ "9" ] ] },
+                    addCols: { at: 1, cols: [ [ "M", "m1", "m2", "m3", "m4" ] ] }, cells: [ { row: 1, col: 0, fill: "1F1F1F", align: "center" } ] }
+            ] },
+            { ops: [ { op: "el.set", slide: "title:Phase 8", name: "T-Alt", style: "Medium Style 9" } ], fails: "E_SCHEMA" },
+            { ops: [ { op: "el.set", slide: "title:Phase 8", name: "T-Alt", removeCols: [ 0, 1 ] } ], fails: "E_SCHEMA" }
         ]
 
         const prints: unknown[] = []

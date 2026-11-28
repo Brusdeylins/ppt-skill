@@ -190,6 +190,18 @@ export interface ShapeInfo {
          Header Row option, `firstRow`; el.add sets it for `headers`):
          el.set `addRows` cannot insert above it  */
     headerRow?: boolean
+    /**  the table style of a table shape (`a:tableStyleId`): its name
+         when built in or defined by the deck, else its GUID; mirrors
+         el.add / el.set table `style`  */
+    style?: string
+    /**  the table style options a table shape has on (`a:tblPr`
+         attributes; the others are off); mirrors el.add / el.set
+         table `banding`  */
+    banding?: { firstRow?: true, lastRow?: true, firstCol?: true, lastCol?: true, bandRow?: true, bandCol?: true }
+    /**  table cells with a solid fill of their own (grid row/col, RRGGBB,
+         theme colors resolved; transparency in percent when it has one);
+         mirrors el.add / el.set cell `fill`  */
+    cellFills?: { row: number, col: number, fill: string, transparency?: number }[]
     /**  table cells whose text does not run horizontally (grid row/col);
          mirrors el.add cell `textDirection`  */
     cellTextDirections?: { row: number, col: number, textDirection: TextDirectionInfo }[]
@@ -355,6 +367,11 @@ export interface DeckState {
     /**  every placeholder of each layout (footer band included), by
          layout index, for a layout change; not part of the `state` output  */
     layoutSlots?: PlaceholderSlot[][]
+    /**  the table styles the deck defines (ppt/tableStyles.xml), GUID and
+         name, and the GUID of its default style (new tables in
+         PowerPoint), when it has them  */
+    tableStyles?: { id: string, name: string }[]
+    defaultTableStyle?: string
 }
 
 /**

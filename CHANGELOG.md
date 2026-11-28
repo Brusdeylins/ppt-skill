@@ -187,6 +187,53 @@
   values, `multiLevel`), and the rev covers it. The skill updates the
   numbers of an existing chart instead of rebuilding it, reads its data
   first and asks for missing values instead of inventing them.
+- **Table styles.** `el.add` tables and `el.set` on a table take
+  `style`: one of PowerPoint's 74 built-in table styles by name
+  (`"Medium Style 2 - Accent 1"`, `"Light Style 1"`, `"Themed Style 1 -
+  Accent 2"`, `"No Style, Table Grid"` -- also `"Table Grid"`; case and
+  spacing do not count) or GUID, or a style the deck defines in its
+  `ppt/tableStyles.xml` by name or GUID, written as `a:tblPr/a:tableStyleId`.
+  The built-in names and GUIDs are fixed and ship with pptc, verified
+  against Microsoft's list and LibreOffice's predefined styles (both agree
+  on all 74); PowerPoint and LibreOffice draw a built-in style from its
+  GUID alone, so no definition is copied into `tableStyles.xml`
+  (PowerPoint writes it when it saves). An unknown name or GUID fails
+  with `E_SCHEMA` at plan time, naming the deck's own styles. A styled
+  `el.add` table gets none of pptc's own table format -- no bold white
+  header on dark gray, no cell borders (PptxGenJS writes empty ones that
+  would hide the style's) --, only the fills, colours and borders the
+  payload gives (`headerBg`, `headerFg`, `altRowBg`, `border`, cell
+  `fill`/`color`), so the template's style shows. `el.set` `style` takes
+  the cells' own fills (a picture fill stays), borders, text colours and
+  bold away for the same reason; `cells` in the same op apply after it.
+- **Table style options.** `banding: {firstRow, lastRow, firstCol,
+  lastCol, bandRow, bandCol}` on `el.add` and `el.set` -- PowerPoint's
+  *Table Style Options* (`a:tblPr` attributes): header row, total row,
+  first and last column, banded rows and columns, as the style draws
+  them. `el.add` keeps the header row of `headers` and bands the rows of
+  a styled table unless `banding` says otherwise; `el.set` changes the
+  given flags only (`firstRow` decides whether `addRows` may insert at 0).
+- **Table columns in place.** `el.set` takes `addCols: {at?, cols |
+  count}` -- one array per new column with one value per row, header row
+  first, or `count` empty columns -- and `removeCols: [indices]`, in the
+  order rows removed, columns removed, rows added, columns added, style
+  and options, cells. A new column takes the format of its left
+  neighbour (the first column at 0; a merged neighbour's top-left cell)
+  and its width; the frame's width follows the column widths. A column
+  of a horizontal merge cannot be removed, a column not inserted inside
+  one, and counts that do not fit fail -- all at plan time; a column a
+  vertical merge alone covers goes with it. On a table planned in the
+  same document `colWidths`, `colAlign` and the frame width follow.
+- **Table cell formats in place.** `el.set` `cells` take `fill` (with
+  `transparency`), `color`, `bold` and `align` besides `text` (now
+  optional): a fill replaces the cell's, its text then takes `dk1` or
+  `lt1` by contrast with it (as on `el.add` cells) unless `color` is
+  given; theme slots are written as `a:schemeClr`.
+- **`state` reads table styles back.** `--level full` reports a table's
+  `style` (the name of a built-in or deck style, else the GUID), its
+  `banding` flags that are on and the `cellFills` (row, col, RRGGBB,
+  `transparency`), and the deck's `tableStyles` (`default`: the style
+  PowerPoint gives new tables, `defined`: the deck's own styles).
 - **Alt text.** Every `el.add` element takes `altText` and `title`, and
   `el.set` sets or (with `""`) removes them on any element
   (`cNvPr@descr`/`@title`). PptxGenJS described every `el.add` picture by
@@ -280,7 +327,9 @@
   slide links, the layout change (only on the user's request), `fit`,
   `lang`, theme colors and fonts, fill transparency, the stacking order,
   the shape presets, slide number and date, the `el.add` options, alt
-  text -- also with a replaced image), how to report `W_REPAIRED` and
+  text -- also with a replaced image --, table styles, style options,
+  columns and cell formats: the template's table style before
+  hand-colouring), how to report `W_REPAIRED` and
   `W_INPUT_DEFECT`, the `E_INTEGRITY` recovery, and its content rules: no
   shrink-to-fit, images replaced only on the user's explicit request, alt
   text on images and charts, a section per chapter and an agenda that
@@ -360,6 +409,13 @@
   Tables `el.add` creates with `headers` now carry PowerPoint's header-row
   flag (`firstRow`), and `addRows` at 0 on a table with a header row fails
   with `E_SCHEMA` in both cases; removing row 0 removes the flag.
+- **Fix: `addRows`/`removeRows` broke the row banding of pptc's tables.**
+  A table banded by its own fills (`el.add` `altRowBg`) got an added row
+  in the format of its neighbour and kept the fills of the rows around a
+  removed one, so two equal rows met. After rows came or went, the body
+  rows (without header and total row) of a table whose own fills
+  alternate are banded again -- fill and text colour, a cell's own
+  highlight stays; a table banded by its style (`bandRow`) needs nothing.
 - **Fix: the overflow lint ignored line breaks.** A `\v` line break now
   counts as a line of its own for `W_TEXT_OVERFLOW`.
 - **Fix: cloned slide-number and date fields kept the layout's language.**

@@ -11,6 +11,7 @@
 import { PptcError } from "../infra/errors.js"
 import { resolveSlide } from "../core/selector.js"
 import type { DeckState, SlideInfo } from "../core/model.js"
+import { tableStyleName } from "../core/table-styles.js"
 import { DeckArchive, readDeckState } from "../engine/reader.js"
 import { parse } from "../infra/args.js"
 
@@ -45,6 +46,18 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
             notes: slide.notes
         }
     return { ...base, ...section, shapes: slide.shapes, notes: slide.notes }
+}
+
+/**  the deck's table styles (full level): the default style of new
+     tables in PowerPoint and the styles the deck defines, by name  */
+const tableStyles = (deck: DeckState): Record<string, unknown> => {
+    const defined = deck.tableStyles ?? []
+    if (defined.length === 0 && deck.defaultTableStyle === undefined)
+        return {}
+    return { tableStyles: {
+        ...(deck.defaultTableStyle !== undefined && { default: tableStyleName(deck.defaultTableStyle, defined) }),
+        defined: defined.map((s) => s.name)
+    } }
 }
 
 /**
@@ -84,6 +97,7 @@ export const cmdState = async (argv: string[]): Promise<Record<string, unknown>>
             slideCount: deck.slides.length,
             ...(deck.sections.length > 0 && { sections: deck.sections.map((s) => s.name) }),
             customProps: deck.customProps,
+            ...(level === "full" && tableStyles(deck)),
             slides: slides.map((s) => renderSlide(s, level))
         }
     }

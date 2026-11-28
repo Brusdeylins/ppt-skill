@@ -12,20 +12,22 @@
 **  field is checked against the element's type. An element planned earlier
 **  in the same document has its spec patched; an existing one gets a
 **  planned edit the engine applies after the slide's fills. A table's rows
-**  are tracked through the document, so cell addresses, merges and row
-**  counts are checked at plan time.
+**  and columns are tracked through the document, so cell addresses, merges
+**  and row and column counts are checked at plan time; a table style is
+**  resolved to its GUID (built in or the deck's).
 */
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp } from "../../schema/ops.js"
 import { ChartSchema, type ChartDataPatch, type ElementSpec, type Paragraph, type RichText,
     type TableCell } from "../../schema/payloads.js"
+import type { DeckTableStyle } from "../table-styles.js"
 import { seedPlaceholderName, type ChartInfo, type Frame, type ShapeInfo } from "../model.js"
 import { lintElementOverlap, lintFontSize, richTextSizes, richTextToPlain } from "../lint.js"
 import { layoutTable } from "../table-grid.js"
 import { entryLayout, resolveEntry } from "./fill-common.js"
 import { PROMPT_BOX_PREFIX, blank, checkTable, coveringOverlaps, existingShapes, lintPlacement, nameMatches,
-    overlapObstacles, plannedAtBack, plannedFrame, rotatedBox, specFrame, textless } from "./elements.js"
+    overlapObstacles, plannedAtBack, plannedFrame, rotatedBox, specFrame, tableStyleId, textless } from "./elements.js"
 import { slideAddrOf, type ElementPatch, type OpHandler, type PlanContext, type PlannedEdit,
     type SlidePlanEntry } from "./registry.js"
 
@@ -51,6 +53,10 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     cells: [ "table" ],
     addRows: [ "table" ],
     removeRows: [ "table" ],
+    addCols: [ "table" ],
+    removeCols: [ "table" ],
+    style: [ "table" ],
+    banding: [ "table" ],
     data: [ "chart" ],
     zOrder: ALL
 }
@@ -71,6 +77,10 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     cells: [ "table" ],
     addRows: [ "table" ],
     removeRows: [ "table" ],
+    addCols: [ "table" ],
+    removeCols: [ "table" ],
+    style: [ "table" ],
+    banding: [ "table" ],
     data: [ "chart" ],
     zOrder: [ "textbox", "shape", "table", "chart", "image", "connector" ]
 }
@@ -96,10 +106,12 @@ const checkFields = <T extends string>(name: string, type: T, fields: (keyof Ele
 interface Merge { row: number, col: number, rowspan: number, colspan: number }
 
 /**  an existing table as the document has changed it so far: for every
-     current row the row it was before the apply (null: added), the merged
-     cells, and the original cells an el.set has overwritten  */
+     current row and column the one it was before the apply (null: added),
+     the merged cells, and the original cells whose text an el.set has
+     overwritten  */
 export interface TableModel {
     origin: (number | null)[]
+    colOrigin: (number | null)[]
     cols: number
     merges: Merge[]
     overwritten: Set<string>
@@ -115,10 +127,52 @@ const mergeAt = (merges: Merge[], row: number, col: number): Merge | null =>
 const spansInto = (merges: Merge[], row: number): Merge | null =>
     merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null
 
+/**  a merge spanning columns across the boundary left of `col`  */
+const spansAcross = (merges: Merge[], col: number): Merge | null =>
+    merges.find((m) => m.colspan > 1 && m.col < col && col < m.col + m.colspan) ?? null
+
+/**  a merge spanning several columns, one of them `col`  */
+const mergedColumn = (merges: Merge[], col: number): Merge | null =>
+    merges.find((m) => m.colspan > 1 && m.col <= col && col < m.col + m.colspan) ?? null
+
+/**  the columns of an el.set removeCols, highest first, checked against
+     the table's columns and horizontal merges  */
+const columnsToRemove = (set: ElementPatch, cols: number, merges: Merge[], fail: (message: string) => never): number[] => {
+    const remove = [ ...new Set(set.removeCols ?? []) ].sort((a, b) => b - a)
+    for (const col of remove) {
+        if (col >= cols)
+            fail(`column ${col} is out of range (0-${cols - 1})`)
+        const merge = mergedColumn(merges, col)
+        if (merge !== null)
+            fail(`column ${col} is part of the merged cell at row ${merge.row}, column ${merge.col}`)
+    }
+    if (remove.length >= cols)
+        fail("a table keeps at least one column")
+    return remove
+}
+
+/**  the position and count of an el.set addCols, checked against the
+     table's columns, rows and horizontal merges  */
+const columnsToAdd = (add: NonNullable<ElementPatch["addCols"]>, cols: number, rows: number, merges: Merge[],
+    fail: (message: string) => never): { at: number, n: number } => {
+    const at = add.at ?? cols
+    if (at > cols)
+        fail(`column position ${at} is out of range (0-${cols})`)
+    const merge = spansAcross(merges, at)
+    if (merge !== null)
+        fail(`column position ${at} lies inside the merged cell at row ${merge.row}, column ${merge.col}`)
+    for (const [ i, col ] of (add.cols ?? []).entries())
+        if (col.length !== rows)
+            fail(`added column ${i} has ${col.length} value(s), the table has ${rows} row(s)`)
+    return { at, n: add.cols?.length ?? add.count ?? 0 }
+}
+
 /**
- *  Apply the table fields of one el.set to the model of a table (E_SCHEMA
- *  when an address is out of range, a row of a vertical merge is removed,
- *  a row is inserted into one, or a cell covered by a merge is set).
+ *  Apply the table fields of one el.set to the model of a table, in the
+ *  engine's order -- rows and columns removed, then added, the style
+ *  options, the cells (E_SCHEMA when an address is out of range, a row of
+ *  a vertical or a column of a horizontal merge is removed, a row or
+ *  column is inserted into one, or a cell covered by a merge is set).
  *
  *  @param model - the table model (changed in place)
  *  @param set - the el.set fields
@@ -147,6 +201,13 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
                 .map((m) => m.row > row ? { ...m, row: m.row - 1 } : m)
         }
     }
+    if (set.removeCols !== undefined)
+        for (const col of columnsToRemove(set, model.cols, model.merges, fail)) {
+            model.colOrigin.splice(col, 1)
+            model.cols--
+            model.merges = model.merges.filter((m) => m.col !== col)
+                .map((m) => m.col > col ? { ...m, col: m.col - 1 } : m)
+        }
     if (set.addRows !== undefined) {
         const at = set.addRows.at ?? model.origin.length
         if (at > model.origin.length)
@@ -163,6 +224,14 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
         model.origin.splice(at, 0, ...new Array<null>(n).fill(null))
         model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m)
     }
+    if (set.addCols !== undefined) {
+        const { at, n } = columnsToAdd(set.addCols, model.cols, model.origin.length, model.merges, fail)
+        model.colOrigin.splice(at, 0, ...new Array<null>(n).fill(null))
+        model.cols += n
+        model.merges = model.merges.map((m) => m.col >= at ? { ...m, col: m.col + n } : m)
+    }
+    if (set.banding?.firstRow !== undefined)
+        model.header = set.banding.firstRow
     for (const cell of set.cells ?? []) {
         if (cell.row >= model.origin.length || cell.col >= model.cols)
             fail(`cell row ${cell.row}, column ${cell.col} is out of range `
@@ -171,8 +240,9 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
         if (merge !== null && (merge.row !== cell.row || merge.col !== cell.col))
             fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge.row}, column ${merge.col}`)
         const origin = model.origin[cell.row]
-        if (origin !== null && origin !== undefined)
-            model.overwritten.add(`${origin},${cell.col}`)
+        const colOrigin = model.colOrigin[cell.col]
+        if (cell.text !== undefined && origin !== null && origin !== undefined && colOrigin !== null && colOrigin !== undefined)
+            model.overwritten.add(`${origin},${colOrigin}`)
     }
 }
 
@@ -186,9 +256,11 @@ const applyTableEdit = (model: TableModel, set: ElementPatch, name: string): voi
  */
 export const tableModel = (shape: ShapeInfo, edits: PlannedEdit[]): TableModel => {
     const rows = shape.table ?? []
+    const cols = shape.colWidths?.length ?? rows[0]?.length ?? 0
     const model: TableModel = {
         origin: rows.map((_, i) => i),
-        cols: shape.colWidths?.length ?? rows[0]?.length ?? 0,
+        colOrigin: [ ...Array(cols).keys() ],
+        cols,
         merges: (shape.merges ?? []).map((m) => ({ ...m })),
         overwritten: new Set(),
         header: shape.headerRow === true
@@ -203,16 +275,86 @@ export const tableModel = (shape: ShapeInfo, edits: PlannedEdit[]): TableModel =
 const payloadCell = (value: RichText | number | boolean): unknown =>
     typeof value === "object" ? { text: value } : value
 
-/**  patch the table payload of a planned table: rows go and come by grid
-     row (header row 0), cells are set by grid position  */
-const patchTable = (spec: Extract<ElementSpec, { type: "table" }>, set: ElementPatch, name: string): void => {
+/**  the format fields of a table payload cell a new column copies  */
+const CELL_FORMAT = [ "bold", "fill", "transparency", "color", "align", "valign", "textDirection" ] as const
+
+/**  a planned table cell as an object (a plain value is its text)  */
+const cellObject = (cell: unknown): TableCell =>
+    typeof cell === "object" && cell !== null ? { ...cell as TableCell } : { text: String(cell) }
+
+/**  a cell object as plain as it can be: its text alone when it has no
+     other field  */
+const simplest = (cell: TableCell): unknown =>
+    Object.keys(cell).every((k) => k === "text") && typeof cell.text === "string" ? cell.text : cell
+
+/**  apply an el.set cell's fields to a planned cell: the text, a fill
+     (with its transparency; the text then contrasts with it unless a
+     color is given), the text color, bold and alignment  */
+const formatCell = (old: unknown, cell: NonNullable<ElementPatch["cells"]>[number]): unknown => {
+    const out = cellObject(old)
+    if (cell.text !== undefined)
+        out.text = cell.text
+    if (cell.fill !== undefined) {
+        out.fill = cell.fill
+        if (cell.transparency !== undefined)
+            out.transparency = cell.transparency
+        else
+            delete out.transparency
+        delete out.color
+    }
+    if (cell.color !== undefined)
+        out.color = cell.color
+    if (cell.bold !== undefined)
+        out.bold = cell.bold
+    if (cell.align !== undefined)
+        out.align = cell.align
+    return simplest(out)
+}
+
+/**  a cell of a new column: the value in the format of its neighbour  */
+const neighbourCell = (neighbour: unknown, value: RichText | number | boolean | undefined, header: boolean): unknown => {
+    const text: RichText = value === undefined ? "" : typeof value === "object" ? value : String(value)
+    const format = typeof neighbour === "object" && neighbour !== null
+        ? Object.fromEntries(CELL_FORMAT.flatMap((k) => (neighbour as TableCell)[k] === undefined ? [] : [ [ k, (neighbour as TableCell)[k] ] ]))
+        : {}
+    if (Object.keys(format).length === 0)
+        return header || typeof text === "object" || value === undefined ? simplest({ text }) : value
+    return { ...format, text }
+}
+
+/**  the column widths of a planned table in inches as it is generated,
+     null when PptxGenJS chooses them (neither `colWidths` nor a width)  */
+const plannedWidths = (spec: Extract<ElementSpec, { type: "table" }>, cols: number): number[] | null => {
+    if (spec.colWidths !== undefined) {
+        const sum = spec.colWidths.reduce((a, b) => a + b, 0)
+        const w = spec.frame.w ?? sum
+        return spec.colWidths.map((c) => c * w / sum)
+    }
+    return spec.frame.w === undefined ? null : new Array<number>(cols).fill(spec.frame.w / cols)
+}
+
+/**  set the column widths of a planned table; its width follows them  */
+const setPlannedWidths = (spec: Extract<ElementSpec, { type: "table" }>, widths: number[] | null): void => {
+    if (widths === null)
+        return
+    spec.colWidths = widths
+    if (spec.frame.w !== undefined)
+        spec.frame.w = widths.reduce((a, b) => a + b, 0)
+}
+
+/**  patch the table payload of a planned table in the engine's order:
+     rows go, columns go, rows come, columns come (in the format and
+     width of their neighbour), the style and its options change, cells
+     are set by grid position (header row 0)  */
+const patchTable = (spec: Extract<ElementSpec, { type: "table" }>, set: ElementPatch, name: string,
+    styles: DeckTableStyle[]): void => {
     const fail = (message: string): never => {
         throw new PptcError("E_SCHEMA", `table '${name}': ${message}`)
     }
     const headers = spec.data.headers !== undefined
     let rows: unknown[][] = [ ...(headers ? [ spec.data.headers as unknown[] ] : []), ...spec.data.rows ]
     let headerKept = headers
-    const grid = (): { cols: number, merges: Merge[], cells: { row: number, col: number }[][] } => {
+    const grid = (): { cols: number, merges: Merge[], cells: { row: number, col: number, colspan: number, rowspan: number }[][] } => {
         const g = layoutTable(rows)
         if (typeof g === "string")
             return fail(g)
@@ -230,16 +372,29 @@ const patchTable = (spec: Extract<ElementSpec, { type: "table" }>, set: ElementP
         }
         for (const row of remove) {
             rows.splice(row, 1)
-            if (row === 0)
+
+            /*  without its first row the table has no header row  */
+            if (row === 0) {
                 headerKept = false
+                delete spec.banding?.firstRow
+            }
         }
+    }
+    if (set.removeCols !== undefined) {
+        const { cols, cells, merges } = grid()
+        const remove = columnsToRemove(set, cols, merges, fail)
+        const widths = plannedWidths(spec, cols)
+        rows = rows.map((row, r) => row.filter((_, k) => !remove.includes(cells[r]?.[k]?.col ?? -1)))
+        setPlannedWidths(spec, widths === null ? null : widths.filter((_, c) => !remove.includes(c)))
+        if (spec.colAlign !== undefined)
+            spec.colAlign = spec.colAlign.filter((_, c) => !remove.includes(c))
     }
     if (set.addRows !== undefined) {
         const { cols, merges } = grid()
         const at = set.addRows.at ?? rows.length
         if (at > rows.length)
             fail(`row position ${at} is out of range (0-${rows.length})`)
-        if (at === 0 && headerKept)
+        if (at === 0 && (spec.banding?.firstRow ?? headerKept))
             fail("row 0 is the header row -- insert at 1 or later")
         const merge = spansInto(merges, at)
         if (merge !== null)
@@ -249,6 +404,37 @@ const patchTable = (spec: Extract<ElementSpec, { type: "table" }>, set: ElementP
                 fail(`added row ${i} has ${row.length} cell(s), the table has ${cols} column(s)`)
         rows.splice(at, 0, ...set.addRows.rows.map((row) => row.map(payloadCell)))
     }
+    if (set.addCols !== undefined) {
+        const { cols, cells, merges } = grid()
+        const { at, n } = columnsToAdd(set.addCols, cols, rows.length, merges, fail)
+        const add = set.addCols
+        const widths = plannedWidths(spec, cols)
+        const model = at > 0 ? at - 1 : 0
+
+        /*  the neighbour of a row: the cell covering the model column,
+            in that row or merged down from a row above  */
+        const neighbour = (r: number): unknown => {
+            for (const [ r2, placed ] of cells.entries())
+                for (const [ k, c ] of placed.entries())
+                    if (c.row <= r && r < c.row + c.rowspan && c.col <= model && model < c.col + c.colspan)
+                        return rows[r2]?.[k]
+            return undefined
+        }
+        rows = rows.map((row, r) => {
+            const k = (cells[r] ?? []).findIndex((c) => c.col >= at)
+            const pos = k < 0 ? row.length : k
+            const fresh = [ ...Array(n).keys() ].map((i) => neighbourCell(neighbour(r), add.cols?.[i]?.[r], r === 0 && headerKept))
+            return [ ...row.slice(0, pos), ...fresh, ...row.slice(pos) ]
+        })
+        if (widths !== null)
+            setPlannedWidths(spec, [ ...widths.slice(0, at), ...new Array<number>(n).fill(widths[model] as number), ...widths.slice(at) ])
+        if (spec.colAlign !== undefined)
+            spec.colAlign = [ ...spec.colAlign.slice(0, at), ...new Array(n).fill(spec.colAlign[model]), ...spec.colAlign.slice(at) ]
+    }
+    if (set.style !== undefined)
+        spec.style = tableStyleId(set.style, name, styles)
+    if (set.banding !== undefined)
+        spec.banding = { ...spec.banding, ...set.banding }
     if (set.cells !== undefined) {
         const { cols, cells, merges } = grid()
         rows = rows.map((row) => [ ...row ])
@@ -261,9 +447,7 @@ const patchTable = (spec: Extract<ElementSpec, { type: "table" }>, set: ElementP
                 fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge.row}, column ${merge.col}`)
             }
             const row = rows[cell.row] as unknown[]
-            const old = row[k]
-            row[k] = typeof old === "object" && old !== null ? { ...old as TableCell, text: cell.text }
-                : typeof cell.text === "string" ? cell.text : { text: cell.text }
+            row[k] = formatCell(row[k], cell)
         }
     }
     const body = headerKept ? rows.slice(1) : rows
@@ -366,7 +550,7 @@ const colored = (text: RichText, color: string): RichText =>
         : text.map((p): Paragraph => p.runs === undefined ? { ...p, color } : { ...p, runs: p.runs.map((r) => ({ ...r, color })) })
 
 /**  patch the spec of an element planned earlier in the same document  */
-const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string): void => {
+const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: DeckTableStyle[]): void => {
     checkFields(name, spec.type, fieldsOf(set), PLANNED_TYPES)
     if (set.frame?.w === 0 || set.frame?.h === 0)
         throw new PptcError("E_SCHEMA", `element '${name}' is a ${spec.type} -- a zero 'w' or 'h' `
@@ -417,8 +601,8 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string): void => 
                 spec.path = set.image
             break
         case "table":
-            if (set.cells !== undefined || set.addRows !== undefined || set.removeRows !== undefined)
-                patchTable(spec, set, name)
+            if ([ set.cells, set.addRows, set.removeRows, set.addCols, set.removeCols, set.style, set.banding ].some((f) => f !== undefined))
+                patchTable(spec, set, name, styles)
             break
         case "chart":
             if (set.data !== undefined)
@@ -479,7 +663,7 @@ export const elSet: OpHandler<ElSetOp> = {
         const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, op.name))
         if (planned !== undefined) {
             const panel = (planned.spec.type === "shape" || planned.spec.type === "textbox") && blank(planned.spec.text)
-            patchSpec(planned.spec, set, op.name)
+            patchSpec(planned.spec, set, op.name, ctx.deck.tableStyles ?? [])
             if (set.zOrder !== undefined)
                 entry.zOrder.push({ target: planned, zOrder: set.zOrder, add: false })
             const frame = specFrame(planned.spec)
@@ -562,6 +746,8 @@ export const elSet: OpHandler<ElSetOp> = {
                 + "give 'fill' with 'transparency'")
         if (type === "table")
             applyTableEdit(tableModel(target, entry.edits), set, target.name)
+        if (set.style !== undefined)
+            set.style = tableStyleId(set.style, target.name, ctx.deck.tableStyles ?? [])
         if (set.data !== undefined) {
             const facts = chartFacts(target, entry.edits)
             if (facts === null)

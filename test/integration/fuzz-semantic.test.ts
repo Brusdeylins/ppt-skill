@@ -7,8 +7,8 @@
 **  model after EVERY apply -- not only "the file is intact", but every
 **  slide still has its own title, notes, image, chart, embedded OLE object,
 **  section and sldId, and its textboxes, table and chart carry what el.set
-**  (text, frame, fill, transparency, alt text, image, table cells and
-**  rows, chart data) and
+**  (text, frame, fill, transparency, alt text, image, table cells,
+**  rows and columns, chart data) and
 **  text.replace made of them, its textboxes stack as el.add and el.set
 **  `zOrder` (front, back) placed them, also across layout changes
 **  (slide.fill `layout`); slide links jump to their target after moves and copies
@@ -401,11 +401,13 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             const target = model.filter((m) => m.boxes["Tab"] !== undefined)[0] as Expected
             const rows = JSON.parse(target.boxes["Tab"] as string) as string[][]
             const row = pick(rows.length)
+            const cols = (rows[0] as string[]).length
             const set: Record<string, unknown> = { cells: [ { row, col: 1, text: `x${round}` } ] }
             ;(rows[row] as string[])[1] = `x${round}`
             if (rnd() < 0.5) {
-                set["addRows"] = { rows: [ [ `a${round}`, `b${round}` ] ] }
-                rows.push([ `a${round}`, `b${round}` ])
+                const added = [ `a${round}`, `b${round}`, ...[ ...Array(cols - 2).keys() ].map((c) => `c${round}-${c}`) ]
+                set["addRows"] = { rows: [ added ] }
+                rows.push([ ...added ])
             }
             else if (rows.length > 2) {
                 set["removeRows"] = [ 0 ]
@@ -415,6 +417,21 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                     (rows[0] as string[])[1] = `x${round}`
             }
             ops.push({ op: "el.set", slide: `title:${target.title}`, name: "Tab", ...set })
+
+            /*  then a column comes or goes (the table keeps two at least)  */
+            if (rnd() < 0.4) {
+                if (cols > 2 && rnd() < 0.5) {
+                    const col = pick(cols)
+                    ops.push({ op: "el.set", slide: `title:${target.title}`, name: "Tab", removeCols: [ col ] })
+                    rows.forEach((r) => r.splice(col, 1))
+                }
+                else {
+                    const at = pick(cols + 1)
+                    const values = rows.map((_, r) => `k${round}-${r}`)
+                    ops.push({ op: "el.set", slide: `title:${target.title}`, name: "Tab", addCols: { at, cols: [ values ] } })
+                    rows.forEach((r, i) => r.splice(at, 0, values[i] as string))
+                }
+            }
             target.boxes["Tab"] = JSON.stringify(rows)
         }
         else if (kind === 14) {

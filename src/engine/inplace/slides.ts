@@ -17,7 +17,7 @@ import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import { inchToEmu, type Frame } from "../../core/model.js"
 import type { PlannedEdit, PlannedElement, SlidePlanEntry } from "../../core/ops/registry.js"
-import type { ZOrder } from "../../schema/payloads.js"
+import type { SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
 import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.js"
 import { fitImage, imageSize, type Box, type ImageFit, type ImageSize } from "../image-size.js"
@@ -569,6 +569,9 @@ export interface SlideWork {
     links: Map<string, string>
     /**  the deck's layout parts by layout index (a layout change)  */
     layouts: string[]
+    /**  the slide's theme slots as RRGGBB when an el.set gives a table
+         cell a fill (its text color by contrast), else empty  */
+    palette: Partial<Record<SchemeColor, string>>
 }
 
 /**  what one slide pass did beyond its repairs: the images el.set
@@ -712,7 +715,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
                 unused.add(ref.attr.value)
             /*  every swap counts (the content guard checks them as a
                 multiset, an image swapped again included)  */
-            const swap = await applyEdit(pkg, part, rels, shape, edit, work.lang, listStyle(shape))
+            const swap = await applyEdit(pkg, part, rels, shape, edit, work.lang, listStyle(shape), work.palette)
             if (swap !== null)
                 swaps.push(swap)
             if (edit.set.data !== undefined)

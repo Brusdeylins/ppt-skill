@@ -198,10 +198,13 @@ shape     shape (preset), text (rich), fill, transparency, border, borderPt,
           flowChartDecision flowChartTerminator flowChartDocument
           flowChartPredefinedProcess flowChartConnector
 table     frame, data {headers, rows, style}, colWidths [in], colAlign
-          [left|center|right], textDirection, lang; a cell = value or
-          {text, bold, fill, transparency, color, align, valign, colspan,
-          rowspan, textDirection} -- cells covered by a span are LEFT OUT
-          (HTML); headers make the first row the header row
+          [left|center|right], textDirection, lang, style (table style:
+          built-in name or GUID, or the deck's -- see "Tables"), banding
+          {firstRow, lastRow, firstCol, lastCol, bandRow, bandCol}; a
+          cell = value or {text, bold, fill, transparency, color, align,
+          valign, colspan, rowspan, textDirection} -- cells covered by a
+          span are LEFT OUT (HTML); headers make the first row the header
+          row
 chart     frame, data {type, categories, series, title, colors, fontSize,
           legend true|top|bottom|left|right, labels {value, percent,
           format, position}, axes {x, y: {title, min, max, format}},
@@ -256,10 +259,22 @@ image        picture / filled picture placeholder -- ONLY on the user's
              cropped centered to fit the frame (a contain-fitted picture
              gets the new image contained); the old alt text stays --
              give altText with the new image
-cells        table: [{row, col, text}] (0-based, header row 0)
+cells        table: [{row, col, text?, fill?, transparency?, color?, bold?,
+             align?}] (0-based, header row 0; text on a new fill takes
+             dk1/lt1 by contrast unless color is given)
 addRows      table: {at?, rows} (format of the neighbouring body row;
              never above a header row)
-removeRows   table: [indices] (applied first, then addRows, then cells)
+removeRows   table: [indices]
+addCols      table: {at?, cols: [[one value per row, header first], ...]}
+             or {at?, count} (format and width of the left neighbour;
+             the frame widens; not inside a horizontal merge)
+removeCols   table: [indices] (the frame narrows; not a merged column)
+style        table: table style (the cells' own fills, borders, colours
+             and bold go so the style shows)
+banding      table: {firstRow, lastRow, firstCol, lastCol, bandRow,
+             bandCol} -- the given flags change
+             (table order: removeRows, removeCols, addRows, addCols,
+             style, banding, cells)
 data         chart: {categories, series: [{name, values}]} -- scatter/bubble
              {series: [{name, x, y, size}]}, one x for all; without
              categories the chart keeps its own (see "Chart data" below)
@@ -285,6 +300,36 @@ so *Edit Data* in PowerPoint shows the same numbers. Wrong shapes fail
 with E_SCHEMA (values per series vs. categories, x/y vs. values, new
 categories on a multi-level chart -- give values only). Report the change
 as old -> new values per series.
+
+**Tables.** Let the template style the table, do not hand-colour it.
+Read the deck's table styles first: `state <deck> --level full` ->
+`tableStyles.default` (the style PowerPoint gives new tables in this
+template -- usually the right one) and `tableStyles.defined` (the
+template's own styles, by name). Give `el.add` the `style` (the default,
+a defined one, or a built-in matching the primary accent, e.g. `"Medium
+Style 2 - Accent 1"`; `"Light Style 1 - Accent 1"` for a quiet table,
+`"No Style, Table Grid"` for a plain grid) and leave `headerBg`,
+`headerFg`, `altRowBg`, `border` and cell fills out -- every fill you give
+overrides the style. Choose `banding` by the content: `firstRow` with
+`headers` (automatic), `bandRow` (automatic with a style) for tables of
+four or more rows, `firstCol` when the first column labels the rows,
+`lastRow` for a total row, `bandCol`/`lastCol` rarely. Hand-colouring
+(`data.style` colours) only when no template style fits -- then one look
+across the deck (see content rules). An existing table: `state --level
+full` shows its `style`, `banding` and `cellFills`; restyle it with
+`el.set` `style` (its cell fills, borders, colours and bold go -- give a
+highlight in the same op's `cells`). Columns: `addCols` (one array per new
+column, header value first, e.g. `{"at": 2, "cols": [["Q3", 12, 15]]}`)
+copies the format and width of the column to its left, the table grows
+wider -- check it still fits the content area (shrink with `frame.w`);
+`removeCols` narrows it. Merged cells block removing or inserting inside
+them (E_SCHEMA): unmerge by rebuilding only if the user wants. Colour a
+cell only to signal something (the key figure, a status): `cells` with
+`fill` (theme slots like `accent2`, or a light tint), the text contrasts
+automatically; `bold`/`align` for emphasis and number columns. What stays:
+the table's frame position, row heights, fonts, other cells' formats and
+the style of everything you do not name. Rows added to a table banded by
+its own fills are banded again automatically.
 
 It also patches elements and picture fills planned earlier in the SAME
 ops document (a planned connector takes no frame -- give its from/to --
@@ -357,7 +402,8 @@ with `E_TEMPLATE`; then drop `--template`.
         slide structure (ids, titles, layouts, picture placeholders); use
         `state <deck> --slide SEL --level full` when you need a
         slide's shapes and overlays -- `full` also returns table geometry +
-        cells + column widths, autoshape preset/fill/border/font and links,
+        cells + column widths + table style/banding/cell fills (and the
+        deck's `tableStyles`), autoshape preset/fill/border/font and links,
         so you can recreate or edit an existing table or native diagram
         faithfully WITHOUT reading raw XML. The deck's OWN setup memory now travels
         INSIDE the file: the `state` you read carries `customProps` (image
@@ -646,8 +692,9 @@ with `E_TEMPLATE`; then drop `--template`.
         current year; slide number and date via `slideNumber`/`date`
         where the template's footer pattern shows them.
     -   **Edit in place.** On an existing deck change what is there with
-        `el.set` (text, frame, style, table cells/rows, chart data, alt
-        text, link) instead of removing and re-adding it -- new numbers
+        `el.set` (text, frame, style, table cells/rows/columns/table
+        style, chart data, alt text, link) instead of removing and
+        re-adding it -- new numbers
         for an existing chart go into its `data` (see "Chart data"); use `text.replace` for wording
         that repeats across slides (a renamed product, a year) -- scoped as
         the user asked. Replace an image (`el.set` `image`) only on the

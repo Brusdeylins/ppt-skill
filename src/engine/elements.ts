@@ -132,15 +132,32 @@ export class GenColors {
      *  @returns the color to hand to PptxGenJS (a token)
      */
     onFill(fill: string, transparency?: number): string {
-        const hex = (isSchemeColor(fill) ? this.palette[fill] : fill) ?? null
-        const dark = this.palette.dk1 ?? "000000"
-        const light = this.palette.lt1 ?? "FFFFFF"
-        if (hex === null)
-            return this.gen("dk1")
-        const shown = transparency === undefined || transparency <= 0 ? hex
-            : blend(hex, this.palette.bg1 ?? light, Math.min(transparency, 100) / 100)
-        return this.gen(contrast(shown, dark) >= contrast(shown, light) ? "dk1" : "lt1")
+        return this.gen(contrastSlot(fill, transparency, this.palette))
     }
+}
+
+/**
+ *  The theme slot of text on a fill: `dk1` or `lt1` (absolute, not
+ *  mapped), whichever contrasts more with the fill (a theme fill resolved
+ *  by the palette, `dk1` when it does not resolve). A transparent fill is
+ *  judged as it shows: blended over the background (`bg1`) by its
+ *  transparency.
+ *
+ *  @param fill - a validated fill color (RRGGBB or theme slot)
+ *  @param transparency - the fill's transparency in percent (0-100)
+ *  @param palette - the theme slots as RRGGBB (`readPalette`)
+ *  @returns the theme slot of the text color
+ */
+export const contrastSlot = (fill: string, transparency: number | undefined,
+    palette: Partial<Record<SchemeColor, string>>): "dk1" | "lt1" => {
+    const hex = (isSchemeColor(fill) ? palette[fill] : fill) ?? null
+    const dark = palette.dk1 ?? "000000"
+    const light = palette.lt1 ?? "FFFFFF"
+    if (hex === null)
+        return "dk1"
+    const shown = transparency === undefined || transparency <= 0 ? hex
+        : blend(hex, palette.bg1 ?? light, Math.min(transparency, 100) / 100)
+    return contrast(shown, dark) >= contrast(shown, light) ? "dk1" : "lt1"
 }
 
 /**  an RRGGBB color shown over another with the given transparency (0-1)  */
@@ -324,7 +341,10 @@ const boxTextOptions = (el: Extract<ElementSpec, { type: "textbox" | "shape" }>)
 
 /**  build PptxGenJS table rows including header styling, column
      alignment and styled, merged cells; PptxGenJS does not pass a
-     table's language on to its cells, so every cell carries it  */
+     table's language on to its cells, so every cell carries it. A table
+     with a table style gets no header format of pptc's own (bold, white
+     on dark gray): only the fills and colours the payload gives, so the
+     style draws the rest  */
 const genTableRows = (el: Extract<ElementSpec, { type: "table" }>, lang: string, colors: GenColors): unknown[][] => {
     const data = el.data
     const header = data.headers !== undefined ? 1 : 0
@@ -337,11 +357,14 @@ const genTableRows = (el: Extract<ElementSpec, { type: "table" }>, lang: string,
         /*  text on a fill contrasts with it (the default header keeps its
             documented white), else it inherits  */
         let fill: string | null = null
+        const themed = el.style !== undefined
         if (r < header) {
-            options.bold = true
             const headerBg = data.style?.headerBg
-            options.color = colors.gen(data.style?.headerFg ?? (headerBg === undefined ? "FFFFFF" : colors.onFill(headerBg)))
-            fill = data.style?.headerBg ?? "333333"
+            if (!themed)
+                options.bold = true
+            if (!themed || headerBg !== undefined || data.style?.headerFg !== undefined)
+                options.color = colors.gen(data.style?.headerFg ?? (headerBg === undefined ? "FFFFFF" : colors.onFill(headerBg)))
+            fill = headerBg ?? (themed ? null : "333333")
         }
         else if (data.style?.altRowBg !== undefined && (r - header) % 2 === 1)
             fill = data.style.altRowBg
@@ -485,6 +508,46 @@ const imageBox = (el: Extract<ElementSpec, { type: "image" }>): { x: number, y: 
     el.frame.w === undefined || el.frame.h === undefined ? null
         : { x: inchToEmu(el.frame.x), y: inchToEmu(el.frame.y), w: inchToEmu(el.frame.w), h: inchToEmu(el.frame.h) }
 
+/**  the table style options of `a:tblPr`, in schema order  */
+const BANDING = [ "firstRow", "firstCol", "lastRow", "lastCol", "bandRow", "bandCol" ] as const
+
+/**  the cell borders of `a:tcPr`  */
+const CELL_BORDERS = [ "a:lnL", "a:lnR", "a:lnT", "a:lnB" ]
+
+/**  finish a generated table: its style options -- a table with headers
+     has a header row (PowerPoint's Header Row option, which el.set
+     addRows cannot insert above), a styled one banded rows, unless
+     `banding` says otherwise -- and its style; a styled table without a
+     `border` loses the empty cell borders PptxGenJS writes, which would
+     hide the style's  */
+const finishTable = (shape: Element, el: Extract<ElementSpec, { type: "table" }>): void => {
+    const tblPr = firstElement(shape, "a:tblPr")
+    if (tblPr === null)
+        return
+    const flags: Record<typeof BANDING[number], boolean> = {
+        firstRow: el.banding?.firstRow ?? el.data.headers !== undefined,
+        firstCol: el.banding?.firstCol ?? false,
+        lastRow: el.banding?.lastRow ?? false,
+        lastCol: el.banding?.lastCol ?? false,
+        bandRow: el.banding?.bandRow ?? el.style !== undefined,
+        bandCol: el.banding?.bandCol ?? false
+    }
+    for (const flag of BANDING)
+        if (flags[flag])
+            tblPr.setAttribute(flag, "1")
+    if (el.style === undefined)
+        return
+    const doc = shape.ownerDocument as Document
+    const id = doc.createElementNS(NS_A, "a:tableStyleId")
+    id.appendChild(doc.createTextNode(el.style))
+    tblPr.appendChild(id)
+    if (el.data.style?.border === undefined)
+        for (const tcPr of elements(shape, "a:tcPr"))
+            for (const tag of CELL_BORDERS)
+                for (const ln of elements(tcPr, tag).filter((c) => c.parentNode === tcPr))
+                    tcPr.removeChild(ln)
+}
+
 /**
  *  Finish a generated shape after its move into the target slide: its
  *  alt text and title are the element's own -- PptxGenJS describes a
@@ -510,10 +573,8 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
     if ((el.type === "textbox" || el.type === "shape") && el.hyperlink !== undefined)
         setClickLink(shape, el.hyperlink)
 
-    /*  a table with headers has a header row (PowerPoint's Header Row
-        option), which el.set addRows cannot insert above  */
-    if (el.type === "table" && el.data.headers !== undefined)
-        firstElement(shape, "a:tblPr")?.setAttribute("firstRow", "1")
+    if (el.type === "table")
+        finishTable(shape, el)
     if (el.type !== "image" || (el.fit !== "crop" && el.fit !== "contain"))
         return
     const box = imageBox(el)
@@ -584,9 +645,11 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
             break
         case "table": {
             const st = el.data.style
+            /*  a table style draws the borders unless the payload gives one  */
             const opts: Record<string, unknown> = {
                 ...frame,
-                border: { type: "solid", color: colors.gen(st?.border ?? "ACACAC"), pt: 0.5 },
+                ...((el.style === undefined || st?.border !== undefined)
+                    && { border: { type: "solid", color: colors.gen(st?.border ?? "ACACAC"), pt: 0.5 } }),
                 color: colors.inherit,
                 valign: "middle"
             }
