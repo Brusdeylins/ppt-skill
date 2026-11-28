@@ -74,7 +74,8 @@ Execution Rules
   `"ok": false` carries a stable `error.code` -- react to it, do not retry
   blindly. Exit 7 = lint failure: W_TEXT_OVERFLOW -> shorten or split,
   W_ELEMENT_OVERLAP -> reposition the element, W_FONT_TOO_SMALL -> enlarge
-  the font (sizes come from the template, see content-rules.md). A
+  the font (sizes come from the template, see content-rules.md),
+  W_OFF_GUIDE -> snap the named edge to the position it gives. A
   W_REPAIRED warning on a successful apply means the deck carried
   PowerPoint repair triggers on that slide and pptc repaired them -- tell
   the user which slide and what the message says was removed, do not hide
@@ -215,6 +216,14 @@ lines/connectors, prompt boxes, textboxes and shapes WITHOUT text (a panel
 SAME document (a panel that gets text later counts again). A panel that
 el.set gives text (not at the back) warns for each element lying over it.
 
+W_OFF_GUIDE (only on templates with guides): an el.add element or a new
+el.set frame whose edge leaves the `contentArea` or lies near (0.02-0.25")
+but not on a guide or `contentArea` edge; it names the edge and the
+position to snap it to. Exempt: zOrder back (panels, bleeding images),
+lines, connectors, prompt boxes, elements at a slide edge (full-bleed).
+The box edge counts, not the text: a textbox whose text must start flush
+with the guide gets `margin: [0, t, 0, b]` (or `margin: 0`).
+
 `el.set` changes an element IN PLACE (keeps its id, animations and links --
 prefer it over `el.rm` + `el.add`); at least one field, each checked
 against the element's type (authoritative: `schema el.set`):
@@ -237,8 +246,8 @@ hyperlink    placeholder, textbox, shape, picture: click target, URL or
 image        picture / filled picture placeholder -- ONLY on the user's
              explicit request; frame and animations stay, the image is
              cropped centered to fit the frame (a contain-fitted picture
-             keeps its shrunk frame: give frame with the swap); the old
-             alt text stays -- give altText with the new image
+             gets the new image contained); the old alt text stays --
+             give altText with the new image
 cells        table: [{row, col, text}] (0-based, header row 0)
 addRows      table: {at?, rows} (format of the neighbouring body row;
              never above a header row)
@@ -582,7 +591,9 @@ with `E_TEMPLATE`; then drop `--template`.
     -   **Apply the content rules just read**: action titles (unique, one
         message per slide), 6x6 within the STEP 2 capacities, the notes
         policy (presented: 40-70 words per slide; self-study: none),
-        placeholders first / `el.add` only on the blank-role layout, alt
+        placeholders first / `el.add` only on the blank-role layout,
+        element edges ON the guides / `contentArea` edges from `tpl
+        inspect` (cards in a row share guide-aligned outer edges), alt
         text on images and charts, one section per chapter and the agenda
         linking to the chapters (both updated in the SAME ops document when
         chapters change), and the footer pattern + AI-image note on every
@@ -616,6 +627,11 @@ with `E_TEMPLATE`; then drop `--template`.
     <if condition="exit 7 / W_ELEMENT_OVERLAP">reposition the named element
     fully inside the `contentArea` -- never ignore the finding or delete
     the covered shape -- then re-validate.</if>
+    <if condition="exit 7 / W_OFF_GUIDE">snap each named edge of the
+    element to the position the message gives (`edges[].snapTo`: a guide
+    or `contentArea` edge from `tpl inspect`) -- move `x`/`y` or resize
+    `w`/`h` -- then re-validate. A background panel or full-bleed image
+    goes to `zOrder: "back"` instead.</if>
     <if condition="exit 7 / W_FONT_TOO_SMALL">an explicit run/element font
     is below the readability floor -- raise it to the template's scale
     (content-rules.md), never lower the floor to silence the finding.</if>
@@ -668,7 +684,9 @@ with `E_TEMPLATE`; then drop `--template`.
         placeholder with `image: { image: "<path>" }` (or, on a blank layout,
         `el.add` an image at the placeholder frame). The fill crops the image
         to the frame, centered; add `"fit": "contain"` when the whole image
-        must stay visible (logos, diagrams, screenshots). This is image INSERTION,
+        must stay visible (logos, diagrams, screenshots) -- contain keeps
+        the frame and fits the whole image inside it, the rest of the
+        frame stays empty. This is image INSERTION,
         not generation -- it is allowed (see Non-Goals). Remove any stale
         `PptcPromptBox-<idx>` for that placeholder in the SAME ops document.</if>
     -   <elseif condition="the placeholder is empty, or it holds no image and its prompt box is still present">

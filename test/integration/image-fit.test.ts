@@ -5,8 +5,8 @@
 **
 **  Integration: el.add images take the fit of picture placeholders --
 **  `stretch` (the default) keeps the frame, `crop` covers it with a
-**  centered `a:srcRect`, `contain` shrinks the frame centered around the
-**  whole image -- and a `hyperlink` (external relationship on the picture).
+**  centered `a:srcRect` (`contain`: contain-fit.test.ts) -- and a
+**  `hyperlink` (external relationship on the picture).
 */
 
 import { beforeAll, describe, expect, it } from "vitest"
@@ -53,13 +53,6 @@ describe("el.add image fit", () => {
     it("crops centered to the frame", async () => {
         const side = Math.round((1 - (4 / 3) / (16 / 9)) / 2 * 100000)
         expect(await picture("Cropped", { path: LANDSCAPE, fit: "crop" })).toEqual({ crop: { l: String(side), r: String(side) }, box })
-    })
-
-    it("contains the whole image in a centered, shrunk frame", async () => {
-        const [ x, y, w, h ] = box as [ number, number, number, number ]
-        const cw = Math.round(h * 9 / 16)
-        expect(await picture("Contained", { path: PORTRAIT, fit: "contain" }))
-            .toEqual({ crop: null, box: [ x + Math.round((w - cw) / 2), y, cw, h ] })
     })
 
     it("rejects the fit 'shrink'", async () => {

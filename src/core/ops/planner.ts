@@ -12,6 +12,7 @@
 import { PptcError } from "../../infra/errors.js"
 import type { Op, OpsDocument } from "../../schema/ops.js"
 import type { DeckState, Layout, TemplateInfo } from "../model.js"
+import type { GuideGrid } from "../lint.js"
 import { newPlanEntry, type MutationPlan, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
 import { slideAdd } from "./slide-add.js"
 import { slideCopy, slideFill, slideMove, slideRm } from "./slide-edit.js"
@@ -73,6 +74,8 @@ const resolveLinks = (ctx: PlanContext, doc: OpsDocument): void => {
  *  @param deckLayouts - layouts available inside the deck itself
  *  @param template - resolved template info, null when no --template given
  *  @param minFontPt - readability font-size floor in pt (0 disables)
+ *  @param grid - the deck's guides and content area for the guide lint,
+ *                null when its master has no guides
  *  @returns the complete mutation plan
  *  @throws PptcError E_REV_CONFLICT when expectRev mismatches, or any
  *          planning error of the individual ops (deck untouched)
@@ -82,7 +85,8 @@ export const planOps = (
     deck: DeckState,
     deckLayouts: Layout[],
     template: TemplateInfo | null,
-    minFontPt: number
+    minFontPt: number,
+    grid: GuideGrid | null
 ): MutationPlan => {
     if (doc.expectRev !== undefined && doc.expectRev !== deck.rev)
         throw new PptcError("E_REV_CONFLICT",
@@ -99,6 +103,7 @@ export const planOps = (
         template,
         nextVirtualId: -1,
         minFontPt,
+        grid,
         opIndex: 0
     }
 

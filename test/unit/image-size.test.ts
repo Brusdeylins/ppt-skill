@@ -130,26 +130,24 @@ describe("image fit", () => {
     const box = { x: 1000, y: 2000, w: 4000, h: 3000 }
 
     it("crops a wider image left and right, a taller one top and bottom", () => {
-        expect(fitImage(box, { w: 1600, h: 900 }, "crop"))
-            .toEqual({ box, crop: { l: 12500, t: 0, r: 12500, b: 0 } })
-        expect(fitImage(box, { w: 900, h: 1600 }, "crop"))
-            .toEqual({ box, crop: { l: 0, t: 28906, r: 0, b: 28906 } })
+        expect(fitImage(box, { w: 1600, h: 900 }, "crop")).toEqual({ l: 12500, t: 0, r: 12500, b: 0 })
+        expect(fitImage(box, { w: 900, h: 1600 }, "crop")).toEqual({ l: 0, t: 28906, r: 0, b: 28906 })
     })
 
-    it("does not crop an image of the frame's aspect", () => {
-        expect(fitImage(box, { w: 800, h: 600 }, "crop")).toEqual({ box, crop: null })
+    it("does not crop or pad an image of the frame's aspect", () => {
+        expect(fitImage(box, { w: 800, h: 600 }, "crop")).toBeNull()
+        expect(fitImage(box, { w: 800, h: 600 }, "contain")).toBeNull()
     })
 
-    it("contains the image in a centered, shrunk frame", () => {
-        expect(fitImage(box, { w: 1600, h: 900 }, "contain"))
-            .toEqual({ box: { x: 1000, y: 2375, w: 4000, h: 2250 }, crop: null })
-        expect(fitImage(box, { w: 900, h: 1600 }, "contain"))
-            .toEqual({ box: { x: 2156, y: 2000, w: 1688, h: 3000 }, crop: null })
+    it("contains a wider image with empty bands top and bottom, a taller one left and right", () => {
+        /*  the Fit of PowerPoint's Crop menu: negative insets, the frame unchanged  */
+        expect(fitImage(box, { w: 1600, h: 900 }, "contain")).toEqual({ l: 0, t: -16667, r: 0, b: -16667 })
+        expect(fitImage(box, { w: 900, h: 1600 }, "contain")).toEqual({ l: -68519, t: 0, r: -68519, b: 0 })
     })
 
     it("stretches on request or when the size is unknown", () => {
-        expect(fitImage(box, { w: 1600, h: 900 }, "stretch")).toEqual({ box, crop: null })
-        expect(fitImage(box, null, "crop")).toEqual({ box, crop: null })
-        expect(fitImage(box, null, "contain")).toEqual({ box, crop: null })
+        expect(fitImage(box, { w: 1600, h: 900 }, "stretch")).toBeNull()
+        expect(fitImage(box, null, "crop")).toBeNull()
+        expect(fitImage(box, null, "contain")).toBeNull()
     })
 })

@@ -109,7 +109,11 @@ Options:
                     or moved element covers a text-bearing shape --
                     reposition it; see 'pptc help ops' for what counts),
                     W_FONT_TOO_SMALL (a run/element font is below the
-                    readable minimum -- enlarge it). Not escalated, as
+                    readable minimum -- enlarge it), W_OFF_GUIDE (on a
+                    template with guides an el.add or moved element
+                    leaves the content area or has an edge near but not
+                    on a guide -- snap the named edge to the given
+                    position; see 'pptc help ops'). Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -308,7 +312,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "labels": { "value", "percent", "format", "position" },
                  "axes": { "x": { "title", "min", "max", "format" }, "y" },
                  "stacked": "percent", "smooth", "holeSize" }
-               image: "path", "fit": stretch|crop|contain, "hyperlink"
+               image: "path", "fit": stretch|crop|contain (contain: the
+                 frame stays, the whole image fits inside it), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
                  whole element (URL or slide link, e.g. a back button)
                connector: "from": [x,y], "to": [x,y], "color", "widthPt",
@@ -326,6 +331,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  prompt boxes or textboxes/shapes without text (a panel,
                  also in later applies); a panel el.set gives text (not
                  at the back) warns for each element lying over it
+               W_OFF_GUIDE (templates with guides, 'tpl inspect'): an
+                 edge outside the contentArea, or near (0.02-0.25")
+                 but not on a guide or contentArea edge -- snap it to
+                 the named position; exempt: zOrder "back", lines,
+                 connectors, prompt boxes, elements at a slide edge
+                 (full-bleed). A textbox counts by its box; text flush
+                 with the guide: "margin": [0, t, 0, b]
   el.set       change an element in place (at least one field, each
                checked against the element's type):
                { "op": "el.set", "slide": SEL, "name": "Box1", ... }
@@ -345,9 +357,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    slide link; "" removes),
                  "image" (picture or filled picture placeholder: frame
                    and animations stay, the image is cropped centered to
-                   fit the frame -- a contain-fitted picture keeps its
-                   shrunk frame, give "frame" with it -- only on explicit
-                   request),
+                   fit the frame -- a contain-fitted picture gets the new
+                   image contained -- only on explicit request),
                  table: "cells": [{ "row", "col", "text" }] (0-based,
                    header row 0), "addRows": { "at", "rows" } (format of
                    the neighbouring body row; never above a header row),
@@ -424,7 +435,8 @@ Control characters but tab, line feed and carriage return (and \\v
 outside text) fail with E_SCHEMA naming the field.
 No shrink-to-fit: overflowing text is shortened or split (W_TEXT_OVERFLOW).
 Picture fills crop to the placeholder by default ("fit": "crop");
-"contain" shows the whole image, "stretch" distorts it.
+"contain" keeps the frame and fits the whole image inside it (the rest
+of the frame stays empty), "stretch" distorts it.
 Text language: every run carries a "lang" -- the deck language
 (custom property pptcDeckLang, else the deck's default text language,
 else en-US) unless a textbox/shape/table, paragraph or run sets "lang".

@@ -13,7 +13,7 @@ import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp, Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
 import type { DeckState, Layout, TemplateInfo } from "../model.js"
-import type { LintWarning, SlideAddr } from "../lint.js"
+import type { GuideGrid, LintWarning, SlideAddr } from "../lint.js"
 import type { SelectableSlide } from "../selector.js"
 
 /**  one planned placeholder fill on a slide  */
@@ -26,7 +26,8 @@ export interface PlannedFill {
     text?: RichText
     /**  image file to insert into a picture placeholder  */
     image?: string
-    /**  how the image takes the placeholder frame (default `crop`)  */
+    /**  how the image takes the placeholder frame (default `crop`); the
+         frame itself never changes  */
     fit?: "crop" | "contain" | "stretch"
     /**  geometry of the placeholder (for image insertion), inches  */
     frame?: { x: number, y: number, w: number, h: number }
@@ -253,6 +254,9 @@ export interface PlanContext {
     nextVirtualId: number
     /**  font-size floor in pt for the readability lint (0 disables)  */
     minFontPt: number
+    /**  the deck's guides and content area for the guide lint, null when
+         its master has no guides  */
+    grid: GuideGrid | null
     /**  position of the op being planned in the ops document  */
     opIndex: number
 }

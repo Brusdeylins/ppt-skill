@@ -34,7 +34,7 @@ second leaf: every layer above may import it, it imports nothing but zod.
 | `core/model.ts` | engine-free domain model (Frame, Layout, DeckState, ...) |
 | `core/selector.ts` | selector grammar `id:/title:/index:/$ref` + resolver |
 | `core/describe/*` | pure geometry→semantics: position bands, ASCII minimap, capacity model, Markdown narration |
-| `core/lint.ts` | capacity lint over the describe model |
+| `core/lint.ts` | capacity lint over the describe model, the overlap, font-size and guide lints (`W_OFF_GUIDE`: element edges against the master's guides and `contentArea`) |
 | `core/ops/registry.ts` | op contract (`plan(ctx, op)`) and the MutationPlan model (entries, sections, resolved slide links) |
 | `core/ops/*` | one plan transformer per op (slide-add, slide-edit, elements, el-set, replace, sections) |
 | `core/ops/el-set.ts` | `el.set`: every field checked against the element's type; a planned element's spec is patched, an existing element gets a planned edit; existing tables are modelled through the document (rows, merges, header row) so cell and row addresses fail at plan time; a `zOrder` becomes a stacking-order step of the slide (`SlidePlanEntry.zOrder`, in op order with el.add's placements) |
@@ -75,7 +75,7 @@ schema      OpsDocumentSchema.parse           → E_SCHEMA with issue paths
 reader      DeckState + deck layouts (+ template layouts when --template)
 planner     rev check → per-op plan transformers → MutationPlan; slide
             links resolved against the plan after the whole document
-lint        capacity warnings (E_LINT under --strict)
+lint        capacity, overlap, font and guide warnings (E_LINT under --strict)
             ── everything above is side-effect-free; --dry-run stops here ──
 repair      repair triggers of the input outside the slides (presentation,
             masters, layouts, themes) and slide parts outside the slide list

@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs"
 import type { Document, Element } from "@xmldom/xmldom"
 import type JSZip from "jszip"
-import { EMU_PER_INCH, inchToEmu } from "../core/model.js"
+import { inchToEmu } from "../core/model.js"
 import { layoutTable } from "../core/table-grid.js"
 import { SCHEME_COLORS, isSchemeColor, type ChartData, type ElementSpec, type Paragraph, type RichText,
     type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
@@ -490,8 +490,9 @@ const imageBox = (el: Extract<ElementSpec, { type: "image" }>): { x: number, y: 
  *  alt text and title are the element's own -- PptxGenJS describes a
  *  picture by its local file path (a chart by ""), which never leaves
  *  pptc --, a box or shape gets its click target, a table with headers
- *  its header row, and a picture with `fit: crop` its centered
- *  `a:srcRect` (the same fit as picture placeholders).
+ *  its header row, and a picture with `fit: crop` or `contain` its
+ *  centered `a:srcRect` in the unchanged frame (the same fit as picture
+ *  placeholders: positive insets crop, negative ones letterbox).
  *
  *  @param shape - the moved shape element (changed in place)
  *  @param el - the element payload it was generated from
@@ -513,16 +514,16 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
         option), which el.set addRows cannot insert above  */
     if (el.type === "table" && el.data.headers !== undefined)
         firstElement(shape, "a:tblPr")?.setAttribute("firstRow", "1")
-    if (el.type !== "image" || el.fit !== "crop")
+    if (el.type !== "image" || (el.fit !== "crop" && el.fit !== "contain"))
         return
     const box = imageBox(el)
-    const crop = box === null ? null : fitImage(box, fileImageSize(el.path), "crop").crop
+    const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit)
     const blipFill = firstElement(shape, "p:blipFill")
     if (crop === null || blipFill === null)
         return
     const srcRect = (shape.ownerDocument as Document).createElementNS(NS_A, "a:srcRect")
     for (const [ side, value ] of Object.entries(crop))
-        if (value > 0)
+        if (value !== 0)
             srcRect.setAttribute(side, String(value))
     for (const old of elements(blipFill, "a:srcRect"))
         blipFill.removeChild(old)
@@ -654,19 +655,13 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
                 ...(el.fontSize !== undefined && { fontSize: el.fontSize })
             })
             break
-        case "image": {
-            /*  contain: the whole image in a centered, shrunk frame (EMU math
-                as for picture placeholders); crop: finishShape  */
-            const box = el.fit === "contain" ? imageBox(el) : null
-            const fitted = box === null ? null : fitImage(box, fileImageSize(el.path), "contain").box
+        case "image":
+            /*  the frame as given; crop and contain: finishShape  */
             slide.addImage({
                 path: el.path,
                 ...frame,
-                ...(fitted !== null && { x: fitted.x / EMU_PER_INCH, y: fitted.y / EMU_PER_INCH,
-                    w: fitted.w / EMU_PER_INCH, h: fitted.h / EMU_PER_INCH }),
                 ...(el.hyperlink !== undefined && { hyperlink: { url: el.hyperlink } })
             })
             break
-        }
     }
 }

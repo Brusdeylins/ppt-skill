@@ -292,8 +292,11 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   text exceeds the placeholder capacity -- shorten or split),
   `W_ELEMENT_OVERLAP` (an `el.add` or moved element covers a text-bearing
   shape, incl. the footer/slide-number area -- reposition it; see the
-  overlap lint below for what counts) and `W_FONT_TOO_SMALL` (an explicit run/element font is below the
-  readable minimum -- enlarge it). Not escalated, since it is found during
+  overlap lint below for what counts), `W_FONT_TOO_SMALL` (an explicit run/element font is below the
+  readable minimum -- enlarge it) and `W_OFF_GUIDE` (on a template with
+  drawing guides, an `el.add` or moved element leaves the content area or
+  has an edge near but not on a guide -- snap the named edge to the given
+  position; see the guide lint below). Not escalated, since it is found during
   the write: `W_REPAIRED` (the input deck carried PowerPoint repair
   triggers on a slide or a layout -- duplicate shape ids, dead or duplicate
   relationships, references to missing relationships, a shared notes part
@@ -404,8 +407,10 @@ Anatomy:
   like `"13"`) to `{ "text": ... }`, `{ "image": "path.png" }` or
   `{ "text": ..., "append": true }`. An image takes the placeholder
   frame by its `fit`: `"crop"` (default) covers the frame and cuts the
-  overhang off centered, like PowerPoint; `"contain"` shows the whole image
-  in a centered, shrunk frame; `"stretch"` distorts it to the frame (pixel
+  overhang off centered, like PowerPoint; `"contain"` keeps the frame and
+  fits the whole image inside it, centered -- the rest of the frame stays
+  empty (negative `a:srcRect` insets, PowerPoint's Crop > Fit), so the
+  template's placeholder keeps its geometry; `"stretch"` distorts it to the frame (pixel
   sizes are read from PNG, JPEG, GIF, WebP, BMP and SVG; an unknown size
   stretches). Plus optional `notes`, `footer`,
   `background` and `hidden` (`true` hides the slide -- "Hide Slide" --,
@@ -561,7 +566,8 @@ then one shape up/down) and -- except connectors -- a
   `holeSize` (10-90) sizes a doughnut's hole. Unsupported combinations fail
   with `E_SCHEMA`.
 - **`image`**: `path`, `fit` (`stretch` -- the default --, `crop`:
-  centered cover, `contain`: the whole image in a centered, shrunk frame),
+  centered cover, `contain`: the frame stays and the whole image fits
+  inside it, centered, the rest of the frame empty),
   `hyperlink` (URL or slide link).
 - **`connector`**: `from`/`to` `[x, y]`, `color`, `widthPt`, `dash`
   (`solid`, `dash`, `dot`, `dashDot`, `longDash`), `startArrow`/`endArrow`
@@ -585,6 +591,18 @@ The capacity of a placeholder with vertical text (rotated by 90 or
 270 degrees in the layout) swaps its width and height, and a `\v` line
 break counts as a line.
 
+The guide lint (`W_OFF_GUIDE`) runs on decks whose slide master carries
+drawing guides (`p15:sldGuideLst`; `tpl inspect` reports them with the
+guide-aligned `contentArea`). An `el.add` element, or an element `el.set`
+gives a new frame, warns when an edge lies outside the content area or
+near but not on a guide or content-area edge (more than 0.02" and less
+than 0.25" away); the message names the edge and the position to snap it
+to. Exempt are elements at the back (`zOrder: "back"`: panels and images
+may bleed), lines and connectors, prompt boxes, and elements placed at a
+slide edge (full-bleed). A textbox counts by its box: its edge on the
+guide is enough -- give it `margin: [0, t, 0, b]` when its text must start
+flush with the guide. Decks without guides never warn.
+
 ### `el.set` fields
 
 `el.set` changes a top-level element in place and needs at least one
@@ -600,7 +618,7 @@ field; each is checked against the element's type (`E_SCHEMA` otherwise):
 | `fontColor` | placeholder, textbox, shape | color of every run |
 | `altText`, `title` | every element | alt text (`cNvPr@descr`) and title; `""` removes them |
 | `hyperlink` | placeholder, textbox, shape, picture | click target of the whole element: a URL or a slide link (`slide:SEL`); `""` removes it |
-| `image` | picture, filled picture placeholder | another image in place: the frame and animations stay, the image is cropped centered to fit the frame (like a picture placeholder fill; an image of unknown size stretches) -- a picture fitted with `contain` keeps its shrunk frame, so give `frame` with the swap; an SVG shows through PowerPoint's SVG extension |
+| `image` | picture, filled picture placeholder | another image in place: the frame and animations stay, the image is cropped centered to fit the frame (like a picture placeholder fill; an image of unknown size stretches) -- a picture fitted with `contain` (a negative crop inset) gets the new image contained; an SVG shows through PowerPoint's SVG extension |
 | `cells` | table | `[{row, col, text}]` -- 0-based grid position, header row 0; a cell covered by a merge fails |
 | `addRows` | table | `{at?, rows}` -- rows inserted at `at` (default: appended) in the format of the neighbouring body row (the row above; at 1, below the header row 0, the first body row; the first row at 0 -- not above a header row: `E_SCHEMA`); one value per column |
 | `removeRows` | table | `[indices]` -- rows taken out; a row of a vertical merge fails; removing row 0 of a table with a header row leaves it without one |

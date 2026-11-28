@@ -22,8 +22,8 @@ import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
 import { lintElementOverlap, lintFontSize, richTextSizes, richTextToPlain } from "../lint.js"
 import { layoutTable } from "../table-grid.js"
 import { entryLayout, resolveEntry } from "./fill-common.js"
-import { PROMPT_BOX_PREFIX, blank, checkTable, coveringOverlaps, existingShapes, nameMatches, overlapObstacles,
-    plannedAtBack, plannedFrame, rotatedBox, specFrame, textless } from "./elements.js"
+import { PROMPT_BOX_PREFIX, blank, checkTable, coveringOverlaps, existingShapes, lintPlacement, nameMatches,
+    overlapObstacles, plannedAtBack, plannedFrame, rotatedBox, specFrame, textless } from "./elements.js"
 import { slideAddrOf, type ElementPatch, type OpHandler, type PlanContext, type PlannedEdit,
     type SlidePlanEntry } from "./registry.js"
 
@@ -396,6 +396,11 @@ export const elSet: OpHandler<ElSetOp> = {
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
             }
+            /*  the moved element's edges against the template's guides
+                (a planned connector takes no frame)  */
+            if (set.frame !== undefined && !prompt && planned.spec.type !== "connector"
+                && !(planned.spec.type === "shape" && planned.spec.shape === "line") && !plannedAtBack(entry, planned))
+                lintPlacement(ctx, op.name, planned.spec.frame, slideAddr)
             /*  a panel that gets text: what lies over it hides that text  */
             if (panel && !prompt && frame !== null && !blank((planned.spec as { text?: RichText }).text)
                 && !plannedAtBack(entry, planned))
@@ -451,6 +456,11 @@ export const elSet: OpHandler<ElSetOp> = {
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
             }
+            /*  the moved element's edges against the template's guides --
+                not a line or connector, nor one at the back  */
+            if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number"
+                && set.zOrder !== "back" && !plannedAtBack(entry, target.name))
+                lintPlacement(ctx, target.name, f as Frame & { rotation?: number }, slideAddr)
         }
         /*  a transparency applies to a solid fill: the new one, one an
             earlier el.set gave, or the element's own  */

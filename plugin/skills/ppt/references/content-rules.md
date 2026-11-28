@@ -108,6 +108,20 @@ Elements (tables, charts, free shapes)
     or step font sizes down within the template's scale (never below the
     lint floor), to fit; never let an element overflow the guides or the
     slide.
+-   **Edges ON the guides.** Set element edges exactly on the guides /
+    `contentArea` edges `tpl inspect` reports (e.g. `x` = the left guide,
+    `x + w` = the right guide) -- inside the content area is not enough:
+    an edge a little off a guide (0.9" instead of 0.68") shows as a
+    misalignment against the template's own placeholders. Columns of
+    cards share guide-aligned outer edges: the first card starts on the
+    left guide, the last one ends on the right guide, equal gaps between.
+    A textbox's text starts 0.1" inside its box (the default inner
+    margin): when the TEXT must align with the guide, give the textbox
+    `margin: [0, t, 0, b]` (or `margin: 0`) with its box edge on the
+    guide. pptc checks this on templates with guides: `W_OFF_GUIDE` names
+    the element, the edge and the position to snap it to (exempt:
+    background panels and images at the back, lines, connectors,
+    full-bleed elements at a slide edge).
 -   **Uniform tables.** Across the deck all tables share ONE look: header
     fill = the template's primary accent (default `accent1`; honor a
     sidecar primary-slot override, see `color-roles.md`) with white text,
@@ -125,7 +139,8 @@ Elements (tables, charts, free shapes)
     element is set with `el.set` `altText`, never by re-adding it.
 -   **Images are replaced only on request.** `el.set` `image` swaps the
     picture in place (frame and animations stay, the image is cropped to
-    fit the frame) and the old image
+    fit the frame; a contain-fitted picture gets the new image contained)
+    and the old image
     is gone from the deck -- do it only when the user explicitly asks for
     that image to change, never as a side effect of another edit. The
     old alt text stays with the picture: set `altText` for the new image

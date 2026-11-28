@@ -15,8 +15,8 @@ import type { ElementSpec, RichText } from "../../schema/payloads.js"
 import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
 import { dropEdits, slideAddrOf, type OpHandler, type PlanContext, type PlannedElement, type SlidePlanEntry } from "./registry.js"
 import { entryLayout, resolveEntry } from "./fill-common.js"
-import { lintElementOverlap, lintFontSize, richTextSizes, richTextToPlain, type LintWarning, type Obstacle,
-    type SlideAddr } from "../lint.js"
+import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
+    type Obstacle, type SlideAddr } from "../lint.js"
 import { nearestAspect } from "../describe/position.js"
 import { layoutTable } from "../table-grid.js"
 
@@ -47,6 +47,28 @@ export const rotatedBox = (f: { x: number, y: number, w?: number | undefined, h?
     const w = f.w * cos + f.h * sin
     const h = f.w * sin + f.h * cos
     return { x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) / 2, w, h }
+}
+
+/**
+ *  Warn when an element's planned frame is off the template's guides
+ *  (W_OFF_GUIDE): only on a deck whose master has guides. A rotated
+ *  element is checked by the box it covers, an auto-height table without
+ *  its bottom edge. The callers exempt elements at the back, lines,
+ *  connectors and prompt boxes.
+ *
+ *  @param ctx - the plan context
+ *  @param name - display name of the element
+ *  @param frame - its planned frame in inches
+ *  @param slide - the slide address of the warning
+ */
+export const lintPlacement = (ctx: PlanContext, name: string, frame: { x: number, y: number,
+    w?: number | undefined, h?: number | undefined, rotation?: number | undefined }, slide: SlideAddr): void => {
+    if (ctx.grid === null)
+        return
+    const box = rotatedBox(frame) ?? ((frame.rotation ?? 0) === 0 ? frame : null)
+    const warning = box === null ? null : lintGuides(name, box, ctx.grid, slide)
+    if (warning !== null)
+        ctx.plan.warnings.push(warning)
 }
 
 /**  check a table's merged cells and its per-column fields against its
@@ -262,6 +284,12 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
                     if (overlap !== null)
                         ctx.plan.warnings.push(overlap)
                 }
+                /*  warn when an edge is off the template's guides -- a
+                    background panel or picture may bleed, a line or
+                    connector runs between other elements  */
+                if (spec.type !== "connector" && !(spec.type === "shape" && spec.shape === "line")
+                    && spec.zOrder !== "back")
+                    lintPlacement(ctx, name, spec.frame, slideAddr)
                 /*  warn when any run/element font is below the readability floor  */
                 const tooSmall = lintFontSize({ element: name }, collectElementSizes(spec), ctx.minFontPt, slideAddr)
                 if (tooSmall !== null)

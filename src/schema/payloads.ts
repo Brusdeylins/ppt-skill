@@ -493,7 +493,8 @@ export const ElementSchema = z.discriminatedUnion("type", [
         path: z.string().min(1),
         /**  how the image takes the frame: `stretch` (default) distorts it,
              `crop` covers the frame and cuts the overhang off centered,
-             `contain` shows the whole image in a centered, shrunk frame  */
+             `contain` keeps the frame and fits the whole image inside it,
+             centered (the rest of the frame stays empty)  */
         fit: z.enum(["crop", "contain", "stretch"]).optional(),
         /**  click target of the picture (URL or slide link)  */
         hyperlink: HyperlinkSchema.optional(),

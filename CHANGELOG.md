@@ -13,8 +13,11 @@
 - **Picture placeholders crop.** An image filled into a picture
   placeholder used to be stretched to the frame; it is now cropped to it,
   centered, as PowerPoint does (`a:srcRect` from the image's pixel size).
-  The new fill field `fit` chooses `crop` (default), `contain` (the whole
-  image in a centered, shrunk frame) or `stretch` (as before). Pixel sizes
+  The new fill field `fit` chooses `crop` (default), `contain` (the frame
+  stays and the whole image fits inside it, centered -- the rest of the
+  frame stays empty; written as negative `a:srcRect` insets, exactly what
+  PowerPoint's Crop > Fit writes, so a full-bleed placeholder keeps the
+  template's geometry) or `stretch` (as before). Pixel sizes
   come from a small own header reader for PNG, JPEG (EXIF rotation
   honored), GIF, WebP, BMP and SVG; an unknown size stretches.
 - **Text carries its language.** Every run pptc writes -- placeholder
@@ -62,7 +65,19 @@
   it.
 - **Image fit.** `el.add` images take `fit: crop|contain|stretch`
   (default `stretch`, as before) with the same centered crop and contain
-  frame as picture placeholders.
+  as picture placeholders: the given frame never changes.
+- **Guide lint.** On a deck whose slide master carries drawing guides
+  (`p15:sldGuideLst`), the new warning `W_OFF_GUIDE` flags an `el.add`
+  element or an `el.set` frame change whose edge leaves the guide-aligned
+  `contentArea` or lies near but not on a guide or content-area edge
+  (0.02" to 0.25" away) -- agents placed elements inside the content area
+  but a little off its guides (0.9" instead of 0.68"). The message names
+  the element, the edge and the position to snap it to (`edges[].snapTo`);
+  `--strict` escalates it. Elements at the back, lines, connectors,
+  prompt boxes and elements at a slide edge (full-bleed) are exempt, a
+  textbox counts by its box edge, decks without guides never warn. The
+  skill places edges on the guides and documents `margin: [0, t, 0, b]`
+  for text that must start flush with a guide.
 - **Chart labels and axes.** Charts take `labels` (`value`, `percent`,
   `format`, `position`), `axes.x`/`axes.y` (`title`, `min`, `max`,
   `format`), `legend` as a position (`top`/`bottom`/`left`/`right`),
@@ -150,8 +165,8 @@
   or a filled picture placeholder: a new media part, the frame and the
   animations stay, the image is cropped centered to fit the frame (an
   image of unknown size stretches), an SVG shows through PowerPoint's SVG
-  extension; a picture fitted with `contain` keeps its shrunk frame, so
-  the skill gives `frame` with the swap. The content guard learned the
+  extension; a contained picture (a negative crop inset) gets the new
+  image contained. The content guard learned the
   swap: the new image (by content hash) must come, the old one may go --
   counted as a multiset, so an image moved from one picture to another
   or two exchanged images pass in either op order and are still checked;

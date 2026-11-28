@@ -167,8 +167,9 @@ export const imageSize = (bytes: Buffer): ImageSize | null => {
 
 /**  how an image takes a frame of another aspect ratio: `crop` covers the
      frame and cuts the overhang off centered (PowerPoint's picture
-     placeholder behaviour), `contain` shows the whole image centered in a
-     shrunk frame, `stretch` distorts it to the frame  */
+     placeholder behaviour), `contain` keeps the frame and fits the whole
+     image inside it, centered, the rest of the frame staying empty
+     (the Fit of PowerPoint's Crop menu), `stretch` distorts it to the frame  */
 export type ImageFit = "crop" | "contain" | "stretch"
 
 /**  a box on the slide, in any one unit (EMU in the engine)  */
@@ -179,35 +180,38 @@ export interface Box {
     h: number
 }
 
-/**  the outcome of fitting an image into a box  */
-export interface Fitted {
-    /**  the picture's frame (the box itself, or shrunk for `contain`)  */
-    box: Box
-    /**  the `a:srcRect` insets in 1/1000 percent (100000 = 100%), null
-         when nothing is cut off  */
-    crop: { l: number, t: number, r: number, b: number } | null
+/**  the `a:srcRect` insets of a picture in 1/1000 percent (100000 =
+     100%): positive values cut the image off, negative ones extend it
+     with empty space (ST_Percentage allows both)  */
+export interface SrcRect {
+    l: number
+    t: number
+    r: number
+    b: number
 }
 
 /**
- *  Fit an image into a box.
+ *  Fit an image into a box. The frame never changes: `crop` cuts the
+ *  overhang off with positive insets, `contain` letterboxes the image
+ *  with negative ones -- exactly what Fill and Fit of PowerPoint's Crop
+ *  menu write.
  *
- *  @param box - the frame the image is to fill
+ *  @param box - the frame the image is to take
  *  @param size - the image's pixel size, null when unknown (stretches)
  *  @param fit - the fit mode
- *  @returns the picture frame and its crop
+ *  @returns the picture's `a:srcRect` insets, null when the image fills
+ *           the frame as it is (stretched, unknown size, same aspect)
  */
-export const fitImage = (box: Box, size: ImageSize | null, fit: ImageFit): Fitted => {
+export const fitImage = (box: Box, size: ImageSize | null, fit: ImageFit): SrcRect | null => {
     if (size === null || fit === "stretch" || box.w <= 0 || box.h <= 0)
-        return { box, crop: null }
+        return null
     const image = size.w / size.h
     const frame = box.w / box.h
-    if (fit === "contain") {
-        const w = image >= frame ? box.w : Math.round(box.h * image)
-        const h = image >= frame ? Math.round(box.w / image) : box.h
-        return { box: { x: box.x + Math.round((box.w - w) / 2), y: box.y + Math.round((box.h - h) / 2), w, h }, crop: null }
-    }
-    const side = Math.round((1 - (image > frame ? frame / image : image / frame)) / 2 * 100000)
-    if (side <= 0)
-        return { box, crop: null }
-    return { box, crop: image > frame ? { l: side, t: 0, r: side, b: 0 } : { l: 0, t: side, r: 0, b: side } }
+    /*  crop cuts the long side of a wider (taller) image, contain pads the
+        short side: both are (1 - ratio) / 2 of the image per side  */
+    const sides = image > frame === (fit === "crop")
+    const side = Math.round((1 - (sides ? frame / image : image / frame)) / 2 * 100000)
+    if (side === 0)
+        return null
+    return sides ? { l: side, t: 0, r: side, b: 0 } : { l: 0, t: side, r: 0, b: side }
 }

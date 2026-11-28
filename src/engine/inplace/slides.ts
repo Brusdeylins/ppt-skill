@@ -241,8 +241,10 @@ const xfrmBox = (xfrm: Element | null): Box | null => {
 
 /**
  *  Replace an empty picture placeholder with a picture shape. The image
- *  takes the placeholder frame by its fit: cropped centered (`a:srcRect`,
- *  as PowerPoint does), contained in a centered, shrunk frame, or
+ *  takes the placeholder frame by its fit -- the frame itself never
+ *  changes: cropped centered (positive `a:srcRect`, as PowerPoint does),
+ *  contained whole and centered with the rest of the frame empty
+ *  (negative `a:srcRect`, the Fit of PowerPoint's Crop menu), or
  *  stretched; an unknown image size or frame stretches.
  *
  *  @param slide - the slide DOM
@@ -267,7 +269,7 @@ const fillPicturePlaceholder = (slide: Document, rid: string, phIdx: number, fra
     const box = frame !== undefined
         ? { x: inchToEmu(frame.x), y: inchToEmu(frame.y), w: inchToEmu(frame.w), h: inchToEmu(frame.h) }
         : xfrmBox(xfrm)
-    const fitted = box === null ? null : fitImage(box, size, fit)
+    const crop = box === null ? null : fitImage(box, size, fit)
 
     const pic = slide.createElementNS(NS_P, "p:pic")
     const nvPicPr = slide.createElementNS(NS_P, "p:nvPicPr")
@@ -289,9 +291,9 @@ const fillPicturePlaceholder = (slide: Document, rid: string, phIdx: number, fra
     const blip = slide.createElementNS(NS_A, "a:blip")
     blip.setAttributeNS(NS_R, "r:embed", rid)
     blipFill.appendChild(blip)
-    if (fitted !== null && fitted.crop !== null) {
+    if (crop !== null) {
         const srcRect = slide.createElementNS(NS_A, "a:srcRect")
-        for (const [ side, value ] of Object.entries(fitted.crop))
+        for (const [ side, value ] of Object.entries(crop))
             if (value !== 0)
                 srcRect.setAttribute(side, String(value))
         blipFill.appendChild(srcRect)
@@ -301,16 +303,16 @@ const fillPicturePlaceholder = (slide: Document, rid: string, phIdx: number, fra
     blipFill.appendChild(stretch)
     pic.appendChild(blipFill)
 
-    /*  the slide's own frame is kept as it is unless the fit shrinks it  */
+    /*  the placeholder's frame: the layout's, else the slide's own  */
     const spPr = slide.createElementNS(NS_P, "p:spPr")
-    if (fitted !== null && (frame !== undefined || fitted.box !== box)) {
+    if (box !== null && frame !== undefined) {
         const xf = slide.createElementNS(NS_A, "a:xfrm")
         const off = slide.createElementNS(NS_A, "a:off")
-        off.setAttribute("x", String(fitted.box.x))
-        off.setAttribute("y", String(fitted.box.y))
+        off.setAttribute("x", String(box.x))
+        off.setAttribute("y", String(box.y))
         const ext = slide.createElementNS(NS_A, "a:ext")
-        ext.setAttribute("cx", String(fitted.box.w))
-        ext.setAttribute("cy", String(fitted.box.h))
+        ext.setAttribute("cx", String(box.w))
+        ext.setAttribute("cy", String(box.h))
         xf.appendChild(off)
         xf.appendChild(ext)
         spPr.appendChild(xf)

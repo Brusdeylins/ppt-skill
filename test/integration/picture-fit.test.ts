@@ -5,8 +5,8 @@
 **
 **  Integration: images in picture placeholders. `fit: crop` (the default)
 **  covers the frame and cuts the overhang off centered (`a:srcRect`),
-**  `contain` shrinks the picture frame around the whole image, `stretch`
-**  keeps the frame and distorts; an unknown image size stretches.
+**  `stretch` keeps the frame and distorts; an unknown image size
+**  stretches (`contain`: contain-fit.test.ts).
 */
 
 import { beforeAll, describe, expect, it } from "vitest"
@@ -101,17 +101,6 @@ describe("picture placeholder fit", () => {
         await addPicture(VECTOR)
         const { crop } = await lastPicture()
         expect(Object.keys(crop ?? {})).toEqual([ "l", "r" ])
-    })
-
-    it("contains the whole image in a centered, shrunk frame", async () => {
-        await addPicture(PORTRAIT, "contain")
-        const { crop, box } = await lastPicture()
-        const [ x, y, w, h ] = layoutBox() as [ number, number, number, number ]
-        const cw = Math.round(h * 9 / 16)
-        expect(crop).toBeNull()
-        expect(box).toEqual([ x + Math.round((w - cw) / 2), y, cw, h ])
-        const shapes = (await readDeckState(await DeckArchive.open(DECK))).slides.at(-1)?.shapes ?? []
-        expect(shapes.find((sh) => sh.type === "picture")?.frame?.h).toBe(frame.h)
     })
 
     it("stretches on request and for an unknown image size", async () => {

@@ -41,8 +41,9 @@ export const PlaceholderFillSchema = z.object({
     /**  path of an image file to insert (picture placeholders)  */
     image: z.string().min(1).optional(),
     /**  how the image takes the placeholder frame: `crop` (default) covers
-         it and cuts the overhang off centered, `contain` shows the whole
-         image in a centered, shrunk frame, `stretch` distorts it to fit  */
+         it and cuts the overhang off centered, `contain` keeps the frame
+         and fits the whole image inside it (the rest stays empty),
+         `stretch` distorts it to fit  */
     fit: z.enum(["crop", "contain", "stretch"]).optional(),
     /**  append instead of replacing existing content  */
     append: z.boolean().optional()

@@ -16353,7 +16353,11 @@ Options:
                     or moved element covers a text-bearing shape --
                     reposition it; see 'pptc help ops' for what counts),
                     W_FONT_TOO_SMALL (a run/element font is below the
-                    readable minimum -- enlarge it). Not escalated, as
+                    readable minimum -- enlarge it), W_OFF_GUIDE (on a
+                    template with guides an el.add or moved element
+                    leaves the content area or has an edge near but not
+                    on a guide -- snap the named edge to the given
+                    position; see 'pptc help ops'). Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -16540,7 +16544,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "labels": { "value", "percent", "format", "position" },
                  "axes": { "x": { "title", "min", "max", "format" }, "y" },
                  "stacked": "percent", "smooth", "holeSize" }
-               image: "path", "fit": stretch|crop|contain, "hyperlink"
+               image: "path", "fit": stretch|crop|contain (contain: the
+                 frame stays, the whole image fits inside it), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
                  whole element (URL or slide link, e.g. a back button)
                connector: "from": [x,y], "to": [x,y], "color", "widthPt",
@@ -16558,6 +16563,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  prompt boxes or textboxes/shapes without text (a panel,
                  also in later applies); a panel el.set gives text (not
                  at the back) warns for each element lying over it
+               W_OFF_GUIDE (templates with guides, 'tpl inspect'): an
+                 edge outside the contentArea, or near (0.02-0.25")
+                 but not on a guide or contentArea edge -- snap it to
+                 the named position; exempt: zOrder "back", lines,
+                 connectors, prompt boxes, elements at a slide edge
+                 (full-bleed). A textbox counts by its box; text flush
+                 with the guide: "margin": [0, t, 0, b]
   el.set       change an element in place (at least one field, each
                checked against the element's type):
                { "op": "el.set", "slide": SEL, "name": "Box1", ... }
@@ -16577,9 +16589,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    slide link; "" removes),
                  "image" (picture or filled picture placeholder: frame
                    and animations stay, the image is cropped centered to
-                   fit the frame -- a contain-fitted picture keeps its
-                   shrunk frame, give "frame" with it -- only on explicit
-                   request),
+                   fit the frame -- a contain-fitted picture gets the new
+                   image contained -- only on explicit request),
                  table: "cells": [{ "row", "col", "text" }] (0-based,
                    header row 0), "addRows": { "at", "rows" } (format of
                    the neighbouring body row; never above a header row),
@@ -16656,7 +16667,8 @@ Control characters but tab, line feed and carriage return (and \\v
 outside text) fail with E_SCHEMA naming the field.
 No shrink-to-fit: overflowing text is shortened or split (W_TEXT_OVERFLOW).
 Picture fills crop to the placeholder by default ("fit": "crop");
-"contain" shows the whole image, "stretch" distorts it.
+"contain" keeps the frame and fits the whole image inside it (the rest
+of the frame stays empty), "stretch" distorts it.
 Text language: every run carries a "lang" -- the deck language
 (custom property pptcDeckLang, else the deck's default text language,
 else en-US) unless a textbox/shape/table, paragraph or run sets "lang".
@@ -16883,6 +16895,58 @@ var estimateUsedLines = (paragraphs, capacity) => {
 
 // src/core/lint.ts
 var DEFAULT_MIN_FONT_PT = 8;
+var GUIDE_TOLERANCE = 0.02;
+var GUIDE_SNAP = 0.25;
+var guideGrid = (info) => {
+  if (info.guides === void 0)
+    return null;
+  const ca = info.contentArea ?? null;
+  const lines = (guides, from, to) => Array.from(new Set([...guides, ...from === null || to === null ? [] : [from, to]].map((v) => Math.round(v * 100) / 100))).sort((a, b) => a - b);
+  return {
+    vertical: lines(info.guides.vertical, ca?.x ?? null, ca === null ? null : ca.x + ca.w),
+    horizontal: lines(info.guides.horizontal, ca?.y ?? null, ca === null ? null : ca.y + ca.h),
+    contentArea: ca,
+    slide: info.slideSize
+  };
+};
+var lintGuides = (name, frame, grid, slide) => {
+  const right = frame.w === void 0 ? null : frame.x + frame.w;
+  const bottom = frame.h === void 0 ? null : frame.y + frame.h;
+  if (frame.x <= GUIDE_TOLERANCE || frame.y <= GUIDE_TOLERANCE || right !== null && right >= grid.slide.w - GUIDE_TOLERANCE || bottom !== null && bottom >= grid.slide.h - GUIDE_TOLERANCE)
+    return null;
+  const ca = grid.contentArea;
+  const checks = [
+    ["left", frame.x, grid.vertical, ca?.x ?? null, null],
+    ["right", right, grid.vertical, null, ca === null ? null : ca.x + ca.w],
+    ["top", frame.y, grid.horizontal, ca?.y ?? null, null],
+    ["bottom", bottom, grid.horizontal, null, ca === null ? null : ca.y + ca.h]
+  ];
+  const round = (v) => Math.round(v * 100) / 100;
+  const edges = [];
+  for (const [edge, at, lines, min, max] of checks) {
+    if (at === null)
+      continue;
+    if (min !== null && at < min - GUIDE_TOLERANCE)
+      edges.push({ edge, at: round(at), snapTo: round(min), outside: true });
+    else if (max !== null && at > max + GUIDE_TOLERANCE)
+      edges.push({ edge, at: round(at), snapTo: round(max), outside: true });
+    else {
+      const near = lines.reduce((best, v) => best === null || Math.abs(v - at) < Math.abs(best - at) ? v : best, null);
+      const d = near === null ? Infinity : Math.abs(near - at);
+      if (near !== null && d > GUIDE_TOLERANCE && d < GUIDE_SNAP)
+        edges.push({ edge, at: round(at), snapTo: round(near), outside: false });
+    }
+  }
+  if (edges.length === 0)
+    return null;
+  return {
+    code: "W_OFF_GUIDE",
+    slide,
+    element: name,
+    edges,
+    message: `element '${name}' is off the template's guides: ` + edges.map((e) => `${e.edge} edge at ${e.at}" ${e.outside ? "leaves the content area" : "is near a guide"} -- snap it to ${e.snapTo}"`).join("; ")
+  };
+};
 var intersectionArea = (a, b) => {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
@@ -17481,6 +17545,14 @@ var rotatedBox = (f) => {
   const h = f.w * sin + f.h * cos;
   return { x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) / 2, w, h };
 };
+var lintPlacement = (ctx, name, frame, slide) => {
+  if (ctx.grid === null)
+    return;
+  const box = rotatedBox(frame) ?? ((frame.rotation ?? 0) === 0 ? frame : null);
+  const warning = box === null ? null : lintGuides(name, box, ctx.grid, slide);
+  if (warning !== null)
+    ctx.plan.warnings.push(warning);
+};
 var checkTable = (spec, name) => {
   const rows = [...spec.data.headers !== void 0 ? [spec.data.headers] : [], ...spec.data.rows];
   const grid = layoutTable(rows);
@@ -17617,6 +17689,8 @@ var elAdd = {
           if (overlap !== null)
             ctx.plan.warnings.push(overlap);
         }
+        if (spec.type !== "connector" && !(spec.type === "shape" && spec.shape === "line") && spec.zOrder !== "back")
+          lintPlacement(ctx, name, spec.frame, slideAddr);
         const tooSmall = lintFontSize({ element: name }, collectElementSizes(spec), ctx.minFontPt, slideAddr);
         if (tooSmall !== null)
           ctx.plan.warnings.push(tooSmall);
@@ -17996,6 +18070,8 @@ var elSet = {
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
+      if (set2.frame !== void 0 && !prompt && planned.spec.type !== "connector" && !(planned.spec.type === "shape" && planned.spec.shape === "line") && !plannedAtBack(entry, planned))
+        lintPlacement(ctx, op.name, planned.spec.frame, slideAddr);
       if (panel2 && !prompt && frame !== null && !blank(planned.spec.text) && !plannedAtBack(entry, planned))
         ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, planned, op.name, frame, slideAddr));
       return;
@@ -18043,6 +18119,8 @@ var elSet = {
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
+      if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, target.name))
+        lintPlacement(ctx, target.name, f, slideAddr);
     }
     if (set2.transparency !== void 0 && set2.fill === void 0 && target.fill === void 0 && !entry.edits.some((e) => e.name === target.name && e.set.fill !== void 0))
       throw new PptcError("E_SCHEMA", `element '${target.name}' has no solid fill of its own -- give 'fill' with 'transparency'`);
@@ -18271,7 +18349,7 @@ var resolveLinks = (ctx, doc) => {
       throw new PptcError(err.code, `op ${at} (${doc.ops[at]?.op ?? "?"}): slide link '${link}' has no target after the whole document: ${err.message}`, { failedAt: at, op: doc.ops[at]?.op, details: err.details });
     }
 };
-var planOps = (doc, deck, deckLayouts, template, minFontPt) => {
+var planOps = (doc, deck, deckLayouts, template, minFontPt, grid) => {
   if (doc.expectRev !== void 0 && doc.expectRev !== deck.rev)
     throw new PptcError(
       "E_REV_CONFLICT",
@@ -18286,6 +18364,7 @@ var planOps = (doc, deck, deckLayouts, template, minFontPt) => {
     template,
     nextVirtualId: -1,
     minFontPt,
+    grid,
     opIndex: 0
   };
   doc.ops.forEach((op, i) => {
@@ -38432,7 +38511,8 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     path: external_exports.string().min(1),
     /**  how the image takes the frame: `stretch` (default) distorts it,
          `crop` covers the frame and cuts the overhang off centered,
-         `contain` shows the whole image in a centered, shrunk frame  */
+         `contain` keeps the frame and fits the whole image inside it,
+         centered (the rest of the frame stays empty)  */
     fit: external_exports.enum(["crop", "contain", "stretch"]).optional(),
     /**  click target of the picture (URL or slide link)  */
     hyperlink: HyperlinkSchema.optional(),
@@ -38471,8 +38551,9 @@ var PlaceholderFillSchema = external_exports.object({
   /**  path of an image file to insert (picture placeholders)  */
   image: external_exports.string().min(1).optional(),
   /**  how the image takes the placeholder frame: `crop` (default) covers
-       it and cuts the overhang off centered, `contain` shows the whole
-       image in a centered, shrunk frame, `stretch` distorts it to fit  */
+       it and cuts the overhang off centered, `contain` keeps the frame
+       and fits the whole image inside it (the rest stays empty),
+       `stretch` distorts it to fit  */
   fit: external_exports.enum(["crop", "contain", "stretch"]).optional(),
   /**  append instead of replacing existing content  */
   append: external_exports.boolean().optional()
@@ -41357,18 +41438,14 @@ var imageSize = (bytes) => {
 };
 var fitImage = (box, size, fit) => {
   if (size === null || fit === "stretch" || box.w <= 0 || box.h <= 0)
-    return { box, crop: null };
+    return null;
   const image = size.w / size.h;
   const frame = box.w / box.h;
-  if (fit === "contain") {
-    const w = image >= frame ? box.w : Math.round(box.h * image);
-    const h = image >= frame ? Math.round(box.w / image) : box.h;
-    return { box: { x: box.x + Math.round((box.w - w) / 2), y: box.y + Math.round((box.h - h) / 2), w, h }, crop: null };
-  }
-  const side = Math.round((1 - (image > frame ? frame / image : image / frame)) / 2 * 1e5);
-  if (side <= 0)
-    return { box, crop: null };
-  return { box, crop: image > frame ? { l: side, t: 0, r: side, b: 0 } : { l: 0, t: side, r: 0, b: side } };
+  const sides = image > frame === (fit === "crop");
+  const side = Math.round((1 - (sides ? frame / image : image / frame)) / 2 * 1e5);
+  if (side === 0)
+    return null;
+  return sides ? { l: side, t: 0, r: side, b: 0 } : { l: 0, t: side, r: 0, b: side };
 };
 
 // src/engine/seed.ts
@@ -42058,8 +42135,9 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
   }
   const box = boxOf(transformOf(shape));
   if (box !== null && children2(blipFill, ["a:tile"]).length === 0) {
-    const crop = fitImage(box, imageSize(bytes), "crop").crop;
     let srcRect = children2(blipFill, ["a:srcRect"])[0];
+    const contained = srcRect !== void 0 && ["l", "t", "r", "b"].some((a) => Number(srcRect?.getAttribute(a) ?? "0") < 0);
+    const crop = fitImage(box, imageSize(bytes), contained ? "contain" : "crop");
     if (srcRect === void 0 && crop !== null)
       srcRect = ensureChild(blipFill, "a:srcRect", ["a:tile", "a:stretch"]);
     if (srcRect !== void 0) {
@@ -42318,7 +42396,7 @@ var fillPicturePlaceholder = (slide, rid, phIdx, frame, size, fit) => {
   const ph = firstElement(sp, "p:ph");
   const xfrm = frame === void 0 ? firstElement(sp, "a:xfrm") : null;
   const box = frame !== void 0 ? { x: inchToEmu(frame.x), y: inchToEmu(frame.y), w: inchToEmu(frame.w), h: inchToEmu(frame.h) } : xfrmBox(xfrm);
-  const fitted = box === null ? null : fitImage(box, size, fit);
+  const crop = box === null ? null : fitImage(box, size, fit);
   const pic = slide.createElementNS(NS_P, "p:pic");
   const nvPicPr = slide.createElementNS(NS_P, "p:nvPicPr");
   const newCNvPr = slide.createElementNS(NS_P, "p:cNvPr");
@@ -42338,9 +42416,9 @@ var fillPicturePlaceholder = (slide, rid, phIdx, frame, size, fit) => {
   const blip = slide.createElementNS(NS_A, "a:blip");
   blip.setAttributeNS(NS_R, "r:embed", rid);
   blipFill.appendChild(blip);
-  if (fitted !== null && fitted.crop !== null) {
+  if (crop !== null) {
     const srcRect = slide.createElementNS(NS_A, "a:srcRect");
-    for (const [side, value] of Object.entries(fitted.crop))
+    for (const [side, value] of Object.entries(crop))
       if (value !== 0)
         srcRect.setAttribute(side, String(value));
     blipFill.appendChild(srcRect);
@@ -42350,14 +42428,14 @@ var fillPicturePlaceholder = (slide, rid, phIdx, frame, size, fit) => {
   blipFill.appendChild(stretch);
   pic.appendChild(blipFill);
   const spPr = slide.createElementNS(NS_P, "p:spPr");
-  if (fitted !== null && (frame !== void 0 || fitted.box !== box)) {
+  if (box !== null && frame !== void 0) {
     const xf = slide.createElementNS(NS_A, "a:xfrm");
     const off = slide.createElementNS(NS_A, "a:off");
-    off.setAttribute("x", String(fitted.box.x));
-    off.setAttribute("y", String(fitted.box.y));
+    off.setAttribute("x", String(box.x));
+    off.setAttribute("y", String(box.y));
     const ext = slide.createElementNS(NS_A, "a:ext");
-    ext.setAttribute("cx", String(fitted.box.w));
-    ext.setAttribute("cy", String(fitted.box.h));
+    ext.setAttribute("cx", String(box.w));
+    ext.setAttribute("cy", String(box.h));
     xf.appendChild(off);
     xf.appendChild(ext);
     spPr.appendChild(xf);
@@ -48362,16 +48440,16 @@ var finishShape = (shape, el) => {
     setClickLink(shape, el.hyperlink);
   if (el.type === "table" && el.data.headers !== void 0)
     firstElement(shape, "a:tblPr")?.setAttribute("firstRow", "1");
-  if (el.type !== "image" || el.fit !== "crop")
+  if (el.type !== "image" || el.fit !== "crop" && el.fit !== "contain")
     return;
   const box = imageBox(el);
-  const crop = box === null ? null : fitImage(box, fileImageSize(el.path), "crop").crop;
+  const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit);
   const blipFill = firstElement(shape, "p:blipFill");
   if (crop === null || blipFill === null)
     return;
   const srcRect = shape.ownerDocument.createElementNS(NS_A, "a:srcRect");
   for (const [side, value] of Object.entries(crop))
-    if (value > 0)
+    if (value !== 0)
       srcRect.setAttribute(side, String(value));
   for (const old of elements(blipFill, "a:srcRect"))
     blipFill.removeChild(old);
@@ -48492,22 +48570,13 @@ var addElement = (slide, gen, el, lang, colors) => {
         ...el.fontSize !== void 0 && { fontSize: el.fontSize }
       });
       break;
-    case "image": {
-      const box = el.fit === "contain" ? imageBox(el) : null;
-      const fitted = box === null ? null : fitImage(box, fileImageSize(el.path), "contain").box;
+    case "image":
       slide.addImage({
         path: el.path,
         ...frame,
-        ...fitted !== null && {
-          x: fitted.x / EMU_PER_INCH,
-          y: fitted.y / EMU_PER_INCH,
-          w: fitted.w / EMU_PER_INCH,
-          h: fitted.h / EMU_PER_INCH
-        },
         ...el.hyperlink !== void 0 && { hyperlink: { url: el.hyperlink } }
       });
       break;
-    }
   }
 };
 
@@ -49165,7 +49234,7 @@ var executeOps = async (deckFile, rawDoc, opts) => {
       );
     }
   }
-  const plan = planOps(doc, deck, deckInfo.layouts, template, opts.minFontPt);
+  const plan = planOps(doc, deck, deckInfo.layouts, template, opts.minFontPt, guideGrid(deckInfo));
   for (const entry of plan.entries) {
     for (const fill of entry.fills)
       if (fill.image !== void 0) {

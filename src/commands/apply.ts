@@ -18,7 +18,7 @@ import { preflight, runSession } from "../engine/inplace/engine.js"
 import { IMAGE_TYPES } from "../engine/parts.js"
 import { parseJson, requireFile, resolvePayload } from "../infra/fs.js"
 import { parse, type Parsed } from "../infra/args.js"
-import { DEFAULT_MIN_FONT_PT, type LintWarning } from "../core/lint.js"
+import { DEFAULT_MIN_FONT_PT, guideGrid, type LintWarning } from "../core/lint.js"
 
 /**  options controlling one ops execution  */
 export interface ExecuteOptions {
@@ -128,7 +128,7 @@ export const executeOps = async (
     }
 
     /*  plan everything before touching anything  */
-    const plan = planOps(doc, deck, deckInfo.layouts, template, opts.minFontPt)
+    const plan = planOps(doc, deck, deckInfo.layouts, template, opts.minFontPt, guideGrid(deckInfo))
     /*  image files are read by the engine only: check them now, so that
         --dry-run already reports a missing or unsupported file  */
     for (const entry of plan.entries) {

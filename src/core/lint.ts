@@ -3,12 +3,13 @@
 **  Copyright (c) 2026 Matthias Brusdeylins
 **  Licensed under MIT license <https://spdx.org/licenses/MIT>
 **
-**  core/lint: capacity linting of planned text content. Warnings are computed
-**  during the plan phase against the same geometry model `tpl describe` uses;
-**  --strict escalates them to a hard failure (exit 7).
+**  core/lint: capacity linting of planned text content and the placement
+**  of planned elements (overlap, template guides). Warnings are computed
+**  during the plan phase against the same geometry model `tpl describe`
+**  uses; --strict escalates them to a hard failure (exit 7).
 */
 
-import type { Frame, Placeholder } from "./model.js"
+import type { Frame, Placeholder, TemplateInfo } from "./model.js"
 import type { RichText } from "../schema/payloads.js"
 import { estimateUsedLines } from "./describe/capacity.js"
 
@@ -24,7 +25,7 @@ export type SlideAddr = { id: number | null, index: number, title: string | null
 export interface LintWarning {
     /**  stable warning code  */
     code: "W_TEXT_OVERFLOW" | "W_ELEMENT_OVERLAP" | "W_FONT_TOO_SMALL" | "W_REPAIRED" | "W_INPUT_DEFECT"
-        | "W_REPLACE_SKIPPED"
+        | "W_REPLACE_SKIPPED" | "W_OFF_GUIDE"
     /**  slide address the finding refers to  */
     slide: SlideAddr
     /**  placeholder idx the finding refers to (overflow, font-too-small)  */
@@ -44,6 +45,9 @@ export interface LintWarning {
     fontPt?: number
     /**  the configured font-size floor in pt (font-too-small)  */
     minPt?: number
+    /**  the edges off the template's grid, each with the guide or
+         content-area edge to snap it to, in inches (off-guide)  */
+    edges?: GuideEdge[]
     /**  human-readable summary  */
     message: string
 }
@@ -54,6 +58,124 @@ export interface Obstacle {
     name: string
     /**  geometry in inches  */
     frame: Frame
+}
+
+/**  one element edge off the template's grid (inches)  */
+export interface GuideEdge {
+    /**  which edge of the element's frame  */
+    edge: "left" | "right" | "top" | "bottom"
+    /**  where the edge lies  */
+    at: number
+    /**  the guide or content-area edge to snap it to  */
+    snapTo: number
+    /**  true when the edge lies outside the content area  */
+    outside: boolean
+}
+
+/**  the template's grid the guide lint checks element frames against  */
+export interface GuideGrid {
+    /**  x positions of the vertical guides and of the content area's
+         left and right edges, sorted  */
+    vertical: number[]
+    /**  y positions of the horizontal guides and of the content area's
+         top and bottom edges, sorted  */
+    horizontal: number[]
+    /**  the guide-aligned content area, null when there is none  */
+    contentArea: Frame | null
+    /**  slide size in inches  */
+    slide: { w: number, h: number }
+}
+
+/**  an edge closer than this to a guide counts as on it (inches)  */
+const GUIDE_TOLERANCE = 0.02
+/**  an edge closer than this to a guide but not on it is a near miss  */
+const GUIDE_SNAP = 0.25
+
+/**
+ *  The grid of a template for the guide lint: its master's drawing
+ *  guides and content area. Null for a template without guides -- the
+ *  content area alone (a body placeholder) is no grid to snap to.
+ *
+ *  @param info - the template info of the deck
+ *  @returns the grid, null without guides
+ */
+export const guideGrid = (info: TemplateInfo): GuideGrid | null => {
+    if (info.guides === undefined)
+        return null
+    const ca = info.contentArea ?? null
+    const lines = (guides: number[], from: number | null, to: number | null): number[] =>
+        Array.from(new Set([ ...guides, ...(from === null || to === null ? [] : [ from, to ]) ]
+            .map((v) => Math.round(v * 100) / 100))).sort((a, b) => a - b)
+    return {
+        vertical: lines(info.guides.vertical, ca?.x ?? null, ca === null ? null : ca.x + ca.w),
+        horizontal: lines(info.guides.horizontal, ca?.y ?? null, ca === null ? null : ca.y + ca.h),
+        contentArea: ca,
+        slide: info.slideSize
+    }
+}
+
+/**
+ *  Check an element's frame against the template's guides: every edge
+ *  must lie inside the content area and either on a guide (or a
+ *  content-area edge) or clearly away from one -- an edge near but not
+ *  on a guide is a misplacement. An element placed at a slide edge
+ *  (full-bleed) is exempt; the callers exempt elements at the back,
+ *  lines, connectors and prompt boxes. A textbox whose box edge lies on
+ *  the guide passes whatever its inner margin.
+ *
+ *  @param name - display name of the element
+ *  @param frame - its frame in inches (an auto-height table without `h`)
+ *  @param grid - the template's grid
+ *  @param slide - slide address for the report
+ *  @returns a warning naming every edge off the grid, otherwise null
+ */
+export const lintGuides = (
+    name: string,
+    frame: { x: number, y: number, w?: number | undefined, h?: number | undefined },
+    grid: GuideGrid,
+    slide: SlideAddr
+): LintWarning | null => {
+    const right = frame.w === undefined ? null : frame.x + frame.w
+    const bottom = frame.h === undefined ? null : frame.y + frame.h
+    if (frame.x <= GUIDE_TOLERANCE || frame.y <= GUIDE_TOLERANCE
+        || (right !== null && right >= grid.slide.w - GUIDE_TOLERANCE)
+        || (bottom !== null && bottom >= grid.slide.h - GUIDE_TOLERANCE))
+        return null
+    const ca = grid.contentArea
+    const checks: [ GuideEdge["edge"], number | null, number[], number | null, number | null ][] = [
+        [ "left", frame.x, grid.vertical, ca?.x ?? null, null ],
+        [ "right", right, grid.vertical, null, ca === null ? null : ca.x + ca.w ],
+        [ "top", frame.y, grid.horizontal, ca?.y ?? null, null ],
+        [ "bottom", bottom, grid.horizontal, null, ca === null ? null : ca.y + ca.h ]
+    ]
+    const round = (v: number): number => Math.round(v * 100) / 100
+    const edges: GuideEdge[] = []
+    for (const [ edge, at, lines, min, max ] of checks) {
+        if (at === null)
+            continue
+        if (min !== null && at < min - GUIDE_TOLERANCE)
+            edges.push({ edge, at: round(at), snapTo: round(min), outside: true })
+        else if (max !== null && at > max + GUIDE_TOLERANCE)
+            edges.push({ edge, at: round(at), snapTo: round(max), outside: true })
+        else {
+            const near = lines.reduce<number | null>((best, v) =>
+                best === null || Math.abs(v - at) < Math.abs(best - at) ? v : best, null)
+            const d = near === null ? Infinity : Math.abs(near - at)
+            if (near !== null && d > GUIDE_TOLERANCE && d < GUIDE_SNAP)
+                edges.push({ edge, at: round(at), snapTo: round(near), outside: false })
+        }
+    }
+    if (edges.length === 0)
+        return null
+    return {
+        code: "W_OFF_GUIDE",
+        slide,
+        element: name,
+        edges,
+        message: `element '${name}' is off the template's guides: `
+            + edges.map((e) => `${e.edge} edge at ${e.at}" ${e.outside ? "leaves the content area" : "is near a guide"}`
+                + ` -- snap it to ${e.snapTo}"`).join("; ")
+    }
 }
 
 /**  intersection area of two frames, 0 when disjoint  */

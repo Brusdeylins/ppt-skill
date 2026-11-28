@@ -291,7 +291,8 @@ export interface ImageSwap {
 }
 
 /**  replace the image of a picture: a new media part, the blip (and an SVG
-     extension) pointing at it, a crop cut to fit the frame centered  */
+     extension) pointing at it, a crop cut to fit the frame centered -- or,
+     for a contained picture (a negative inset), the new image contained  */
 const replaceImage = async (pkg: Package, slidePart: string, rels: Document, shape: Element, file: string): Promise<ImageSwap> => {
     const doc = shape.ownerDocument as Document
     const blipFill = children(shape, [ "p:blipFill" ])[0] ?? null
@@ -336,12 +337,16 @@ const replaceImage = async (pkg: Package, slidePart: string, rels: Document, sha
     }
 
     /*  the frame stays; the image covers it, cut off centered to the
-        frame's aspect (an old crop is cut anew) -- an unknown image size
-        or frame stretches, a tiled fill stays as it is  */
+        frame's aspect (an old crop is cut anew), or -- in a contained
+        picture, whose insets letterbox the old image (a negative one) --
+        it is contained whole; an unknown image size or frame stretches,
+        a tiled fill stays as it is  */
     const box = boxOf(transformOf(shape))
     if (box !== null && children(blipFill, [ "a:tile" ]).length === 0) {
-        const crop = fitImage(box, imageSize(bytes), "crop").crop
         let srcRect = children(blipFill, [ "a:srcRect" ])[0]
+        const contained = srcRect !== undefined
+            && [ "l", "t", "r", "b" ].some((a) => Number(srcRect?.getAttribute(a) ?? "0") < 0)
+        const crop = fitImage(box, imageSize(bytes), contained ? "contain" : "crop")
         if (srcRect === undefined && crop !== null)
             srcRect = ensureChild(blipFill, "a:srcRect", [ "a:tile", "a:stretch" ])
         if (srcRect !== undefined) {
