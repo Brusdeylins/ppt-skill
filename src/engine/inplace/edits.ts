@@ -18,7 +18,7 @@ import { inchToEmu } from "../../core/model.js"
 import type { PlannedEdit, PlannedReplace } from "../../core/ops/registry.js"
 import type { RichText } from "../../schema/payloads.js"
 import { digestBytes } from "../guard.js"
-import { fitImage, imageSize } from "../image-size.js"
+import { fitImage, imageSize, type ImageFit, type ImageSize } from "../image-size.js"
 import { REL } from "../parts.js"
 import { replaceInBody, setBodyText, setClickLink, setShapeText, type ListStyle } from "../text.js"
 import { NS_A, NS_R, colorElement, elements, firstElement, relRefs } from "../xml.js"
@@ -89,12 +89,12 @@ const shapeProps = (shape: Element): Element | null =>
 
 /**  the transform of an element: `p:xfrm` of a graphic frame, else the
      `a:xfrm` of its shape properties  */
-const transformOf = (shape: Element): Element | null =>
+export const transformOf = (shape: Element): Element | null =>
     shape.nodeName === "p:graphicFrame" ? children(shape, [ "p:xfrm" ])[0] ?? null
         : children(shapeProps(shape), [ "a:xfrm" ])[0] ?? null
 
 /**  the box of a transform in EMU, null when incomplete  */
-const boxOf = (xfrm: Element | null): { x: number, y: number, w: number, h: number } | null => {
+export const boxOf = (xfrm: Element | null): { x: number, y: number, w: number, h: number } | null => {
     const off = children(xfrm, [ "a:off" ])[0]
     const ext = children(xfrm, [ "a:ext" ])[0]
     if (off === undefined || ext === undefined)
@@ -133,7 +133,7 @@ const tableHeight = (tbl: Element): number =>
 /**  set the transform of an element: the given keys of the (complete,
      when the element has no transform yet) frame patch, in inches and
      degrees; a table's columns and rows follow its new size  */
-const setFrame = (shape: Element, frame: NonNullable<PlannedEdit["set"]["frame"]>): void => {
+export const setFrame = (shape: Element, frame: NonNullable<PlannedEdit["set"]["frame"]>): void => {
     const doc = shape.ownerDocument as Document
     let xfrm = transformOf(shape)
     if (xfrm === null) {
@@ -341,23 +341,36 @@ const replaceImage = async (pkg: Package, slidePart: string, rels: Document, sha
         picture, whose insets letterbox the old image (a negative one) --
         it is contained whole; an unknown image size or frame stretches,
         a tiled fill stays as it is  */
-    const box = boxOf(transformOf(shape))
-    if (box !== null && children(blipFill, [ "a:tile" ]).length === 0) {
-        let srcRect = children(blipFill, [ "a:srcRect" ])[0]
-        const contained = srcRect !== undefined
-            && [ "l", "t", "r", "b" ].some((a) => Number(srcRect?.getAttribute(a) ?? "0") < 0)
-        const crop = fitImage(box, imageSize(bytes), contained ? "contain" : "crop")
-        if (srcRect === undefined && crop !== null)
-            srcRect = ensureChild(blipFill, "a:srcRect", [ "a:tile", "a:stretch" ])
-        if (srcRect !== undefined) {
-            for (const a of [ "l", "t", "r", "b" ])
-                srcRect.removeAttribute(a)
-            for (const [ side, value ] of Object.entries(crop ?? {}))
-                if (value !== 0)
-                    srcRect.setAttribute(side, String(value))
-        }
-    }
+    const srcRect = children(blipFill, [ "a:srcRect" ])[0]
+    const contained = srcRect !== undefined && [ "l", "t", "r", "b" ].some((a) => Number(srcRect.getAttribute(a) ?? "0") < 0)
+    fitToFrame(shape, imageSize(bytes), contained ? "contain" : "crop")
     return { from, to: digestBytes(bytes) }
+}
+
+/**
+ *  Cut the image of a picture anew to fit its frame (`a:srcRect`); an
+ *  unknown image size or frame stretches, a tiled fill stays as it is.
+ *
+ *  @param shape - the picture
+ *  @param size - the image's pixel size, null when unknown
+ *  @param fit - how the image takes the frame
+ */
+export const fitToFrame = (shape: Element, size: ImageSize | null, fit: ImageFit): void => {
+    const blipFill = children(shape, [ "p:blipFill" ])[0] ?? null
+    const box = boxOf(transformOf(shape))
+    if (blipFill === null || box === null || children(blipFill, [ "a:tile" ]).length > 0)
+        return
+    let srcRect = children(blipFill, [ "a:srcRect" ])[0]
+    const crop = fitImage(box, size, fit)
+    if (srcRect === undefined && crop !== null)
+        srcRect = ensureChild(blipFill, "a:srcRect", [ "a:tile", "a:stretch" ])
+    if (srcRect !== undefined) {
+        for (const a of [ "l", "t", "r", "b" ])
+            srcRect.removeAttribute(a)
+        for (const [ side, value ] of Object.entries(crop ?? {}))
+            if (value !== 0)
+                srcRect.setAttribute(side, String(value))
+    }
 }
 
 /**

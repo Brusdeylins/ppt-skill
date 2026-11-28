@@ -21,8 +21,8 @@ import { normalizeRelTargets, optText, relMap, relTargets, relsPartOf, slideList
 import { ThemeResolver, schemeColors } from "./theme.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
 import type {
-    DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind,
-    RunInfo, ShapeInfo, SlideInfo, TemplateInfo, TextDirectionInfo
+    DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
+    RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
 } from "../core/model.js"
 
 /**  An opened OOXML archive with cached XML parsing.  */
@@ -427,6 +427,42 @@ const shapeType = (el: Element): ShapeInfo["type"] => {
     }
 }
 
+/**  the OOXML type and idx of a placeholder's `p:ph`  */
+const slotOf = (ph: Element): PlaceholderSlot =>
+    ({ type: ph.getAttribute("type") ?? "obj", idx: Number(ph.getAttribute("idx") ?? "0") })
+
+/**  a top-level shape as a layout change sees it, null when it is no
+     placeholder  */
+const slideSlot = (node: Element, name: string, text: string | null): SlideSlot | null => {
+    const ph = node.nodeName === "p:grpSp" || node.nodeName === "p:cxnSp" ? null : firstElement(node, "p:ph")
+    if (ph === null)
+        return null
+    let content: SlideSlot["content"] = null
+    if (node.nodeName === "p:pic")
+        content = "picture"
+    else if (node.nodeName === "p:graphicFrame") {
+        const type = shapeType(node)
+        content = type === "table" || type === "chart" ? type : "graphic"
+    }
+    else if ((text ?? "").trim() !== "")
+        content = "text"
+    else if (firstElement(firstElement(node, "p:spPr") ?? node, "a:blipFill") !== null)
+        content = "picture"
+    return { ...slotOf(ph), name, content }
+}
+
+/**  every placeholder of each layout, footer band included, by layout
+     index  */
+const readLayoutSlots = async (archive: DeckArchive): Promise<PlaceholderSlot[][]> => {
+    const slots: PlaceholderSlot[][] = []
+    for (const { part } of await layoutPartsInOrder(archive))
+        slots.push(elements(await archive.xml(part), "p:sp").flatMap((sp) => {
+            const ph = firstElement(sp, "p:ph")
+            return ph === null ? [] : [ slotOf(ph) ]
+        }))
+    return slots
+}
+
 /**  extract table cell texts from a graphicFrame  */
 const tableCells = (frame: Element): string[][] =>
     elements(frame, "a:tr").map((tr) => elements(tr, "a:tc").map((tc) => drawingText(tc)))
@@ -764,6 +800,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         /*  shapes, theme colors resolved through the slide's master  */
         const colors = await themes.palette(part, doc, layoutPart)
         const shapes: ShapeInfo[] = []
+        const slots: SlideSlot[] = []
         let title: string | null = null
         const spTree = firstElement(doc, "p:spTree")
         if (spTree !== null && spTree.childNodes !== null)
@@ -790,6 +827,9 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                     frame: shapeFrame(node),
                     text
                 }
+                const slot = slideSlot(node, shape.name, text)
+                if (slot !== null)
+                    slots.push(slot)
                 Object.assign(shape, description(node))
                 const hyperlink = linkOf(directChild(cNvPr, ["a:hlinkClick"]))
                 if (hyperlink !== undefined)
@@ -847,7 +887,8 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
             "Hide Slide". Absent (or "1") means visible.  */
         const show = doc.documentElement?.getAttribute("show")
         const hidden = show === "0" || show === "false"
-        slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, hidden, part, section: sectionOf.get(id) ?? null })
+        slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, hidden, part, section: sectionOf.get(id) ?? null,
+            slots })
     }
 
     /*  custom document properties: the deck's self-describing memory  */
@@ -869,6 +910,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         slideSize: info.slideSize,
         slides,
         sections,
-        customProps
+        customProps,
+        layoutSlots: await readLayoutSlots(archive)
     }
 }

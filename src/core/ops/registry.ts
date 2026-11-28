@@ -12,7 +12,7 @@
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp, Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
-import type { DeckState, Layout, TemplateInfo } from "../model.js"
+import type { DeckState, Frame, Layout, ShapeInfo, SlideSlot, TemplateInfo } from "../model.js"
 import type { GuideGrid, LintWarning, SlideAddr } from "../lint.js"
 import type { SelectableSlide } from "../selector.js"
 
@@ -93,6 +93,54 @@ export interface PlannedReplace {
     skipCells: { name: string, row: number, col: number }[]
 }
 
+/**  what one layout change does to one top-level placeholder of the
+     slide (in document order, as the engine finds them at that step)  */
+export interface RelayoutAction {
+    /**  the shape name (checked by the engine)  */
+    name: string
+    /**  `retarget`: it takes the placeholder of the new layout (`type`,
+         `idx`); `orphan`: it keeps its content without a counterpart on
+         the new layout (`idx` fresh when the layout uses its own);
+         `remove`: an empty one without counterpart goes; `keep`: no
+         change (an element an earlier op removes)  */
+    action: "retarget" | "orphan" | "remove" | "keep"
+    /**  the OOXML placeholder type and idx it carries afterwards  */
+    type: string
+    idx: number
+    /**  its frame afterwards: `inherit` drops its own (it takes the new
+         layout's), a frame in inches is written (a picture re-cropped to
+         it), null leaves it as it is  */
+    frame: Frame | "inherit" | null
+    /**  its new shape name: pptc's own `PptcPh-<idx>` follows the new idx
+         (when free); absent when the name stays  */
+    rename?: string
+}
+
+/**  one layout change of a slide (slide.fill `layout`), applied before
+     every other edit of the slide  */
+export interface PlannedRelayout {
+    /**  the layout index the slide takes  */
+    layoutIndex: number
+    /**  one action per top-level placeholder of the slide at this step  */
+    actions: RelayoutAction[]
+    /**  placeholders of the new layout the slide lacks, instantiated
+         empty (the footer band excepted), with their shape names  */
+    create: { idx: number, name: string }[]
+}
+
+/**  the layout changes of a kept slide and the read model they leave:
+     the slide's placeholders in document order and its shapes  */
+export interface RelayoutPlan {
+    /**  the changes in op order  */
+    steps: PlannedRelayout[]
+    /**  the top-level placeholders as the engine finds them after the
+         steps (an element an op removes, `removeNames`, still counts: the
+         engine removes it after the layout changes)  */
+    slots: SlideSlot[]
+    /**  the slide's shapes as the plan sees them after the steps  */
+    shapes: ShapeInfo[]
+}
+
 /**  one PowerPoint section of the planned deck; its slides are the plan
      entries that name it (contiguous, in section order)  */
 export interface PlannedSection {
@@ -144,6 +192,9 @@ export interface SlidePlanEntry {
     /**  the section the slide belongs to once the plan models sections
          (`MutationPlan.sections` not null), null otherwise  */
     section: PlannedSection | null
+    /**  layout changes of a kept slide (slide.fill `layout`), null when
+         the slide keeps its layout  */
+    relayout: RelayoutPlan | null
 }
 
 /**
@@ -181,7 +232,8 @@ export const newPlanEntry = (
     removeNames: [],
     replaces: [],
     replaced: [],
-    section: null
+    section: null,
+    relayout: null
 })
 
 /**

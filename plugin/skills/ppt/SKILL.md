@@ -146,7 +146,8 @@ Ops (in one JSON document, applied atomically): `slide.add`, `slide.fill`,
 `slideNumber` and `date` (`true` shows the layout's slide-number / date
 field with its layout content -- on a layout without that placeholder
 the slide keeps its own, if any --, `false` removes it), `background`,
-`hidden` and `section`.
+`hidden` and `section`; `slide.fill` also `layout` (layout change, see
+below).
 
 Text and colors (every op that writes text or color): rich text paragraphs
 take `level`, `alignment`, `bullet` (`true`, `"number"`, `false`),
@@ -281,6 +282,19 @@ Section" -- start the first section on slide 1 instead. `section.rename
 {from, to}` renames one, `section.rm {name}` removes one (its slides join
 the previous section). Names are unique; added, copied and moved slides
 join the section of the slide before them.
+
+Layout change: `slide.fill {slide, layout}` (index or exact name) changes
+an existing slide's layout -- ONLY when the user asks to change a
+slide's layout, never to fix an overflow or overlap (shorten or split
+instead). Placeholders matched by type and idx keep their content and
+take the new layout's frame (one moved by hand keeps its own); unmatched
+ones with content stay where they were (W_ELEMENT_OVERLAP when they
+cover a new placeholder -- ask the user, e.g. move the text over), empty
+ones go; free elements stay. The op's `placeholders` and later ops
+address the NEW layout (`PptcPh-<idx>` names follow the idx); the new
+layout's placeholders the slide lacks come EMPTY (prompt text in
+PowerPoint) -- fill them, now or in a later apply, or `el.rm` the ones
+the user does not want. Read `state` after it.
 
 Slide links: `hyperlink: "slide:$ref"` (or `slide:title:<exact>`,
 `slide:id:N`) jumps to that slide -- on a run, or on a textbox, shape or

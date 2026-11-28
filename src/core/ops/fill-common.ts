@@ -127,22 +127,48 @@ export interface FillProps {
 const placeholderShapeName = (ctx: PlanContext, entry: SlidePlanEntry, ph: Placeholder): string => {
     if (entry.source.kind === "seed")
         return seedPlaceholderName(ph.idx)
+    const shapes = existingShapes(ctx, entry)
+    const shape = shapes.find((sh) => sh.placeholderIdx === ph.idx)
+    if (shape !== undefined)
+        return shape.name
+
+    /*  after a layout change of the document, a placeholder of the new
+        layout the slide still lacks (an op removed the one it got) comes
+        when a fill fills it  */
+    const relayout = entry.relayout
+    const step = relayout?.steps[relayout.steps.length - 1]
+    if (relayout !== null && step !== undefined && !relayout.slots.some((s) => s.idx === ph.idx && !entry.removeNames.includes(s.name))) {
+        let name = seedPlaceholderName(ph.idx)
+        for (let n = 2; shapes.some((sh) => sh.name === name); n++)
+            name = `${seedPlaceholderName(ph.idx)}.${n}`
+        step.create.push({ idx: ph.idx, name })
+        const type = ctx.deck.layoutSlots?.[entry.layoutIndex]?.find((s) => s.idx === ph.idx)?.type ?? "obj"
+        relayout.slots.push({ name, type, idx: ph.idx, content: null })
+        relayout.shapes.push({ name, id: 0, type: "placeholder", placeholderIdx: ph.idx, placeholderKind: ph.kind,
+            frame: null, text: null })
+        return name
+    }
+    throw new PptcError("E_ADDR_NOTFOUND",
+        `slide has no placeholder idx ${ph.idx} -- it may have been deleted in PowerPoint`,
+        { available: shapes.filter((sh) => sh.placeholderIdx !== null)
+            .map((sh) => ({ idx: sh.placeholderIdx, name: sh.name })) })
+}
+
+/**  existing shapes of a kept slide as the plan sees them (after a layout
+     change of the document), empty for new (seed) slides  */
+export const existingShapes = (ctx: PlanContext, entry: SlidePlanEntry): ShapeInfo[] => {
+    if (entry.source.kind !== "self")
+        return []
+    if (entry.relayout !== null)
+        return entry.relayout.shapes
     const part = entry.source.part
-    const slide = ctx.deck.slides.find((s) => s.part === part)
-    const shape = slide?.shapes.find((sh) => sh.placeholderIdx === ph.idx)
-    if (shape === undefined)
-        throw new PptcError("E_ADDR_NOTFOUND",
-            `slide has no placeholder idx ${ph.idx} -- it may have been deleted in PowerPoint`,
-            { available: slide?.shapes.filter((sh) => sh.placeholderIdx !== null)
-                .map((sh) => ({ idx: sh.placeholderIdx, name: sh.name })) ?? [] })
-    return shape.name
+    return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? []
 }
 
 /**  the footer-band placeholders (footer, slide number, date) of a kept
-     slide as read from the deck  */
-const bandShapes = (ctx: PlanContext, part: string): ShapeInfo[] =>
-    (ctx.deck.slides.find((s) => s.part === part)?.shapes ?? [])
-        .filter((sh) => sh.placeholderKind !== null && isFooterKind(sh.placeholderKind))
+     slide  */
+const bandShapes = (ctx: PlanContext, entry: SlidePlanEntry): ShapeInfo[] =>
+    existingShapes(ctx, entry).filter((sh) => sh.placeholderKind !== null && isFooterKind(sh.placeholderKind))
 
 /**
  *  Plan the fill portion of an op onto an entry: resolve placeholder keys,
@@ -218,7 +244,7 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
     /*  a footer-band placeholder set anew replaces the slide's own: the
         text of an earlier el.set on it gives way, a removed one takes its
         edits and stacking moves along  */
-    const shapes = entry.source.kind === "self" ? bandShapes(ctx, entry.source.part) : []
+    const shapes = bandShapes(ctx, entry)
     for (const [ kind, content ] of [ [ "footer", fill.footer ], [ "slideNumber", fill.slideNumber ], [ "date", fill.date ] ] as const)
         for (const shape of content === undefined ? [] : shapes.filter((sh) => sh.placeholderKind === kind))
             if (content === false)

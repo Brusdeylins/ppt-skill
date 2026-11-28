@@ -246,6 +246,26 @@ export interface ShapeInfo {
     paragraphs?: ParaInfo[]
 }
 
+/**  A placeholder as a layout change (`slide.fill` `layout`) matches it:
+     its OOXML type and idx. Planner facts of the read model, not part of
+     the `state` output.  */
+export interface PlaceholderSlot {
+    /**  OOXML `type` of the `p:ph` (`obj` when absent)  */
+    type: string
+    /**  OOXML `idx` (0 when absent)  */
+    idx: number
+}
+
+/**  A top-level placeholder of a slide as a layout change sees it.  */
+export interface SlideSlot extends PlaceholderSlot {
+    /**  shape name  */
+    name: string
+    /**  what it shows: text, a picture (a picture or a picture-filled
+         shape), a table, a chart, another graphic (SmartArt, media, ...);
+         null when it is empty (PowerPoint shows the layout's prompt)  */
+    content: "text" | "picture" | "table" | "chart" | "graphic" | null
+}
+
 /**  One slide of an existing deck (read model).  */
 export interface SlideInfo {
     /**  stable OOXML slide id from `p:sldIdLst` (canonical address)  */
@@ -270,6 +290,9 @@ export interface SlideInfo {
     /**  name of the PowerPoint section the slide belongs to, null when the
          deck has no sections (or none lists the slide)  */
     section: string | null
+    /**  the top-level placeholders in document order (graphic frames
+         included), for a layout change; not part of the `state` output  */
+    slots?: SlideSlot[]
 }
 
 /**  One PowerPoint section of a deck (read model): `p14:section` in the
@@ -299,6 +322,9 @@ export interface DeckState {
          (docProps/custom.xml) -- the deck's self-describing memory, e.g. the
          image/info-graphic style the skill chose. Empty when none are set.  */
     customProps: Record<string, string>
+    /**  every placeholder of each layout (footer band included), by
+         layout index, for a layout change; not part of the `state` output  */
+    layoutSlots?: PlaceholderSlot[][]
 }
 
 /**

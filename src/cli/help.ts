@@ -277,7 +277,15 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "background": { "color": "1F4E79" },
                  "hidden": true,            // optional: hide/show the slide
                  "section": "Teil 2" }      // start a section at the slide
-  slide.fill   same fill payload, on an existing slide ("slide": SEL)
+  slide.fill   same fill payload, on an existing slide ("slide": SEL);
+               "layout": 0 | "LayoutName" changes the slide's layout first
+               (PowerPoint's Layout): placeholders matched by type and idx
+               keep their content and take the new frame (one moved by
+               hand keeps its own), unmatched ones with content stay, empty
+               ones go, the new layout's missing ones come empty (footer
+               band excepted); the op's fills and later ops address the
+               new layout. Only on the user's request -- never to fix
+               overflow
   slide.rm     { "op": "slide.rm",   "slide": SEL }
   slide.move   { "op": "slide.move", "slide": SEL, "to": 2 }
   slide.copy   { "op": "slide.copy", "slide": SEL, "ref": "copy1" }

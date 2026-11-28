@@ -13,12 +13,22 @@ import { newPlanEntry, registerRef, type OpHandler, type PlanContext } from "./r
 import { planFill } from "./fill-common.js"
 import { joinNeighbour } from "./sections.js"
 
-/**  resolve a layout address (index or exact name). When a template was
-     given, resolve against it; otherwise resolve against the deck's OWN
-     embedded layouts -- the seed is then derived from the deck itself, so
-     adding slides to an existing deck needs no template file.  */
-const resolveLayout = (ctx: PlanContext, layout: number | string): number => {
-    const layouts = ctx.template?.layouts ?? ctx.deckLayouts
+/**
+ *  Resolve a layout address (index or exact name). slide.add resolves
+ *  against the template when one was given, otherwise against the deck's
+ *  OWN embedded layouts -- the seed is then derived from the deck itself,
+ *  so adding slides to an existing deck needs no template file; a layout
+ *  change (slide.fill `layout`) always against the deck's.
+ *
+ *  @param ctx - planning context
+ *  @param layout - the layout address
+ *  @param layouts - the layouts to resolve against
+ *  @returns the layout index
+ *  @throws PptcError E_TEMPLATE without layouts, E_ADDR_NOTFOUND for an
+ *          unknown layout
+ */
+export const resolveLayout = (ctx: PlanContext, layout: number | string,
+    layouts = ctx.template?.layouts ?? ctx.deckLayouts): number => {
     if (layouts.length === 0)
         throw new PptcError("E_TEMPLATE",
             "'slide.add' needs layouts: this deck carries none -- pass --template <file.potx>")

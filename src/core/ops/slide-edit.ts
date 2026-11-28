@@ -4,7 +4,8 @@
 **  Licensed under MIT license <https://spdx.org/licenses/MIT>
 **
 **  core/ops/slide-edit: plan transformers for the slide-level edit ops --
-**  slide.fill (content), slide.rm, slide.move and slide.copy (structure).
+**  slide.fill (content, layout), slide.rm, slide.move and slide.copy
+**  (structure).
 */
 
 import { PptcError } from "../../infra/errors.js"
@@ -12,12 +13,18 @@ import type { SlideFillOp, Op } from "../../schema/ops.js"
 import { registerRef, type OpHandler, type SlidePlanEntry } from "./registry.js"
 import { planFill, resolveEntry } from "./fill-common.js"
 import { joinNeighbour } from "./sections.js"
+import { planRelayout } from "./relayout.js"
+import { resolveLayout } from "./slide-add.js"
 
-/**  op handler: slide.fill  */
+/**  op handler: slide.fill -- a layout change first, then the fills,
+     which address the new layout  */
 export const slideFill: OpHandler<SlideFillOp> = {
     name: "slide.fill",
     plan(ctx, op): void {
-        planFill(ctx, resolveEntry(ctx, op.slide), op)
+        const entry = resolveEntry(ctx, op.slide)
+        if (op.layout !== undefined)
+            planRelayout(ctx, entry, resolveLayout(ctx, op.layout, ctx.deckLayouts))
+        planFill(ctx, entry, op)
     }
 }
 
@@ -70,7 +77,8 @@ export const slideCopy: OpHandler<Extract<Op, { op: "slide.copy" }>> = {
             }),
             removeNames: [...source.removeNames],
             replaces: structuredClone(source.replaces),
-            replaced: structuredClone(source.replaced)
+            replaced: structuredClone(source.replaced),
+            relayout: structuredClone(source.relayout)
         }
         ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy)
         registerRef(ctx, op.ref, copy)

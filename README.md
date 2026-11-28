@@ -490,7 +490,7 @@ Recommended agent loop:
 | Op | Purpose |
 |---|---|
 | `slide.add` | add a slide from a template layout (`layout`: index or name; optional `ref`, `at`, inline fill) |
-| `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section` of a slide |
+| `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section` of a slide; `layout` changes its layout -- see below |
 | `slide.rm` / `slide.move` / `slide.copy` | structure edits |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
 | `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells/rows and the stacking order -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes) |
@@ -685,6 +685,41 @@ moved slides join the section of the slide before them (the first section
 when they lead the deck). The ops compose in document order; `state`
 reports each slide's `section` (levels `text` and `full`) and the section
 names in deck order (`sections`).
+
+### Layout change
+
+`{ "op": "slide.fill", "slide": "id:257", "layout": "TWO_COLUMN" }`
+changes the layout of an existing slide, as PowerPoint's Home > Layout
+does (`layout`: index or exact name, as on `slide.add`; an unknown one
+fails with `E_ADDR_NOTFOUND`). The slide's placeholders are matched to
+the new layout's by type and idx -- title to title, the footer band by
+type, text between body, subtitle and content placeholders, a picture
+into a picture or content placeholder, a table or chart into its own
+kind or a content placeholder; same idx first, then in idx order:
+
+- a **matched** placeholder keeps its content (text, picture, table,
+  chart) and takes the new layout's frame -- one with a frame of its own
+  (moved or resized by hand) keeps it, a table keeps its size; a picture
+  that takes a new frame is cropped anew the way it was fitted (crop,
+  contain or stretch);
+- an **unmatched** placeholder with content stays on the slide where it
+  was (its frame written from the old layout, a fresh idx when the new
+  layout uses its own) -- `W_ELEMENT_OVERLAP` names a new placeholder it
+  covers; an empty one goes;
+- the new layout's placeholders the slide lacks come **empty** (named
+  `PptcPh-<idx>`, PowerPoint shows their prompt) -- fill them in the same
+  op or in any later apply; the footer band is not created (`slideNumber`,
+  `date`, `footer` keep their rules);
+- other elements stay as they are.
+
+The op's `placeholders` and every later op of the document address the
+NEW layout; text that no longer fits its new frame warns
+(`W_TEXT_OVERFLOW`). pptc's own placeholder names follow the idx
+(`PptcPh-<idx>`, when free); `state` reports the new layout. The slide's
+other parts (notes, images, charts) and every other slide stay as they
+are. A slide added in the same document takes its layout from its
+`slide.add` (`E_SCHEMA` here). Change a layout only when the user asks
+for it -- never to fix an overflow or an overlap.
 
 ### Ops document semantics
 

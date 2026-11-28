@@ -14,8 +14,9 @@
 **  frame, style, alt text, image and table, text.replace, slide number
 **  and date), on the "Phase 5" slides the slide links (action,
 **  relationship, target), on the "Phase 6" slide the stacking order with
-**  preset geometries, fill transparency and theme fonts (el.add, el.set);
-**  the generic fingerprint carries the sections.
+**  preset geometries, fill transparency and theme fonts (el.add, el.set),
+**  on the "Phase 7" slides the layout changes (layout, placeholder types,
+**  idx and frames); the generic fingerprint carries the sections.
 */
 
 import { describe, expect, it } from "vitest"
@@ -178,6 +179,19 @@ const featurePrint = async (deck: string): Promise<unknown[]> => {
         if (slide.title === "Phase 6") {
             out.push({ pictures, runs, order: elements(doc, "p:cNvPr").filter((c) => c.parentNode?.parentNode?.parentNode?.nodeName === "p:spTree")
                 .map((c) => maskName(c.getAttribute("name") ?? "")), facts: elements(doc, "p:sp").map(stackFacts) })
+            continue
+        }
+        if (slide.title?.startsWith("Phase 7") === true) {
+            /*  the layout and every placeholder: name, type, idx, own frame  */
+            const placeholders = [ ...elements(doc, "p:sp"), ...elements(doc, "p:pic") ].flatMap((shape) => {
+                const ph = firstElement(shape, "p:ph")
+                const xfrm = firstElement(firstElement(shape, "p:spPr") ?? shape, "a:xfrm")
+                return ph === null ? [] : [ [ firstElement(shape, "p:cNvPr")?.getAttribute("name"), shape.nodeName,
+                    ph.getAttribute("type") ?? "obj", ph.getAttribute("idx") ?? "0",
+                    xfrm === null ? "inherit" : [ "a:off", "a:ext" ].map((t) => attrList(firstElement(xfrm, t), [ "x", "y", "cx", "cy" ])).join(",")
+                ].join("|") ]
+            })
+            out.push({ layout: slide.layoutName, pictures, runs, placeholders })
             continue
         }
         if (slide.title !== "Phase 3" && slide.title !== "Phase 4") {
@@ -356,7 +370,24 @@ describe("golden 1.2 features", () => {
                 { op: "el.set", slide: "title:Phase 6", name: "Z-Wedge", transparency: 80, zOrder: "forward" },
                 { op: "el.set", slide: "title:Phase 6", name: "Z-Theme", fill: "accent4", transparency: 40 }
             ] },
-            { ops: [ { op: "el.set", slide: "title:Phase 6", name: "Z-Brace", transparency: 50 } ], fails: "E_SCHEMA" }
+            { ops: [ { op: "el.set", slide: "title:Phase 6", name: "Z-Brace", transparency: 50 } ], fails: "E_SCHEMA" },
+            /*  phase 7: layout changes (slide.fill layout)  */
+            { ops: [
+                { op: "slide.add", layout: "CONTENT", slideNumber: false, date: false, placeholders: { title: { text: "Phase 7" },
+                    body: { text: "Inhalt\nZweiter Punkt" } } },
+                { op: "slide.add", layout: "TWO_COLUMN", slideNumber: false, date: false, placeholders: {
+                    title: { text: "Phase 7 Spalten" }, "1": { text: "Links" }, "2": { text: "Rechts" } } },
+                { op: "slide.add", layout: "PICTURE", slideNumber: false, date: false, placeholders: {
+                    title: { text: "Phase 7 Bild" }, image: { image: portrait, fit: "contain" } } }
+            ] },
+            { ops: [
+                { op: "slide.fill", slide: "title:Phase 7", layout: "PICTURE", placeholders: { image: { image: landscape } } },
+                { op: "el.set", slide: "title:Phase 7", name: "PptcPh-1", altText: "Bild" },
+                { op: "slide.fill", slide: "title:Phase 7 Spalten", layout: "CONTENT" },
+                { op: "slide.fill", slide: "title:Phase 7 Bild", layout: "Content with Caption", placeholders: { "2": { text: "Unterschrift" } } }
+            ] },
+            { ops: [ { op: "slide.fill", slide: "title:Phase 7", layout: "TWO_COLUMN" } ] },
+            { ops: [ { op: "slide.fill", slide: "title:Phase 7", layout: "KEIN_LAYOUT" } ], fails: "E_ADDR_NOTFOUND" }
         ]
 
         const prints: unknown[] = []

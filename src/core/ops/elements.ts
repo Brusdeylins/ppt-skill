@@ -14,7 +14,9 @@ import type { Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText } from "../../schema/payloads.js"
 import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
 import { dropEdits, slideAddrOf, type OpHandler, type PlanContext, type PlannedElement, type SlidePlanEntry } from "./registry.js"
-import { entryLayout, resolveEntry } from "./fill-common.js"
+import { entryLayout, existingShapes, resolveEntry } from "./fill-common.js"
+
+export { existingShapes }
 import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
     type Obstacle, type SlideAddr } from "../lint.js"
 import { nearestAspect } from "../describe/position.js"
@@ -314,14 +316,6 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
  */
 export const nameMatches = (shapeName: string, address: string): boolean =>
     shapeName === address || shapeName.startsWith(`${address}-`)
-
-/**  existing shapes of a kept slide, empty for new (seed) slides  */
-export const existingShapes = (ctx: PlanContext, entry: SlidePlanEntry): ShapeInfo[] => {
-    if (entry.source.kind !== "self")
-        return []
-    const part = entry.source.part
-    return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? []
-}
 
 /**  op handler: el.rm  */
 export const elRm: OpHandler<Extract<Op, { op: "el.rm" }>> = {

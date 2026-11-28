@@ -219,6 +219,24 @@
   with `E_ADDR_NOTFOUND`. Links to slides a later apply removes are
   dropped as before; copies keep their links. PptxGenJS never writes a
   slide link (its own would point at a generator slide).
+- **Layout change.** `slide.fill` takes `layout` (index or exact name):
+  the slide takes another layout, as PowerPoint's Home > Layout does. Its
+  placeholders are matched to the new layout's by type and idx (title to
+  title, the footer band by type, text between body, subtitle and content
+  placeholders, a picture, table or chart into its own kind or a content
+  placeholder): a matched one keeps its content and takes the new frame
+  unless it has one of its own (a picture is cropped anew the way it was
+  fitted), an unmatched one with content stays where it was (frame
+  written from the old layout, a fresh idx when the new layout uses its
+  own; `W_ELEMENT_OVERLAP` when it covers a new placeholder), an empty one
+  goes; free elements stay. The op's fills and every later op address the
+  new layout -- its placeholders the slide lacks come empty, as in
+  PowerPoint (the footer band keeps its rules), pptc's own `PptcPh-<idx>`
+  names follow the idx, text that no longer fits warns. The content guard
+  keeps checking the slide (a removed empty placeholder may take only the
+  layout content it showed, a new one bring only the layout's),
+  the other slides keep their bytes. A slide added in the same document
+  takes its layout from `slide.add` (`E_SCHEMA`).
 - **`state` reads back what can be written.** `--level full` reports
   `altText`, `title`, `rotation`, `lang`, `valign`, `margin`,
   `textDirection`, connector arrows, fill `transparency`, table `merges`,
@@ -228,9 +246,10 @@
   report each slide's `section` and the deck's `sections` in order.
 - **Skill.** The `ppt` skill documents every 1.1 and 1.2 op and field
   (`el.set` in place, `text.replace` and its `replacements`, sections,
-  slide links, `fit`, `lang`, theme colors and fonts, fill transparency,
-  the stacking order, the shape presets, slide number and date, the
-  `el.add` options, alt text -- also with a replaced image), how to report `W_REPAIRED` and
+  slide links, the layout change (only on the user's request), `fit`,
+  `lang`, theme colors and fonts, fill transparency, the stacking order,
+  the shape presets, slide number and date, the `el.add` options, alt
+  text -- also with a replaced image), how to report `W_REPAIRED` and
   `W_INPUT_DEFECT`, the `E_INTEGRITY` recovery, and its content rules: no
   shrink-to-fit, images replaced only on the user's explicit request, alt
   text on images and charts, a section per chapter and an agenda that

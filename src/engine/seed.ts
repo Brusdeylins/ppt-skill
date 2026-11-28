@@ -17,6 +17,28 @@ import { seedPlaceholderName } from "../core/model.js"
 import { cleanContentTypes, gcAssets, layoutOrder, normalizeRelTargets, relTargets } from "./parts.js"
 import { NS_A, NS_P, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
 
+/**
+ *  Turn a clone of a layout placeholder into an empty slide placeholder:
+ *  its name, an empty text body (the layout's prompt shows).
+ *
+ *  @param clone - the cloned layout shape (changed in place)
+ *  @param name - the shape name it takes
+ */
+export const emptyPlaceholder = (clone: Element, name: string): void => {
+    firstElement(clone, "p:cNvPr")?.setAttribute("name", name)
+    const txBody = firstElement(clone, "p:txBody")
+    const doc = clone.ownerDocument
+    if (txBody !== null && doc !== null) {
+        while (txBody.firstChild !== null)
+            txBody.removeChild(txBody.firstChild)
+        txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"))
+        txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"))
+        const p = doc.createElementNS(NS_A, "a:p")
+        p.appendChild(doc.createElementNS(NS_A, "a:endParaRPr"))
+        txBody.appendChild(p)
+    }
+}
+
 /**  clone the fillable placeholders of a layout onto an empty slide (DOM)  */
 export const slideFromLayout = (layoutXml: string): string => {
     const layout = parseXml(layoutXml)
@@ -37,18 +59,7 @@ export const slideFromLayout = (layoutXml: string): string => {
             sps.push(serializeElement(clone))
             continue
         }
-        cNvPr?.setAttribute("name", seedPlaceholderName(Number(ph.getAttribute("idx") ?? "0")))
-        const txBody = firstElement(clone, "p:txBody")
-        const doc = clone.ownerDocument
-        if (txBody !== null && doc !== null) {
-            while (txBody.firstChild !== null)
-                txBody.removeChild(txBody.firstChild)
-            txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"))
-            txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"))
-            const p = doc.createElementNS(NS_A, "a:p")
-            p.appendChild(doc.createElementNS(NS_A, "a:endParaRPr"))
-            txBody.appendChild(p)
-        }
+        emptyPlaceholder(clone, seedPlaceholderName(Number(ph.getAttribute("idx") ?? "0")))
         sps.push(serializeElement(clone))
     }
     return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"

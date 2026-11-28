@@ -5,10 +5,10 @@
 **
 **  engine/inplace/slides: everything the in-place engine does to ONE slide.
 **  A touched slide is parsed once, receives all of its planned edits
-**  (removals, text, pictures, background, footer, notes, generated
-**  elements, the stacking order, hyperlinks, visibility, repairs) on its
-**  DOM and is serialized
-**  once. New slides are created from the deck's own layout part.
+**  (a layout change, removals, text, pictures, background, footer, notes,
+**  generated elements, the stacking order, hyperlinks, visibility,
+**  repairs) on its DOM and is serialized once. New slides are created
+**  from the deck's own layout part.
 */
 
 import { readFileSync } from "node:fs"
@@ -29,6 +29,7 @@ import type { Package } from "./package.js"
 import { dropAnimations, removeShape, repairContent, repairRels, type Repair } from "./repair.js"
 import type { Generated } from "./transplant.js"
 import { applyEdit, replaceExisting, replaceNotes, type ImageSwap } from "./edits.js"
+import { applyRelayout } from "./relayout.js"
 
 /**  is the shape the placeholder with the given idx  */
 const isPlaceholder = (idx: number) => (shape: Element): boolean => {
@@ -270,9 +271,12 @@ const xfrmBox = (xfrm: Element | null): Box | null => {
  */
 const fillPicturePlaceholder = (slide: Document, rid: string, phIdx: number, frame: Frame | undefined,
     size: ImageSize | null, fit: ImageFit): boolean => {
+    /*  a content placeholder takes a picture too (a layout change may
+        have made the picture placeholder one)  */
     const sp = elements(slide, "p:sp").find((s) => {
         const ph = firstElement(s, "p:ph")
-        return ph !== null && ph.getAttribute("type") === "pic" && Number(ph.getAttribute("idx") ?? "0") === phIdx
+        const type = ph?.getAttribute("type") ?? "obj"
+        return ph !== null && (type === "pic" || type === "obj") && Number(ph.getAttribute("idx") ?? "0") === phIdx
     })
     if (sp === undefined)
         return false
@@ -562,6 +566,8 @@ export interface SlideWork {
     lang: string
     /**  output slide part of every slide link of the plan  */
     links: Map<string, string>
+    /**  the deck's layout parts by layout index (a layout change)  */
+    layouts: string[]
 }
 
 /**  what one slide pass did beyond its repairs: the images el.set
@@ -598,6 +604,11 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         return shape
     }
 
+    /*  a layout change first: every other edit addresses the new
+        layout's placeholders  */
+    const relaid = entry.relayout === null ? null
+        : await applyRelayout(pkg, part, slide, rels, entry.relayout.steps, work.layouts)
+
     /*  resolve every addressed shape on the unchanged slide first  */
     const fills = entry.fills.filter((f) => f.text !== undefined).map((f) => ({
         fill: f, shape: need(findShape(slide, f.phName, isPlaceholder(f.phIdx)), `placeholder '${f.phName}'`)
@@ -627,7 +638,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
 
     /*  removals, then text; relationships only removed shapes or replaced
         text used (hyperlinks) are dropped below  */
-    for (const shape of [ ...doomed, ...fills.filter((f) => !f.fill.append).map((f) => f.shape) ])
+    for (const shape of [ ...doomed, ...fills.filter((f) => !f.fill.append).map((f) => f.shape), ...relaid?.removed ?? [] ])
         for (const ref of relRefs(shape))
             unused.add(ref.attr.value)
 
@@ -646,7 +657,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         removeShape(shape)
 
     /*  the shapes leaving the slide take their animations along (below)  */
-    const gone = new Set(goneIds(slide, [ ...doomed ]))
+    const gone = new Set(goneIds(slide, [ ...doomed, ...relaid?.removed ?? [] ]))
 
     /*  the list style a placeholder inherits (bullets by level)  */
     const layoutPart = pkg.targets(part, rels).find((t) => t.kind === "slideLayout")?.target ?? null
@@ -708,6 +719,17 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     if (entry.background !== null)
         setBackground(slide, entry.background)
     const bands: { images: string[], removed: string[] }[] = []
+
+    /*  the placeholders a layout change removed or cloned from the layout:
+        images as a footer-band placeholder's (content guard)  */
+    if (relaid !== null) {
+        const images: string[] = []
+        for (const { shape, layout } of relaid.created)
+            images.push(...await adoptLayoutRels(pkg, part, rels, layout, shape))
+        const refs = new Set(relaid.removed.flatMap((shape) => relRefs(shape).map((ref) => ref.attr.value)))
+        bands.push({ images, removed: pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && refs.has(t.id))
+            .map((t) => t.target as string) })
+    }
     for (const [ type, content ] of bandSet)
         if (content !== null) {
             const band = await setBandPlaceholder(pkg, part, slide, rels, layoutPart, type, content, work.lang)

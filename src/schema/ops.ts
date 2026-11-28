@@ -87,10 +87,16 @@ export const SlideAddSchema = z.object({
     ...fillProps
 }).strict()
 
-/**  Op: fill placeholders, notes, footer or background of an existing slide.  */
+/**  Op: fill placeholders, notes, footer or background of an existing
+     slide, or change its layout.  */
 export const SlideFillSchema = z.object({
     op: z.literal("slide.fill"),
     slide: SlideSelectorSchema,
+    /**  change the slide's layout (PowerPoint's Layout menu), before the
+         fields below: zero-based index or exact layout name. Placeholders
+         matched by type and idx keep their content; the op's placeholder
+         fills and every later op address the new layout's placeholders  */
+    layout: z.union([z.number().int().min(0), z.string().min(1)]).optional(),
     ...fillProps
 }).strict()
 

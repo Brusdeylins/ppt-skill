@@ -9,7 +9,8 @@
 **  section and sldId, and its textboxes and table carry what el.set (text,
 **  frame, fill, transparency, alt text, image, table cells and rows) and
 **  text.replace made of them, its textboxes stack as el.add and el.set
-**  `zOrder` (front, back) placed them; slide links jump to their target after moves and copies
+**  `zOrder` (front, back) placed them, also across layout changes
+**  (slide.fill `layout`); slide links jump to their target after moves and copies
 **  and are gone once the target is removed; section starts, renames and
 **  removals give the expected section of every slide. Runs on a copy of
 **  the fixture serialized like PowerPoint does (CRLF after the XML
@@ -25,7 +26,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 import JSZip from "jszip"
 import { buildEmptyDeck } from "../../src/engine/seed.js"
-import { DeckArchive, readDeckState } from "../../src/engine/reader.js"
+import { DeckArchive, readDeckState, readTemplateInfo } from "../../src/engine/reader.js"
 import { expectIntact } from "../util/integrity.js"
 import { executeOps, type ExecuteOptions } from "../../src/commands/apply.js"
 import type { ShapeInfo } from "../../src/core/model.js"
@@ -250,6 +251,8 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
         return f
     }
 
+    const layouts = (await readTemplateInfo(await DeckArchive.open(deck))).layouts
+        .map((l) => ({ index: l.index, title: l.placeholders.some((p) => p.kind === "title") }))
     let prev: Actual[] | null = null
     let order: string[] = []
     for (let round = 0; round < rounds; round++) {
@@ -458,6 +461,23 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                 : { type: "shape", shape: "rect", name: `Link${round}`, frame: { x: 0.5, y: 6, w: 2, h: 0.5 },
                     text: "zurück", hyperlink: link } ] })
             host.links[`Link${round}`] = to.title
+        }
+        else if (kind === 5) {
+            /*  a layout change: the content stays (a title without a
+                title placeholder on the new layout too); the op's fill
+                addresses the new layout  */
+            const target = model[pick(model.length)] as Expected
+            const layout = layouts[pick(layouts.length)] as { index: number, title: boolean }
+            const retitle = layout.title && rnd() < 0.5 ? title() : null
+            ops.push({ op: "slide.fill", slide: `title:${target.title}`, layout: layout.index,
+                ...(retitle !== null && { placeholders: { title: { text: retitle } } }) })
+            if (retitle !== null) {
+                for (const m of model)
+                    for (const [ name, to ] of Object.entries(m.links))
+                        if (to === target.title)
+                            m.links[name] = retitle
+                target.title = retitle
+            }
         }
         else if (kind === 13) {
             /*  text.replace in the notes of one slide  */

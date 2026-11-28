@@ -141,7 +141,7 @@ const withStdoutShield = async <T>(fn: () => Promise<T>): Promise<T> => {
 const hasEdits = (e: SlidePlanEntry): boolean =>
     e.fills.length > 0 || e.edits.length > 0 || e.zOrder.length > 0 || e.removeNames.length > 0 || e.elements.length > 0
         || e.notes !== null || e.footer !== null || e.background !== null || e.slideNumber !== null
-        || e.date !== null
+        || e.date !== null || e.relayout !== null
 
 /**  whether a text.replace of the plan may find something on a slide (in
      its notes too, when it replaces there): a slide whose text holds no
@@ -493,6 +493,7 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
     const generated = plan.entries.some((e) => e.elements.length > 0)
         ? await generateElements(plan.entries, lang, palettes) : null
     const links = new Map([ ...plan.links ].map(([ link, entry ]) => [ link, (states[plan.entries.indexOf(entry)] as SlideState).part ]))
+    const layouts = plan.entries.some((e) => e.relayout !== null) ? await layoutOrder(pkg.zip) : []
     for (const [ i, s ] of states.entries()) {
         if (!s.touched)
             continue
@@ -503,7 +504,8 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
             s.partReleased.push(...repair.released)
         }
         const own = await editSlide(pkg, {
-            part: s.part, entry: s.entry, removed, notesMaster: deck.notesMaster ?? "", generated, sharedNotes: s.sharedNotes, lang, links
+            part: s.part, entry: s.entry, removed, notesMaster: deck.notesMaster ?? "", generated, sharedNotes: s.sharedNotes, lang, links,
+            layouts
         })
         actions.push(...own.actions)
         s.replacedImages = [ ...own.swaps, ...own.adopted ]

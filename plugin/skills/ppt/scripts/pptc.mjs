@@ -4940,7 +4940,7 @@ var require_deflate = __commonJS({
     function longest_match(s, cur_match) {
       var chain_length = s.max_chain_length;
       var scan = s.strstart;
-      var match;
+      var match2;
       var len;
       var best_len = s.prev_length;
       var nice_match = s.nice_match;
@@ -4958,14 +4958,14 @@ var require_deflate = __commonJS({
         nice_match = s.lookahead;
       }
       do {
-        match = cur_match;
-        if (_win[match + best_len] !== scan_end || _win[match + best_len - 1] !== scan_end1 || _win[match] !== _win[scan] || _win[++match] !== _win[scan + 1]) {
+        match2 = cur_match;
+        if (_win[match2 + best_len] !== scan_end || _win[match2 + best_len - 1] !== scan_end1 || _win[match2] !== _win[scan] || _win[++match2] !== _win[scan + 1]) {
           continue;
         }
         scan += 2;
-        match++;
+        match2++;
         do {
-        } while (_win[++scan] === _win[++match] && _win[++scan] === _win[++match] && _win[++scan] === _win[++match] && _win[++scan] === _win[++match] && _win[++scan] === _win[++match] && _win[++scan] === _win[++match] && _win[++scan] === _win[++match] && _win[++scan] === _win[++match] && scan < strend);
+        } while (_win[++scan] === _win[++match2] && _win[++scan] === _win[++match2] && _win[++scan] === _win[++match2] && _win[++scan] === _win[++match2] && _win[++scan] === _win[++match2] && _win[++scan] === _win[++match2] && _win[++scan] === _win[++match2] && _win[++scan] === _win[++match2] && scan < strend);
         len = MAX_MATCH - (strend - scan);
         scan = strend - MAX_MATCH;
         if (len > best_len) {
@@ -10154,8 +10154,8 @@ var require_grammar = __commonJS({
         if (typeof RegExpImpl !== "function") {
           RegExpImpl = RegExp;
         }
-        var match = new RegExpImpl("\u{1D306}", "u").exec("\u{1D306}");
-        return !!match && match[0].length === 2;
+        var match2 = new RegExpImpl("\u{1D306}", "u").exec("\u{1D306}");
+        return !!match2 && match2[0].length === 2;
       } catch (error62) {
       }
       return false;
@@ -15216,8 +15216,8 @@ var require_sax = __commonJS({
           errorHandler.error("EntityRef: expecting ;");
           return a2;
         }
-        var match = g.Reference.exec(complete);
-        if (!match || match[0].length !== complete.length) {
+        var match2 = g.Reference.exec(complete);
+        if (!match2 || match2[0].length !== complete.length) {
           errorHandler.error("entity not matching Reference production: " + a2);
           return a2;
         }
@@ -15648,8 +15648,8 @@ var require_sax = __commonJS({
       if (isEscapableRaw || isHTMLRawTextElement(tagName)) {
         var closeTag = new RegExp("</" + tagName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ">", "ig");
         closeTag.lastIndex = elStartEnd;
-        var match = closeTag.exec(source);
-        var elEndStart = match ? match.index : -1;
+        var match2 = closeTag.exec(source);
+        var elEndStart = match2 ? match2.index : -1;
         if (elEndStart < 0) {
           return elStartEnd + 1;
         }
@@ -15702,10 +15702,10 @@ var require_sax = __commonJS({
       }
       function getMatch(args) {
         var expr = g.reg("^", args);
-        var match = expr.exec(substringFromIndex());
-        if (match) {
-          skip(match[0].length);
-          return match[0];
+        var match2 = expr.exec(substringFromIndex());
+        if (match2) {
+          skip(match2[0].length);
+          return match2[0];
         }
         return null;
       }
@@ -15727,17 +15727,17 @@ var require_sax = __commonJS({
     }
     function parseDoctypeInternalSubset(p, errorHandler) {
       function parsePI(p2, errorHandler2) {
-        var match = g.PI.exec(p2.substringFromIndex());
-        if (!match) {
+        var match2 = g.PI.exec(p2.substringFromIndex());
+        if (!match2) {
           return errorHandler2.fatalError("processing instruction is not well-formed at position " + p2.getIndex());
         }
-        if (match[1].toLowerCase() === "xml") {
+        if (match2[1].toLowerCase() === "xml") {
           return errorHandler2.fatalError(
             "xml declaration is only allowed at the start of the document, but found at position " + p2.getIndex()
           );
         }
-        p2.skip(match[0].length);
-        return match[0];
+        p2.skip(match2[0].length);
+        return match2[0];
       }
       var source = p.getSource();
       if (p.char() === "[") {
@@ -15833,17 +15833,17 @@ var require_sax = __commonJS({
           }
           p.skipBlanks();
           if (p.substringStartsWith(g.PUBLIC) || p.substringStartsWith(g.SYSTEM)) {
-            var match = g.ExternalID_match.exec(p.substringFromIndex());
-            if (!match) {
+            var match2 = g.ExternalID_match.exec(p.substringFromIndex());
+            if (!match2) {
               return errorHandler.fatalError("doctype external id is not well-formed at position " + p.getIndex());
             }
-            if (match.groups.SystemLiteralOnly !== void 0) {
-              doctype.systemId = match.groups.SystemLiteralOnly;
+            if (match2.groups.SystemLiteralOnly !== void 0) {
+              doctype.systemId = match2.groups.SystemLiteralOnly;
             } else {
-              doctype.systemId = match.groups.SystemLiteral;
-              doctype.publicId = match.groups.PubidLiteral;
+              doctype.systemId = match2.groups.SystemLiteral;
+              doctype.publicId = match2.groups.PubidLiteral;
             }
-            p.skip(match[0].length);
+            p.skip(match2[0].length);
           } else if (isHTML && p.substringStartsWithCaseInsensitive(g.SYSTEM)) {
             p.skip(g.SYSTEM.length);
             if (p.skipBlanks() < 1) {
@@ -15877,11 +15877,11 @@ var require_sax = __commonJS({
       }
     }
     function parseProcessingInstruction(source, start, domBuilder, errorHandler) {
-      var match = source.substring(start).match(g.PI);
-      if (!match) {
+      var match2 = source.substring(start).match(g.PI);
+      if (!match2) {
         return errorHandler.fatalError("Invalid processing instruction starting at position " + start);
       }
-      if (match[1].toLowerCase() === "xml") {
+      if (match2[1].toLowerCase() === "xml") {
         if (start > 0) {
           return errorHandler.fatalError(
             "processing instruction at position " + start + " is an xml declaration which is only at the start of the document"
@@ -15891,8 +15891,8 @@ var require_sax = __commonJS({
           return errorHandler.fatalError("xml declaration is not well-formed");
         }
       }
-      domBuilder.processingInstruction(match[1], match[2]);
-      return start + match[0].length;
+      domBuilder.processingInstruction(match2[1], match2[2]);
+      return start + match2[0].length;
     }
     function ElementAttributes() {
       this.attributeNames = /* @__PURE__ */ Object.create(null);
@@ -16509,7 +16509,15 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "background": { "color": "1F4E79" },
                  "hidden": true,            // optional: hide/show the slide
                  "section": "Teil 2" }      // start a section at the slide
-  slide.fill   same fill payload, on an existing slide ("slide": SEL)
+  slide.fill   same fill payload, on an existing slide ("slide": SEL);
+               "layout": 0 | "LayoutName" changes the slide's layout first
+               (PowerPoint's Layout): placeholders matched by type and idx
+               keep their content and take the new frame (one moved by
+               hand keeps its own), unmatched ones with content stay, empty
+               ones go, the new layout's missing ones come empty (footer
+               band excepted); the op's fills and later ops address the
+               new layout. Only on the user's request -- never to fix
+               overflow
   slide.rm     { "op": "slide.rm",   "slide": SEL }
   slide.move   { "op": "slide.move", "slide": SEL, "to": 2 }
   slide.copy   { "op": "slide.copy", "slide": SEL, "ref": "copy1" }
@@ -16763,7 +16771,8 @@ var newPlanEntry = (source, virtualId, title, layoutIndex, hidden = false) => ({
   removeNames: [],
   replaces: [],
   replaced: [],
-  section: null
+  section: null,
+  relayout: null
 });
 var dropEdits = (entry, name) => {
   entry.edits = entry.edits.filter((e) => e.name !== name);
@@ -17199,18 +17208,45 @@ var resolvePlaceholderKey = (layout, key) => {
 var placeholderShapeName = (ctx, entry, ph) => {
   if (entry.source.kind === "seed")
     return seedPlaceholderName(ph.idx);
-  const part = entry.source.part;
-  const slide = ctx.deck.slides.find((s) => s.part === part);
-  const shape = slide?.shapes.find((sh) => sh.placeholderIdx === ph.idx);
-  if (shape === void 0)
-    throw new PptcError(
-      "E_ADDR_NOTFOUND",
-      `slide has no placeholder idx ${ph.idx} -- it may have been deleted in PowerPoint`,
-      { available: slide?.shapes.filter((sh) => sh.placeholderIdx !== null).map((sh) => ({ idx: sh.placeholderIdx, name: sh.name })) ?? [] }
-    );
-  return shape.name;
+  const shapes = existingShapes(ctx, entry);
+  const shape = shapes.find((sh) => sh.placeholderIdx === ph.idx);
+  if (shape !== void 0)
+    return shape.name;
+  const relayout = entry.relayout;
+  const step = relayout?.steps[relayout.steps.length - 1];
+  if (relayout !== null && step !== void 0 && !relayout.slots.some((s) => s.idx === ph.idx && !entry.removeNames.includes(s.name))) {
+    let name = seedPlaceholderName(ph.idx);
+    for (let n = 2; shapes.some((sh) => sh.name === name); n++)
+      name = `${seedPlaceholderName(ph.idx)}.${n}`;
+    step.create.push({ idx: ph.idx, name });
+    const type = ctx.deck.layoutSlots?.[entry.layoutIndex]?.find((s) => s.idx === ph.idx)?.type ?? "obj";
+    relayout.slots.push({ name, type, idx: ph.idx, content: null });
+    relayout.shapes.push({
+      name,
+      id: 0,
+      type: "placeholder",
+      placeholderIdx: ph.idx,
+      placeholderKind: ph.kind,
+      frame: null,
+      text: null
+    });
+    return name;
+  }
+  throw new PptcError(
+    "E_ADDR_NOTFOUND",
+    `slide has no placeholder idx ${ph.idx} -- it may have been deleted in PowerPoint`,
+    { available: shapes.filter((sh) => sh.placeholderIdx !== null).map((sh) => ({ idx: sh.placeholderIdx, name: sh.name })) }
+  );
 };
-var bandShapes = (ctx, part) => (ctx.deck.slides.find((s) => s.part === part)?.shapes ?? []).filter((sh) => sh.placeholderKind !== null && isFooterKind(sh.placeholderKind));
+var existingShapes = (ctx, entry) => {
+  if (entry.source.kind !== "self")
+    return [];
+  if (entry.relayout !== null)
+    return entry.relayout.shapes;
+  const part = entry.source.part;
+  return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? [];
+};
+var bandShapes = (ctx, entry) => existingShapes(ctx, entry).filter((sh) => sh.placeholderKind !== null && isFooterKind(sh.placeholderKind));
 var planFill = (ctx, entry, fill, added = false) => {
   const layout = entryLayout(ctx, entry);
   for (const [key, content] of Object.entries(fill.placeholders ?? {})) {
@@ -17270,7 +17306,7 @@ var planFill = (ctx, entry, fill, added = false) => {
     entry.slideNumber = fill.slideNumber;
   if (fill.date !== void 0)
     entry.date = fill.date;
-  const shapes = entry.source.kind === "self" ? bandShapes(ctx, entry.source.part) : [];
+  const shapes = bandShapes(ctx, entry);
   for (const [kind, content] of [["footer", fill.footer], ["slideNumber", fill.slideNumber], ["date", fill.date]])
     for (const shape of content === void 0 ? [] : shapes.filter((sh) => sh.placeholderKind === kind))
       if (content === false)
@@ -17282,8 +17318,7 @@ var planFill = (ctx, entry, fill, added = false) => {
 };
 
 // src/core/ops/slide-add.ts
-var resolveLayout = (ctx, layout) => {
-  const layouts = ctx.template?.layouts ?? ctx.deckLayouts;
+var resolveLayout = (ctx, layout, layouts = ctx.template?.layouts ?? ctx.deckLayouts) => {
   if (layouts.length === 0)
     throw new PptcError(
       "E_TEMPLATE",
@@ -17317,64 +17352,6 @@ var slideAdd = {
     registerRef(ctx, op.ref, entry);
     joinNeighbour(ctx, entry);
     planFill(ctx, entry, op, true);
-  }
-};
-
-// src/core/ops/slide-edit.ts
-var slideFill = {
-  name: "slide.fill",
-  plan(ctx, op) {
-    planFill(ctx, resolveEntry(ctx, op.slide), op);
-  }
-};
-var slideRm = {
-  name: "slide.rm",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
-    for (const [name, ref] of ctx.plan.refs)
-      if (ref === entry)
-        ctx.plan.refs.delete(name);
-  }
-};
-var slideMove = {
-  name: "slide.move",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    if (op.to >= ctx.plan.entries.length)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `move target ${op.to} out of range (0-${ctx.plan.entries.length - 1})`
-      );
-    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
-    ctx.plan.entries.splice(op.to, 0, entry);
-    joinNeighbour(ctx, entry);
-  }
-};
-var slideCopy = {
-  name: "slide.copy",
-  plan(ctx, op) {
-    const source = resolveEntry(ctx, op.slide);
-    const elements2 = source.elements.map((e) => ({ name: e.name, spec: structuredClone(e.spec) }));
-    const copy = {
-      ...source,
-      virtualId: ctx.nextVirtualId--,
-      fills: structuredClone(source.fills),
-      elements: elements2,
-      edits: structuredClone(source.edits),
-      /*  stacking-order changes follow the copied elements  */
-      zOrder: source.zOrder.flatMap((z2) => {
-        if (typeof z2.target === "string")
-          return [{ ...z2 }];
-        const copied = elements2[source.elements.indexOf(z2.target)];
-        return copied === void 0 ? [] : [{ ...z2, target: copied }];
-      }),
-      removeNames: [...source.removeNames],
-      replaces: structuredClone(source.replaces),
-      replaced: structuredClone(source.replaced)
-    };
-    ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
-    registerRef(ctx, op.ref, copy);
   }
 };
 
@@ -17702,12 +17679,6 @@ var elAdd = {
   }
 };
 var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
-var existingShapes = (ctx, entry) => {
-  if (entry.source.kind !== "self")
-    return [];
-  const part = entry.source.part;
-  return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? [];
-};
 var elRm = {
   name: "el.rm",
   plan(ctx, op) {
@@ -17788,6 +17759,304 @@ var metaProps = {
         patch[key] = value;
       ctx.plan.customProps = patch;
     }
+  }
+};
+
+// src/core/ops/relayout.ts
+var BANDS = ["dt", "ftr", "sldNum", "hdr"];
+var TITLES = ["title", "ctrTitle"];
+var TEXTS = ["body", "subTitle", "obj"];
+var family = (type) => TITLES.includes(type) ? "title" : type;
+var accepts = (slot, content) => {
+  if (TITLES.includes(slot.type))
+    return TITLES;
+  switch (content) {
+    case "picture":
+      return ["pic", "obj"];
+    case "table":
+      return ["tbl", "obj"];
+    case "chart":
+      return ["chart", "obj"];
+    case "graphic":
+      return [slot.type, "obj"];
+    case "text":
+      return TEXTS;
+    default:
+      return slot.type === "pic" ? ["pic", "obj"] : TEXTS.includes(slot.type) ? TEXTS : [slot.type, "obj"];
+  }
+};
+var shows = (entry, slot) => {
+  if (slot.content !== null)
+    return slot.content;
+  if (entry.fills.some((f) => f.phName === slot.name && f.image !== void 0))
+    return "picture";
+  if (entry.fills.some((f) => f.phName === slot.name && !blank(f.text)) || entry.edits.some((e) => e.name === slot.name && !blank(e.set.text)))
+    return "text";
+  return null;
+};
+var match = (slots, targets) => {
+  const taken = /* @__PURE__ */ new Map();
+  const free = [...targets].sort((a, b) => a.idx - b.idx);
+  const order = [...slots].sort((a, b) => a.slot.idx - b.slot.idx);
+  const rounds = [
+    ({ slot }, t) => slot.idx === t.idx && family(slot.type) === family(t.type),
+    ({ slot, content }, t) => slot.idx === t.idx && accepts(slot, content).includes(t.type),
+    ({ slot }, t) => family(slot.type) === family(t.type),
+    ({ slot, content }, t) => accepts(slot, content).includes(t.type)
+  ];
+  for (const round of rounds)
+    for (const s of order) {
+      if (taken.has(s.slot))
+        continue;
+      const at = free.findIndex((t) => round(s, t));
+      if (at >= 0) {
+        taken.set(s.slot, free[at]);
+        free.splice(at, 1);
+      }
+    }
+  return taken;
+};
+var sameFrame = (a, b) => Math.abs(a.x - b.x) <= 0.011 && Math.abs(a.y - b.y) <= 0.011 && Math.abs(a.w - b.w) <= 0.011 && Math.abs(a.h - b.h) <= 0.011;
+var shapeOf = (shapes, slot) => shapes.find((sh) => sh.name === slot.name && sh.placeholderIdx === slot.idx) ?? shapes.find((sh) => sh.name === slot.name);
+var renameSeeded = (entry, actions) => {
+  const plan = entry.relayout;
+  const names = new Set(plan.shapes.map((sh) => sh.name));
+  const renames = /* @__PURE__ */ new Map();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const action of actions) {
+      const name = action.rename ?? action.name;
+      const wanted = seedPlaceholderName(action.idx);
+      if ((action.action === "retarget" || action.action === "orphan") && /^PptcPh-\d+$/.test(name) && name !== wanted && !names.has(wanted)) {
+        names.delete(name);
+        names.add(wanted);
+        action.rename = wanted;
+        changed = true;
+      }
+    }
+  }
+  for (const action of actions)
+    if (action.rename !== void 0)
+      renames.set(action.name, action.rename);
+  if (renames.size === 0)
+    return;
+  const to = (name) => renames.get(name) ?? name;
+  for (const shape of plan.shapes)
+    shape.name = to(shape.name);
+  for (const slot of plan.slots)
+    slot.name = to(slot.name);
+  for (const fill of entry.fills)
+    fill.phName = to(fill.phName);
+  for (const edit of entry.edits)
+    edit.name = to(edit.name);
+  for (const z2 of entry.zOrder)
+    if (typeof z2.target === "string")
+      z2.target = to(z2.target);
+  entry.removeNames = entry.removeNames.map(to);
+  for (const replace of entry.replaces) {
+    replace.skip = replace.skip.map(to);
+    for (const cell of replace.skipCells)
+      cell.name = to(cell.name);
+  }
+};
+var startPlan = (ctx, part) => {
+  const slide = ctx.deck.slides.find((s) => s.part === part);
+  const shapes = structuredClone(slide?.shapes ?? []);
+  const slots = structuredClone(slide?.slots ?? shapes.flatMap((sh) => sh.placeholderIdx === null ? [] : [{
+    name: sh.name,
+    idx: sh.placeholderIdx,
+    content: (sh.text ?? "").trim() === "" ? null : "text",
+    type: sh.placeholderKind === "title" ? "title" : sh.placeholderKind === "picture" ? "pic" : "obj"
+  }]));
+  return { steps: [], slots, shapes };
+};
+var planRelayout = (ctx, entry, layoutIndex) => {
+  if (entry.source.kind !== "self")
+    throw new PptcError("E_SCHEMA", "the slide is added in this document -- give the layout in its slide.add");
+  if (layoutIndex === entry.layoutIndex)
+    return;
+  const before = entryLayout(ctx, entry);
+  const after = ctx.deckLayouts[layoutIndex];
+  const targets = ctx.deck.layoutSlots?.[layoutIndex] ?? after.placeholders.map((p) => ({
+    idx: p.idx,
+    type: p.kind === "title" ? "title" : p.kind === "subtitle" ? "subTitle" : p.kind === "picture" ? "pic" : "obj"
+  }));
+  entry.relayout ??= startPlan(ctx, entry.source.part);
+  const plan = entry.relayout;
+  const gone = (slot) => entry.removeNames.includes(slot.name);
+  const live = plan.slots.filter((s) => !gone(s));
+  const matched = match(
+    live.filter((s) => !BANDS.includes(s.type)).map((slot) => ({ slot, content: shows(entry, slot) })),
+    targets.filter((t) => !BANDS.includes(t.type))
+  );
+  for (const slot of live.filter((s) => BANDS.includes(s.type))) {
+    const band = targets.find((t) => t.type === slot.type);
+    if (band !== void 0)
+      matched.set(slot, band);
+  }
+  const used = /* @__PURE__ */ new Set([...targets.map((t) => t.idx), ...[...matched.values()].map((t) => t.idx)]);
+  let fresh = Math.max(0, ...used, ...plan.slots.map((s) => s.idx)) + 1;
+  const actions = [];
+  const kept = [];
+  const addr = slideAddrOf(ctx, entry);
+  const lints = [];
+  for (const slot of plan.slots) {
+    const shape = shapeOf(plan.shapes, slot);
+    const oldPh = before?.placeholders.find((p) => p.idx === slot.idx);
+    const target = matched.get(slot);
+    if (gone(slot)) {
+      actions.push({ name: slot.name, action: "keep", type: slot.type, idx: slot.idx, frame: null });
+      kept.push(slot);
+      continue;
+    }
+    if (target === void 0 && shows(entry, slot) === null) {
+      actions.push({ name: slot.name, action: "remove", type: slot.type, idx: slot.idx, frame: null });
+      if (shape !== void 0)
+        plan.shapes.splice(plan.shapes.indexOf(shape), 1);
+      dropEdits(entry, slot.name);
+      entry.fills = entry.fills.filter((f) => f.phName !== slot.name);
+      continue;
+    }
+    let frame = null;
+    let action;
+    const newPh = target === void 0 ? void 0 : after.placeholders.find((p) => p.idx === target.idx);
+    if (target !== void 0) {
+      const own2 = shape?.frame ?? null;
+      const follows = own2 === null || oldPh?.frame != null && sameFrame(own2, oldPh.frame) && shape?.rotation === void 0;
+      if (follows && shape?.type !== "table" && !BANDS.includes(target.type))
+        frame = shape?.type === "placeholder" ? own2 === null ? null : "inherit" : newPh?.frame ?? null;
+      action = { name: slot.name, action: "retarget", type: target.type, idx: target.idx, frame };
+    } else {
+      const idx = used.has(slot.idx) ? fresh++ : slot.idx;
+      used.add(idx);
+      if ((shape?.frame ?? null) === null && oldPh?.frame != null)
+        frame = oldPh.frame;
+      action = { name: slot.name, action: "orphan", type: slot.type, idx, frame };
+    }
+    actions.push(action);
+    kept.push(slot);
+    const oldIdx = slot.idx;
+    slot.type = action.type;
+    slot.idx = action.idx;
+    if (shape !== void 0) {
+      if (shape.placeholderIdx !== null)
+        shape.placeholderIdx = action.idx;
+      if (newPh !== void 0 && shape.placeholderKind !== null)
+        shape.placeholderKind = newPh.kind;
+      if (frame === "inherit")
+        shape.frame = null;
+      else if (frame !== null)
+        shape.frame = { ...frame };
+    }
+    const frameNow = shape?.frame ?? (target !== void 0 ? newPh?.frame : oldPh?.frame) ?? null;
+    for (const fill of entry.fills.filter((f) => f.phName === slot.name && f.phIdx === oldIdx)) {
+      fill.phIdx = action.idx;
+      if (frameNow !== null)
+        fill.frame = { ...frameNow };
+    }
+    if (action.action === "retarget" && newPh !== void 0 && (shape?.frame ?? null) === null && shows(entry, slot) === "text") {
+      const fill = entry.fills.findLast((f) => f.phName === slot.name && f.text !== void 0 && !f.append);
+      const text = fill?.text ?? shape?.text ?? null;
+      lints.push(() => {
+        const warning = text === null ? null : lintPlaceholderText(text, newPh, addr);
+        if (warning !== null)
+          ctx.plan.warnings.push(warning);
+      });
+    }
+    const orphanFrame = action.action === "orphan" ? shape?.frame ?? null : null;
+    if (orphanFrame !== null && shape !== void 0)
+      lints.push(() => {
+        const overlap = lintElementOverlap(shape.name, orphanFrame, overlapObstacles(ctx, entry, shape.name), addr);
+        if (overlap !== null)
+          ctx.plan.warnings.push(overlap);
+      });
+  }
+  plan.slots = kept;
+  renameSeeded(entry, actions);
+  const create = [];
+  const taken = new Set(matched.values());
+  for (const target of targets.filter((t) => !BANDS.includes(t.type) && !taken.has(t))) {
+    const newPh = after.placeholders.find((p) => p.idx === target.idx);
+    let name = seedPlaceholderName(target.idx);
+    for (let n = 2; plan.shapes.some((sh) => sh.name === name); n++)
+      name = `${seedPlaceholderName(target.idx)}.${n}`;
+    create.push({ idx: target.idx, name });
+    plan.slots.push({ name, type: target.type, idx: target.idx, content: null });
+    plan.shapes.push({
+      name,
+      id: 0,
+      type: "placeholder",
+      placeholderIdx: target.idx,
+      placeholderKind: newPh?.kind ?? "other",
+      frame: null,
+      text: null
+    });
+  }
+  plan.steps.push({ layoutIndex, actions, create });
+  entry.layoutIndex = layoutIndex;
+  for (const lint of lints)
+    lint();
+};
+
+// src/core/ops/slide-edit.ts
+var slideFill = {
+  name: "slide.fill",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    if (op.layout !== void 0)
+      planRelayout(ctx, entry, resolveLayout(ctx, op.layout, ctx.deckLayouts));
+    planFill(ctx, entry, op);
+  }
+};
+var slideRm = {
+  name: "slide.rm",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
+    for (const [name, ref] of ctx.plan.refs)
+      if (ref === entry)
+        ctx.plan.refs.delete(name);
+  }
+};
+var slideMove = {
+  name: "slide.move",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    if (op.to >= ctx.plan.entries.length)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        `move target ${op.to} out of range (0-${ctx.plan.entries.length - 1})`
+      );
+    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
+    ctx.plan.entries.splice(op.to, 0, entry);
+    joinNeighbour(ctx, entry);
+  }
+};
+var slideCopy = {
+  name: "slide.copy",
+  plan(ctx, op) {
+    const source = resolveEntry(ctx, op.slide);
+    const elements2 = source.elements.map((e) => ({ name: e.name, spec: structuredClone(e.spec) }));
+    const copy = {
+      ...source,
+      virtualId: ctx.nextVirtualId--,
+      fills: structuredClone(source.fills),
+      elements: elements2,
+      edits: structuredClone(source.edits),
+      /*  stacking-order changes follow the copied elements  */
+      zOrder: source.zOrder.flatMap((z2) => {
+        if (typeof z2.target === "string")
+          return [{ ...z2 }];
+        const copied = elements2[source.elements.indexOf(z2.target)];
+        return copied === void 0 ? [] : [{ ...z2, target: copied }];
+      }),
+      removeNames: [...source.removeNames],
+      replaces: structuredClone(source.replaces),
+      replaced: structuredClone(source.replaced),
+      relayout: structuredClone(source.relayout)
+    };
+    ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
+    registerRef(ctx, op.ref, copy);
   }
 };
 
@@ -38351,8 +38620,8 @@ var ChartSchema = external_exports.object({
     issue2(["labels", "percent"], "percent labels need a pie or doughnut chart");
   const position = c.labels?.position;
   if (position !== void 0) {
-    const family = labelFamily(c.type, c.stacked !== void 0);
-    const allowed = family === null ? [] : LABEL_POSITIONS[family] ?? [];
+    const family2 = labelFamily(c.type, c.stacked !== void 0);
+    const allowed = family2 === null ? [] : LABEL_POSITIONS[family2] ?? [];
     if (!allowed.includes(position))
       issue2(["labels", "position"], allowed.length === 0 ? `a ${c.type} chart takes no label position` : `a ${c.stacked !== void 0 ? "percent-stacked " : ""}${c.type} chart takes the label positions ${allowed.join(", ")}`);
   }
@@ -38594,6 +38863,11 @@ var SlideAddSchema = external_exports.object({
 var SlideFillSchema = external_exports.object({
   op: external_exports.literal("slide.fill"),
   slide: SlideSelectorSchema,
+  /**  change the slide's layout (PowerPoint's Layout menu), before the
+       fields below: zero-based index or exact layout name. Placeholders
+       matched by type and idx keep their content; the op's placeholder
+       fills and every later op address the new layout's placeholders  */
+  layout: external_exports.union([external_exports.number().int().min(0), external_exports.string().min(1)]).optional(),
   ...fillProps
 }).strict();
 var SlideRmSchema = external_exports.object({
@@ -39646,7 +39920,7 @@ var readLayouts = async (archive) => {
     const resolveFrame = (sp, kind, idx) => shapeFrame(sp) ?? inherited.get(`${kind}:${idx}`) ?? inherited.get(kind) ?? null;
     const doc = await archive.xml(part);
     const name = firstElement(doc, "p:cSld")?.getAttribute("name") ?? `Layout ${index}`;
-    const placeholders = [];
+    const placeholders2 = [];
     const reserved = [];
     for (const sp of elements(doc, "p:sp")) {
       const ph = phFacts(sp);
@@ -39662,7 +39936,7 @@ var readLayouts = async (archive) => {
       const fontSize = ph.kind === "title" ? sizes.title : sizes.body;
       const vert = firstElement(sp, "a:bodyPr")?.getAttribute("vert") ?? "";
       const textFrame = frame !== null && (vert === "vert" || vert === "vert270") ? { ...frame, w: frame.h, h: frame.w } : frame;
-      placeholders.push({
+      placeholders2.push({
         idx: ph.idx,
         kind: ph.kind,
         name: firstElement(sp, "p:cNvPr")?.getAttribute("name") ?? `Placeholder ${ph.idx}`,
@@ -39670,12 +39944,12 @@ var readLayouts = async (archive) => {
         capacity: textFrame !== null && ph.kind !== "picture" ? estimateCapacity(textFrame, fontSize) : null
       });
     }
-    for (const pic of placeholders) {
+    for (const pic of placeholders2) {
       if (pic.kind !== "picture" || pic.frame === null)
         continue;
       const overlays = [];
       const covering = [];
-      for (const other of placeholders) {
+      for (const other of placeholders2) {
         if (other === pic || other.kind === "picture" || other.frame === null)
           continue;
         const region = regionWithin(pic.frame, other.frame);
@@ -39696,7 +39970,7 @@ var readLayouts = async (archive) => {
         pic.coverage = coverageFraction(pic.frame, covering);
       }
     }
-    layouts.push({ index, name, placeholders, reserved });
+    layouts.push({ index, name, placeholders: placeholders2, reserved });
   }
   return layouts;
 };
@@ -39772,6 +40046,32 @@ var shapeType = (el) => {
     default:
       return "other";
   }
+};
+var slotOf = (ph) => ({ type: ph.getAttribute("type") ?? "obj", idx: Number(ph.getAttribute("idx") ?? "0") });
+var slideSlot = (node2, name, text) => {
+  const ph = node2.nodeName === "p:grpSp" || node2.nodeName === "p:cxnSp" ? null : firstElement(node2, "p:ph");
+  if (ph === null)
+    return null;
+  let content = null;
+  if (node2.nodeName === "p:pic")
+    content = "picture";
+  else if (node2.nodeName === "p:graphicFrame") {
+    const type = shapeType(node2);
+    content = type === "table" || type === "chart" ? type : "graphic";
+  } else if ((text ?? "").trim() !== "")
+    content = "text";
+  else if (firstElement(firstElement(node2, "p:spPr") ?? node2, "a:blipFill") !== null)
+    content = "picture";
+  return { ...slotOf(ph), name, content };
+};
+var readLayoutSlots = async (archive) => {
+  const slots = [];
+  for (const { part } of await layoutPartsInOrder(archive))
+    slots.push(elements(await archive.xml(part), "p:sp").flatMap((sp) => {
+      const ph = firstElement(sp, "p:ph");
+      return ph === null ? [] : [slotOf(ph)];
+    }));
+  return slots;
 };
 var tableCells = (frame) => elements(frame, "a:tr").map((tr) => elements(tr, "a:tc").map((tc) => drawingText(tc)));
 var textDirectionOf = (vert) => ({ vert: "rotate90", vert270: "rotate270", wordArtVert: "stacked" })[vert ?? ""];
@@ -40047,6 +40347,7 @@ var readDeckState = async (archive) => {
     }
     const colors = await themes.palette(part, doc, layoutPart);
     const shapes = [];
+    const slots = [];
     let title = null;
     const spTree = firstElement(doc, "p:spTree");
     if (spTree !== null && spTree.childNodes !== null)
@@ -40071,6 +40372,9 @@ var readDeckState = async (archive) => {
           frame: shapeFrame(node2),
           text
         };
+        const slot = slideSlot(node2, shape.name, text);
+        if (slot !== null)
+          slots.push(slot);
         Object.assign(shape, description(node2));
         const hyperlink = linkOf(directChild(cNvPr, ["a:hlinkClick"]));
         if (hyperlink !== void 0)
@@ -40121,7 +40425,19 @@ var readDeckState = async (archive) => {
     }
     const show = doc.documentElement?.getAttribute("show");
     const hidden = show === "0" || show === "false";
-    slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, hidden, part, section: sectionOf.get(id) ?? null });
+    slides.push({
+      id,
+      index,
+      title,
+      layoutName,
+      layoutIndex,
+      shapes,
+      notes,
+      hidden,
+      part,
+      section: sectionOf.get(id) ?? null,
+      slots
+    });
   }
   const customProps = {};
   const customXml = await archive.text("docProps/custom.xml");
@@ -40143,7 +40459,8 @@ var readDeckState = async (archive) => {
     slideSize: info.slideSize,
     slides,
     sections,
-    customProps
+    customProps,
+    layoutSlots: await readLayoutSlots(archive)
   };
 };
 
@@ -40636,10 +40953,10 @@ var syncAppProperties = async (zip, slides) => {
   const titles = [];
   for (const slidePart of slides)
     titles.push(slideTitle(parseXml(await partText(zip, slidePart))));
-  const shows = elements(parseXml(await partText(zip, "ppt/presentation.xml")), "p:custShow").length;
+  const shows2 = elements(parseXml(await partText(zip, "ppt/presentation.xml")), "p:custShow").length;
   const counts = [...hpBody.matchAll(/<vt:i4>(\d+)<\/vt:i4>/g)].map((m) => Number(m[1]));
   const declared = Number(/<Slides>(\d+)<\/Slides>/.exec(xml)?.[1] ?? "-1");
-  const at = shows > 0 && counts.length >= 2 && counts[counts.length - 1] === shows && counts[counts.length - 2] === declared ? counts.length - 2 : counts.length - 1;
+  const at = shows2 > 0 && counts.length >= 2 && counts[counts.length - 1] === shows2 && counts[counts.length - 2] === declared ? counts.length - 2 : counts.length - 1;
   const leading = counts.slice(0, at).reduce((a, b) => a + b, 0);
   const old = counts[at] ?? 0;
   let seen = 0;
@@ -41558,6 +41875,20 @@ var fitImage = (box, size, fit) => {
 // src/engine/seed.ts
 var import_jszip5 = __toESM(require_lib3(), 1);
 import { readFileSync as readFileSync4 } from "node:fs";
+var emptyPlaceholder = (clone2, name) => {
+  firstElement(clone2, "p:cNvPr")?.setAttribute("name", name);
+  const txBody = firstElement(clone2, "p:txBody");
+  const doc = clone2.ownerDocument;
+  if (txBody !== null && doc !== null) {
+    while (txBody.firstChild !== null)
+      txBody.removeChild(txBody.firstChild);
+    txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
+    txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
+    const p = doc.createElementNS(NS_A, "a:p");
+    p.appendChild(doc.createElementNS(NS_A, "a:endParaRPr"));
+    txBody.appendChild(p);
+  }
+};
 var slideFromLayout = (layoutXml) => {
   const layout = parseXml(layoutXml);
   const sps = [];
@@ -41574,18 +41905,7 @@ var slideFromLayout = (layoutXml) => {
       sps.push(serializeElement(clone2));
       continue;
     }
-    cNvPr?.setAttribute("name", seedPlaceholderName(Number(ph.getAttribute("idx") ?? "0")));
-    const txBody = firstElement(clone2, "p:txBody");
-    const doc = clone2.ownerDocument;
-    if (txBody !== null && doc !== null) {
-      while (txBody.firstChild !== null)
-        txBody.removeChild(txBody.firstChild);
-      txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
-      txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
-      const p = doc.createElementNS(NS_A, "a:p");
-      p.appendChild(doc.createElementNS(NS_A, "a:endParaRPr"));
-      txBody.appendChild(p);
-    }
+    emptyPlaceholder(clone2, seedPlaceholderName(Number(ph.getAttribute("idx") ?? "0")));
     sps.push(serializeElement(clone2));
   }
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' + sps.join("") + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
@@ -42240,22 +42560,27 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
     extEl.appendChild(svg);
     extLst.appendChild(extEl);
   }
-  const box = boxOf(transformOf(shape));
-  if (box !== null && children3(blipFill, ["a:tile"]).length === 0) {
-    let srcRect = children3(blipFill, ["a:srcRect"])[0];
-    const contained = srcRect !== void 0 && ["l", "t", "r", "b"].some((a) => Number(srcRect?.getAttribute(a) ?? "0") < 0);
-    const crop = fitImage(box, imageSize(bytes), contained ? "contain" : "crop");
-    if (srcRect === void 0 && crop !== null)
-      srcRect = ensureChild(blipFill, "a:srcRect", ["a:tile", "a:stretch"]);
-    if (srcRect !== void 0) {
-      for (const a of ["l", "t", "r", "b"])
-        srcRect.removeAttribute(a);
-      for (const [side, value] of Object.entries(crop ?? {}))
-        if (value !== 0)
-          srcRect.setAttribute(side, String(value));
-    }
-  }
+  const srcRect = children3(blipFill, ["a:srcRect"])[0];
+  const contained = srcRect !== void 0 && ["l", "t", "r", "b"].some((a) => Number(srcRect.getAttribute(a) ?? "0") < 0);
+  fitToFrame(shape, imageSize(bytes), contained ? "contain" : "crop");
   return { from, to: digestBytes(bytes) };
+};
+var fitToFrame = (shape, size, fit) => {
+  const blipFill = children3(shape, ["p:blipFill"])[0] ?? null;
+  const box = boxOf(transformOf(shape));
+  if (blipFill === null || box === null || children3(blipFill, ["a:tile"]).length > 0)
+    return;
+  let srcRect = children3(blipFill, ["a:srcRect"])[0];
+  const crop = fitImage(box, size, fit);
+  if (srcRect === void 0 && crop !== null)
+    srcRect = ensureChild(blipFill, "a:srcRect", ["a:tile", "a:stretch"]);
+  if (srcRect !== void 0) {
+    for (const a of ["l", "t", "r", "b"])
+      srcRect.removeAttribute(a);
+    for (const [side, value] of Object.entries(crop ?? {}))
+      if (value !== 0)
+        srcRect.setAttribute(side, String(value));
+  }
 };
 var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null) => {
   const { set: set2 } = edit;
@@ -42354,14 +42679,123 @@ var replaceNotes = (notes, replace) => {
   return count;
 };
 
+// src/engine/inplace/relayout.ts
+var placeholders = (slide) => {
+  const out = [];
+  for (let n = firstElement(slide, "p:spTree")?.firstChild ?? null; n !== null; n = n.nextSibling)
+    if (n.nodeType === 1 && ["p:sp", "p:pic", "p:graphicFrame"].includes(n.nodeName) && firstElement(n, "p:ph") !== null)
+      out.push(n);
+  return out;
+};
+var layoutPlaceholder = (layout, idx) => elements(layout, "p:sp").find((sp) => {
+  const ph = firstElement(sp, "p:ph");
+  return ph !== null && Number(ph.getAttribute("idx") ?? "0") === idx;
+}) ?? null;
+var fitOf = (pic, size) => {
+  const srcRect = firstElement(pic, "a:srcRect");
+  const insets = srcRect === null ? [] : ["l", "t", "r", "b"].map((a) => Number(srcRect.getAttribute(a) ?? "0"));
+  if (insets.some((v) => v < 0))
+    return "contain";
+  if (insets.some((v) => v > 0))
+    return "crop";
+  const box = boxOf(transformOf(pic));
+  return box !== null && fitImage(box, size, "crop") !== null ? "stretch" : "crop";
+};
+var pictureSize = async (pkg, part, rels, pic) => {
+  const embed = firstElement(pic, "a:blip")?.getAttributeNS(NS_R, "embed") ?? "";
+  const target = pkg.targets(part, rels).find((t) => t.id === embed)?.target ?? null;
+  const file2 = target === null ? null : pkg.zip.file(target);
+  return file2 === null || file2 === void 0 ? null : imageSize(await file2.async("nodebuffer"));
+};
+var setPlaceholder = (shape, action, source) => {
+  const ph = firstElement(shape, "p:ph");
+  if (action.type === "obj")
+    ph.removeAttribute("type");
+  else
+    ph.setAttribute("type", action.type);
+  if (action.idx === 0)
+    ph.removeAttribute("idx");
+  else
+    ph.setAttribute("idx", String(action.idx));
+  if (action.action !== "retarget")
+    return;
+  const model = source === null ? null : firstElement(source, "p:ph");
+  for (const attr of ["orient", "sz"]) {
+    const value = model?.getAttribute(attr) ?? null;
+    if (value === null || value === "")
+      ph.removeAttribute(attr);
+    else
+      ph.setAttribute(attr, value);
+  }
+  ph.removeAttribute("hasCustomPrompt");
+};
+var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
+  const removed = [];
+  const created = [];
+  let layoutPart = null;
+  for (const step of steps) {
+    layoutPart = layouts[step.layoutIndex] ?? null;
+    if (layoutPart === null || !pkg.has(layoutPart))
+      throw new PptcError("E_TEMPLATE", `the deck has no layout ${step.layoutIndex}`);
+    const layout = await pkg.xml(layoutPart);
+    const shapes = placeholders(slide);
+    if (shapes.length !== step.actions.length || step.actions.some((a, i) => firstElement(shapes[i], "p:cNvPr")?.getAttribute("name") !== a.name))
+      throw new PptcError("E_ENGINE", `slide ${part}: its placeholders differ from the planned layout change`);
+    for (const [i, action] of step.actions.entries()) {
+      const shape = shapes[i];
+      if (action.action === "keep")
+        continue;
+      if (action.action === "remove") {
+        shape.parentNode?.removeChild(shape);
+        removed.push(shape);
+        continue;
+      }
+      setPlaceholder(shape, action, layoutPlaceholder(layout, action.idx));
+      if (action.rename !== void 0)
+        firstElement(shape, "p:cNvPr")?.setAttribute("name", action.rename);
+      if (action.frame === "inherit") {
+        const xfrm = transformOf(shape);
+        if (xfrm !== null && shape.nodeName === "p:sp")
+          xfrm.parentNode?.removeChild(xfrm);
+      } else if (action.frame !== null && shape.nodeName === "p:pic") {
+        const size = await pictureSize(pkg, part, rels, shape);
+        const fit = fitOf(shape, size);
+        setFrame(shape, action.frame);
+        fitToFrame(shape, size, fit);
+      } else if (action.frame !== null)
+        setFrame(shape, action.frame);
+    }
+    const spTree = firstElement(slide, "p:spTree");
+    for (const { idx, name } of step.create) {
+      const source = layoutPlaceholder(layout, idx);
+      if (source === null || spTree === null)
+        throw new PptcError("E_ENGINE", `slide ${part}: layout ${layoutPart} has no placeholder idx ${idx}`);
+      const clone2 = slide.importNode(source, true);
+      emptyPlaceholder(clone2, name);
+      firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()));
+      spTree.insertBefore(clone2, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
+      created.push({ shape: clone2, layout: layoutPart });
+    }
+  }
+  if (layoutPart !== null) {
+    const [own2, ...extra] = pkg.targets(part, rels).filter((t) => t.kind === "slideLayout");
+    if (own2 === void 0)
+      throw new PptcError("E_ENGINE", `slide ${part}: no layout relationship`);
+    own2.el.setAttribute("Target", relTarget(part, layoutPart));
+    for (const t of extra)
+      t.el.parentNode?.removeChild(t.el);
+  }
+  return { removed, created };
+};
+
 // src/engine/inplace/slides.ts
 var isPlaceholder = (idx) => (shape) => {
   const ph = firstElement(shape, "p:ph");
   return ph !== null && Number(ph.getAttribute("idx") ?? "0") === idx;
 };
 var isTopLevel = (shape) => shape.parentNode?.nodeName === "p:spTree";
-var shapeOf = (cNvPr) => cNvPr.parentNode?.parentNode;
-var findShape = (slide, name, pick2) => elements(slide, "p:cNvPr").map(shapeOf).find((shape) => firstElement(shape, "p:cNvPr")?.getAttribute("name") === name && pick2(shape)) ?? null;
+var shapeOf2 = (cNvPr) => cNvPr.parentNode?.parentNode;
+var findShape = (slide, name, pick2) => elements(slide, "p:cNvPr").map(shapeOf2).find((shape) => firstElement(shape, "p:cNvPr")?.getAttribute("name") === name && pick2(shape)) ?? null;
 var stacked = (spTree) => {
   const out = [];
   for (let n = spTree.firstChild; n !== null; n = n.nextSibling)
@@ -42501,7 +42935,8 @@ var xfrmBox = (xfrm) => {
 var fillPicturePlaceholder = (slide, rid, phIdx, frame, size, fit) => {
   const sp = elements(slide, "p:sp").find((s) => {
     const ph2 = firstElement(s, "p:ph");
-    return ph2 !== null && ph2.getAttribute("type") === "pic" && Number(ph2.getAttribute("idx") ?? "0") === phIdx;
+    const type = ph2?.getAttribute("type") ?? "obj";
+    return ph2 !== null && (type === "pic" || type === "obj") && Number(ph2.getAttribute("idx") ?? "0") === phIdx;
   });
   if (sp === void 0)
     return false;
@@ -42714,13 +43149,14 @@ var editSlide = async (pkg, work) => {
       throw missing(what);
     return shape;
   };
+  const relaid = entry.relayout === null ? null : await applyRelayout(pkg, part, slide, rels, entry.relayout.steps, work.layouts);
   const fills = entry.fills.filter((f) => f.text !== void 0).map((f) => ({
     fill: f,
     shape: need(findShape(slide, f.phName, isPlaceholder(f.phIdx)), `placeholder '${f.phName}'`)
   }));
   const doomed = /* @__PURE__ */ new Set();
   for (const name of entry.removeNames) {
-    const shape = elements(slide, "p:cNvPr").map(shapeOf).find((s) => !doomed.has(s) && isTopLevel(s) && firstElement(s, "p:cNvPr")?.getAttribute("name") === name);
+    const shape = elements(slide, "p:cNvPr").map(shapeOf2).find((s) => !doomed.has(s) && isTopLevel(s) && firstElement(s, "p:cNvPr")?.getAttribute("name") === name);
     if (shape !== void 0)
       doomed.add(shape);
   }
@@ -42736,7 +43172,7 @@ var editSlide = async (pkg, work) => {
       runImages ||= images.has(id);
     }
   }
-  for (const shape of [...doomed, ...fills.filter((f) => !f.fill.append).map((f) => f.shape)])
+  for (const shape of [...doomed, ...fills.filter((f) => !f.fill.append).map((f) => f.shape), ...relaid?.removed ?? []])
     for (const ref of relRefs(shape))
       unused.add(ref.attr.value);
   const forced = /* @__PURE__ */ new Set();
@@ -42750,7 +43186,7 @@ var editSlide = async (pkg, work) => {
     }
   for (const shape of doomed)
     removeShape(shape);
-  const gone = new Set(goneIds(slide, [...doomed]));
+  const gone = new Set(goneIds(slide, [...doomed, ...relaid?.removed ?? []]));
   const layoutPart = pkg.targets(part, rels).find((t) => t.kind === "slideLayout")?.target ?? null;
   const layoutDoc = layoutPart !== null && pkg.has(layoutPart) ? await pkg.xml(layoutPart) : null;
   const masterPart = layoutPart === null || layoutDoc === null ? null : pkg.targets(layoutPart, await pkg.rels(layoutPart)).find((t) => t.kind === "slideMaster")?.target ?? null;
@@ -42795,6 +43231,13 @@ var editSlide = async (pkg, work) => {
   if (entry.background !== null)
     setBackground(slide, entry.background);
   const bands = [];
+  if (relaid !== null) {
+    const images2 = [];
+    for (const { shape, layout } of relaid.created)
+      images2.push(...await adoptLayoutRels(pkg, part, rels, layout, shape));
+    const refs = new Set(relaid.removed.flatMap((shape) => relRefs(shape).map((ref) => ref.attr.value)));
+    bands.push({ images: images2, removed: pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && refs.has(t.id)).map((t) => t.target) });
+  }
   for (const [type, content] of bandSet)
     if (content !== null) {
       const band = await setBandPlaceholder(pkg, part, slide, rels, layoutPart, type, content, work.lang);
@@ -48845,7 +49288,7 @@ var withStdoutShield = async (fn) => {
     console.warn = original.warn;
   }
 };
-var hasEdits = (e) => e.fills.length > 0 || e.edits.length > 0 || e.zOrder.length > 0 || e.removeNames.length > 0 || e.elements.length > 0 || e.notes !== null || e.footer !== null || e.background !== null || e.slideNumber !== null || e.date !== null;
+var hasEdits = (e) => e.fills.length > 0 || e.edits.length > 0 || e.zOrder.length > 0 || e.removeNames.length > 0 || e.elements.length > 0 || e.notes !== null || e.footer !== null || e.background !== null || e.slideNumber !== null || e.date !== null || e.relayout !== null;
 var replacesMatch = (e, slide, notes) => {
   const text = (doc) => doc === null ? "" : elements(doc, "a:t").map((t) => t.textContent ?? "").join("");
   const slideText = e.replaces.length > 0 ? text(slide) : "";
@@ -49127,6 +49570,7 @@ var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
       palettes.set(s.entry, await readPalette(pkg.zip, s.part, themes));
   const generated = plan.entries.some((e) => e.elements.length > 0) ? await generateElements(plan.entries, lang, palettes) : null;
   const links = new Map([...plan.links].map(([link, entry]) => [link, states[plan.entries.indexOf(entry)].part]));
+  const layouts = plan.entries.some((e) => e.relayout !== null) ? await layoutOrder(pkg.zip) : [];
   for (const [i, s] of states.entries()) {
     if (!s.touched)
       continue;
@@ -49144,7 +49588,8 @@ var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
       generated,
       sharedNotes: s.sharedNotes,
       lang,
-      links
+      links,
+      layouts
     });
     actions.push(...own2.actions);
     s.replacedImages = [...own2.swaps, ...own2.adopted];
