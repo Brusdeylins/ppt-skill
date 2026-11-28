@@ -39205,12 +39205,18 @@ var override = (doc) => {
 var ThemeResolver = class {
   /**
    *  @param zip - the deck archive
+   *  @param load - the parser of a part (an existing part name) whose
+   *                DOMs to share, e.g. a `DeckArchive`'s cache; throws
+   *                when the part is malformed. Default: parse the part.
    */
-  constructor(zip) {
+  constructor(zip, load = async (part) => parseXml(await partText(zip, part))) {
     this.zip = zip;
+    this.load = load;
   }
   zip;
+  load;
   docs = /* @__PURE__ */ new Map();
+  rels = /* @__PURE__ */ new Map();
   masters = /* @__PURE__ */ new Map();
   first = null;
   /**  the DOM of a part, null when missing or malformed  */
@@ -39219,7 +39225,8 @@ var ThemeResolver = class {
     if (doc === void 0) {
       doc = (async () => {
         try {
-          return findPart(this.zip, part) === null ? null : parseXml(await partText(this.zip, part));
+          const name = findPart(this.zip, part);
+          return name === null ? null : await this.load(name);
         } catch {
           return null;
         }
@@ -39228,14 +39235,28 @@ var ThemeResolver = class {
     }
     return doc;
   }
+  /**  the relationships of a part, none when its rels part is missing
+       or malformed  */
+  relsOf(part) {
+    let rels = this.rels.get(part);
+    if (rels === void 0) {
+      rels = (async () => {
+        const name = findPart(this.zip, relsPartOf(part));
+        const doc = name === null ? null : await this.doc(name);
+        try {
+          return doc === null ? [] : relTargets(part, doc, this.zip);
+        } catch {
+          return [];
+        }
+      })();
+      this.rels.set(part, rels);
+    }
+    return rels;
+  }
   /**  the target of a part's first relationship of a kind  */
   async related(part, kind) {
-    try {
-      const target = (await readRels(this.zip, part)).find((r) => r.kind === kind)?.target ?? null;
-      return target === null ? null : findPart(this.zip, target);
-    } catch {
-      return null;
-    }
+    const target = (await this.relsOf(part)).find((r) => r.kind === kind)?.target ?? null;
+    return target === null ? null : findPart(this.zip, target);
   }
   /**
    *  The first slide master of the deck: the first of the presentation's
@@ -39246,12 +39267,7 @@ var ThemeResolver = class {
   firstMaster() {
     this.first ??= (async () => {
       const pres = await this.doc("ppt/presentation.xml");
-      let presRels;
-      try {
-        presRels = relMap(await readRels(this.zip, "ppt/presentation.xml"));
-      } catch {
-        presRels = /* @__PURE__ */ new Map();
-      }
+      const presRels = relMap(await this.relsOf("ppt/presentation.xml"));
       const listed = (pres === null ? [] : elements(pres, "p:sldMasterId")).map((m) => presRels.get(m.getAttribute("r:id") ?? "")?.target ?? null).find((part) => part !== null && findPart(this.zip, part) !== null);
       return listed ?? Object.keys(this.zip.files).filter((f) => /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(f)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }))[0] ?? null;
     })();
@@ -39294,9 +39310,12 @@ var ThemeResolver = class {
    *
    *  @param part - a slide, layout or master part
    *  @param doc - the part's DOM when already parsed
+   *  @param layoutPart - the slide's layout part (its first
+   *                      `slideLayout` relationship's target) when
+   *                      already known, null when it has none
    *  @returns the slots that resolve
    */
-  async palette(part, doc) {
+  async palette(part, doc, layoutPart) {
     let layout = null;
     let master = null;
     let own2 = null;
@@ -39305,7 +39324,12 @@ var ThemeResolver = class {
         master = part;
       else {
         own2 = doc ?? await this.doc(part);
-        layout = /^ppt\/slideLayouts\//.test(part) ? part : await this.related(part, "slideLayout");
+        if (/^ppt\/slideLayouts\//.test(part))
+          layout = part;
+        else if (layoutPart !== void 0)
+          layout = layoutPart === null ? null : findPart(this.zip, layoutPart);
+        else
+          layout = await this.related(part, "slideLayout");
         master = layout === null ? null : await this.related(layout, "slideMaster");
       }
     }
@@ -39341,6 +39365,7 @@ var DeckArchive = class _DeckArchive {
   normalized;
   bytes;
   cache = /* @__PURE__ */ new Map();
+  resolver = null;
   /**
    *  Open a .pptx or .potx file.
    *
@@ -39390,6 +39415,16 @@ var DeckArchive = class _DeckArchive {
     }
     this.cache.set(part, doc);
     return doc;
+  }
+  /**
+   *  The theme resolver of the archive, shared by all its readers; it
+   *  parses through the archive's DOM cache.
+   *
+   *  @returns the resolver
+   */
+  get themes() {
+    this.resolver ??= new ThemeResolver(this.zip, async (part) => await this.xml(part));
+    return this.resolver;
   }
 };
 var phKind = (type) => {
@@ -39625,7 +39660,7 @@ var deriveContentArea = (layouts, guides) => {
   const y2 = snap(biggest.y + biggest.h, guides.horizontal);
   return { x: x1, y: y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1) };
 };
-var readTemplateInfo = async (archive, themes = new ThemeResolver(archive.zip)) => {
+var readTemplateInfo = async (archive, themes = archive.themes) => {
   const slideSize = await readSlideSize(archive);
   const { fonts, colors } = await readTheme(archive, themes);
   const layouts = await readLayouts(archive);
@@ -39881,7 +39916,7 @@ var readSections = (pres) => elements(pres, "p14:section").map((sec) => ({
   slideIds: elements(sec, "p14:sldId").map((ref) => Number(ref.getAttribute("id") ?? ""))
 }));
 var readDeckState = async (archive) => {
-  const themes = new ThemeResolver(archive.zip);
+  const themes = archive.themes;
   const info = await readTemplateInfo(archive, themes);
   const layoutIndexByName = new Map(info.layouts.map((l) => [l.name, l.index]));
   const pres = await archive.xml("ppt/presentation.xml");
@@ -39929,7 +39964,7 @@ var readDeckState = async (archive) => {
       layoutName = firstElement(layoutDoc, "p:cSld")?.getAttribute("name") ?? "";
       layoutIndex = layoutIndexByName.get(layoutName) ?? -1;
     }
-    const colors = await themes.palette(part, doc);
+    const colors = await themes.palette(part, doc, layoutPart);
     const shapes = [];
     let title = null;
     const spTree = firstElement(doc, "p:spTree");

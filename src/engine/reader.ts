@@ -28,6 +28,7 @@ import type {
 /**  An opened OOXML archive with cached XML parsing.  */
 export class DeckArchive {
     private readonly cache = new Map<string, Document>()
+    private resolver: ThemeResolver | null = null
 
     private constructor(
         /**  underlying zip archive  */
@@ -94,6 +95,17 @@ export class DeckArchive {
         }
         this.cache.set(part, doc)
         return doc
+    }
+
+    /**
+     *  The theme resolver of the archive, shared by all its readers; it
+     *  parses through the archive's DOM cache.
+     *
+     *  @returns the resolver
+     */
+    get themes(): ThemeResolver {
+        this.resolver ??= new ThemeResolver(this.zip, async (part) => await this.xml(part))
+        return this.resolver
     }
 }
 
@@ -384,7 +396,7 @@ const deriveContentArea = (
  *  @returns the resolved template info
  */
 export const readTemplateInfo = async (archive: DeckArchive,
-    themes = new ThemeResolver(archive.zip)): Promise<TemplateInfo> => {
+    themes = archive.themes): Promise<TemplateInfo> => {
     const slideSize = await readSlideSize(archive)
     const { fonts, colors } = await readTheme(archive, themes)
     const layouts = await readLayouts(archive)
@@ -695,7 +707,7 @@ const readSections = (pres: Document): DeckSection[] =>
  *  @returns the deck read model (the agent's source of truth)
  */
 export const readDeckState = async (archive: DeckArchive): Promise<DeckState> => {
-    const themes = new ThemeResolver(archive.zip)
+    const themes = archive.themes
     const info = await readTemplateInfo(archive, themes)
     const layoutIndexByName = new Map(info.layouts.map((l) => [l.name, l.index]))
     const pres = await archive.xml("ppt/presentation.xml")
@@ -750,7 +762,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         }
 
         /*  shapes, theme colors resolved through the slide's master  */
-        const colors = await themes.palette(part, doc)
+        const colors = await themes.palette(part, doc, layoutPart)
         const shapes: ShapeInfo[] = []
         let title: string | null = null
         const spTree = firstElement(doc, "p:spTree")

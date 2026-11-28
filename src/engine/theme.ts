@@ -13,7 +13,8 @@
 
 import type JSZip from "jszip"
 import type { Document, Element } from "@xmldom/xmldom"
-import { findPart, partText, readRels, relMap } from "./parts.js"
+import { findPart, partText, relMap, relTargets, relsPartOf } from "./parts.js"
+import type { Rel } from "./parts.js"
 import { elements, firstElement, parseXml } from "./xml.js"
 
 /**  the slots a color map maps, with the scheme slot each maps to by
@@ -77,18 +78,28 @@ const override = (doc: Document | null): Record<string, string> => {
 
 /**
  *  Resolve the theme colors of a deck's slides, layouts and masters.
- *  Parts are read once per resolver; a missing or broken part reads as
- *  none (the slide then takes the first master's theme).
+ *  Parts and their relationships are read once per resolver; a missing or
+ *  broken part reads as none (the slide then takes the first master's
+ *  theme). A resolver caches what it read: it serves one unchanging
+ *  archive, never one that is written after it read it.
  */
 export class ThemeResolver {
     private readonly docs = new Map<string, Promise<Document | null>>()
+    private readonly rels = new Map<string, Promise<Rel[]>>()
     private readonly masters = new Map<string, Promise<MasterTheme>>()
     private first: Promise<string | null> | null = null
 
     /**
      *  @param zip - the deck archive
+     *  @param load - the parser of a part (an existing part name) whose
+     *                DOMs to share, e.g. a `DeckArchive`'s cache; throws
+     *                when the part is malformed. Default: parse the part.
      */
-    constructor(private readonly zip: JSZip) {}
+    constructor(
+        private readonly zip: JSZip,
+        private readonly load: (part: string) => Promise<Document> =
+            async (part) => parseXml(await partText(zip, part))
+    ) {}
 
     /**  the DOM of a part, null when missing or malformed  */
     private doc(part: string): Promise<Document | null> {
@@ -96,7 +107,8 @@ export class ThemeResolver {
         if (doc === undefined) {
             doc = (async (): Promise<Document | null> => {
                 try {
-                    return findPart(this.zip, part) === null ? null : parseXml(await partText(this.zip, part))
+                    const name = findPart(this.zip, part)
+                    return name === null ? null : await this.load(name)
                 }
                 catch {
                     return null
@@ -107,15 +119,30 @@ export class ThemeResolver {
         return doc
     }
 
+    /**  the relationships of a part, none when its rels part is missing
+         or malformed  */
+    private relsOf(part: string): Promise<Rel[]> {
+        let rels = this.rels.get(part)
+        if (rels === undefined) {
+            rels = (async (): Promise<Rel[]> => {
+                const name = findPart(this.zip, relsPartOf(part))
+                const doc = name === null ? null : await this.doc(name)
+                try {
+                    return doc === null ? [] : relTargets(part, doc, this.zip)
+                }
+                catch {
+                    return []
+                }
+            })()
+            this.rels.set(part, rels)
+        }
+        return rels
+    }
+
     /**  the target of a part's first relationship of a kind  */
     private async related(part: string, kind: string): Promise<string | null> {
-        try {
-            const target = (await readRels(this.zip, part)).find((r) => r.kind === kind)?.target ?? null
-            return target === null ? null : findPart(this.zip, target)
-        }
-        catch {
-            return null
-        }
+        const target = (await this.relsOf(part)).find((r) => r.kind === kind)?.target ?? null
+        return target === null ? null : findPart(this.zip, target)
     }
 
     /**
@@ -127,13 +154,7 @@ export class ThemeResolver {
     firstMaster(): Promise<string | null> {
         this.first ??= (async (): Promise<string | null> => {
             const pres = await this.doc("ppt/presentation.xml")
-            let presRels: ReturnType<typeof relMap>
-            try {
-                presRels = relMap(await readRels(this.zip, "ppt/presentation.xml"))
-            }
-            catch {
-                presRels = new Map()
-            }
+            const presRels = relMap(await this.relsOf("ppt/presentation.xml"))
             const listed = (pres === null ? [] : elements(pres, "p:sldMasterId"))
                 .map((m) => presRels.get(m.getAttribute("r:id") ?? "")?.target ?? null)
                 .find((part): part is string => part !== null && findPart(this.zip, part) !== null)
@@ -183,9 +204,12 @@ export class ThemeResolver {
      *
      *  @param part - a slide, layout or master part
      *  @param doc - the part's DOM when already parsed
+     *  @param layoutPart - the slide's layout part (its first
+     *                      `slideLayout` relationship's target) when
+     *                      already known, null when it has none
      *  @returns the slots that resolve
      */
-    async palette(part?: string, doc?: Document): Promise<Record<string, string>> {
+    async palette(part?: string, doc?: Document, layoutPart?: string | null): Promise<Record<string, string>> {
         let layout: string | null = null
         let master: string | null = null
         let own: Document | null = null
@@ -194,7 +218,12 @@ export class ThemeResolver {
                 master = part
             else {
                 own = doc ?? await this.doc(part)
-                layout = /^ppt\/slideLayouts\//.test(part) ? part : await this.related(part, "slideLayout")
+                if (/^ppt\/slideLayouts\//.test(part))
+                    layout = part
+                else if (layoutPart !== undefined)
+                    layout = layoutPart === null ? null : findPart(this.zip, layoutPart)
+                else
+                    layout = await this.related(part, "slideLayout")
                 master = layout === null ? null : await this.related(layout, "slideMaster")
             }
         }
