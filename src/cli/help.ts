@@ -37,7 +37,9 @@ Options:
                    text body, rotation, altText and title, the click
                    target (hyperlink: URL or slide:id:N), connector
                    startArrow/endArrow, the text language (lang), a
-                   picture's media file name (image), and -- for a body
+                   picture's media file name (image), a chart's data
+                   (chart: type, categories, series with name and
+                   values -- x/y/size on scatter/bubble), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
                    strike, super-/subscript, color, highlight, hyperlink;
@@ -120,7 +122,11 @@ Options:
                     deck carries repair triggers pptc cannot repair; they
                     stay as they were -- tell the user), W_REPLACE_SKIPPED
                     (text.replace found its text in a chart or SmartArt,
-                    which it leaves as it is -- tell the user)
+                    which it leaves as it is -- tell the user),
+                    W_CHART_WORKBOOK (el.set data changed a chart whose
+                    embedded workbook pptc cannot rewrite: the chart shows
+                    the new data, the workbook keeps the old -- PowerPoint's
+                    Edit Data would bring it back; tell the user)
   --min-font-pt N   readability floor for explicit font sizes (default
                     8); runs/elements below N trigger W_FONT_TOO_SMALL.
                     0 disables the check. Footer/slide-number/date
@@ -371,6 +377,14 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    header row 0), "addRows": { "at", "rows" } (format of
                    the neighbouring body row; never above a header row),
                    "removeRows": [ 2 ],
+                 chart: "data": { "categories", "series": [{ "name",
+                   "values" }] } (scatter/bubble: series "x", "y", "size";
+                   one "x" for all) -- without "categories" the chart
+                   keeps its own; caches, formulas and the embedded
+                   workbook follow, type/format/colours/labels stay; a new
+                   series copies the last one (next colour), trailing
+                   ones go; read the data first ('state --level full'),
+                   wrong shapes: E_SCHEMA,
                  "zOrder": front|back|forward|backward (any element; in
                    op order, after the document's new elements)
                -- also on elements planned earlier in the document (a
@@ -396,7 +410,7 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                cells of the deck (or of "slide"), notes only on request,
                fields, charts and SmartArt never (W_REPLACE_SKIPPED when
                a targeted slide's chart text -- titles, series names,
-               categories -- or SmartArt holds the text); a
+               categories: el.set data -- or SmartArt holds the text); a
                match may span runs (the first keeps its format); sees
                every earlier op of the document
                { "op": "text.replace", "find": "2025", "replace": "2026",

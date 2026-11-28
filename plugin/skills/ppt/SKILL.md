@@ -85,7 +85,12 @@ Execution Rules
   offer a repair) and were not caused by it. A W_REPLACE_SKIPPED warning
   means `text.replace` found the text in a chart or SmartArt, which it
   leaves as it is -- tell the user which slide and part still show the
-  old text.
+  old text (chart series names and categories: `el.set` `data`). A
+  W_CHART_WORKBOOK warning means a chart now shows the new data but its
+  embedded workbook could not follow (linked from another file,
+  unreadable, not one table) -- tell the user that PowerPoint's *Edit
+  Data* would bring the old numbers back, so they re-enter them there or
+  ask you to rebuild the chart.
 - **The user edits between turns.** Treat every deck as changed: begin
   EVERY write with a fresh `state` (rev + structure) and pass that rev to
   `apply --rev`. On exit 6 (E_REV_CONFLICT): re-read `state`, re-check your
@@ -128,7 +133,8 @@ state <deck> [--slide SEL] [--level summary|text|full]   # slides + rev; text: +
                       #   altText/title, hyperlink (URL or slide:id:N), lang, table
                       #   cells/colWidths/merges/headerRow, autoshape styling (fill transparency),
                       #   textDirection/valign/margin, arrows, styled paragraphs/runs
-                      #   (round-trip; colors as RRGGBB)
+                      #   (round-trip; colors as RRGGBB), chart data (type, categories,
+                      #   series names + values)
 apply <deck> --ops @<ops.json> --rev <rev> [--dry-run] [--strict] [--template <tpl>]
 verify <deck> [--strict]   # PowerPoint repair-trigger check (exit 8 on --strict)
 schema [op]           # JSON schema of one op, or of the whole ops document
@@ -254,8 +260,31 @@ cells        table: [{row, col, text}] (0-based, header row 0)
 addRows      table: {at?, rows} (format of the neighbouring body row;
              never above a header row)
 removeRows   table: [indices] (applied first, then addRows, then cells)
+data         chart: {categories, series: [{name, values}]} -- scatter/bubble
+             {series: [{name, x, y, size}]}, one x for all; without
+             categories the chart keeps its own (see "Chart data" below)
 zOrder       any element: front|back|forward|backward, in op order
 ```
+
+**Chart data.** When the user brings new numbers for a chart that is
+already in the deck ("update the chart to Q4", "revenue was 4.2 not 3.9",
+a pasted table), change its data with `el.set` `data` -- never `el.rm` +
+`el.add`: that loses the template's or the user's chart formatting. Works
+on pptc's charts and on charts made in PowerPoint/Excel (template charts
+too). First read the current data: `state <deck> --slide SEL --level full`
+-> the shape's `chart` (`type`, `categories`, `series`). Build the new data
+from it -- keep series and categories the user did not mention, change
+only what they gave you. Every series needs one value per category: when
+a value is missing (a new quarter for only one of three series, an
+unclear unit), ask the user (Asking the User procedure) -- never invent,
+interpolate or zero-fill numbers. Leave out `categories` to keep them
+(values only). What stays: chart type, colours, labels, number formats,
+axes, legend, title; a new series copies the last one's format with the
+next colour, removed series go at the end; the embedded workbook follows,
+so *Edit Data* in PowerPoint shows the same numbers. Wrong shapes fail
+with E_SCHEMA (values per series vs. categories, x/y vs. values, new
+categories on a multi-level chart -- give values only). Report the change
+as old -> new values per series.
 
 It also patches elements and picture fills planned earlier in the SAME
 ops document (a planned connector takes no frame -- give its from/to --
@@ -617,8 +646,9 @@ with `E_TEMPLATE`; then drop `--template`.
         current year; slide number and date via `slideNumber`/`date`
         where the template's footer pattern shows them.
     -   **Edit in place.** On an existing deck change what is there with
-        `el.set` (text, frame, style, table cells/rows, alt text, link)
-        instead of removing and re-adding it; use `text.replace` for wording
+        `el.set` (text, frame, style, table cells/rows, chart data, alt
+        text, link) instead of removing and re-adding it -- new numbers
+        for an existing chart go into its `data` (see "Chart data"); use `text.replace` for wording
         that repeats across slides (a renamed product, a year) -- scoped as
         the user asked. Replace an image (`el.set` `image`) only on the
         user's explicit request.

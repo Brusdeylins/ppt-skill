@@ -24,9 +24,9 @@ var __commonJS = (cb, mod) => function __require2() {
     throw mod = 0, e;
   }
 };
-var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
+var __export = (target, all2) => {
+  for (var name in all2)
+    __defProp(target, name, { get: all2[name], enumerable: true });
 };
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
@@ -2467,8 +2467,8 @@ var require_lib2 = __commonJS({
       var promise2 = new this(INTERNAL);
       return handlers.reject(promise2, reason);
     }
-    Promise2.all = all;
-    function all(iterable) {
+    Promise2.all = all2;
+    function all2(iterable) {
       var self2 = this;
       if (Object.prototype.toString.call(iterable) !== "[object Array]") {
         return this.reject(new TypeError("must be an array"));
@@ -8900,11 +8900,11 @@ var require_object = __commonJS({
         if (file2 && !file2.dir) {
           delete this.files[name];
         } else {
-          var kids = this.filter(function(relativePath, file3) {
+          var kids2 = this.filter(function(relativePath, file3) {
             return file3.name.slice(0, name.length) === name;
           });
-          for (var i = 0; i < kids.length; i++) {
-            delete this.files[kids[i].name];
+          for (var i = 0; i < kids2.length; i++) {
+            delete this.files[kids2[i].name];
           }
         }
         return this;
@@ -9744,9 +9744,9 @@ var require_load = __commonJS({
 var require_lib3 = __commonJS({
   "node_modules/jszip/lib/index.js"(exports, module) {
     "use strict";
-    function JSZip8() {
-      if (!(this instanceof JSZip8)) {
-        return new JSZip8();
+    function JSZip9() {
+      if (!(this instanceof JSZip9)) {
+        return new JSZip9();
       }
       if (arguments.length) {
         throw new Error("The constructor with parameters has been removed in JSZip 3.0, please check the upgrade guide.");
@@ -9755,7 +9755,7 @@ var require_lib3 = __commonJS({
       this.comment = null;
       this.root = "";
       this.clone = function() {
-        var newObj = new JSZip8();
+        var newObj = new JSZip9();
         for (var i in this) {
           if (typeof this[i] !== "function") {
             newObj[i] = this[i];
@@ -9764,16 +9764,16 @@ var require_lib3 = __commonJS({
         return newObj;
       };
     }
-    JSZip8.prototype = require_object();
-    JSZip8.prototype.loadAsync = require_load();
-    JSZip8.support = require_support();
-    JSZip8.defaults = require_defaults();
-    JSZip8.version = "3.10.1";
-    JSZip8.loadAsync = function(content, options) {
-      return new JSZip8().loadAsync(content, options);
+    JSZip9.prototype = require_object();
+    JSZip9.prototype.loadAsync = require_load();
+    JSZip9.support = require_support();
+    JSZip9.defaults = require_defaults();
+    JSZip9.version = "3.10.1";
+    JSZip9.loadAsync = function(content, options) {
+      return new JSZip9().loadAsync(content, options);
     };
-    JSZip8.external = require_external();
-    module.exports = JSZip8;
+    JSZip9.external = require_external();
+    module.exports = JSZip9;
   }
 });
 
@@ -10632,12 +10632,12 @@ var require_dom = __commonJS({
         i++;
       }
     }
-    function _nnmBucket(map2, namespaceURI, create) {
+    function _nnmBucket(map2, namespaceURI, create2) {
       if (!namespaceURI) {
         return map2._noNsIndex;
       }
       var bucket = map2._nsIndex[namespaceURI];
-      if (!bucket && create) {
+      if (!bucket && create2) {
         bucket = map2._nsIndex[namespaceURI] = /* @__PURE__ */ Object.create(null);
       }
       return bucket;
@@ -16284,7 +16284,9 @@ Options:
                    text body, rotation, altText and title, the click
                    target (hyperlink: URL or slide:id:N), connector
                    startArrow/endArrow, the text language (lang), a
-                   picture's media file name (image), and -- for a body
+                   picture's media file name (image), a chart's data
+                   (chart: type, categories, series with name and
+                   values -- x/y/size on scatter/bubble), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
                    strike, super-/subscript, color, highlight, hyperlink;
@@ -16364,7 +16366,11 @@ Options:
                     deck carries repair triggers pptc cannot repair; they
                     stay as they were -- tell the user), W_REPLACE_SKIPPED
                     (text.replace found its text in a chart or SmartArt,
-                    which it leaves as it is -- tell the user)
+                    which it leaves as it is -- tell the user),
+                    W_CHART_WORKBOOK (el.set data changed a chart whose
+                    embedded workbook pptc cannot rewrite: the chart shows
+                    the new data, the workbook keeps the old -- PowerPoint's
+                    Edit Data would bring it back; tell the user)
   --min-font-pt N   readability floor for explicit font sizes (default
                     8); runs/elements below N trigger W_FONT_TOO_SMALL.
                     0 disables the check. Footer/slide-number/date
@@ -16603,6 +16609,14 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    header row 0), "addRows": { "at", "rows" } (format of
                    the neighbouring body row; never above a header row),
                    "removeRows": [ 2 ],
+                 chart: "data": { "categories", "series": [{ "name",
+                   "values" }] } (scatter/bubble: series "x", "y", "size";
+                   one "x" for all) -- without "categories" the chart
+                   keeps its own; caches, formulas and the embedded
+                   workbook follow, type/format/colours/labels stay; a new
+                   series copies the last one (next colour), trailing
+                   ones go; read the data first ('state --level full'),
+                   wrong shapes: E_SCHEMA,
                  "zOrder": front|back|forward|backward (any element; in
                    op order, after the document's new elements)
                -- also on elements planned earlier in the document (a
@@ -16628,7 +16642,7 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                cells of the deck (or of "slide"), notes only on request,
                fields, charts and SmartArt never (W_REPLACE_SKIPPED when
                a targeted slide's chart text -- titles, series names,
-               categories -- or SmartArt holds the text); a
+               categories: el.set data -- or SmartArt holds the text); a
                match may span runs (the first keeps its format); sees
                every earlier op of the document
                { "op": "text.replace", "find": "2025", "replace": "2026",
@@ -17165,14 +17179,14 @@ var entryLayout = (ctx, entry) => {
   return layouts[entry.layoutIndex] ?? null;
 };
 var resolvePlaceholderKey = (layout, key) => {
-  const all = layout.placeholders;
+  const all2 = layout.placeholders;
   const byIdx = (idx) => {
-    const ph = all.find((p) => p.idx === idx);
+    const ph = all2.find((p) => p.idx === idx);
     if (ph === void 0)
       throw new PptcError(
         "E_ADDR_NOTFOUND",
         `layout '${layout.name}' has no placeholder idx ${idx}`,
-        { available: all.map((p) => ({ idx: p.idx, kind: p.kind, name: p.name })) }
+        { available: all2.map((p) => ({ idx: p.idx, kind: p.kind, name: p.name })) }
       );
     return ph;
   };
@@ -17182,19 +17196,19 @@ var resolvePlaceholderKey = (layout, key) => {
   if (m !== null)
     return byIdx(Number(m[2]));
   if (key === "title") {
-    const ph = all.find((p) => p.kind === "title");
+    const ph = all2.find((p) => p.kind === "title");
     if (ph === void 0)
       throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no title placeholder`);
     return ph;
   }
   if (key === "subtitle") {
-    const ph = all.find((p) => p.kind === "subtitle") ?? all.find((p) => p.kind === "body" && p.frame !== null && p.frame.h < 0.8);
+    const ph = all2.find((p) => p.kind === "subtitle") ?? all2.find((p) => p.kind === "body" && p.frame !== null && p.frame.h < 0.8);
     if (ph === void 0)
       throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no subtitle placeholder`);
     return ph;
   }
   const kind = key === "image" ? "picture" : "body";
-  const matches = all.filter((p) => p.kind === kind);
+  const matches = all2.filter((p) => p.kind === kind);
   if (matches.length === 0)
     throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no ${key} placeholder`);
   if (matches.length > 1)
@@ -17973,14 +17987,14 @@ var planRelayout = (ctx, entry, layoutIndex) => {
   }
   plan.slots = kept;
   renameSeeded(entry, actions);
-  const create = [];
+  const create2 = [];
   const taken = new Set(matched.values());
   for (const target of targets.filter((t) => !BANDS.includes(t.type) && !taken.has(t))) {
     const newPh = after.placeholders.find((p) => p.idx === target.idx);
     let name = seedPlaceholderName(target.idx);
     for (let n = 2; plan.shapes.some((sh) => sh.name === name); n++)
       name = `${seedPlaceholderName(target.idx)}.${n}`;
-    create.push({ idx: target.idx, name });
+    create2.push({ idx: target.idx, name });
     plan.slots.push({ name, type: target.type, idx: target.idx, content: null });
     plan.shapes.push({
       name,
@@ -17992,7 +18006,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
       text: null
     });
   }
-  plan.steps.push({ layoutIndex, actions, create });
+  plan.steps.push({ layoutIndex, actions, create: create2 });
   entry.layoutIndex = layoutIndex;
   for (const lint of lints)
     lint();
@@ -18058,603 +18072,6 @@ var slideCopy = {
     ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
     registerRef(ctx, op.ref, copy);
   }
-};
-
-// src/core/ops/el-set.ts
-var ALL = ["placeholder", "textbox", "shape", "picture", "table", "chart", "connector", "group", "other"];
-var EXISTING_TYPES = {
-  text: ["placeholder", "textbox", "shape"],
-  frame: ALL,
-  fill: ["placeholder", "textbox", "shape"],
-  transparency: ["placeholder", "textbox", "shape"],
-  border: ["placeholder", "textbox", "shape", "picture", "connector"],
-  borderPt: ["placeholder", "textbox", "shape", "picture", "connector"],
-  fontColor: ["placeholder", "textbox", "shape"],
-  altText: ALL,
-  title: ALL,
-  hyperlink: ["placeholder", "textbox", "shape", "picture"],
-  image: ["picture"],
-  cells: ["table"],
-  addRows: ["table"],
-  removeRows: ["table"],
-  zOrder: ALL
-};
-var PLANNED_TYPES = {
-  text: ["textbox", "shape"],
-  frame: ["textbox", "shape", "table", "chart", "image"],
-  fill: ["textbox", "shape"],
-  transparency: ["textbox", "shape"],
-  border: ["textbox", "shape", "connector"],
-  borderPt: ["textbox", "shape", "connector"],
-  fontColor: ["textbox", "shape"],
-  altText: ["textbox", "shape", "table", "chart", "image", "connector"],
-  title: ["textbox", "shape", "table", "chart", "image", "connector"],
-  hyperlink: ["textbox", "shape", "image"],
-  image: ["image"],
-  cells: ["table"],
-  addRows: ["table"],
-  removeRows: ["table"],
-  zOrder: ["textbox", "shape", "table", "chart", "image", "connector"]
-};
-var LINE_GEOMETRY = /^(line|straightConnector\d|bentConnector\d|curvedConnector\d)$/;
-var fieldsOf = (patch) => Object.keys(patch).filter((k) => patch[k] !== void 0);
-var checkFields = (name, type, fields, allowed) => {
-  for (const field of fields)
-    if (!allowed[field].includes(type))
-      throw new PptcError("E_SCHEMA", `element '${name}' is a ${type} -- '${field}' applies to ${allowed[field].join(", ")} only`);
-};
-var mergeAt = (merges, row, col) => merges.find((m) => m.row <= row && row < m.row + m.rowspan && m.col <= col && col < m.col + m.colspan) ?? null;
-var spansInto = (merges, row) => merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null;
-var applyTableEdit = (model, set2, name) => {
-  const fail = (message) => {
-    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
-  };
-  if (set2.removeRows !== void 0) {
-    const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
-    for (const row of rows) {
-      if (row >= model.origin.length)
-        fail(`row ${row} is out of range (0-${model.origin.length - 1})`);
-      const merge2 = model.merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
-      if (merge2 !== void 0)
-        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    }
-    if (rows.length >= model.origin.length)
-      fail("a table keeps at least one row");
-    if (rows.includes(0))
-      model.header = false;
-    for (const row of rows) {
-      model.origin.splice(row, 1);
-      model.merges = model.merges.filter((m) => m.row !== row).map((m) => m.row > row ? { ...m, row: m.row - 1 } : m);
-    }
-  }
-  if (set2.addRows !== void 0) {
-    const at = set2.addRows.at ?? model.origin.length;
-    if (at > model.origin.length)
-      fail(`row position ${at} is out of range (0-${model.origin.length})`);
-    if (at === 0 && model.header)
-      fail("row 0 is the header row -- insert at 1 or later");
-    const merge2 = spansInto(model.merges, at);
-    if (merge2 !== null)
-      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    for (const [i, row] of set2.addRows.rows.entries())
-      if (row.length !== model.cols)
-        fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`);
-    const n = set2.addRows.rows.length;
-    model.origin.splice(at, 0, ...new Array(n).fill(null));
-    model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m);
-  }
-  for (const cell of set2.cells ?? []) {
-    if (cell.row >= model.origin.length || cell.col >= model.cols)
-      fail(`cell row ${cell.row}, column ${cell.col} is out of range (${model.origin.length} row(s), ${model.cols} column(s))`);
-    const merge2 = mergeAt(model.merges, cell.row, cell.col);
-    if (merge2 !== null && (merge2.row !== cell.row || merge2.col !== cell.col))
-      fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    const origin = model.origin[cell.row];
-    if (origin !== null && origin !== void 0)
-      model.overwritten.add(`${origin},${cell.col}`);
-  }
-};
-var tableModel = (shape, edits) => {
-  const rows = shape.table ?? [];
-  const model = {
-    origin: rows.map((_, i) => i),
-    cols: shape.colWidths?.length ?? rows[0]?.length ?? 0,
-    merges: (shape.merges ?? []).map((m) => ({ ...m })),
-    overwritten: /* @__PURE__ */ new Set(),
-    header: shape.headerRow === true
-  };
-  for (const edit of edits)
-    if (edit.name === shape.name)
-      applyTableEdit(model, edit.set, shape.name);
-  return model;
-};
-var payloadCell = (value) => typeof value === "object" ? { text: value } : value;
-var patchTable = (spec, set2, name) => {
-  const fail = (message) => {
-    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
-  };
-  const headers = spec.data.headers !== void 0;
-  let rows = [...headers ? [spec.data.headers] : [], ...spec.data.rows];
-  let headerKept = headers;
-  const grid = () => {
-    const g = layoutTable(rows);
-    if (typeof g === "string")
-      return fail(g);
-    return { cols: g.cols, cells: g.cells, merges: g.cells.flat().filter((c) => c.colspan > 1 || c.rowspan > 1) };
-  };
-  if (set2.removeRows !== void 0) {
-    const { merges } = grid();
-    const remove = [...new Set(set2.removeRows)].sort((a, b) => b - a);
-    for (const row of remove) {
-      if (row >= rows.length)
-        fail(`row ${row} is out of range (0-${rows.length - 1})`);
-      const merge2 = merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
-      if (merge2 !== void 0)
-        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    }
-    for (const row of remove) {
-      rows.splice(row, 1);
-      if (row === 0)
-        headerKept = false;
-    }
-  }
-  if (set2.addRows !== void 0) {
-    const { cols, merges } = grid();
-    const at = set2.addRows.at ?? rows.length;
-    if (at > rows.length)
-      fail(`row position ${at} is out of range (0-${rows.length})`);
-    if (at === 0 && headerKept)
-      fail("row 0 is the header row -- insert at 1 or later");
-    const merge2 = spansInto(merges, at);
-    if (merge2 !== null)
-      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    for (const [i, row] of set2.addRows.rows.entries())
-      if (row.length !== cols)
-        fail(`added row ${i} has ${row.length} cell(s), the table has ${cols} column(s)`);
-    rows.splice(at, 0, ...set2.addRows.rows.map((row) => row.map(payloadCell)));
-  }
-  if (set2.cells !== void 0) {
-    const { cols, cells, merges } = grid();
-    rows = rows.map((row) => [...row]);
-    for (const cell of set2.cells) {
-      if (cell.row >= rows.length || cell.col >= cols)
-        fail(`cell row ${cell.row}, column ${cell.col} is out of range (${rows.length} row(s), ${cols} column(s))`);
-      const k = (cells[cell.row] ?? []).findIndex((c) => c.col === cell.col);
-      if (k < 0) {
-        const merge2 = mergeAt(merges, cell.row, cell.col);
-        fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
-      }
-      const row = rows[cell.row];
-      const old = row[k];
-      row[k] = typeof old === "object" && old !== null ? { ...old, text: cell.text } : typeof cell.text === "string" ? cell.text : { text: cell.text };
-    }
-  }
-  const body = headerKept ? rows.slice(1) : rows;
-  if (body.length === 0)
-    fail("a table keeps at least one body row");
-  spec.data = { ...spec.data, ...headerKept ? { headers: rows[0] } : {}, rows: body };
-  if (!headerKept)
-    delete spec.data.headers;
-  checkTable(spec, name);
-};
-var colored = (text, color) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line, color })) : text.map((p) => p.runs === void 0 ? { ...p, color } : { ...p, runs: p.runs.map((r) => ({ ...r, color })) });
-var patchSpec = (spec, set2, name) => {
-  checkFields(name, spec.type, fieldsOf(set2), PLANNED_TYPES);
-  if (set2.frame?.w === 0 || set2.frame?.h === 0)
-    throw new PptcError("E_SCHEMA", `element '${name}' is a ${spec.type} -- a zero 'w' or 'h' applies to existing lines and connectors only`);
-  if (spec.type !== "connector" && set2.frame !== void 0) {
-    for (const [key, value] of Object.entries(set2.frame))
-      if (value !== void 0)
-        spec.frame[key] = value;
-  }
-  if (set2.altText !== void 0)
-    spec.altText = set2.altText;
-  if (set2.title !== void 0)
-    spec.title = set2.title;
-  if (set2.hyperlink !== void 0 && (spec.type === "textbox" || spec.type === "shape" || spec.type === "image")) {
-    if (set2.hyperlink === "")
-      delete spec.hyperlink;
-    else
-      spec.hyperlink = set2.hyperlink;
-  }
-  switch (spec.type) {
-    case "textbox":
-    case "shape":
-      if (set2.text !== void 0)
-        spec.text = set2.text;
-      if (set2.fill !== void 0)
-        spec.fill = set2.fill;
-      if (set2.transparency !== void 0) {
-        if (spec.fill === void 0)
-          throw new PptcError("E_SCHEMA", `element '${name}' has no fill -- give 'fill' with 'transparency'`);
-        spec.transparency = set2.transparency;
-      }
-      if (set2.border !== void 0)
-        spec.border = set2.border;
-      if (set2.borderPt !== void 0)
-        spec.borderPt = set2.borderPt;
-      if (set2.fontColor !== void 0 && spec.type === "shape")
-        spec.fontColor = set2.fontColor;
-      else if (set2.fontColor !== void 0 && spec.type === "textbox")
-        spec.text = colored(spec.text, set2.fontColor);
-      break;
-    case "connector":
-      if (set2.border !== void 0)
-        spec.color = set2.border;
-      if (set2.borderPt !== void 0)
-        spec.widthPt = set2.borderPt;
-      break;
-    case "image":
-      if (set2.image !== void 0)
-        spec.path = set2.image;
-      break;
-    case "table":
-      if (set2.cells !== void 0 || set2.addRows !== void 0 || set2.removeRows !== void 0)
-        patchTable(spec, set2, name);
-      break;
-    default:
-      break;
-  }
-};
-var completeFrame = (ctx, entry, shape, patch) => {
-  if (shape.frame !== null || entry.edits.some((e) => e.name === shape.name && e.set.frame !== void 0))
-    return patch;
-  const inherited = shape.placeholderIdx === null ? null : entryLayout(ctx, entry)?.placeholders.find((p) => p.idx === shape.placeholderIdx)?.frame ?? null;
-  const base = inherited ?? {};
-  const full = { x: patch.x ?? base.x, y: patch.y ?? base.y, w: patch.w ?? base.w, h: patch.h ?? base.h };
-  if (full.x === void 0 || full.y === void 0 || full.w === void 0 || full.h === void 0)
-    throw new PptcError("E_SCHEMA", `element '${shape.name}' inherits its frame and the layout gives none -- set x, y, w and h`);
-  return { ...patch, x: full.x, y: full.y, w: full.w, h: full.h };
-};
-var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
-  name: seedPlaceholderName(ph.idx),
-  id: 0,
-  type: "placeholder",
-  placeholderIdx: ph.idx,
-  placeholderKind: ph.kind,
-  frame: null,
-  text: null
-}));
-var elSet = {
-  name: "el.set",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const set2 = Object.fromEntries(Object.entries(op).filter(([key]) => !["op", "slide", "name"].includes(key)));
-    const slideAddr = slideAddrOf(ctx, entry);
-    const prompt = op.name.startsWith(PROMPT_BOX_PREFIX);
-    if (!prompt && op.text !== void 0) {
-      const tooSmall = lintFontSize({ element: op.name }, richTextSizes(op.text), ctx.minFontPt, slideAddr);
-      if (tooSmall !== null)
-        ctx.plan.warnings.push(tooSmall);
-    }
-    const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, op.name));
-    if (planned !== void 0) {
-      const panel2 = (planned.spec.type === "shape" || planned.spec.type === "textbox") && blank(planned.spec.text);
-      patchSpec(planned.spec, set2, op.name);
-      if (set2.zOrder !== void 0)
-        entry.zOrder.push({ target: planned, zOrder: set2.zOrder, add: false });
-      const frame = specFrame(planned.spec);
-      if (set2.frame !== void 0 && !prompt && frame !== null && set2.zOrder !== "back") {
-        const overlap = lintElementOverlap(op.name, frame, overlapObstacles(ctx, entry, planned.name), slideAddr);
-        if (overlap !== null)
-          ctx.plan.warnings.push(overlap);
-      }
-      if (set2.frame !== void 0 && !prompt && planned.spec.type !== "connector" && !(planned.spec.type === "shape" && planned.spec.shape === "line") && !plannedAtBack(entry, planned))
-        lintPlacement(ctx, op.name, planned.spec.frame, slideAddr);
-      if (panel2 && !prompt && frame !== null && !blank(planned.spec.text) && !plannedAtBack(entry, planned))
-        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, planned, op.name, frame, slideAddr));
-      return;
-    }
-    const shapes = editableShapes(ctx, entry).filter((sh) => !entry.removeNames.includes(sh.name));
-    const matches = shapes.filter((sh) => nameMatches(sh.name, op.name));
-    if (matches.length === 0)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `slide has no element named '${op.name}'`,
-        { available: shapes.map((sh) => sh.name) }
-      );
-    if (matches.length > 1)
-      throw new PptcError(
-        "E_ADDR_AMBIGUOUS",
-        `'${op.name}' matches ${matches.length} elements`,
-        { candidates: matches.map((sh) => sh.name) }
-      );
-    const target = matches[0];
-    if (target.placeholderKind === "slideNumber" && entry.slideNumber === false || target.placeholderKind === "date" && entry.date === false)
-      throw new PptcError("E_ADDR_NOTFOUND", `element '${target.name}' was removed by an earlier op (slide.fill ${target.placeholderKind}: false)`);
-    const imageFill = entry.fills.find((f) => f.image !== void 0 && f.phName === target.name);
-    const type = imageFill !== void 0 ? "picture" : target.type === "shape" && LINE_GEOMETRY.test(target.shape ?? "") ? "connector" : target.type;
-    if (set2.image !== void 0 && type === "placeholder" && target.placeholderKind === "picture")
-      throw new PptcError(
-        "E_SCHEMA",
-        `element '${target.name}' is an empty picture placeholder -- fill it with slide.fill 'image'`
-      );
-    checkFields(target.name, type, fieldsOf(set2), EXISTING_TYPES);
-    if (set2.frame?.rotation !== void 0 && ["table", "chart", "other"].includes(type))
-      throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- it cannot be rotated`);
-    if ((set2.frame?.w === 0 || set2.frame?.h === 0) && type !== "connector")
-      throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- a zero 'w' or 'h' applies to lines and connectors only`);
-    if (imageFill !== void 0 && set2.image !== void 0) {
-      imageFill.image = set2.image;
-      delete set2.image;
-    }
-    if (set2.frame !== void 0) {
-      set2.frame = completeFrame(ctx, entry, target, set2.frame);
-      const before = plannedFrame(entry, target.name, target.frame);
-      const f = { ...before, ...Object.fromEntries(Object.entries(set2.frame).filter(([, v]) => v !== void 0)) };
-      const frame = rotatedBox(f);
-      if (!prompt && frame !== null && set2.zOrder !== "back") {
-        const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr);
-        if (overlap !== null)
-          ctx.plan.warnings.push(overlap);
-      }
-      if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, target.name))
-        lintPlacement(ctx, target.name, f, slideAddr);
-    }
-    if (set2.transparency !== void 0 && set2.fill === void 0 && target.fill === void 0 && !entry.edits.some((e) => e.name === target.name && e.set.fill !== void 0))
-      throw new PptcError("E_SCHEMA", `element '${target.name}' has no solid fill of its own -- give 'fill' with 'transparency'`);
-    if (type === "table")
-      applyTableEdit(tableModel(target, entry.edits), set2, target.name);
-    if (set2.text !== void 0 && (target.placeholderKind === "title" || target.placeholderIdx === 0))
-      entry.title = richTextToPlain(set2.text).join(" ");
-    if (set2.zOrder !== void 0) {
-      entry.zOrder.push({ target: target.name, zOrder: set2.zOrder, add: false });
-      delete set2.zOrder;
-    }
-    const panel = textless(entry, target);
-    if (fieldsOf(set2).length > 0)
-      entry.edits.push({ name: target.name, set: set2 });
-    if (panel && !prompt && !textless(entry, target) && !plannedAtBack(entry, target.name)) {
-      const frame = plannedFrame(entry, target.name, target.frame);
-      if (frame !== null)
-        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, target.name, target.name, frame, slideAddr));
-    }
-  }
-};
-
-// src/core/text-replace.ts
-var matcher = (spec) => {
-  const escaped = spec.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const pattern = spec.wholeWord ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])` : escaped;
-  return new RegExp(pattern, spec.matchCase ? "gu" : "giu");
-};
-var mayMatch = (text, spec) => matcher({ ...spec, wholeWord: false }).test(text);
-var replaceRuns = (texts, spec) => {
-  const joined = texts.join("");
-  const matches = [...joined.matchAll(matcher(spec))];
-  if (matches.length === 0)
-    return { texts, count: 0 };
-  const owner = [];
-  texts.forEach((t, i) => {
-    for (let k = 0; k < t.length; k++)
-      owner.push(i);
-  });
-  const out = texts.map(() => "");
-  const touched = texts.map(() => false);
-  const hosts = texts.map(() => false);
-  let pos = 0;
-  for (const m of matches) {
-    const start = m.index;
-    const end = start + m[0].length;
-    for (let k = pos; k < start; k++)
-      out[owner[k]] += joined[k];
-    const host = owner[start];
-    out[host] += spec.replace;
-    hosts[host] = true;
-    for (let k = start; k < end; k++)
-      touched[owner[k]] = true;
-    pos = end;
-  }
-  for (let k = pos; k < joined.length; k++)
-    out[owner[k]] += joined[k];
-  return {
-    texts: out.map((t, i) => t === "" && (touched[i] === true || hosts[i] === true) ? null : t),
-    count: matches.length
-  };
-};
-var replacePlain = (text, spec) => {
-  let count = 0;
-  const lines = text.split("\n").map((line) => {
-    const done = replaceRuns([line], spec);
-    count += done.count;
-    return done.texts[0] ?? "";
-  });
-  return { text: lines.join("\n"), count };
-};
-var replaceRichText = (text, spec) => {
-  if (typeof text === "string")
-    return replacePlain(text, spec);
-  let count = 0;
-  const paragraphs = text.map((p) => {
-    if (p.runs === void 0) {
-      const done2 = replacePlain(p.text ?? "", spec);
-      count += done2.count;
-      return done2.count === 0 ? p : { ...p, text: done2.text };
-    }
-    const done = replaceRuns(p.runs.map((r) => r.text), spec);
-    count += done.count;
-    if (done.count === 0)
-      return p;
-    return { ...p, runs: p.runs.flatMap((r, i) => {
-      const t = done.texts[i];
-      return t === null || t === void 0 ? [] : [{ ...r, text: t }];
-    }) };
-  });
-  return { text: count === 0 ? text : paragraphs, count };
-};
-
-// src/core/ops/replace.ts
-var replaceCell = (cell, rich) => {
-  if (typeof cell === "object" && cell !== null)
-    return { ...cell, text: rich(cell.text) };
-  const text = String(cell);
-  const done = rich(text);
-  return done === text ? cell : done;
-};
-var replaceSpec = (spec, rich) => {
-  if (spec.type === "textbox" || spec.type === "shape" && spec.text !== void 0)
-    spec.text = rich(spec.text);
-  else if (spec.type === "table")
-    spec.data = {
-      ...spec.data,
-      ...spec.data.headers !== void 0 && { headers: spec.data.headers.map((c) => replaceCell(c, rich)) },
-      rows: spec.data.rows.map((row) => row.map((c) => replaceCell(c, rich)))
-    };
-};
-var skipped = (ctx, entry) => {
-  const skip = [
-    ...entry.removeNames,
-    ...entry.fills.filter((f) => f.text !== void 0 && !f.append || f.image !== void 0).map((f) => f.phName),
-    ...entry.edits.filter((e) => e.set.text !== void 0).map((e) => e.name),
-    ...entry.footer !== null ? ["@ftr"] : [],
-    ...entry.slideNumber !== null ? ["@sldNum"] : [],
-    ...entry.date !== null ? ["@dt"] : []
-  ];
-  const skipCells = [];
-  const tables = new Set(entry.edits.filter((e) => e.set.cells !== void 0 || e.set.addRows !== void 0 || e.set.removeRows !== void 0).map((e) => e.name));
-  for (const shape of existingShapes(ctx, entry).filter((sh) => tables.has(sh.name))) {
-    const model = tableModel(shape, entry.edits);
-    for (const cell of model.overwritten) {
-      const [row, col] = cell.split(",").map(Number);
-      skipCells.push({ name: shape.name, row, col });
-    }
-    for (let row = 0; row < (shape.table ?? []).length; row++)
-      if (!model.origin.includes(row))
-        skipCells.push({ name: shape.name, row, col: -1 });
-  }
-  return { skip: [...new Set(skip)], skipCells };
-};
-var textReplace = {
-  name: "text.replace",
-  plan(ctx, op) {
-    const spec = {
-      find: op.find,
-      replace: op.replace,
-      matchCase: op.matchCase ?? false,
-      wholeWord: op.wholeWord ?? false
-    };
-    const entries = op.slide === void 0 ? [...ctx.plan.entries] : [resolveEntry(ctx, op.slide)];
-    for (const entry of entries) {
-      let count = 0;
-      const rich = (text) => {
-        const done = replaceRichText(text, spec);
-        count += done.count;
-        return done.text;
-      };
-      const plain = (text) => {
-        const done = replacePlain(text, spec);
-        count += done.count;
-        return done.text;
-      };
-      for (const fill of entry.fills)
-        if (fill.text !== void 0)
-          fill.text = rich(fill.text);
-      for (const { set: set2 } of entry.edits) {
-        if (set2.text !== void 0)
-          set2.text = rich(set2.text);
-        if (set2.cells !== void 0)
-          set2.cells = set2.cells.map((cell) => ({ ...cell, text: rich(cell.text) }));
-        if (set2.addRows !== void 0)
-          set2.addRows = { ...set2.addRows, rows: set2.addRows.rows.map((row) => row.map((cell) => replaceCell(cell, rich))) };
-      }
-      for (const planned of entry.elements)
-        replaceSpec(planned.spec, rich);
-      if (entry.footer !== null)
-        entry.footer = plain(entry.footer);
-      if (op.notes === true && entry.notes !== null)
-        entry.notes = plain(entry.notes);
-      if (count > 0)
-        entry.replaced.push({ op: ctx.opIndex, count });
-      if (entry.title !== null)
-        entry.title = replacePlain(entry.title, spec).text;
-      entry.replaces.push({
-        op: ctx.opIndex,
-        ...spec,
-        notes: op.notes === true && entry.notes === null,
-        ...skipped(ctx, entry)
-      });
-    }
-  }
-};
-
-// src/core/ops/planner.ts
-var HANDLERS = new Map(
-  [
-    slideAdd,
-    slideFill,
-    slideRm,
-    slideMove,
-    slideCopy,
-    elAdd,
-    elSet,
-    elRm,
-    imgPrompts,
-    metaProps,
-    textReplace,
-    sectionRename,
-    sectionRm
-  ].map((h) => [h.name, h])
-);
-var slideLinks = (value, out = /* @__PURE__ */ new Set()) => {
-  if (Array.isArray(value))
-    for (const v of value)
-      slideLinks(v, out);
-  else if (value !== null && typeof value === "object")
-    for (const [key, v] of Object.entries(value))
-      if (key === "hyperlink" && typeof v === "string" && v.startsWith("slide:"))
-        out.add(v);
-      else
-        slideLinks(v, out);
-  return out;
-};
-var resolveLinks = (ctx, doc) => {
-  for (const link of slideLinks(ctx.plan.entries.map((e) => [e.fills, e.elements, e.edits])))
-    try {
-      ctx.plan.links.set(link, resolveEntry(ctx, link.slice("slide:".length)));
-    } catch (err) {
-      if (!(err instanceof PptcError))
-        throw err;
-      const at = doc.ops.findIndex((op) => slideLinks(op).has(link));
-      throw new PptcError(err.code, `op ${at} (${doc.ops[at]?.op ?? "?"}): slide link '${link}' has no target after the whole document: ${err.message}`, { failedAt: at, op: doc.ops[at]?.op, details: err.details });
-    }
-};
-var planOps = (doc, deck, deckLayouts, template, minFontPt, grid) => {
-  if (doc.expectRev !== void 0 && doc.expectRev !== deck.rev)
-    throw new PptcError(
-      "E_REV_CONFLICT",
-      `deck revision is '${deck.rev}' but ops document expects '${doc.expectRev}' -- re-read with 'pptc state'`,
-      { expected: doc.expectRev, actual: deck.rev }
-    );
-  const entries = deck.slides.map((slide) => newPlanEntry({ kind: "self", part: slide.part }, slide.id, slide.title, slide.layoutIndex, slide.hidden));
-  const ctx = {
-    plan: { entries, props: null, customProps: null, warnings: [], refs: /* @__PURE__ */ new Map(), sections: null, links: /* @__PURE__ */ new Map() },
-    deck,
-    deckLayouts,
-    template,
-    nextVirtualId: -1,
-    minFontPt,
-    grid,
-    opIndex: 0
-  };
-  doc.ops.forEach((op, i) => {
-    const handler = HANDLERS.get(op.op);
-    if (handler === void 0)
-      throw new PptcError("E_SCHEMA", `unknown op '${op.op}'`);
-    try {
-      ctx.opIndex = i;
-      handler.plan(ctx, op);
-    } catch (err) {
-      if (err instanceof PptcError)
-        throw new PptcError(
-          err.code,
-          `op ${i} (${op.op}): ${err.message}`,
-          { failedAt: i, op: op.op, details: err.details }
-        );
-      throw err;
-    }
-  });
-  resolveLinks(ctx, doc);
-  return ctx.plan;
 };
 
 // node_modules/zod/v4/classic/external.js
@@ -20068,7 +19485,7 @@ function defineLazyInternal(inst, key, compute) {
     }
   });
 }
-function installLazyProp(inst, key, make, enumerable) {
+function installLazyProp(inst, key, make2, enumerable) {
   const proto = claim(inst, key);
   if (!proto)
     return;
@@ -20077,7 +19494,7 @@ function installLazyProp(inst, key, make, enumerable) {
     get() {
       const desc = { configurable: true, writable: true, enumerable, value: void 0 };
       Object.defineProperty(this, key, desc);
-      desc.value = make(this);
+      desc.value = make2(this);
       Object.defineProperty(this, key, desc);
       return desc.value;
     },
@@ -20259,12 +19676,12 @@ var $ZodError = $constructor("$ZodError", initializer);
 var $ZodRealError = $constructor("$ZodError", initializer, void 0, {
   Parent: Error
 });
-function node(obj, key, make) {
+function node(obj, key, make2) {
   if (!Object.prototype.hasOwnProperty.call(obj, key)) {
     if (key === "__proto__") {
-      Object.defineProperty(obj, key, { value: make(), writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(obj, key, { value: make2(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj[key] = make();
+      obj[key] = make2();
     }
   }
   return obj[key];
@@ -35845,12 +35262,12 @@ __export(checks_exports2, {
 
 // node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
-function _lazyMethod(proto, key, make) {
+function _lazyMethod(proto, key, make2) {
   Object.defineProperty(proto, key, {
     configurable: true,
     enumerable: false,
     get() {
-      const value = make(this);
+      const value = make2(this);
       Object.defineProperty(this, key, { value, configurable: true, writable: true });
       return value;
     },
@@ -38641,6 +38058,42 @@ var ChartSchema = external_exports.object({
   if (c.holeSize !== void 0 && c.type !== "doughnut")
     issue2(["holeSize"], "a hole size needs a doughnut chart");
 });
+var ChartDataPatchSchema = external_exports.object({
+  categories: external_exports.array(external_exports.union([XmlStringSchema, external_exports.number()])).min(1).optional(),
+  series: external_exports.array(external_exports.object({
+    name: XmlStringSchema,
+    values: external_exports.array(external_exports.number()).min(1).optional(),
+    x: external_exports.array(external_exports.number()).min(1).optional(),
+    y: external_exports.array(external_exports.number()).min(1).optional(),
+    size: external_exports.array(external_exports.number()).min(1).optional()
+  }).strict()).min(1)
+}).strict().superRefine((d, ctx) => {
+  const issue2 = (path11, message) => {
+    ctx.addIssue({ code: "custom", path: path11, message });
+  };
+  const xy = d.series.some((s) => s.x !== void 0 || s.y !== void 0 || s.size !== void 0);
+  if (xy && d.categories !== void 0)
+    issue2(["categories"], "scatter and bubble data take no 'categories' -- give each series 'x' and 'y'");
+  d.series.forEach((s, i) => {
+    if (!xy && s.values === void 0)
+      issue2(["series", i], "a series gives 'values' (category chart) or 'x' and 'y' (scatter, bubble)");
+    else if (xy && s.values !== void 0)
+      issue2(["series", i, "values"], "a series gives either 'values' or 'x' and 'y', not both");
+    else if (xy && (s.x === void 0 || s.y === void 0 || s.x.length !== s.y.length))
+      issue2(["series", i], "a scatter or bubble series needs 'x' and 'y' of the same length");
+    else if (xy && JSON.stringify(s.x) !== JSON.stringify(d.series[0]?.x))
+      issue2(["series", i, "x"], "all series share the same 'x' values");
+    else if (xy && s.size !== void 0 && s.size.length !== s.x?.length)
+      issue2(["series", i, "size"], "a bubble series needs one 'size' per point");
+    else if (!xy && s.values !== void 0) {
+      const count = d.categories?.length ?? d.series[0]?.values?.length;
+      if (s.values.length !== count)
+        issue2(["series", i, "values"], d.categories !== void 0 ? `${s.values.length} value(s) for ${d.categories.length} categor${d.categories.length === 1 ? "y" : "ies"}` : `${s.values.length} value(s), the first series has ${count ?? 0}`);
+    }
+  });
+  if (xy && d.series.some((s) => s.size !== void 0) && d.series.some((s) => s.size === void 0))
+    issue2(["series"], "give 'size' for every series of a bubble chart or for none");
+});
 var ShapeTypeSchema = external_exports.enum([
   /*  basic shapes  */
   "rect",
@@ -38805,6 +38258,682 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
   }).strict()
 ]);
 
+// src/core/ops/el-set.ts
+var ALL = ["placeholder", "textbox", "shape", "picture", "table", "chart", "connector", "group", "other"];
+var EXISTING_TYPES = {
+  text: ["placeholder", "textbox", "shape"],
+  frame: ALL,
+  fill: ["placeholder", "textbox", "shape"],
+  transparency: ["placeholder", "textbox", "shape"],
+  border: ["placeholder", "textbox", "shape", "picture", "connector"],
+  borderPt: ["placeholder", "textbox", "shape", "picture", "connector"],
+  fontColor: ["placeholder", "textbox", "shape"],
+  altText: ALL,
+  title: ALL,
+  hyperlink: ["placeholder", "textbox", "shape", "picture"],
+  image: ["picture"],
+  cells: ["table"],
+  addRows: ["table"],
+  removeRows: ["table"],
+  data: ["chart"],
+  zOrder: ALL
+};
+var PLANNED_TYPES = {
+  text: ["textbox", "shape"],
+  frame: ["textbox", "shape", "table", "chart", "image"],
+  fill: ["textbox", "shape"],
+  transparency: ["textbox", "shape"],
+  border: ["textbox", "shape", "connector"],
+  borderPt: ["textbox", "shape", "connector"],
+  fontColor: ["textbox", "shape"],
+  altText: ["textbox", "shape", "table", "chart", "image", "connector"],
+  title: ["textbox", "shape", "table", "chart", "image", "connector"],
+  hyperlink: ["textbox", "shape", "image"],
+  image: ["image"],
+  cells: ["table"],
+  addRows: ["table"],
+  removeRows: ["table"],
+  data: ["chart"],
+  zOrder: ["textbox", "shape", "table", "chart", "image", "connector"]
+};
+var LINE_GEOMETRY = /^(line|straightConnector\d|bentConnector\d|curvedConnector\d)$/;
+var fieldsOf = (patch) => Object.keys(patch).filter((k) => patch[k] !== void 0);
+var checkFields = (name, type, fields, allowed) => {
+  for (const field of fields)
+    if (!allowed[field].includes(type))
+      throw new PptcError("E_SCHEMA", `element '${name}' is a ${type} -- '${field}' applies to ${allowed[field].join(", ")} only`);
+};
+var mergeAt = (merges, row, col) => merges.find((m) => m.row <= row && row < m.row + m.rowspan && m.col <= col && col < m.col + m.colspan) ?? null;
+var spansInto = (merges, row) => merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null;
+var applyTableEdit = (model, set2, name) => {
+  const fail = (message) => {
+    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
+  };
+  if (set2.removeRows !== void 0) {
+    const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
+    for (const row of rows) {
+      if (row >= model.origin.length)
+        fail(`row ${row} is out of range (0-${model.origin.length - 1})`);
+      const merge2 = model.merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
+      if (merge2 !== void 0)
+        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    }
+    if (rows.length >= model.origin.length)
+      fail("a table keeps at least one row");
+    if (rows.includes(0))
+      model.header = false;
+    for (const row of rows) {
+      model.origin.splice(row, 1);
+      model.merges = model.merges.filter((m) => m.row !== row).map((m) => m.row > row ? { ...m, row: m.row - 1 } : m);
+    }
+  }
+  if (set2.addRows !== void 0) {
+    const at = set2.addRows.at ?? model.origin.length;
+    if (at > model.origin.length)
+      fail(`row position ${at} is out of range (0-${model.origin.length})`);
+    if (at === 0 && model.header)
+      fail("row 0 is the header row -- insert at 1 or later");
+    const merge2 = spansInto(model.merges, at);
+    if (merge2 !== null)
+      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    for (const [i, row] of set2.addRows.rows.entries())
+      if (row.length !== model.cols)
+        fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`);
+    const n = set2.addRows.rows.length;
+    model.origin.splice(at, 0, ...new Array(n).fill(null));
+    model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m);
+  }
+  for (const cell of set2.cells ?? []) {
+    if (cell.row >= model.origin.length || cell.col >= model.cols)
+      fail(`cell row ${cell.row}, column ${cell.col} is out of range (${model.origin.length} row(s), ${model.cols} column(s))`);
+    const merge2 = mergeAt(model.merges, cell.row, cell.col);
+    if (merge2 !== null && (merge2.row !== cell.row || merge2.col !== cell.col))
+      fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    const origin = model.origin[cell.row];
+    if (origin !== null && origin !== void 0)
+      model.overwritten.add(`${origin},${cell.col}`);
+  }
+};
+var tableModel = (shape, edits) => {
+  const rows = shape.table ?? [];
+  const model = {
+    origin: rows.map((_, i) => i),
+    cols: shape.colWidths?.length ?? rows[0]?.length ?? 0,
+    merges: (shape.merges ?? []).map((m) => ({ ...m })),
+    overwritten: /* @__PURE__ */ new Set(),
+    header: shape.headerRow === true
+  };
+  for (const edit of edits)
+    if (edit.name === shape.name)
+      applyTableEdit(model, edit.set, shape.name);
+  return model;
+};
+var payloadCell = (value) => typeof value === "object" ? { text: value } : value;
+var patchTable = (spec, set2, name) => {
+  const fail = (message) => {
+    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
+  };
+  const headers = spec.data.headers !== void 0;
+  let rows = [...headers ? [spec.data.headers] : [], ...spec.data.rows];
+  let headerKept = headers;
+  const grid = () => {
+    const g = layoutTable(rows);
+    if (typeof g === "string")
+      return fail(g);
+    return { cols: g.cols, cells: g.cells, merges: g.cells.flat().filter((c) => c.colspan > 1 || c.rowspan > 1) };
+  };
+  if (set2.removeRows !== void 0) {
+    const { merges } = grid();
+    const remove = [...new Set(set2.removeRows)].sort((a, b) => b - a);
+    for (const row of remove) {
+      if (row >= rows.length)
+        fail(`row ${row} is out of range (0-${rows.length - 1})`);
+      const merge2 = merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
+      if (merge2 !== void 0)
+        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    }
+    for (const row of remove) {
+      rows.splice(row, 1);
+      if (row === 0)
+        headerKept = false;
+    }
+  }
+  if (set2.addRows !== void 0) {
+    const { cols, merges } = grid();
+    const at = set2.addRows.at ?? rows.length;
+    if (at > rows.length)
+      fail(`row position ${at} is out of range (0-${rows.length})`);
+    if (at === 0 && headerKept)
+      fail("row 0 is the header row -- insert at 1 or later");
+    const merge2 = spansInto(merges, at);
+    if (merge2 !== null)
+      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    for (const [i, row] of set2.addRows.rows.entries())
+      if (row.length !== cols)
+        fail(`added row ${i} has ${row.length} cell(s), the table has ${cols} column(s)`);
+    rows.splice(at, 0, ...set2.addRows.rows.map((row) => row.map(payloadCell)));
+  }
+  if (set2.cells !== void 0) {
+    const { cols, cells, merges } = grid();
+    rows = rows.map((row) => [...row]);
+    for (const cell of set2.cells) {
+      if (cell.row >= rows.length || cell.col >= cols)
+        fail(`cell row ${cell.row}, column ${cell.col} is out of range (${rows.length} row(s), ${cols} column(s))`);
+      const k = (cells[cell.row] ?? []).findIndex((c) => c.col === cell.col);
+      if (k < 0) {
+        const merge2 = mergeAt(merges, cell.row, cell.col);
+        fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
+      }
+      const row = rows[cell.row];
+      const old = row[k];
+      row[k] = typeof old === "object" && old !== null ? { ...old, text: cell.text } : typeof cell.text === "string" ? cell.text : { text: cell.text };
+    }
+  }
+  const body = headerKept ? rows.slice(1) : rows;
+  if (body.length === 0)
+    fail("a table keeps at least one body row");
+  spec.data = { ...spec.data, ...headerKept ? { headers: rows[0] } : {}, rows: body };
+  if (!headerKept)
+    delete spec.data.headers;
+  checkTable(spec, name);
+};
+var checkChartData = (name, chart, data) => {
+  const fail = (message) => {
+    throw new PptcError("E_SCHEMA", `chart '${name}' ${message}`);
+  };
+  const kinds = chart.type.split("+");
+  const xy = kinds.filter((k) => k === "scatter" || k === "bubble");
+  if (xy.length > 0 && xy.length < kinds.length)
+    fail(`combines ${chart.type} -- its data cannot be set, rebuild it (el.rm + el.add)`);
+  if (chart.series === 0)
+    fail("has no series to take the format from -- rebuild it (el.rm + el.add)");
+  const bubble = kinds.includes("bubble");
+  const xyData = data.series.some((s) => s.values === void 0);
+  if (xy.length > 0 && !xyData)
+    fail(`is a ${chart.type} chart -- give each series 'x' and 'y'${bubble ? " and 'size'" : ""}, no 'categories'`);
+  if (xy.length === 0 && xyData)
+    fail(`is a ${chart.type} chart -- give 'categories' and series 'values'`);
+  if (bubble && data.series.some((s) => s.size === void 0))
+    fail("is a bubble chart -- give each series 'size'");
+  if (xy.length > 0 && !bubble && data.series.some((s) => s.size !== void 0))
+    fail("is a scatter chart -- 'size' applies to bubble charts");
+  if (xy.length > 0)
+    return;
+  if (data.categories !== void 0 && chart.multiLevel)
+    fail("has multi-level categories, which el.set data cannot rewrite -- leave out 'categories' to keep them, or rebuild the chart (el.rm + el.add)");
+  const count = data.categories?.length ?? chart.categories;
+  if (count === null)
+    fail("has no categories -- give 'categories'");
+  data.series.forEach((s, i) => {
+    if (s.values?.length !== count)
+      fail(`series ${i} '${s.name}' has ${s.values?.length ?? 0} value(s), the chart has ${count} categor${count === 1 ? "y" : "ies"}`);
+  });
+};
+var chartFacts = (shape, edits) => {
+  const chart = shape.chart;
+  if (chart === void 0)
+    return null;
+  const facts = {
+    type: chart.type,
+    categories: chart.categories?.length ?? null,
+    multiLevel: chart.multiLevel === true,
+    series: chart.series.length
+  };
+  for (const edit of edits)
+    if (edit.name === shape.name && edit.set.data !== void 0) {
+      facts.categories = edit.set.data.categories?.length ?? facts.categories;
+      facts.series = edit.set.data.series.length;
+    }
+  return facts;
+};
+var patchChart = (spec, data, name) => {
+  checkChartData(name, {
+    type: spec.data.type,
+    categories: spec.data.categories?.length ?? null,
+    multiLevel: false,
+    series: spec.data.series.length
+  }, data);
+  const parsed = ChartSchema.safeParse({
+    ...spec.data,
+    ...data.categories !== void 0 && { categories: data.categories },
+    series: data.series
+  });
+  if (!parsed.success) {
+    const issue2 = parsed.error.issues[0];
+    throw new PptcError("E_SCHEMA", `chart '${name}': ${issue2?.path.join(".") ?? ""} ${issue2?.message ?? "invalid data"}`.trim());
+  }
+  spec.data = parsed.data;
+};
+var colored = (text, color) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line, color })) : text.map((p) => p.runs === void 0 ? { ...p, color } : { ...p, runs: p.runs.map((r) => ({ ...r, color })) });
+var patchSpec = (spec, set2, name) => {
+  checkFields(name, spec.type, fieldsOf(set2), PLANNED_TYPES);
+  if (set2.frame?.w === 0 || set2.frame?.h === 0)
+    throw new PptcError("E_SCHEMA", `element '${name}' is a ${spec.type} -- a zero 'w' or 'h' applies to existing lines and connectors only`);
+  if (spec.type !== "connector" && set2.frame !== void 0) {
+    for (const [key, value] of Object.entries(set2.frame))
+      if (value !== void 0)
+        spec.frame[key] = value;
+  }
+  if (set2.altText !== void 0)
+    spec.altText = set2.altText;
+  if (set2.title !== void 0)
+    spec.title = set2.title;
+  if (set2.hyperlink !== void 0 && (spec.type === "textbox" || spec.type === "shape" || spec.type === "image")) {
+    if (set2.hyperlink === "")
+      delete spec.hyperlink;
+    else
+      spec.hyperlink = set2.hyperlink;
+  }
+  switch (spec.type) {
+    case "textbox":
+    case "shape":
+      if (set2.text !== void 0)
+        spec.text = set2.text;
+      if (set2.fill !== void 0)
+        spec.fill = set2.fill;
+      if (set2.transparency !== void 0) {
+        if (spec.fill === void 0)
+          throw new PptcError("E_SCHEMA", `element '${name}' has no fill -- give 'fill' with 'transparency'`);
+        spec.transparency = set2.transparency;
+      }
+      if (set2.border !== void 0)
+        spec.border = set2.border;
+      if (set2.borderPt !== void 0)
+        spec.borderPt = set2.borderPt;
+      if (set2.fontColor !== void 0 && spec.type === "shape")
+        spec.fontColor = set2.fontColor;
+      else if (set2.fontColor !== void 0 && spec.type === "textbox")
+        spec.text = colored(spec.text, set2.fontColor);
+      break;
+    case "connector":
+      if (set2.border !== void 0)
+        spec.color = set2.border;
+      if (set2.borderPt !== void 0)
+        spec.widthPt = set2.borderPt;
+      break;
+    case "image":
+      if (set2.image !== void 0)
+        spec.path = set2.image;
+      break;
+    case "table":
+      if (set2.cells !== void 0 || set2.addRows !== void 0 || set2.removeRows !== void 0)
+        patchTable(spec, set2, name);
+      break;
+    case "chart":
+      if (set2.data !== void 0)
+        patchChart(spec, set2.data, name);
+      break;
+    default:
+      break;
+  }
+};
+var completeFrame = (ctx, entry, shape, patch) => {
+  if (shape.frame !== null || entry.edits.some((e) => e.name === shape.name && e.set.frame !== void 0))
+    return patch;
+  const inherited = shape.placeholderIdx === null ? null : entryLayout(ctx, entry)?.placeholders.find((p) => p.idx === shape.placeholderIdx)?.frame ?? null;
+  const base = inherited ?? {};
+  const full = { x: patch.x ?? base.x, y: patch.y ?? base.y, w: patch.w ?? base.w, h: patch.h ?? base.h };
+  if (full.x === void 0 || full.y === void 0 || full.w === void 0 || full.h === void 0)
+    throw new PptcError("E_SCHEMA", `element '${shape.name}' inherits its frame and the layout gives none -- set x, y, w and h`);
+  return { ...patch, x: full.x, y: full.y, w: full.w, h: full.h };
+};
+var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
+  name: seedPlaceholderName(ph.idx),
+  id: 0,
+  type: "placeholder",
+  placeholderIdx: ph.idx,
+  placeholderKind: ph.kind,
+  frame: null,
+  text: null
+}));
+var elSet = {
+  name: "el.set",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const set2 = Object.fromEntries(Object.entries(op).filter(([key]) => !["op", "slide", "name"].includes(key)));
+    const slideAddr = slideAddrOf(ctx, entry);
+    const prompt = op.name.startsWith(PROMPT_BOX_PREFIX);
+    if (!prompt && op.text !== void 0) {
+      const tooSmall = lintFontSize({ element: op.name }, richTextSizes(op.text), ctx.minFontPt, slideAddr);
+      if (tooSmall !== null)
+        ctx.plan.warnings.push(tooSmall);
+    }
+    const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, op.name));
+    if (planned !== void 0) {
+      const panel2 = (planned.spec.type === "shape" || planned.spec.type === "textbox") && blank(planned.spec.text);
+      patchSpec(planned.spec, set2, op.name);
+      if (set2.zOrder !== void 0)
+        entry.zOrder.push({ target: planned, zOrder: set2.zOrder, add: false });
+      const frame = specFrame(planned.spec);
+      if (set2.frame !== void 0 && !prompt && frame !== null && set2.zOrder !== "back") {
+        const overlap = lintElementOverlap(op.name, frame, overlapObstacles(ctx, entry, planned.name), slideAddr);
+        if (overlap !== null)
+          ctx.plan.warnings.push(overlap);
+      }
+      if (set2.frame !== void 0 && !prompt && planned.spec.type !== "connector" && !(planned.spec.type === "shape" && planned.spec.shape === "line") && !plannedAtBack(entry, planned))
+        lintPlacement(ctx, op.name, planned.spec.frame, slideAddr);
+      if (panel2 && !prompt && frame !== null && !blank(planned.spec.text) && !plannedAtBack(entry, planned))
+        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, planned, op.name, frame, slideAddr));
+      return;
+    }
+    const shapes = editableShapes(ctx, entry).filter((sh) => !entry.removeNames.includes(sh.name));
+    const matches = shapes.filter((sh) => nameMatches(sh.name, op.name));
+    if (matches.length === 0)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        `slide has no element named '${op.name}'`,
+        { available: shapes.map((sh) => sh.name) }
+      );
+    if (matches.length > 1)
+      throw new PptcError(
+        "E_ADDR_AMBIGUOUS",
+        `'${op.name}' matches ${matches.length} elements`,
+        { candidates: matches.map((sh) => sh.name) }
+      );
+    const target = matches[0];
+    if (target.placeholderKind === "slideNumber" && entry.slideNumber === false || target.placeholderKind === "date" && entry.date === false)
+      throw new PptcError("E_ADDR_NOTFOUND", `element '${target.name}' was removed by an earlier op (slide.fill ${target.placeholderKind}: false)`);
+    const imageFill = entry.fills.find((f) => f.image !== void 0 && f.phName === target.name);
+    const type = imageFill !== void 0 ? "picture" : target.type === "shape" && LINE_GEOMETRY.test(target.shape ?? "") ? "connector" : target.type;
+    if (set2.image !== void 0 && type === "placeholder" && target.placeholderKind === "picture")
+      throw new PptcError(
+        "E_SCHEMA",
+        `element '${target.name}' is an empty picture placeholder -- fill it with slide.fill 'image'`
+      );
+    checkFields(target.name, type, fieldsOf(set2), EXISTING_TYPES);
+    if (set2.frame?.rotation !== void 0 && ["table", "chart", "other"].includes(type))
+      throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- it cannot be rotated`);
+    if ((set2.frame?.w === 0 || set2.frame?.h === 0) && type !== "connector")
+      throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- a zero 'w' or 'h' applies to lines and connectors only`);
+    if (imageFill !== void 0 && set2.image !== void 0) {
+      imageFill.image = set2.image;
+      delete set2.image;
+    }
+    if (set2.frame !== void 0) {
+      set2.frame = completeFrame(ctx, entry, target, set2.frame);
+      const before = plannedFrame(entry, target.name, target.frame);
+      const f = { ...before, ...Object.fromEntries(Object.entries(set2.frame).filter(([, v]) => v !== void 0)) };
+      const frame = rotatedBox(f);
+      if (!prompt && frame !== null && set2.zOrder !== "back") {
+        const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr);
+        if (overlap !== null)
+          ctx.plan.warnings.push(overlap);
+      }
+      if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, target.name))
+        lintPlacement(ctx, target.name, f, slideAddr);
+    }
+    if (set2.transparency !== void 0 && set2.fill === void 0 && target.fill === void 0 && !entry.edits.some((e) => e.name === target.name && e.set.fill !== void 0))
+      throw new PptcError("E_SCHEMA", `element '${target.name}' has no solid fill of its own -- give 'fill' with 'transparency'`);
+    if (type === "table")
+      applyTableEdit(tableModel(target, entry.edits), set2, target.name);
+    if (set2.data !== void 0) {
+      const facts = chartFacts(target, entry.edits);
+      if (facts === null)
+        throw new PptcError("E_SCHEMA", `chart '${target.name}' has no data pptc can read (a missing or malformed chart part) -- rebuild it (el.rm + el.add)`);
+      checkChartData(target.name, facts, set2.data);
+    }
+    if (set2.text !== void 0 && (target.placeholderKind === "title" || target.placeholderIdx === 0))
+      entry.title = richTextToPlain(set2.text).join(" ");
+    if (set2.zOrder !== void 0) {
+      entry.zOrder.push({ target: target.name, zOrder: set2.zOrder, add: false });
+      delete set2.zOrder;
+    }
+    const panel = textless(entry, target);
+    if (fieldsOf(set2).length > 0)
+      entry.edits.push({ name: target.name, set: set2 });
+    if (panel && !prompt && !textless(entry, target) && !plannedAtBack(entry, target.name)) {
+      const frame = plannedFrame(entry, target.name, target.frame);
+      if (frame !== null)
+        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, target.name, target.name, frame, slideAddr));
+    }
+  }
+};
+
+// src/core/text-replace.ts
+var matcher = (spec) => {
+  const escaped = spec.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const pattern = spec.wholeWord ? `(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])` : escaped;
+  return new RegExp(pattern, spec.matchCase ? "gu" : "giu");
+};
+var mayMatch = (text, spec) => matcher({ ...spec, wholeWord: false }).test(text);
+var replaceRuns = (texts, spec) => {
+  const joined = texts.join("");
+  const matches = [...joined.matchAll(matcher(spec))];
+  if (matches.length === 0)
+    return { texts, count: 0 };
+  const owner = [];
+  texts.forEach((t, i) => {
+    for (let k = 0; k < t.length; k++)
+      owner.push(i);
+  });
+  const out = texts.map(() => "");
+  const touched = texts.map(() => false);
+  const hosts = texts.map(() => false);
+  let pos = 0;
+  for (const m of matches) {
+    const start = m.index;
+    const end = start + m[0].length;
+    for (let k = pos; k < start; k++)
+      out[owner[k]] += joined[k];
+    const host = owner[start];
+    out[host] += spec.replace;
+    hosts[host] = true;
+    for (let k = start; k < end; k++)
+      touched[owner[k]] = true;
+    pos = end;
+  }
+  for (let k = pos; k < joined.length; k++)
+    out[owner[k]] += joined[k];
+  return {
+    texts: out.map((t, i) => t === "" && (touched[i] === true || hosts[i] === true) ? null : t),
+    count: matches.length
+  };
+};
+var replacePlain = (text, spec) => {
+  let count = 0;
+  const lines = text.split("\n").map((line) => {
+    const done = replaceRuns([line], spec);
+    count += done.count;
+    return done.texts[0] ?? "";
+  });
+  return { text: lines.join("\n"), count };
+};
+var replaceRichText = (text, spec) => {
+  if (typeof text === "string")
+    return replacePlain(text, spec);
+  let count = 0;
+  const paragraphs = text.map((p) => {
+    if (p.runs === void 0) {
+      const done2 = replacePlain(p.text ?? "", spec);
+      count += done2.count;
+      return done2.count === 0 ? p : { ...p, text: done2.text };
+    }
+    const done = replaceRuns(p.runs.map((r) => r.text), spec);
+    count += done.count;
+    if (done.count === 0)
+      return p;
+    return { ...p, runs: p.runs.flatMap((r, i) => {
+      const t = done.texts[i];
+      return t === null || t === void 0 ? [] : [{ ...r, text: t }];
+    }) };
+  });
+  return { text: count === 0 ? text : paragraphs, count };
+};
+
+// src/core/ops/replace.ts
+var replaceCell = (cell, rich) => {
+  if (typeof cell === "object" && cell !== null)
+    return { ...cell, text: rich(cell.text) };
+  const text = String(cell);
+  const done = rich(text);
+  return done === text ? cell : done;
+};
+var replaceSpec = (spec, rich) => {
+  if (spec.type === "textbox" || spec.type === "shape" && spec.text !== void 0)
+    spec.text = rich(spec.text);
+  else if (spec.type === "table")
+    spec.data = {
+      ...spec.data,
+      ...spec.data.headers !== void 0 && { headers: spec.data.headers.map((c) => replaceCell(c, rich)) },
+      rows: spec.data.rows.map((row) => row.map((c) => replaceCell(c, rich)))
+    };
+};
+var skipped = (ctx, entry) => {
+  const skip = [
+    ...entry.removeNames,
+    ...entry.fills.filter((f) => f.text !== void 0 && !f.append || f.image !== void 0).map((f) => f.phName),
+    ...entry.edits.filter((e) => e.set.text !== void 0).map((e) => e.name),
+    ...entry.footer !== null ? ["@ftr"] : [],
+    ...entry.slideNumber !== null ? ["@sldNum"] : [],
+    ...entry.date !== null ? ["@dt"] : []
+  ];
+  const skipCells = [];
+  const tables = new Set(entry.edits.filter((e) => e.set.cells !== void 0 || e.set.addRows !== void 0 || e.set.removeRows !== void 0).map((e) => e.name));
+  for (const shape of existingShapes(ctx, entry).filter((sh) => tables.has(sh.name))) {
+    const model = tableModel(shape, entry.edits);
+    for (const cell of model.overwritten) {
+      const [row, col] = cell.split(",").map(Number);
+      skipCells.push({ name: shape.name, row, col });
+    }
+    for (let row = 0; row < (shape.table ?? []).length; row++)
+      if (!model.origin.includes(row))
+        skipCells.push({ name: shape.name, row, col: -1 });
+  }
+  return { skip: [...new Set(skip)], skipCells };
+};
+var textReplace = {
+  name: "text.replace",
+  plan(ctx, op) {
+    const spec = {
+      find: op.find,
+      replace: op.replace,
+      matchCase: op.matchCase ?? false,
+      wholeWord: op.wholeWord ?? false
+    };
+    const entries = op.slide === void 0 ? [...ctx.plan.entries] : [resolveEntry(ctx, op.slide)];
+    for (const entry of entries) {
+      let count = 0;
+      const rich = (text) => {
+        const done = replaceRichText(text, spec);
+        count += done.count;
+        return done.text;
+      };
+      const plain = (text) => {
+        const done = replacePlain(text, spec);
+        count += done.count;
+        return done.text;
+      };
+      for (const fill of entry.fills)
+        if (fill.text !== void 0)
+          fill.text = rich(fill.text);
+      for (const { set: set2 } of entry.edits) {
+        if (set2.text !== void 0)
+          set2.text = rich(set2.text);
+        if (set2.cells !== void 0)
+          set2.cells = set2.cells.map((cell) => ({ ...cell, text: rich(cell.text) }));
+        if (set2.addRows !== void 0)
+          set2.addRows = { ...set2.addRows, rows: set2.addRows.rows.map((row) => row.map((cell) => replaceCell(cell, rich))) };
+      }
+      for (const planned of entry.elements)
+        replaceSpec(planned.spec, rich);
+      if (entry.footer !== null)
+        entry.footer = plain(entry.footer);
+      if (op.notes === true && entry.notes !== null)
+        entry.notes = plain(entry.notes);
+      if (count > 0)
+        entry.replaced.push({ op: ctx.opIndex, count });
+      if (entry.title !== null)
+        entry.title = replacePlain(entry.title, spec).text;
+      entry.replaces.push({
+        op: ctx.opIndex,
+        ...spec,
+        notes: op.notes === true && entry.notes === null,
+        ...skipped(ctx, entry)
+      });
+    }
+  }
+};
+
+// src/core/ops/planner.ts
+var HANDLERS = new Map(
+  [
+    slideAdd,
+    slideFill,
+    slideRm,
+    slideMove,
+    slideCopy,
+    elAdd,
+    elSet,
+    elRm,
+    imgPrompts,
+    metaProps,
+    textReplace,
+    sectionRename,
+    sectionRm
+  ].map((h) => [h.name, h])
+);
+var slideLinks = (value, out = /* @__PURE__ */ new Set()) => {
+  if (Array.isArray(value))
+    for (const v of value)
+      slideLinks(v, out);
+  else if (value !== null && typeof value === "object")
+    for (const [key, v] of Object.entries(value))
+      if (key === "hyperlink" && typeof v === "string" && v.startsWith("slide:"))
+        out.add(v);
+      else
+        slideLinks(v, out);
+  return out;
+};
+var resolveLinks = (ctx, doc) => {
+  for (const link of slideLinks(ctx.plan.entries.map((e) => [e.fills, e.elements, e.edits])))
+    try {
+      ctx.plan.links.set(link, resolveEntry(ctx, link.slice("slide:".length)));
+    } catch (err) {
+      if (!(err instanceof PptcError))
+        throw err;
+      const at = doc.ops.findIndex((op) => slideLinks(op).has(link));
+      throw new PptcError(err.code, `op ${at} (${doc.ops[at]?.op ?? "?"}): slide link '${link}' has no target after the whole document: ${err.message}`, { failedAt: at, op: doc.ops[at]?.op, details: err.details });
+    }
+};
+var planOps = (doc, deck, deckLayouts, template, minFontPt, grid) => {
+  if (doc.expectRev !== void 0 && doc.expectRev !== deck.rev)
+    throw new PptcError(
+      "E_REV_CONFLICT",
+      `deck revision is '${deck.rev}' but ops document expects '${doc.expectRev}' -- re-read with 'pptc state'`,
+      { expected: doc.expectRev, actual: deck.rev }
+    );
+  const entries = deck.slides.map((slide) => newPlanEntry({ kind: "self", part: slide.part }, slide.id, slide.title, slide.layoutIndex, slide.hidden));
+  const ctx = {
+    plan: { entries, props: null, customProps: null, warnings: [], refs: /* @__PURE__ */ new Map(), sections: null, links: /* @__PURE__ */ new Map() },
+    deck,
+    deckLayouts,
+    template,
+    nextVirtualId: -1,
+    minFontPt,
+    grid,
+    opIndex: 0
+  };
+  doc.ops.forEach((op, i) => {
+    const handler = HANDLERS.get(op.op);
+    if (handler === void 0)
+      throw new PptcError("E_SCHEMA", `unknown op '${op.op}'`);
+    try {
+      ctx.opIndex = i;
+      handler.plan(ctx, op);
+    } catch (err) {
+      if (err instanceof PptcError)
+        throw new PptcError(
+          err.code,
+          `op ${i} (${op.op}): ${err.message}`,
+          { failedAt: i, op: op.op, details: err.details }
+        );
+      throw err;
+    }
+  });
+  resolveLinks(ctx, doc);
+  return ctx.plan;
+};
+
 // src/schema/ops.ts
 var SlideSelectorSchema = external_exports.string().regex(
   /^(id:\d+|title:.+|index:\d+|\$[A-Za-z][A-Za-z0-9_-]*|\d+)$/,
@@ -38910,6 +39039,7 @@ var EL_SET_FIELDS = [
   "cells",
   "addRows",
   "removeRows",
+  "data",
   "zOrder"
 ];
 var ElSetSchema = external_exports.object({
@@ -38959,6 +39089,11 @@ var ElSetSchema = external_exports.object({
   }).strict().optional(),
   /**  table: remove rows by 0-based index (before addRows and cells)  */
   removeRows: external_exports.array(external_exports.number().int().min(0)).min(1).optional(),
+  /**  chart: new data in el.add's vocabulary -- `categories` and series
+       `values` (category charts; without `categories` the chart keeps
+       its own), series `x`/`y`/`size` (scatter, bubble); the chart's
+       type, formatting and embedded workbook follow  */
+  data: ChartDataPatchSchema.optional(),
   /**  stacking order of any element: `front`/`back` to the top/bottom,
        `forward`/`backward` one element up/down (op order counts)  */
   zOrder: ZOrderSchema.optional()
@@ -39707,6 +39842,121 @@ var ThemeResolver = class {
   }
 };
 
+// src/engine/chart.ts
+var GROUPS = {
+  "c:barChart": null,
+  "c:bar3DChart": null,
+  "c:lineChart": "line",
+  "c:line3DChart": "line",
+  "c:pieChart": "pie",
+  "c:pie3DChart": "pie",
+  "c:ofPieChart": "pie",
+  "c:doughnutChart": "doughnut",
+  "c:areaChart": "area",
+  "c:area3DChart": "area",
+  "c:radarChart": "radar",
+  "c:scatterChart": "scatter",
+  "c:bubbleChart": "bubble",
+  "c:stockChart": "stock",
+  "c:surfaceChart": "surface",
+  "c:surface3DChart": "surface"
+};
+var childrenOf = (parent, names) => {
+  const out = [];
+  for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
+    if (n.nodeType === 1 && names.includes(n.nodeName))
+      out.push(n);
+  return out;
+};
+var childOf = (parent, names) => childrenOf(parent, names)[0] ?? null;
+var valOf = (parent, name) => {
+  const v = Number(childOf(parent, [name])?.getAttribute("val") ?? "");
+  return Number.isInteger(v) ? v : -1;
+};
+var chartGroups = (doc) => childrenOf(firstElement(doc, "c:plotArea"), Object.keys(GROUPS));
+var isXyGroup = (group) => group.nodeName === "c:scatterChart" || group.nodeName === "c:bubbleChart";
+var seriesOf = (doc) => chartGroups(doc).flatMap((g) => childrenOf(g, ["c:ser"])).map((ser, i) => ({ ser, i, order: valOf(ser, "c:order") })).sort((a, b) => a.order - b.order || a.i - b.i).map((s) => s.ser);
+var groupType = (group) => {
+  const name = GROUPS[group.nodeName];
+  if (name === "area")
+    return childOf(group, ["c:grouping"])?.getAttribute("val") === "stacked" ? "areaStacked" : "area";
+  if (name !== null && name !== void 0)
+    return name;
+  const base = childOf(group, ["c:barDir"])?.getAttribute("val") === "bar" ? "bar" : "column";
+  return childOf(group, ["c:grouping"])?.getAttribute("val") === "stacked" ? `${base}Stacked` : base;
+};
+var sourceData = (source) => {
+  const ref = childOf(source, ["c:strRef", "c:numRef", "c:multiLvlStrRef", "c:strLit", "c:numLit"]);
+  if (ref === null)
+    return null;
+  const data = ref.nodeName.endsWith("Lit") ? ref : childOf(ref, ["c:strCache", "c:numCache", "c:multiLvlStrCache"]);
+  if (data === null)
+    return null;
+  const strings = ref.nodeName !== "c:numRef" && ref.nodeName !== "c:numLit";
+  const level = data.nodeName === "c:multiLvlStrCache" ? childOf(data, ["c:lvl"]) : data;
+  const pts = /* @__PURE__ */ new Map();
+  for (const pt of childrenOf(level, ["c:pt"]))
+    pts.set(Number(pt.getAttribute("idx") ?? "-1"), childOf(pt, ["c:v"])?.textContent ?? "");
+  const count = Number(childOf(data, ["c:ptCount"])?.getAttribute("val") ?? "");
+  return { strings, count: Number.isInteger(count) && count >= 0 ? count : Math.max(-1, ...pts.keys()) + 1, pts };
+};
+var numbers = (source) => {
+  const data = sourceData(source);
+  if (data === null)
+    return void 0;
+  return Array.from({ length: data.count }, (_, i) => {
+    const v = data.pts.get(i);
+    const n = v === void 0 || v.trim() === "" ? NaN : Number(v);
+    return Number.isFinite(n) ? n : null;
+  });
+};
+var seriesName = (ser) => {
+  const tx = childOf(ser, ["c:tx"]);
+  const literal2 = childOf(tx, ["c:v"]);
+  if (literal2 !== null)
+    return literal2.textContent ?? "";
+  return sourceData(tx)?.pts.get(0) ?? "";
+};
+var multiLevel = (ser) => {
+  const cache = firstElement(childOf(ser, ["c:cat"]) ?? ser, "c:multiLvlStrCache");
+  return cache !== null && childrenOf(cache, ["c:lvl"]).length > 1;
+};
+var readChart = (doc) => {
+  const groups = chartGroups(doc);
+  if (groups.length === 0)
+    return null;
+  const type = [...new Set(groups.map(groupType))].join("+");
+  const series = seriesOf(doc);
+  const out = { type };
+  const first = series.find((ser) => !isXyGroup(ser.parentNode));
+  if (first !== void 0) {
+    const cat = sourceData(childOf(first, ["c:cat"]));
+    if (cat !== null)
+      out.categories = Array.from({ length: cat.count }, (_, i) => {
+        const v = cat.pts.get(i) ?? "";
+        return cat.strings || v.trim() === "" || !Number.isFinite(Number(v)) ? v : Number(v);
+      });
+    if (multiLevel(first))
+      out.multiLevel = true;
+  }
+  out.series = [];
+  for (const ser of series) {
+    const info = { name: seriesName(ser) };
+    if (isXyGroup(ser.parentNode)) {
+      const x = numbers(childOf(ser, ["c:xVal"]));
+      const y = numbers(childOf(ser, ["c:yVal"]));
+      const size = numbers(childOf(ser, ["c:bubbleSize"]));
+      Object.assign(info, x !== void 0 && { x }, y !== void 0 && { y }, size !== void 0 && { size });
+    } else {
+      const values = numbers(childOf(ser, ["c:val"]));
+      if (values !== void 0)
+        info.values = values;
+    }
+    out.series.push(info);
+  }
+  return out;
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -40073,6 +40323,16 @@ var readLayoutSlots = async (archive) => {
     }));
   return slots;
 };
+var chartData = async (archive, part) => {
+  const text = part === null ? null : await archive.text(part);
+  if (text === null)
+    return null;
+  try {
+    return readChart(parseXml(text));
+  } catch {
+    return null;
+  }
+};
 var tableCells = (frame) => elements(frame, "a:tr").map((tr) => elements(tr, "a:tc").map((tc) => drawingText(tc)));
 var textDirectionOf = (vert) => ({ vert: "rotate90", vert270: "rotate270", wordArtVert: "stacked" })[vert ?? ""];
 var tableLayout = (frame) => {
@@ -40411,6 +40671,12 @@ var readDeckState = async (archive) => {
             shape.colWidths = elements(grid, "a:gridCol").map((c) => emuToInch(Number(c.getAttribute("w"))));
           Object.assign(shape, tableLayout(node2));
         }
+        if (shape.type === "chart") {
+          const rid = firstElement(node2, "c:chart")?.getAttribute("r:id") ?? "";
+          const chart = await chartData(archive, slideRelMap.get(rid)?.target ?? null);
+          if (chart !== null)
+            shape.chart = chart;
+        }
         shapes.push(shape);
       }
     const notesPart = slideRels.find((r) => r.kind === "notesSlide")?.target ?? null;
@@ -40447,6 +40713,7 @@ var readDeckState = async (archive) => {
       if (name !== null && name !== "")
         customProps[name] = firstElement(p, "vt:lpwstr")?.textContent ?? "";
     }
+  const charts = slides.flatMap((s) => s.shapes.flatMap((sh) => sh.chart === void 0 ? [] : [[s.id, sh.name, sh.chart]]));
   return {
     file: archive.file,
     /*  notes live in their own part: hash them too, or a notes-only edit
@@ -40454,7 +40721,8 @@ var readDeckState = async (archive) => {
     rev: contentHash(
       ...hashParts,
       JSON.stringify(slides.map((s) => [s.id, s.notes])),
-      ...sections.length > 0 ? [JSON.stringify(sections)] : []
+      ...sections.length > 0 ? [JSON.stringify(sections)] : [],
+      ...charts.length > 0 ? [JSON.stringify(charts)] : []
     ),
     slideSize: info.slideSize,
     slides,
@@ -40465,7 +40733,7 @@ var readDeckState = async (archive) => {
 };
 
 // src/engine/inplace/engine.ts
-var import_jszip7 = __toESM(require_lib3(), 1);
+var import_jszip8 = __toESM(require_lib3(), 1);
 import { readFileSync as readFileSync8 } from "node:fs";
 import path7 from "node:path";
 
@@ -40564,7 +40832,7 @@ var computeDigest = async (zip, part) => {
   }
   return createHash2("sha1").update(data).digest("hex").slice(0, 12);
 };
-var relatedDigests = async (zip, part, xml, depth, skip = [], repaired = [], released = []) => {
+var relatedDigests = async (zip, part, xml, depth, skip = [], repaired = [], released = [], data = [], inData = false) => {
   const out = [];
   const seen = new Set(skip);
   for (const rel of await readRels(zip, part)) {
@@ -40580,10 +40848,21 @@ var relatedDigests = async (zip, part, xml, depth, skip = [], repaired = [], rel
     }
     if (zip.file(target) === null)
       continue;
+    const rewritten = data.includes(id) || inData && kind === "package";
     const fixed = repaired.includes(target);
-    let hash2 = fixed ? "repaired" : await digest(zip, target);
+    let hash2 = rewritten ? "data" : fixed ? "repaired" : await digest(zip, target);
     if (depth > 0)
-      hash2 += `[${(await relatedDigests(zip, target, null, depth - 1, fixed ? released : [], repaired)).join(",")}]`;
+      hash2 += `[${(await relatedDigests(
+        zip,
+        target,
+        null,
+        depth - 1,
+        fixed ? released : [],
+        repaired,
+        [],
+        [],
+        data.includes(id)
+      )).join(",")}]`;
     out.push(`${kind}:${hash2}`);
   }
   return out.sort();
@@ -40593,9 +40872,12 @@ var notesText = async (zip, slidePart) => {
   const xml = notes === null ? null : await canonText(zip, notes);
   return xml === null ? null : [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join("\n");
 };
-var slidePrint = async (zip, slidePart, skip = [], repaired = [], released = []) => {
+var slidePrint = async (zip, slidePart, skip = [], repaired = [], released = [], charts = []) => {
   const xml = await canonText(zip, slidePart) ?? "";
-  return { notes: await notesText(zip, slidePart), assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released) };
+  return {
+    notes: await notesText(zip, slidePart),
+    assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts)
+  };
 };
 var slideParts = async (zip) => {
   const pres = await canonText(zip, "ppt/presentation.xml");
@@ -40622,8 +40904,8 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
     const outPart = outParts[i];
     if (exp.source === null || outPart === void 0)
       continue;
-    const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released);
-    const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released);
+    const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released, exp.charts);
+    const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released, exp.charts);
     if (!exp.notes && was.notes !== now.notes) {
       if (now.notes === null || now.notes === "")
         lost.push({ slide: i, what: "speaker notes" });
@@ -41744,7 +42026,7 @@ var repairPart = async (pkg, part) => {
 };
 
 // src/engine/inplace/slides.ts
-import { readFileSync as readFileSync6 } from "node:fs";
+import { readFileSync as readFileSync7 } from "node:fs";
 import path6 from "node:path";
 
 // src/engine/image-size.ts
@@ -42788,6 +43070,1229 @@ var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
   return { removed, created };
 };
 
+// src/engine/elements.ts
+import { readFileSync as readFileSync6 } from "node:fs";
+var TEXT_DIRECTION_VERT = {
+  horizontal: "horz",
+  rotate90: "vert",
+  rotate270: "vert270",
+  stacked: "wordArtVert"
+};
+var GenColors = class _GenColors {
+  /**
+   *  Choose the token range for a set of element specs.
+   *
+   *  @param specs - every element of the apply (their hex colors and
+   *                 texts must not collide with a token)
+   *  @param palette - the deck's theme slots as RRGGBB (`readPalette`),
+   *                   for the text color on a fill
+   */
+  constructor(specs, palette = {}) {
+    this.palette = palette;
+    const used = new Set([...JSON.stringify(specs).matchAll(/[0-9A-Fa-f]{6}/g)].map((m) => m[0].toUpperCase()));
+    const size = SCHEME_COLORS.length + 1;
+    let base = 790496;
+    while ([...Array(size).keys()].some((i) => used.has(_GenColors.hex(base + i))))
+      base += 32;
+    this.base = base;
+    this.inherit = _GenColors.hex(base + SCHEME_COLORS.length);
+  }
+  palette;
+  /**  token (RRGGBB) to theme slot  */
+  tokens = /* @__PURE__ */ new Map();
+  /**  token (RRGGBB) of text without a color of its own: PptxGenJS
+       colors such text black (table headers white), so it goes in as
+       this token, whose fill `finish` removes -- the text then takes
+       the color of the template  */
+  inherit;
+  byName = /* @__PURE__ */ new Map();
+  base;
+  /**
+   *  Switch the palette for the elements generated next: the theme of
+   *  the slide they go to.
+   *
+   *  @param palette - that slide's theme slots as RRGGBB (`readPalette`)
+   */
+  usePalette(palette) {
+    this.palette = palette;
+  }
+  /**  RRGGBB of a number  */
+  static hex(n) {
+    return n.toString(16).toUpperCase().padStart(6, "0");
+  }
+  /**
+   *  The color to hand to PptxGenJS.
+   *
+   *  @param color - a validated color (RRGGBB or theme slot)
+   *  @returns the hex value, or the token of a theme slot
+   */
+  gen(color) {
+    if (!isSchemeColor(color))
+      return color;
+    let token = this.byName.get(color);
+    if (token === void 0) {
+      token = _GenColors.hex(this.base + this.byName.size);
+      this.byName.set(color, token);
+      this.tokens.set(token, color);
+    }
+    return token;
+  }
+  /**
+   *  The color of text without one of its own on a fill: the theme's
+   *  dark or light slot (`dk1`, `lt1` -- absolute, not mapped), whichever
+   *  contrasts more with the fill (a theme fill resolved by the palette).
+   *  A transparent fill is judged as it shows: blended over the
+   *  background (`bg1`) by its transparency.
+   *
+   *  @param fill - a validated fill color (RRGGBB or theme slot)
+   *  @param transparency - the fill's transparency in percent (0-100)
+   *  @returns the color to hand to PptxGenJS (a token)
+   */
+  onFill(fill, transparency) {
+    const hex3 = (isSchemeColor(fill) ? this.palette[fill] : fill) ?? null;
+    const dark = this.palette.dk1 ?? "000000";
+    const light = this.palette.lt1 ?? "FFFFFF";
+    if (hex3 === null)
+      return this.gen("dk1");
+    const shown = transparency === void 0 || transparency <= 0 ? hex3 : blend(hex3, this.palette.bg1 ?? light, Math.min(transparency, 100) / 100);
+    return this.gen(contrast(shown, dark) >= contrast(shown, light) ? "dk1" : "lt1");
+  }
+};
+var blend = (top, under, transparency) => [0, 2, 4].map((i) => {
+  const c = parseInt(top.slice(i, i + 2), 16) * (1 - transparency) + parseInt(under.slice(i, i + 2), 16) * transparency;
+  return Math.round(c).toString(16).toUpperCase().padStart(2, "0");
+}).join("");
+var luminance = (hex3) => {
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(hex3.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+var contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+var readPalette = async (zip, slide, themes = new ThemeResolver(zip)) => {
+  const out = {};
+  for (const [slot, val] of Object.entries(await themes.palette(slide)))
+    if (isSchemeColor(slot) && /^[0-9A-F]{6}$/.test(val))
+      out[slot] = val;
+  return out;
+};
+var finishGenerated = (doc, tokens, inherit = null) => {
+  let changed = false;
+  for (const clr of elements(doc, "a:srgbClr")) {
+    const val = (clr.getAttribute("val") ?? "").toUpperCase();
+    const fill = clr.parentNode;
+    if (val === inherit && fill !== null && fill.nodeName === "a:solidFill") {
+      fill.parentNode?.removeChild(fill);
+      changed = true;
+      continue;
+    }
+    const slot = tokens.get(val);
+    if (slot === void 0)
+      continue;
+    const scheme = doc.createElementNS(NS_A, "a:schemeClr");
+    scheme.setAttribute("val", slot);
+    while (clr.firstChild !== null)
+      scheme.appendChild(clr.firstChild);
+    clr.parentNode?.replaceChild(scheme, clr);
+    changed = true;
+  }
+  for (const [tag2, script] of [["a:ea", "ea"], ["a:cs", "cs"]])
+    for (const font of elements(doc, tag2)) {
+      const token = /^\+(mj|mn)-lt$/.exec(font.getAttribute("typeface") ?? "");
+      if (token !== null) {
+        font.setAttribute("typeface", `+${token[1]}-${script}`);
+        changed = true;
+      }
+    }
+  for (const p of elements(doc, "a:p"))
+    for (const pPr of elements(p, "a:pPr").filter((el) => el.parentNode === p).slice(1)) {
+      p.removeChild(pPr);
+      changed = true;
+    }
+  return changed;
+};
+var chartType = (gen, type) => {
+  const map2 = {
+    bar: ["bar", { barDir: "bar" }],
+    barStacked: ["bar", { barDir: "bar", barGrouping: "stacked" }],
+    column: ["bar", { barDir: "col" }],
+    columnStacked: ["bar", { barDir: "col", barGrouping: "stacked" }],
+    line: ["line", {}],
+    lineMarkers: ["line", { lineDataSymbol: "circle" }],
+    pie: ["pie", {}],
+    doughnut: ["doughnut", {}],
+    area: ["area", {}],
+    areaStacked: ["area", { barGrouping: "stacked" }],
+    radar: ["radar", {}],
+    scatter: ["scatter", { lineSize: 0 }],
+    bubble: ["bubble", {}]
+  };
+  const entry = map2[type];
+  return { type: gen.ChartType[entry[0]], extra: entry[1] };
+};
+var genTextRuns = (text, lang, colors) => {
+  if (typeof text === "string" && !text.includes("\v"))
+    return text;
+  const paragraphs = typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
+  const out = [];
+  for (const p of paragraphs) {
+    const runs = p.runs ?? [paragraphRun(p)];
+    runs.forEach((r, i) => {
+      const options = {
+        lang: r.lang ?? p.lang ?? lang,
+        ...r.bold !== void 0 && { bold: r.bold },
+        ...r.italic !== void 0 && { italic: r.italic },
+        ...r.underline === true && { underline: { style: "sng" } },
+        ...r.strike === true && { strike: "sngStrike" },
+        /*  PptxGenJS writes baseline * 50 (1/1000 %)  */
+        ...r.superscript === true && { baseline: BASELINE.superscript / 50 },
+        ...r.subscript === true && { baseline: BASELINE.subscript / 50 },
+        ...r.size !== void 0 && { fontSize: r.size },
+        ...r.font !== void 0 && { fontFace: r.font },
+        ...r.color !== void 0 && { color: colors.gen(r.color) },
+        ...r.highlight !== void 0 && { highlight: colors.gen(r.highlight) },
+        ..."hyperlink" in r && r.hyperlink !== void 0 && { hyperlink: { url: r.hyperlink } },
+        ...p.level !== void 0 && { indentLevel: p.level },
+        ...p.alignment !== void 0 && { align: p.alignment },
+        ...p.spaceBefore !== void 0 && { paraSpaceBefore: p.spaceBefore },
+        ...p.spaceAfter !== void 0 && { paraSpaceAfter: p.spaceAfter },
+        ...p.lineSpacing !== void 0 && { lineSpacingMultiple: p.lineSpacing }
+      };
+      const pieces = r.text.split("\v");
+      pieces.forEach((piece, k) => {
+        out.push({
+          text: piece,
+          options: {
+            breakLine: i === runs.length - 1 && k === pieces.length - 1,
+            ...options,
+            ...k > 0 && { softBreakBefore: true },
+            ...i === 0 && k === 0 && p.bullet !== void 0 && { bullet: p.bullet === "number" ? { type: "number" } : p.bullet }
+          }
+        });
+      });
+    });
+  }
+  return out;
+};
+var boxTextOptions = (el) => {
+  const out = {};
+  if (el.valign !== void 0)
+    out.valign = el.valign;
+  if (el.margin !== void 0) {
+    const [l, t, r, b] = typeof el.margin === "number" ? [el.margin, el.margin, el.margin, el.margin] : el.margin;
+    out.margin = [l * 72, r * 72, b * 72, t * 72];
+  }
+  if (el.textDirection !== void 0)
+    out.vert = TEXT_DIRECTION_VERT[el.textDirection];
+  return out;
+};
+var genTableRows = (el, lang, colors) => {
+  const data = el.data;
+  const header = data.headers !== void 0 ? 1 : 0;
+  const rows = [...data.headers !== void 0 ? [data.headers] : [], ...data.rows];
+  const grid = layoutTable(rows);
+  return rows.map((row, r) => row.map((cell, k) => {
+    const styled = typeof cell === "object" ? cell : null;
+    const options = { lang };
+    let fill = null;
+    if (r < header) {
+      options.bold = true;
+      const headerBg = data.style?.headerBg;
+      options.color = colors.gen(data.style?.headerFg ?? (headerBg === void 0 ? "FFFFFF" : colors.onFill(headerBg)));
+      fill = data.style?.headerBg ?? "333333";
+    } else if (data.style?.altRowBg !== void 0 && (r - header) % 2 === 1)
+      fill = data.style.altRowBg;
+    if (styled?.fill !== void 0)
+      fill = styled.fill;
+    const transparency = styled?.fill !== void 0 ? styled.transparency : void 0;
+    if (fill !== null)
+      options.fill = { color: colors.gen(fill), ...transparency !== void 0 && { transparency } };
+    if (r >= header && fill !== null)
+      options.color = colors.onFill(fill, transparency);
+    else if (r < header && styled?.fill !== void 0 && data.style?.headerFg === void 0)
+      options.color = colors.onFill(styled.fill, transparency);
+    const col = typeof grid === "string" ? k : grid.cells[r]?.[k]?.col ?? k;
+    const align = styled?.align ?? el.colAlign?.[col];
+    if (align !== void 0)
+      options.align = align;
+    if (styled !== null) {
+      if (styled.bold !== void 0)
+        options.bold = styled.bold;
+      if (styled.color !== void 0)
+        options.color = colors.gen(styled.color);
+      if (styled.valign !== void 0)
+        options.valign = styled.valign;
+      if (styled.colspan !== void 0 && styled.colspan > 1)
+        options.colspan = styled.colspan;
+      if (styled.rowspan !== void 0 && styled.rowspan > 1)
+        options.rowspan = styled.rowspan;
+      if (styled.textDirection !== void 0)
+        options.textDirection = TEXT_DIRECTION_VERT[styled.textDirection];
+    }
+    return { text: genTextRuns(styled !== null ? styled.text : String(cell), lang, colors), options };
+  }));
+};
+var DEFAULT_COLORS = ["4F81BD", "C0504D", "9BBB59", "8064A2", "4BACC6", "F79646"];
+var LABEL_POS = {
+  center: "ctr",
+  insideEnd: "inEnd",
+  insideBase: "inBase",
+  outsideEnd: "outEnd",
+  bestFit: "bestFit",
+  left: "l",
+  right: "r",
+  above: "t",
+  below: "b"
+};
+var chartOptions = (c) => {
+  const out = {
+    showLegend: typeof c.legend === "string" || (c.legend ?? !["pie", "doughnut"].includes(c.type)),
+    legendPos: typeof c.legend === "string" ? { top: "t", bottom: "b", left: "l", right: "r" }[c.legend] : "b"
+  };
+  if (c.labels !== void 0) {
+    const percent = c.labels.percent === true;
+    out.showValue = c.labels.value ?? !percent;
+    out.showPercent = percent;
+    if (c.labels.format !== void 0)
+      out.dataLabelFormatCode = c.labels.format;
+    const clustered = (c.type === "bar" || c.type === "column") && c.stacked === void 0;
+    if (c.labels.position !== void 0 && !(clustered && c.labels.position === "outsideEnd"))
+      out.dataLabelPosition = LABEL_POS[c.labels.position];
+  }
+  if (c.stacked === "percent") {
+    out.barGrouping = "percentStacked";
+    out.valAxisLabelFormatCode = "0%";
+  }
+  const { x, y } = c.axes ?? {};
+  if (x?.title !== void 0)
+    Object.assign(out, { showCatAxisTitle: true, catAxisTitle: x.title });
+  if (x?.min !== void 0)
+    out.catAxisMinVal = x.min;
+  if (x?.max !== void 0)
+    out.catAxisMaxVal = x.max;
+  if (y?.title !== void 0)
+    Object.assign(out, { showValAxisTitle: true, valAxisTitle: y.title });
+  if (y?.min !== void 0)
+    out.valAxisMinVal = y.min;
+  if (y?.max !== void 0)
+    out.valAxisMaxVal = y.max;
+  if (y?.format !== void 0)
+    out.valAxisLabelFormatCode = y.format;
+  if (c.smooth !== void 0)
+    out.lineSmooth = c.smooth;
+  if (c.holeSize !== void 0)
+    out.holeSize = c.holeSize;
+  return out;
+};
+var finishChart = (doc, chart) => {
+  if (chart.type === "area" || chart.type === "areaStacked") {
+    const grouping = chart.stacked === "percent" ? "percentStacked" : chart.type === "areaStacked" ? "stacked" : null;
+    let changed = false;
+    for (const area of grouping === null ? [] : elements(doc, "c:areaChart")) {
+      let el = firstElement(area, "c:grouping");
+      if (el === null) {
+        el = doc.createElementNS(area.namespaceURI, "c:grouping");
+        area.insertBefore(el, area.firstChild);
+      }
+      if (el.getAttribute("val") !== grouping) {
+        el.setAttribute("val", grouping);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  if (chart.type !== "scatter" && chart.type !== "bubble")
+    return false;
+  const numFmt = elements(doc, "c:valAx").map((ax) => firstElement(ax, "c:numFmt"))[0] ?? null;
+  if (numFmt === null)
+    return false;
+  const format = chart.axes?.x?.format;
+  numFmt.setAttribute("formatCode", format ?? "General");
+  numFmt.setAttribute("sourceLinked", format !== void 0 ? "0" : "1");
+  return true;
+};
+var fileImageSize = (file2) => {
+  try {
+    return imageSize(readFileSync6(file2));
+  } catch {
+    return null;
+  }
+};
+var imageBox = (el) => el.frame.w === void 0 || el.frame.h === void 0 ? null : { x: inchToEmu(el.frame.x), y: inchToEmu(el.frame.y), w: inchToEmu(el.frame.w), h: inchToEmu(el.frame.h) };
+var finishShape = (shape, el) => {
+  const cNvPr = firstElement(shape, "p:cNvPr");
+  for (const [attr, value] of [["descr", el.altText], ["title", el.title]])
+    if (value !== void 0 && value !== "")
+      cNvPr?.setAttribute(attr, value);
+    else
+      cNvPr?.removeAttribute(attr);
+  if ((el.type === "textbox" || el.type === "shape") && el.hyperlink !== void 0)
+    setClickLink(shape, el.hyperlink);
+  if (el.type === "table" && el.data.headers !== void 0)
+    firstElement(shape, "a:tblPr")?.setAttribute("firstRow", "1");
+  if (el.type !== "image" || el.fit !== "crop" && el.fit !== "contain")
+    return;
+  const box = imageBox(el);
+  const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit);
+  const blipFill = firstElement(shape, "p:blipFill");
+  if (crop === null || blipFill === null)
+    return;
+  const srcRect = shape.ownerDocument.createElementNS(NS_A, "a:srcRect");
+  for (const [side, value] of Object.entries(crop))
+    if (value !== 0)
+      srcRect.setAttribute(side, String(value));
+  for (const old of elements(blipFill, "a:srcRect"))
+    blipFill.removeChild(old);
+  blipFill.insertBefore(srcRect, firstElement(blipFill, "a:stretch") ?? firstElement(blipFill, "a:tile"));
+};
+var addElement = (slide, gen, el, lang, colors) => {
+  if (el.type === "connector") {
+    const x = Math.min(el.from[0], el.to[0]);
+    const y = Math.min(el.from[1], el.to[1]);
+    const arrow = (a) => a === void 0 || a === "none" ? null : a;
+    slide.addShape(gen.ShapeType["line"], {
+      x,
+      y,
+      w: Math.abs(el.to[0] - el.from[0]),
+      h: Math.abs(el.to[1] - el.from[1]),
+      flipH: el.to[0] < el.from[0],
+      flipV: el.to[1] < el.from[1],
+      line: {
+        color: colors.gen(el.color ?? "4A4A4A"),
+        width: el.widthPt ?? 1.5,
+        ...el.dash !== void 0 && el.dash !== "solid" && { dashType: el.dash === "longDash" ? "lgDash" : el.dash },
+        /*  the flips keep the path start at `from`: head = start  */
+        ...arrow(el.startArrow) !== null && { beginArrowType: arrow(el.startArrow) },
+        ...arrow(el.endArrow) !== null && { endArrowType: arrow(el.endArrow) }
+      }
+    });
+    return;
+  }
+  const frame = {
+    x: el.frame.x,
+    y: el.frame.y,
+    ...el.frame.w !== void 0 && { w: el.frame.w },
+    ...el.frame.h !== void 0 && { h: el.frame.h },
+    ...el.frame.rotation !== void 0 && { rotate: el.frame.rotation }
+  };
+  switch (el.type) {
+    case "textbox":
+      slide.addText(genTextRuns(el.text, el.lang ?? lang, colors), {
+        ...frame,
+        lang: el.lang ?? lang,
+        /*  text on a fill contrasts with it, else it inherits  */
+        color: el.fill !== void 0 ? colors.onFill(el.fill, el.transparency) : colors.inherit,
+        valign: "top",
+        ...boxTextOptions(el),
+        ...el.fill !== void 0 && { fill: {
+          color: colors.gen(el.fill),
+          ...el.transparency !== void 0 && { transparency: el.transparency }
+        } },
+        ...el.border !== void 0 && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } }
+      });
+      break;
+    case "table": {
+      const st = el.data.style;
+      const opts = {
+        ...frame,
+        border: { type: "solid", color: colors.gen(st?.border ?? "ACACAC"), pt: 0.5 },
+        color: colors.inherit,
+        valign: "middle"
+      };
+      if (st?.fontSize !== void 0)
+        opts.fontSize = st.fontSize;
+      if (el.textDirection !== void 0)
+        opts.textDirection = TEXT_DIRECTION_VERT[el.textDirection];
+      if (el.colWidths !== void 0) {
+        const sum = el.colWidths.reduce((a, b) => a + b, 0);
+        const w = el.frame.w ?? sum;
+        opts.w = w;
+        opts.colW = el.colWidths.map((c) => c * w / sum);
+      }
+      if (st?.headerHeight !== void 0 || st?.rowHeight !== void 0) {
+        const hh = st.headerHeight ?? st.rowHeight;
+        const rh = st.rowHeight ?? st.headerHeight;
+        const heights = [];
+        if (el.data.headers !== void 0)
+          heights.push(hh);
+        for (let i = 0; i < el.data.rows.length; i++)
+          heights.push(rh);
+        opts.rowH = heights;
+      }
+      slide.addTable(genTableRows(el, el.lang ?? lang, colors), opts);
+      break;
+    }
+    case "chart": {
+      const { type, extra } = chartType(gen, el.data.type);
+      const isXY = el.data.type === "scatter" || el.data.type === "bubble";
+      const data = isXY ? [{ name: "X", values: el.data.series[0]?.x ?? [] }, ...el.data.series.map((s) => ({
+        name: s.name,
+        values: s.y ?? [],
+        ...s.size !== void 0 && { sizes: s.size }
+      }))] : el.data.series.map((s) => ({
+        name: s.name,
+        labels: (el.data.categories ?? []).map(String),
+        values: s.values ?? []
+      }));
+      slide.addChart(type, data, {
+        ...frame,
+        ...extra,
+        chartColors: (el.data.colors ?? DEFAULT_COLORS).map((c) => colors.gen(c)),
+        ...chartOptions(el.data),
+        ...el.data.title !== void 0 && { showTitle: true, title: el.data.title },
+        ...el.data.fontSize !== void 0 && { catAxisLabelFontSize: el.data.fontSize, valAxisLabelFontSize: el.data.fontSize }
+      });
+      break;
+    }
+    case "shape":
+      slide.addText(el.text === void 0 ? "" : genTextRuns(el.text, el.lang ?? lang, colors), {
+        ...frame,
+        lang: el.lang ?? lang,
+        shape: gen.ShapeType[el.shape],
+        align: "center",
+        ...boxTextOptions(el),
+        ...el.fill !== void 0 && { fill: {
+          color: colors.gen(el.fill),
+          ...el.transparency !== void 0 && { transparency: el.transparency }
+        } },
+        ...el.border !== void 0 && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } },
+        /*  a line is nothing but its outline (PptxGenJS needs one):
+            without a border, the connector's default stroke  */
+        ...el.border === void 0 && el.shape === "line" && { line: { color: colors.gen("4A4A4A"), width: el.borderPt ?? 1.5 } },
+        color: el.fontColor !== void 0 ? colors.gen(el.fontColor) : el.fill !== void 0 ? colors.onFill(el.fill, el.transparency) : colors.inherit,
+        ...el.fontSize !== void 0 && { fontSize: el.fontSize }
+      });
+      break;
+    case "image":
+      slide.addImage({
+        path: el.path,
+        ...frame,
+        ...el.hyperlink !== void 0 && { hyperlink: { url: el.hyperlink } }
+      });
+      break;
+  }
+};
+
+// src/engine/inplace/workbook.ts
+var import_jszip6 = __toESM(require_lib3(), 1);
+var NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+var colIndex = (letters) => letters.toUpperCase().split("").reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+var colLetters = (index) => {
+  let s = "";
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26))
+    s = String.fromCharCode(65 + (n - 1) % 26) + s;
+  return s;
+};
+var kids = (parent, local) => {
+  const out = [];
+  for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
+    if (n.nodeType === 1 && n.localName === local && n.namespaceURI === NS_MAIN)
+      out.push(n);
+  return out;
+};
+var all = (scope, local) => {
+  const list = scope.getElementsByTagNameNS(NS_MAIN, local);
+  const out = [];
+  for (let i = 0; i < list.length; i++)
+    out.push(list.item(i));
+  return out;
+};
+var create = (doc, local) => {
+  const prefix = doc.documentElement?.prefix ?? null;
+  return doc.createElementNS(NS_MAIN, prefix === null || prefix === "" ? local : `${prefix}:${local}`);
+};
+var parseCell = (ref) => {
+  const m = /^\$?([A-Za-z]{1,3})\$?(\d+)$/.exec(ref.trim());
+  return m === null ? null : { col: colIndex(m[1]), row: Number(m[2]) };
+};
+var parseBox = (ref) => {
+  const [a, b] = ref.replace(/[^A-Za-z0-9:$]/g, "").split(":");
+  const p = parseCell(a ?? "");
+  const q = parseCell(b ?? a ?? "");
+  return p === null || q === null ? null : { c1: Math.min(p.col, q.col), r1: Math.min(p.row, q.row), c2: Math.max(p.col, q.col), r2: Math.max(p.row, q.row) };
+};
+var boxRef = (box) => `${colLetters(box.c1)}${box.r1}:${colLetters(box.c2)}${box.r2}`;
+var inside = (a, b) => a.c1 >= b.c1 && a.r1 >= b.r1 && a.c2 <= b.c2 && a.r2 <= b.r2;
+var stringText = (si) => all(si, "t").filter((t) => t.parentNode?.localName !== "rPh").map((t) => t.textContent ?? "").join("");
+var SharedStrings = class {
+  constructor(doc) {
+    this.doc = doc;
+    const items = kids(doc.documentElement, "si");
+    this.texts = items.map(stringText);
+    items.forEach((si, i) => {
+      const t = kids(si, "t");
+      if (t.length === 1 && si.childNodes.length === 1 && !this.index.has(this.texts[i]))
+        this.index.set(this.texts[i], i);
+    });
+  }
+  doc;
+  texts;
+  index = /* @__PURE__ */ new Map();
+  /**  the index of a string, appended when the table lacks it  */
+  add(text) {
+    const found = this.index.get(text);
+    if (found !== void 0)
+      return found;
+    const doc = this.doc;
+    const si = create(doc, "si");
+    const t = create(doc, "t");
+    if (text !== text.trim() || text === "")
+      t.setAttribute("xml:space", "preserve");
+    t.textContent = text;
+    si.appendChild(t);
+    doc.documentElement?.appendChild(si);
+    this.texts.push(text);
+    this.index.set(text, this.texts.length - 1);
+    return this.texts.length - 1;
+  }
+};
+var cellText2 = (c, sst) => {
+  if (c === void 0)
+    return "";
+  const t = c.getAttribute("t");
+  const v = kids(c, "v")[0]?.textContent ?? "";
+  if (t === "s")
+    return sst?.texts[Number(v)] ?? "";
+  if (t === "inlineStr")
+    return kids(c, "is").map(stringText).join("");
+  return v;
+};
+var relOf = async (zip, owner, kind) => (await readRels(zip, owner)).find((r) => r.kind === kind && r.target !== null)?.target ?? null;
+var editWorkbook = async (bytes, edit) => {
+  let zip;
+  try {
+    zip = await import_jszip6.default.loadAsync(bytes);
+  } catch {
+    throw new Error("is no Office Open XML workbook");
+  }
+  const write = (part, doc) => {
+    const name = findPart(zip, part) ?? part;
+    zip.file(name, serializeXml(doc), { date: zip.file(name)?.date ?? /* @__PURE__ */ new Date(0) });
+  };
+  const wbPart = await relOf(zip, "", "officeDocument");
+  if (wbPart === null || findPart(zip, wbPart) === null)
+    throw new Error("has no workbook part");
+  const wb = parseXml(await partText(zip, wbPart));
+  const wbRels = await readRels(zip, wbPart);
+  const sheetEl = all(wb, "sheet").find((s) => (s.getAttribute("name") ?? "").toLowerCase() === edit.sheet.toLowerCase());
+  const rid = sheetEl?.getAttributeNS(NS_R, "id") ?? sheetEl?.getAttribute("r:id") ?? null;
+  const sheetPart = wbRels.find((r) => r.id === rid)?.target ?? null;
+  if (sheetPart === null || findPart(zip, sheetPart) === null)
+    throw new Error(`has no sheet '${edit.sheet}'`);
+  const sheet = parseXml(await partText(zip, sheetPart));
+  const sheetData = all(sheet, "sheetData")[0];
+  if (sheetData === void 0)
+    throw new Error(`has no cell data on sheet '${edit.sheet}'`);
+  const sstPart = wbRels.find((r) => r.kind === "sharedStrings" && r.target !== null)?.target ?? null;
+  const sst = sstPart !== null && findPart(zip, sstPart) !== null ? new SharedStrings(parseXml(await partText(zip, sstPart))) : null;
+  const rows = /* @__PURE__ */ new Map();
+  const cells = /* @__PURE__ */ new Map();
+  for (const row of kids(sheetData, "row")) {
+    const r = Number(row.getAttribute("r") ?? "");
+    if (!Number.isInteger(r) || r < 1)
+      throw new Error("has rows without a row number");
+    rows.set(r, row);
+    for (const c of kids(row, "c")) {
+      const at = parseCell(c.getAttribute("r") ?? "");
+      if (at === null || at.row !== r)
+        throw new Error("has cells without a reference");
+      cells.set(`${at.col},${at.row}`, c);
+    }
+  }
+  const styles = new Map([...cells].map(([key, c]) => [key, c.getAttribute("s")]));
+  const styleFor = (col, row) => {
+    for (let r = row; r >= 1; r--) {
+      const s = styles.get(`${col},${r}`);
+      if (s !== void 0)
+        return s;
+    }
+    for (let c = col - 1; c >= 0; c--) {
+      const s = styles.get(`${c},${row}`);
+      if (s !== void 0)
+        return s;
+    }
+    return null;
+  };
+  let formulas = false;
+  let sharedRefs = 0;
+  const touched = /* @__PURE__ */ new Set();
+  for (const { col, row } of edit.clear) {
+    const c = cells.get(`${col},${row}`);
+    if (c === void 0)
+      continue;
+    formulas ||= kids(c, "f").length > 0;
+    if (c.getAttribute("t") === "s")
+      sharedRefs--;
+    touched.add(c.parentNode);
+    c.parentNode?.removeChild(c);
+    cells.delete(`${col},${row}`);
+  }
+  for (const { col, row, value } of edit.writes) {
+    let r = rows.get(row);
+    if (r === void 0) {
+      r = create(sheet, "row");
+      r.setAttribute("r", String(row));
+      sheetData.insertBefore(r, [...rows].filter(([n]) => n > row).sort((a, b) => a[0] - b[0])[0]?.[1] ?? null);
+      rows.set(row, r);
+    }
+    touched.add(r);
+    let c = cells.get(`${col},${row}`);
+    if (c === void 0) {
+      c = create(sheet, "c");
+      c.setAttribute("r", `${colLetters(col)}${row}`);
+      const s = styleFor(col, row);
+      if (s !== null)
+        c.setAttribute("s", s);
+      const next = kids(r, "c").find((other) => (parseCell(other.getAttribute("r") ?? "")?.col ?? -1) > col) ?? null;
+      r.insertBefore(c, next);
+      cells.set(`${col},${row}`, c);
+    }
+    formulas ||= kids(c, "f").length > 0;
+    if (c.getAttribute("t") === "s")
+      sharedRefs--;
+    for (const child of [...kids(c, "f"), ...kids(c, "v"), ...kids(c, "is")])
+      c.removeChild(child);
+    c.removeAttribute("t");
+    const v = create(sheet, "v");
+    if (typeof value === "number")
+      v.textContent = String(value);
+    else if (sst !== null) {
+      c.setAttribute("t", "s");
+      v.textContent = String(sst.add(value));
+      sharedRefs++;
+    } else {
+      c.setAttribute("t", "inlineStr");
+      const is = create(sheet, "is");
+      const t = create(sheet, "t");
+      t.textContent = value;
+      if (value !== value.trim())
+        t.setAttribute("xml:space", "preserve");
+      is.appendChild(t);
+      c.appendChild(is);
+      continue;
+    }
+    c.insertBefore(v, kids(c, "extLst")[0] ?? null);
+  }
+  for (const r of touched) {
+    r.removeAttribute("spans");
+    const own2 = Array.from({ length: r.attributes.length }, (_, i) => r.attributes.item(i)?.name ?? "").filter((a) => a !== "r" && !a.endsWith("dyDescent"));
+    if (kids(r, "c").length === 0 && own2.length === 0 && r.childNodes.length === 0) {
+      sheetData.removeChild(r);
+      rows.delete(Number(r.getAttribute("r")));
+    }
+  }
+  const used = [...cells.keys()].map((k) => k.split(",").map(Number));
+  const dimension = all(sheet, "dimension")[0];
+  if (dimension !== void 0 && used.length > 0)
+    dimension.setAttribute("ref", boxRef({
+      c1: Math.min(...used.map((u) => u[0])),
+      r1: Math.min(...used.map((u) => u[1])),
+      c2: Math.max(...used.map((u) => u[0])),
+      r2: Math.max(...used.map((u) => u[1]))
+    }));
+  write(sheetPart, sheet);
+  for (const rel of (await readRels(zip, sheetPart)).filter((r) => r.kind === "table" && r.target !== null)) {
+    const part = rel.target;
+    if (findPart(zip, part) === null)
+      continue;
+    const table = parseXml(await partText(zip, part));
+    const root = table.documentElement;
+    const box = root === null ? null : parseBox(root.getAttribute("ref") ?? "");
+    if (root === null || box === null || Number(root.getAttribute("totalsRowCount") ?? "0") > 0 || !inside(edit.before, box))
+      continue;
+    const same = box.c1 === edit.before.c1 && box.r1 === edit.before.r1 && box.c2 === edit.before.c2 && box.r2 === edit.before.r2;
+    const next = same ? edit.after : {
+      c1: Math.min(box.c1, edit.after.c1),
+      r1: Math.min(box.r1, edit.after.r1),
+      c2: Math.max(box.c2, edit.after.c2),
+      r2: Math.max(box.r2, edit.after.r2)
+    };
+    root.setAttribute("ref", boxRef(next));
+    for (const filter of kids(root, "autoFilter"))
+      filter.setAttribute("ref", boxRef(next));
+    const columns = kids(root, "tableColumns")[0];
+    if (columns !== void 0) {
+      const old = kids(columns, "tableColumn");
+      const header = root.getAttribute("headerRowCount") !== "0";
+      const ids = old.map((c) => Number(c.getAttribute("id") ?? "0")).filter(Number.isFinite);
+      let nextId = Math.max(0, ...ids) + 1;
+      const taken = /* @__PURE__ */ new Set();
+      for (let i = 0; i <= next.c2 - next.c1; i++) {
+        let el = old[i];
+        if (el === void 0) {
+          el = create(table, "tableColumn");
+          el.setAttribute("id", String(nextId++));
+          columns.appendChild(el);
+        }
+        const text = header ? cellText2(cells.get(`${next.c1 + i},${next.r1}`), sst).trim() : "";
+        const base = text !== "" ? text : el.getAttribute("name") ?? `Column${i + 1}`;
+        let name = base;
+        for (let k = 2; taken.has(name.toLowerCase()); k++)
+          name = `${base}${k}`;
+        taken.add(name.toLowerCase());
+        el.setAttribute("name", name);
+      }
+      for (const el of old.slice(next.c2 - next.c1 + 1))
+        columns.removeChild(el);
+      columns.setAttribute("count", String(next.c2 - next.c1 + 1));
+    }
+    write(part, table);
+  }
+  if (sst !== null && sstPart !== null) {
+    const root = sst.doc.documentElement;
+    const count = Number(root.getAttribute("count") ?? "");
+    if (Number.isInteger(count))
+      root.setAttribute("count", String(Math.max(0, count + sharedRefs)));
+    root.setAttribute("uniqueCount", String(sst.texts.length));
+    write(sstPart, sst.doc);
+  }
+  const chain = formulas ? wbRels.find((r) => r.kind === "calcChain" && r.target !== null) : void 0;
+  if (chain !== void 0) {
+    chain.el.parentNode?.removeChild(chain.el);
+    const relsPart = findPart(zip, relsPartOf(wbPart));
+    if (relsPart !== null)
+      write(relsPart, chain.el.ownerDocument);
+    await removeParts(zip, [chain.target]);
+  }
+  return await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+};
+
+// src/engine/inplace/chart-data.ts
+var NS_C = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+var SOURCES = ["c:strRef", "c:numRef", "c:multiLvlStrRef", "c:strLit", "c:numLit"];
+var FOLLOWERS = {
+  "c:cat": ["c:val", "c:smooth", "c:shape", "c:extLst"],
+  "c:val": ["c:smooth", "c:shape", "c:extLst"],
+  "c:xVal": ["c:yVal", "c:smooth", "c:bubbleSize", "c:bubble3D", "c:extLst"],
+  "c:yVal": ["c:smooth", "c:bubbleSize", "c:bubble3D", "c:extLst"],
+  "c:bubbleSize": ["c:bubble3D", "c:extLst"]
+};
+var VARIED = ["c:pieChart", "c:pie3DChart", "c:doughnutChart", "c:ofPieChart"];
+var FORMULA = /^\s*(?:'((?:[^']|'')+)'|([^'!]+))!\$?([A-Za-z]{1,3})\$?(\d+)(?::\$?([A-Za-z]{1,3})\$?(\d+))?\s*$/;
+var parseRange = (f) => {
+  const m = FORMULA.exec(f);
+  if (m === null)
+    return null;
+  const [, quoted, plain, a, r1, b, r2] = m;
+  const c1 = colIndex(a);
+  const c2 = b === void 0 ? c1 : colIndex(b);
+  const row1 = Number(r1);
+  const row2 = r2 === void 0 ? row1 : Number(r2);
+  return {
+    sheet: quoted !== void 0 ? `'${quoted}'` : plain.trim(),
+    name: quoted !== void 0 ? quoted.replace(/''/g, "'") : plain.trim(),
+    c1: Math.min(c1, c2),
+    r1: Math.min(row1, row2),
+    c2: Math.max(c1, c2),
+    r2: Math.max(row1, row2)
+  };
+};
+var cellOf = (layout, line, pos) => layout.byRows ? { col: pos, row: line } : { col: line, row: pos };
+var rangeRef = (layout, line, from, to) => {
+  const a = cellOf(layout, line, from);
+  const b = cellOf(layout, line, to);
+  const ref = (c) => `$${colLetters(c.col)}$${c.row}`;
+  return `${layout.sheet}!${ref(a)}${from === to ? "" : `:${ref(b)}`}`;
+};
+var rolesOf = (ser) => {
+  const group = ser.parentNode;
+  if (!isXyGroup(group))
+    return ["c:cat", "c:val"];
+  return group.nodeName === "c:bubbleChart" ? ["c:xVal", "c:yVal", "c:bubbleSize"] : ["c:xVal", "c:yVal"];
+};
+var formulaOf = (source) => {
+  const ref = childOf(source, ["c:strRef", "c:numRef", "c:multiLvlStrRef"]);
+  if (ref === null)
+    return void 0;
+  const f = childOf(ref, ["c:f"])?.textContent ?? "";
+  return f.trim() === "" ? null : f;
+};
+var analyze = (series, keepCat) => {
+  const refs = [];
+  for (const ser of series)
+    for (const role of ["c:tx", ...rolesOf(ser)]) {
+      const f = formulaOf(childOf(ser, [role]));
+      if (f === null)
+        return null;
+      if (f === void 0)
+        continue;
+      const range = parseRange(f);
+      if (range === null)
+        return null;
+      refs.push({ ser, role, range });
+    }
+  if (refs.length === 0)
+    return null;
+  const { sheet, name } = refs[0]?.range;
+  if (refs.some((r) => r.range.name !== name))
+    return null;
+  const isCat = (r) => r.role === "c:cat";
+  const data = refs.filter((r) => r.role !== "c:tx" && !isCat(r));
+  const long = data.find((r) => r.range.c1 !== r.range.c2 || r.range.r1 !== r.range.r2)?.range;
+  const byRows = long !== void 0 && long.r1 === long.r2;
+  const lineOf = (r) => byRows ? r.r1 === r.r2 ? r.r1 : null : r.c1 === r.c2 ? r.c1 : null;
+  const fromOf = (r) => byRows ? r.c1 : r.r1;
+  const toOf = (r) => byRows ? r.c2 : r.r2;
+  const old = /* @__PURE__ */ new Set();
+  const lines = /* @__PURE__ */ new Map();
+  let first = null;
+  let header = null;
+  let cat = null;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const { ser, role, range } of refs) {
+    if (isCat({ role }) && keepCat) {
+      lo = Math.min(lo, byRows ? range.r1 : range.c1);
+      hi = Math.max(hi, byRows ? range.r2 : range.c2);
+      if (first !== null && fromOf(range) !== first)
+        return null;
+      first = fromOf(range);
+      continue;
+    }
+    const line = lineOf(range);
+    if (line === null)
+      return null;
+    if (role === "c:tx") {
+      if (fromOf(range) !== toOf(range) || header !== null && header !== fromOf(range))
+        return null;
+      header = fromOf(range);
+    } else {
+      if (first !== null && fromOf(range) !== first)
+        return null;
+      first = fromOf(range);
+    }
+    if (isCat({ role })) {
+      if (cat !== null && cat !== line)
+        return null;
+      cat = line;
+    }
+    lo = Math.min(lo, line);
+    hi = Math.max(hi, line);
+    for (let pos = fromOf(range); pos <= toOf(range); pos++)
+      old.add(`${line},${pos}`);
+    const own2 = lines.get(ser) ?? /* @__PURE__ */ new Map();
+    own2.set(role, line);
+    lines.set(ser, own2);
+  }
+  if (first === null)
+    return null;
+  const ends = refs.filter((r) => r.role !== "c:tx").map((r) => toOf(r.range));
+  const top = Math.min(first, header ?? first);
+  const a = cellOf({ byRows }, lo, top);
+  const b = cellOf({ byRows }, hi, Math.max(...ends));
+  return {
+    sheet,
+    name,
+    byRows,
+    first,
+    header,
+    cat,
+    lines,
+    old,
+    before: { c1: Math.min(a.col, b.col), r1: Math.min(a.row, b.row), c2: Math.max(a.col, b.col), r2: Math.max(a.row, b.row) }
+  };
+};
+var make = (doc, name, val) => {
+  const el = doc.createElementNS(NS_C, name);
+  if (val !== void 0)
+    el.setAttribute("val", val);
+  return el;
+};
+var setPoints = (doc, data, values) => {
+  for (const old of childrenOf(data, ["c:ptCount", "c:pt"]))
+    data.removeChild(old);
+  const anchor2 = childOf(data, ["c:extLst"]);
+  data.insertBefore(make(doc, "c:ptCount", String(values.length)), anchor2);
+  values.forEach((value, i) => {
+    const pt = make(doc, "c:pt");
+    pt.setAttribute("idx", String(i));
+    const v = make(doc, "c:v");
+    v.textContent = String(value);
+    pt.appendChild(v);
+    data.insertBefore(pt, anchor2);
+  });
+};
+var writeSource = (doc, source, values, text, formula) => {
+  const old = childOf(source, SOURCES);
+  const f = formula === void 0 ? old === null ? null : childOf(old, ["c:f"])?.textContent ?? null : formula;
+  const kind = f === null ? text ? "c:strLit" : "c:numLit" : text ? old?.nodeName === "c:multiLvlStrRef" ? "c:multiLvlStrRef" : "c:strRef" : "c:numRef";
+  let ref = old;
+  if (old === null || old.nodeName !== kind) {
+    ref = make(doc, kind);
+    if (old !== null) {
+      const format = childOf(childOf(old, ["c:numCache"]) ?? old, ["c:formatCode"]);
+      if (format !== null && !text)
+        ref.appendChild(format.cloneNode(true));
+      for (const ext of childrenOf(old, ["c:extLst"]))
+        ref.appendChild(ext);
+      source.replaceChild(ref, old);
+    } else
+      source.appendChild(ref);
+  }
+  ref = ref;
+  if (kind.endsWith("Lit")) {
+    if (kind === "c:numLit" && childOf(ref, ["c:formatCode"]) === null)
+      ref.insertBefore(make(doc, "c:formatCode"), ref.firstChild).textContent = "General";
+    setPoints(doc, ref, values);
+    return;
+  }
+  let fEl = childOf(ref, ["c:f"]);
+  if (fEl === null) {
+    fEl = make(doc, "c:f");
+    ref.insertBefore(fEl, ref.firstChild);
+  }
+  fEl.textContent = f;
+  const cacheName = kind === "c:numRef" ? "c:numCache" : kind === "c:strRef" ? "c:strCache" : "c:multiLvlStrCache";
+  let cache = childOf(ref, [cacheName]);
+  if (cache === null) {
+    cache = make(doc, cacheName);
+    const format = childOf(ref, ["c:formatCode"]);
+    if (cacheName === "c:numCache") {
+      const code = format ?? make(doc, "c:formatCode");
+      if (format === null)
+        code.textContent = "General";
+      cache.appendChild(code);
+    } else if (format !== null)
+      ref.removeChild(format);
+    ref.insertBefore(cache, childOf(ref, ["c:extLst"]));
+  }
+  if (cacheName === "c:multiLvlStrCache") {
+    const levels = childrenOf(cache, ["c:lvl"]);
+    if (levels.length > 1)
+      throw new PptcError("E_SCHEMA", "a chart with multi-level categories keeps them -- leave out 'categories'");
+    for (const ptCount of childrenOf(cache, ["c:ptCount"]))
+      cache.removeChild(ptCount);
+    cache.insertBefore(make(doc, "c:ptCount", String(values.length)), cache.firstChild);
+    const level = levels[0] ?? cache.appendChild(make(doc, "c:lvl"));
+    for (const pt of childrenOf(level, ["c:pt"]))
+      level.removeChild(pt);
+    const anchor2 = childOf(level, ["c:extLst"]);
+    values.forEach((value, i) => {
+      const pt = make(doc, "c:pt");
+      pt.setAttribute("idx", String(i));
+      pt.appendChild(make(doc, "c:v")).textContent = String(value);
+      level.insertBefore(pt, anchor2);
+    });
+    return;
+  }
+  setPoints(doc, cache, values);
+};
+var writeName = (doc, ser, name, formula) => {
+  let tx = childOf(ser, ["c:tx"]);
+  if (tx === null) {
+    tx = make(doc, "c:tx");
+    ser.insertBefore(tx, childOf(ser, ["c:order"])?.nextSibling ?? null);
+  }
+  const ref = childOf(tx, ["c:strRef"]);
+  const f = formula === void 0 ? ref === null ? null : childOf(ref, ["c:f"])?.textContent ?? null : formula;
+  for (const old of childrenOf(tx, ["c:strRef", "c:v"]))
+    if (f === null || old.nodeName === "c:v")
+      tx.removeChild(old);
+  if (f === null) {
+    tx.appendChild(make(doc, "c:v")).textContent = name;
+    return;
+  }
+  writeSource(doc, tx, [name], true, f);
+};
+var sourceOf = (doc, ser, role) => {
+  const found = childOf(ser, [role]);
+  if (found !== null)
+    return found;
+  const el = make(doc, role);
+  ser.insertBefore(el, childOf(ser, FOLLOWERS[role]));
+  return el;
+};
+var nextColor = (color, idx) => {
+  const val = color.getAttribute("val") ?? "";
+  if (color.nodeName === "a:schemeClr") {
+    const m = /^accent([1-6])$/.exec(val);
+    return m === null ? null : { tag: "a:schemeClr", val: `accent${Number(m[1]) % 6 + 1}` };
+  }
+  const i = DEFAULT_COLORS.indexOf(val.toUpperCase());
+  return i >= 0 ? { tag: "a:srgbClr", val: DEFAULT_COLORS[(i + 1) % DEFAULT_COLORS.length] } : { tag: "a:schemeClr", val: `accent${idx % 6 + 1}` };
+};
+var recolor = (doc, ser, idx) => {
+  const scopes = [childOf(ser, ["c:spPr"]), childOf(childOf(ser, ["c:marker"]), ["c:spPr"])].filter((s) => s !== null);
+  const colors = scopes.flatMap((s) => [...elements(s, "a:srgbClr"), ...elements(s, "a:schemeClr")]);
+  const base = colors[0];
+  const next = base === void 0 ? null : nextColor(base, idx);
+  if (base === void 0 || next === null)
+    return;
+  for (const color of colors.filter((c) => c.nodeName === base.nodeName && c.getAttribute("val") === base.getAttribute("val"))) {
+    const el = doc.createElementNS(color.namespaceURI, next.tag);
+    el.setAttribute("val", next.val);
+    while (color.firstChild !== null)
+      el.appendChild(color.firstChild);
+    color.parentNode?.replaceChild(el, color);
+  }
+};
+var cloneSeries = (doc, last, idx, order) => {
+  const clone2 = last.cloneNode(true);
+  childOf(clone2, ["c:idx"])?.setAttribute("val", String(idx));
+  childOf(clone2, ["c:order"])?.setAttribute("val", String(order));
+  const varied = VARIED.includes(last.parentNode.nodeName);
+  for (const el of childrenOf(clone2, ["c:trendline", "c:errBars", ...varied ? [] : ["c:dPt"]]))
+    clone2.removeChild(el);
+  for (const label of childrenOf(childOf(clone2, ["c:dLbls"]), ["c:dLbl"]))
+    label.parentNode?.removeChild(label);
+  if (!varied)
+    recolor(doc, clone2, idx);
+  const ids = elements(doc, "c16:uniqueId").map((u) => parseInt((u.getAttribute("val") ?? "").slice(1, 9), 16)).filter(Number.isFinite);
+  for (const unique of elements(clone2, "c16:uniqueId")) {
+    const val = unique.getAttribute("val") ?? "";
+    const n = Math.max(-1, ...ids) + 1;
+    ids.push(n);
+    unique.setAttribute("val", `{${n.toString(16).toUpperCase().padStart(8, "0")}${val.slice(9)}`);
+  }
+  last.parentNode?.insertBefore(clone2, last.nextSibling);
+  return clone2;
+};
+var dropPoints = (ser, count) => {
+  const beyond = (el) => valOf(el, "c:idx") >= count;
+  for (const dPt of childrenOf(ser, ["c:dPt"]).filter(beyond))
+    ser.removeChild(dPt);
+  const labels = childOf(ser, ["c:dLbls"]);
+  for (const label of childrenOf(labels, ["c:dLbl"]).filter(beyond))
+    labels?.removeChild(label);
+};
+var setChartData = async (pkg, slidePart, rels, shape, data) => {
+  const name = firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? "";
+  const chartEl = firstElement(shape, "c:chart");
+  const relId = chartEl?.getAttributeNS(NS_R, "id") ?? "";
+  const part = pkg.targets(slidePart, rels).find((t) => t.id === relId)?.target ?? null;
+  if (part === null || !pkg.has(part))
+    throw new PptcError("E_ADDR_NOTFOUND", `slide ${slidePart}: chart '${name}' has no chart part`);
+  const doc = await pkg.xml(part);
+  const series = seriesOf(doc);
+  const last = series.at(-1);
+  if (last === void 0)
+    throw new PptcError("E_SCHEMA", `chart '${name}' has no series to take the format from`);
+  if (data.categories !== void 0 && series.some(multiLevel))
+    throw new PptcError("E_SCHEMA", `chart '${name}' has multi-level categories -- leave out 'categories' to keep them`);
+  const layout = analyze(series, data.categories === void 0);
+  for (const ser of series.slice(data.series.length))
+    ser.parentNode?.removeChild(ser);
+  const kept = series.slice(0, data.series.length);
+  const all2 = [...kept];
+  let next = layout === null ? 0 : Math.max(...[...layout.lines.values()].flatMap((m) => [...m.values()])) + 1;
+  const shared = /* @__PURE__ */ new Map();
+  if (layout !== null)
+    for (const role of ["c:cat", "c:xVal"]) {
+      const used = [...new Set(series.map((s) => layout.lines.get(s)?.get(role)))];
+      if (used.length === 1 && used[0] !== void 0)
+        shared.set(role, used[0]);
+    }
+  const idxs = elements(doc, "c:ser").map((s) => valOf(s, "c:idx"));
+  const orders = elements(doc, "c:ser").map((s) => valOf(s, "c:order"));
+  for (let i = kept.length; i < data.series.length; i++) {
+    const from = all2.at(-1);
+    const clone2 = cloneSeries(doc, from, Math.max(-1, ...idxs) + 1, Math.max(-1, ...orders) + 1);
+    idxs.push(valOf(clone2, "c:idx"));
+    orders.push(valOf(clone2, "c:order"));
+    all2.push(clone2);
+    const model = layout?.lines.get(from);
+    if (layout !== null && model !== void 0) {
+      const lines2 = /* @__PURE__ */ new Map();
+      for (const role of rolesOf(clone2)) {
+        const line = shared.get(role) ?? (model.has(role) ? next++ : void 0);
+        if (line !== void 0)
+          lines2.set(role, line);
+      }
+      const own2 = rolesOf(clone2).find((r) => !shared.has(r) && lines2.has(r));
+      if (model.has("c:tx") && own2 !== void 0)
+        lines2.set("c:tx", lines2.get(own2));
+      layout.lines.set(clone2, lines2);
+    }
+  }
+  const count = data.series[0]?.values?.length ?? data.series[0]?.x?.length ?? 0;
+  const writes = [];
+  const end = layout === null ? 0 : layout.first + count - 1;
+  all2.forEach((ser, i) => {
+    const s = data.series[i];
+    const lines2 = layout?.lines.get(ser);
+    const cloned = i >= kept.length;
+    const formulaFor = (role, from, to) => {
+      const line = lines2?.get(role);
+      if (layout !== null && line !== void 0)
+        return rangeRef(layout, line, from, to);
+      return cloned ? null : void 0;
+    };
+    const txLine = lines2?.get("c:tx");
+    writeName(doc, ser, s.name, formulaFor("c:tx", layout?.header ?? 0, layout?.header ?? 0));
+    if (layout !== null && txLine !== void 0 && layout.header !== null)
+      writes.push({ ...cellOf(layout, txLine, layout.header), value: s.name });
+    const sources = [
+      ["c:cat", data.categories],
+      ["c:val", s.values],
+      ["c:xVal", s.x],
+      ["c:yVal", s.y],
+      ["c:bubbleSize", s.size]
+    ];
+    for (const [role, values] of sources) {
+      if (values === void 0 || !rolesOf(ser).includes(role))
+        continue;
+      const source = sourceOf(doc, ser, role);
+      const old = childOf(source, SOURCES);
+      const text = role === "c:cat" && (values.some((v) => typeof v === "string") || old !== null && !old.nodeName.startsWith("c:num"));
+      writeSource(doc, source, values, text, formulaFor(role, layout?.first ?? 0, end));
+      const line = lines2?.get(role);
+      if (layout !== null && line !== void 0)
+        values.forEach((value, k) => {
+          writes.push({ ...cellOf(layout, line, layout.first + k), value });
+        });
+    }
+    dropPoints(ser, count);
+  });
+  const varied = all2.length === 1 && VARIED.includes(all2[0]?.parentNode?.nodeName ?? "");
+  for (const entry of elements(doc, "c:legendEntry"))
+    if (valOf(entry, "c:idx") >= (varied ? count : all2.length))
+      entry.parentNode?.removeChild(entry);
+  pkg.write(part, doc);
+  const external = firstElement(doc, "c:externalData");
+  if (external === null)
+    return { relId, warning: null };
+  const chartRels = pkg.targets(part, await pkg.rels(part));
+  const book = chartRels.find((r) => r.id === (external.getAttributeNS(NS_R, "id") ?? ""));
+  const keep = (why) => ({ relId, warning: `chart '${name}': the chart shows the new data, but its workbook ${why} and keeps the old data -- PowerPoint's 'Edit Data' would bring it back; rebuild the chart (el.rm + el.add) to keep both in step` });
+  if (book === void 0)
+    return { relId, warning: null };
+  if (book.target === null)
+    return keep("is linked from another file");
+  if (layout === null)
+    return keep("does not hold the data as one table pptc can rewrite");
+  if (!pkg.has(book.target))
+    return { relId, warning: null };
+  const lines = all2.flatMap((ser) => [...layout.lines.get(ser)?.values() ?? []]);
+  const a = cellOf(
+    layout,
+    Math.min(layout.byRows ? layout.before.r1 : layout.before.c1, ...lines),
+    Math.min(layout.first, layout.header ?? layout.first)
+  );
+  const b = cellOf(layout, Math.max(...lines), Math.max(end, layout.header ?? end));
+  const fresh = new Set(writes.map((w) => `${w.col},${w.row}`));
+  const clear = [...layout.old].map((key) => {
+    const [line, pos] = key.split(",").map(Number);
+    return cellOf(layout, line, pos);
+  }).filter((c) => !fresh.has(`${c.col},${c.row}`));
+  try {
+    const bytes = await bytesOf(pkg.zip, book.target);
+    pkg.write(book.target, await editWorkbook(bytes, {
+      sheet: layout.name,
+      writes,
+      clear,
+      before: layout.before,
+      after: { c1: Math.min(a.col, b.col), r1: Math.min(a.row, b.row), c2: Math.max(a.col, b.col), r2: Math.max(a.row, b.row) }
+    }));
+  } catch (err) {
+    return keep(err instanceof Error ? err.message : "cannot be read");
+  }
+  return { relId, warning: null };
+};
+
 // src/engine/inplace/slides.ts
 var isPlaceholder = (idx) => (shape) => {
   const ph = firstElement(shape, "p:ph");
@@ -43198,7 +44703,7 @@ var editSlide = async (pkg, work) => {
     const file2 = fill.image;
     const ext = path6.extname(file2).slice(1).toLowerCase() || "png";
     const media = pkg.alloc.part("ppt/media", "image", `.${ext}`);
-    const bytes = readFileSync6(file2);
+    const bytes = readFileSync7(file2);
     pkg.write(media, bytes);
     await pkg.typePart(media, "", media);
     const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path6.posix.basename(media)}`);
@@ -43217,6 +44722,7 @@ var editSlide = async (pkg, work) => {
     return clone2 ?? findShape(slide, name, isTopLevel);
   };
   const swaps = [];
+  const charts = [];
   const applyEdits = async (edits) => {
     for (const edit of edits) {
       const shape = need(bandShape(edit.name), `element '${edit.name}'`);
@@ -43225,6 +44731,8 @@ var editSlide = async (pkg, work) => {
       const swap = await applyEdit(pkg, part, rels, shape, edit, work.lang, listStyle(shape));
       if (swap !== null)
         swaps.push(swap);
+      if (edit.set.data !== void 0)
+        charts.push(await setChartData(pkg, part, rels, shape, edit.set.data));
     }
   };
   await applyEdits(entry.edits.filter((e) => !banded.has(e.name)));
@@ -43316,6 +44824,7 @@ var editSlide = async (pkg, work) => {
     ...repaired,
     released: [.../* @__PURE__ */ new Set([...repaired.released, ...animReleased])],
     swaps,
+    charts,
     adopted,
     replaced,
     runImages,
@@ -43324,7 +44833,7 @@ var editSlide = async (pkg, work) => {
 };
 
 // node_modules/pptxgenjs/dist/pptxgen.es.js
-var import_jszip6 = __toESM(require_lib3());
+var import_jszip7 = __toESM(require_lib3());
 function __awaiter(thisArg, _arguments, P, generator) {
   function adopt(value) {
     return value instanceof P ? value : new P(function(resolve) {
@@ -45510,7 +47019,7 @@ function createExcelWorksheet(chartObject, zip) {
     const data = chartObject.data;
     return yield new Promise((resolve, reject) => {
       var _a3, _b;
-      const zipExcel = new import_jszip6.default();
+      const zipExcel = new import_jszip7.default();
       const intBubbleCols = (data.length - 1) * 2 + 1;
       const IS_MULTI_CAT_AXES = ((_b = (_a3 = data[0]) === null || _a3 === void 0 ? void 0 : _a3.labels) === null || _b === void 0 ? void 0 : _b.length) > 1;
       zipExcel.folder("_rels");
@@ -46826,9 +48335,9 @@ function genXmlTitle(opts, chartX, chartY) {
       <c:overlay val="0"/>
     </c:title>`;
 }
-function getExcelColName(colIndex) {
+function getExcelColName(colIndex2) {
   let colStr = "";
-  const colIdx = colIndex - 1;
+  const colIdx = colIndex2 - 1;
   if (colIdx <= 25) {
     colStr = LETTERS[colIdx];
   } else {
@@ -48320,7 +49829,7 @@ var PptxGenJS = class {
     this.exportPresentation = (props) => __awaiter(this, void 0, void 0, function* () {
       const arrChartPromises = [];
       let arrMediaPromises = [];
-      const zip = new import_jszip6.default();
+      const zip = new import_jszip7.default();
       this.slides.forEach((slide) => {
         arrMediaPromises = arrMediaPromises.concat(encodeSlideMediaRels(slide));
       });
@@ -48645,515 +50154,6 @@ var PptxGenJS = class {
 
 // src/engine/inplace/transplant.ts
 import { randomUUID } from "node:crypto";
-
-// src/engine/elements.ts
-import { readFileSync as readFileSync7 } from "node:fs";
-var TEXT_DIRECTION_VERT = {
-  horizontal: "horz",
-  rotate90: "vert",
-  rotate270: "vert270",
-  stacked: "wordArtVert"
-};
-var GenColors = class _GenColors {
-  /**
-   *  Choose the token range for a set of element specs.
-   *
-   *  @param specs - every element of the apply (their hex colors and
-   *                 texts must not collide with a token)
-   *  @param palette - the deck's theme slots as RRGGBB (`readPalette`),
-   *                   for the text color on a fill
-   */
-  constructor(specs, palette = {}) {
-    this.palette = palette;
-    const used = new Set([...JSON.stringify(specs).matchAll(/[0-9A-Fa-f]{6}/g)].map((m) => m[0].toUpperCase()));
-    const size = SCHEME_COLORS.length + 1;
-    let base = 790496;
-    while ([...Array(size).keys()].some((i) => used.has(_GenColors.hex(base + i))))
-      base += 32;
-    this.base = base;
-    this.inherit = _GenColors.hex(base + SCHEME_COLORS.length);
-  }
-  palette;
-  /**  token (RRGGBB) to theme slot  */
-  tokens = /* @__PURE__ */ new Map();
-  /**  token (RRGGBB) of text without a color of its own: PptxGenJS
-       colors such text black (table headers white), so it goes in as
-       this token, whose fill `finish` removes -- the text then takes
-       the color of the template  */
-  inherit;
-  byName = /* @__PURE__ */ new Map();
-  base;
-  /**
-   *  Switch the palette for the elements generated next: the theme of
-   *  the slide they go to.
-   *
-   *  @param palette - that slide's theme slots as RRGGBB (`readPalette`)
-   */
-  usePalette(palette) {
-    this.palette = palette;
-  }
-  /**  RRGGBB of a number  */
-  static hex(n) {
-    return n.toString(16).toUpperCase().padStart(6, "0");
-  }
-  /**
-   *  The color to hand to PptxGenJS.
-   *
-   *  @param color - a validated color (RRGGBB or theme slot)
-   *  @returns the hex value, or the token of a theme slot
-   */
-  gen(color) {
-    if (!isSchemeColor(color))
-      return color;
-    let token = this.byName.get(color);
-    if (token === void 0) {
-      token = _GenColors.hex(this.base + this.byName.size);
-      this.byName.set(color, token);
-      this.tokens.set(token, color);
-    }
-    return token;
-  }
-  /**
-   *  The color of text without one of its own on a fill: the theme's
-   *  dark or light slot (`dk1`, `lt1` -- absolute, not mapped), whichever
-   *  contrasts more with the fill (a theme fill resolved by the palette).
-   *  A transparent fill is judged as it shows: blended over the
-   *  background (`bg1`) by its transparency.
-   *
-   *  @param fill - a validated fill color (RRGGBB or theme slot)
-   *  @param transparency - the fill's transparency in percent (0-100)
-   *  @returns the color to hand to PptxGenJS (a token)
-   */
-  onFill(fill, transparency) {
-    const hex3 = (isSchemeColor(fill) ? this.palette[fill] : fill) ?? null;
-    const dark = this.palette.dk1 ?? "000000";
-    const light = this.palette.lt1 ?? "FFFFFF";
-    if (hex3 === null)
-      return this.gen("dk1");
-    const shown = transparency === void 0 || transparency <= 0 ? hex3 : blend(hex3, this.palette.bg1 ?? light, Math.min(transparency, 100) / 100);
-    return this.gen(contrast(shown, dark) >= contrast(shown, light) ? "dk1" : "lt1");
-  }
-};
-var blend = (top, under, transparency) => [0, 2, 4].map((i) => {
-  const c = parseInt(top.slice(i, i + 2), 16) * (1 - transparency) + parseInt(under.slice(i, i + 2), 16) * transparency;
-  return Math.round(c).toString(16).toUpperCase().padStart(2, "0");
-}).join("");
-var luminance = (hex3) => {
-  const [r, g, b] = [0, 2, 4].map((i) => {
-    const c = parseInt(hex3.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-var contrast = (a, b) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
-var readPalette = async (zip, slide, themes = new ThemeResolver(zip)) => {
-  const out = {};
-  for (const [slot, val] of Object.entries(await themes.palette(slide)))
-    if (isSchemeColor(slot) && /^[0-9A-F]{6}$/.test(val))
-      out[slot] = val;
-  return out;
-};
-var finishGenerated = (doc, tokens, inherit = null) => {
-  let changed = false;
-  for (const clr of elements(doc, "a:srgbClr")) {
-    const val = (clr.getAttribute("val") ?? "").toUpperCase();
-    const fill = clr.parentNode;
-    if (val === inherit && fill !== null && fill.nodeName === "a:solidFill") {
-      fill.parentNode?.removeChild(fill);
-      changed = true;
-      continue;
-    }
-    const slot = tokens.get(val);
-    if (slot === void 0)
-      continue;
-    const scheme = doc.createElementNS(NS_A, "a:schemeClr");
-    scheme.setAttribute("val", slot);
-    while (clr.firstChild !== null)
-      scheme.appendChild(clr.firstChild);
-    clr.parentNode?.replaceChild(scheme, clr);
-    changed = true;
-  }
-  for (const [tag2, script] of [["a:ea", "ea"], ["a:cs", "cs"]])
-    for (const font of elements(doc, tag2)) {
-      const token = /^\+(mj|mn)-lt$/.exec(font.getAttribute("typeface") ?? "");
-      if (token !== null) {
-        font.setAttribute("typeface", `+${token[1]}-${script}`);
-        changed = true;
-      }
-    }
-  for (const p of elements(doc, "a:p"))
-    for (const pPr of elements(p, "a:pPr").filter((el) => el.parentNode === p).slice(1)) {
-      p.removeChild(pPr);
-      changed = true;
-    }
-  return changed;
-};
-var chartType = (gen, type) => {
-  const map2 = {
-    bar: ["bar", { barDir: "bar" }],
-    barStacked: ["bar", { barDir: "bar", barGrouping: "stacked" }],
-    column: ["bar", { barDir: "col" }],
-    columnStacked: ["bar", { barDir: "col", barGrouping: "stacked" }],
-    line: ["line", {}],
-    lineMarkers: ["line", { lineDataSymbol: "circle" }],
-    pie: ["pie", {}],
-    doughnut: ["doughnut", {}],
-    area: ["area", {}],
-    areaStacked: ["area", { barGrouping: "stacked" }],
-    radar: ["radar", {}],
-    scatter: ["scatter", { lineSize: 0 }],
-    bubble: ["bubble", {}]
-  };
-  const entry = map2[type];
-  return { type: gen.ChartType[entry[0]], extra: entry[1] };
-};
-var genTextRuns = (text, lang, colors) => {
-  if (typeof text === "string" && !text.includes("\v"))
-    return text;
-  const paragraphs = typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
-  const out = [];
-  for (const p of paragraphs) {
-    const runs = p.runs ?? [paragraphRun(p)];
-    runs.forEach((r, i) => {
-      const options = {
-        lang: r.lang ?? p.lang ?? lang,
-        ...r.bold !== void 0 && { bold: r.bold },
-        ...r.italic !== void 0 && { italic: r.italic },
-        ...r.underline === true && { underline: { style: "sng" } },
-        ...r.strike === true && { strike: "sngStrike" },
-        /*  PptxGenJS writes baseline * 50 (1/1000 %)  */
-        ...r.superscript === true && { baseline: BASELINE.superscript / 50 },
-        ...r.subscript === true && { baseline: BASELINE.subscript / 50 },
-        ...r.size !== void 0 && { fontSize: r.size },
-        ...r.font !== void 0 && { fontFace: r.font },
-        ...r.color !== void 0 && { color: colors.gen(r.color) },
-        ...r.highlight !== void 0 && { highlight: colors.gen(r.highlight) },
-        ..."hyperlink" in r && r.hyperlink !== void 0 && { hyperlink: { url: r.hyperlink } },
-        ...p.level !== void 0 && { indentLevel: p.level },
-        ...p.alignment !== void 0 && { align: p.alignment },
-        ...p.spaceBefore !== void 0 && { paraSpaceBefore: p.spaceBefore },
-        ...p.spaceAfter !== void 0 && { paraSpaceAfter: p.spaceAfter },
-        ...p.lineSpacing !== void 0 && { lineSpacingMultiple: p.lineSpacing }
-      };
-      const pieces = r.text.split("\v");
-      pieces.forEach((piece, k) => {
-        out.push({
-          text: piece,
-          options: {
-            breakLine: i === runs.length - 1 && k === pieces.length - 1,
-            ...options,
-            ...k > 0 && { softBreakBefore: true },
-            ...i === 0 && k === 0 && p.bullet !== void 0 && { bullet: p.bullet === "number" ? { type: "number" } : p.bullet }
-          }
-        });
-      });
-    });
-  }
-  return out;
-};
-var boxTextOptions = (el) => {
-  const out = {};
-  if (el.valign !== void 0)
-    out.valign = el.valign;
-  if (el.margin !== void 0) {
-    const [l, t, r, b] = typeof el.margin === "number" ? [el.margin, el.margin, el.margin, el.margin] : el.margin;
-    out.margin = [l * 72, r * 72, b * 72, t * 72];
-  }
-  if (el.textDirection !== void 0)
-    out.vert = TEXT_DIRECTION_VERT[el.textDirection];
-  return out;
-};
-var genTableRows = (el, lang, colors) => {
-  const data = el.data;
-  const header = data.headers !== void 0 ? 1 : 0;
-  const rows = [...data.headers !== void 0 ? [data.headers] : [], ...data.rows];
-  const grid = layoutTable(rows);
-  return rows.map((row, r) => row.map((cell, k) => {
-    const styled = typeof cell === "object" ? cell : null;
-    const options = { lang };
-    let fill = null;
-    if (r < header) {
-      options.bold = true;
-      const headerBg = data.style?.headerBg;
-      options.color = colors.gen(data.style?.headerFg ?? (headerBg === void 0 ? "FFFFFF" : colors.onFill(headerBg)));
-      fill = data.style?.headerBg ?? "333333";
-    } else if (data.style?.altRowBg !== void 0 && (r - header) % 2 === 1)
-      fill = data.style.altRowBg;
-    if (styled?.fill !== void 0)
-      fill = styled.fill;
-    const transparency = styled?.fill !== void 0 ? styled.transparency : void 0;
-    if (fill !== null)
-      options.fill = { color: colors.gen(fill), ...transparency !== void 0 && { transparency } };
-    if (r >= header && fill !== null)
-      options.color = colors.onFill(fill, transparency);
-    else if (r < header && styled?.fill !== void 0 && data.style?.headerFg === void 0)
-      options.color = colors.onFill(styled.fill, transparency);
-    const col = typeof grid === "string" ? k : grid.cells[r]?.[k]?.col ?? k;
-    const align = styled?.align ?? el.colAlign?.[col];
-    if (align !== void 0)
-      options.align = align;
-    if (styled !== null) {
-      if (styled.bold !== void 0)
-        options.bold = styled.bold;
-      if (styled.color !== void 0)
-        options.color = colors.gen(styled.color);
-      if (styled.valign !== void 0)
-        options.valign = styled.valign;
-      if (styled.colspan !== void 0 && styled.colspan > 1)
-        options.colspan = styled.colspan;
-      if (styled.rowspan !== void 0 && styled.rowspan > 1)
-        options.rowspan = styled.rowspan;
-      if (styled.textDirection !== void 0)
-        options.textDirection = TEXT_DIRECTION_VERT[styled.textDirection];
-    }
-    return { text: genTextRuns(styled !== null ? styled.text : String(cell), lang, colors), options };
-  }));
-};
-var DEFAULT_COLORS = ["4F81BD", "C0504D", "9BBB59", "8064A2", "4BACC6", "F79646"];
-var LABEL_POS = {
-  center: "ctr",
-  insideEnd: "inEnd",
-  insideBase: "inBase",
-  outsideEnd: "outEnd",
-  bestFit: "bestFit",
-  left: "l",
-  right: "r",
-  above: "t",
-  below: "b"
-};
-var chartOptions = (c) => {
-  const out = {
-    showLegend: typeof c.legend === "string" || (c.legend ?? !["pie", "doughnut"].includes(c.type)),
-    legendPos: typeof c.legend === "string" ? { top: "t", bottom: "b", left: "l", right: "r" }[c.legend] : "b"
-  };
-  if (c.labels !== void 0) {
-    const percent = c.labels.percent === true;
-    out.showValue = c.labels.value ?? !percent;
-    out.showPercent = percent;
-    if (c.labels.format !== void 0)
-      out.dataLabelFormatCode = c.labels.format;
-    const clustered = (c.type === "bar" || c.type === "column") && c.stacked === void 0;
-    if (c.labels.position !== void 0 && !(clustered && c.labels.position === "outsideEnd"))
-      out.dataLabelPosition = LABEL_POS[c.labels.position];
-  }
-  if (c.stacked === "percent") {
-    out.barGrouping = "percentStacked";
-    out.valAxisLabelFormatCode = "0%";
-  }
-  const { x, y } = c.axes ?? {};
-  if (x?.title !== void 0)
-    Object.assign(out, { showCatAxisTitle: true, catAxisTitle: x.title });
-  if (x?.min !== void 0)
-    out.catAxisMinVal = x.min;
-  if (x?.max !== void 0)
-    out.catAxisMaxVal = x.max;
-  if (y?.title !== void 0)
-    Object.assign(out, { showValAxisTitle: true, valAxisTitle: y.title });
-  if (y?.min !== void 0)
-    out.valAxisMinVal = y.min;
-  if (y?.max !== void 0)
-    out.valAxisMaxVal = y.max;
-  if (y?.format !== void 0)
-    out.valAxisLabelFormatCode = y.format;
-  if (c.smooth !== void 0)
-    out.lineSmooth = c.smooth;
-  if (c.holeSize !== void 0)
-    out.holeSize = c.holeSize;
-  return out;
-};
-var finishChart = (doc, chart) => {
-  if (chart.type === "area" || chart.type === "areaStacked") {
-    const grouping = chart.stacked === "percent" ? "percentStacked" : chart.type === "areaStacked" ? "stacked" : null;
-    let changed = false;
-    for (const area of grouping === null ? [] : elements(doc, "c:areaChart")) {
-      let el = firstElement(area, "c:grouping");
-      if (el === null) {
-        el = doc.createElementNS(area.namespaceURI, "c:grouping");
-        area.insertBefore(el, area.firstChild);
-      }
-      if (el.getAttribute("val") !== grouping) {
-        el.setAttribute("val", grouping);
-        changed = true;
-      }
-    }
-    return changed;
-  }
-  if (chart.type !== "scatter" && chart.type !== "bubble")
-    return false;
-  const numFmt = elements(doc, "c:valAx").map((ax) => firstElement(ax, "c:numFmt"))[0] ?? null;
-  if (numFmt === null)
-    return false;
-  const format = chart.axes?.x?.format;
-  numFmt.setAttribute("formatCode", format ?? "General");
-  numFmt.setAttribute("sourceLinked", format !== void 0 ? "0" : "1");
-  return true;
-};
-var fileImageSize = (file2) => {
-  try {
-    return imageSize(readFileSync7(file2));
-  } catch {
-    return null;
-  }
-};
-var imageBox = (el) => el.frame.w === void 0 || el.frame.h === void 0 ? null : { x: inchToEmu(el.frame.x), y: inchToEmu(el.frame.y), w: inchToEmu(el.frame.w), h: inchToEmu(el.frame.h) };
-var finishShape = (shape, el) => {
-  const cNvPr = firstElement(shape, "p:cNvPr");
-  for (const [attr, value] of [["descr", el.altText], ["title", el.title]])
-    if (value !== void 0 && value !== "")
-      cNvPr?.setAttribute(attr, value);
-    else
-      cNvPr?.removeAttribute(attr);
-  if ((el.type === "textbox" || el.type === "shape") && el.hyperlink !== void 0)
-    setClickLink(shape, el.hyperlink);
-  if (el.type === "table" && el.data.headers !== void 0)
-    firstElement(shape, "a:tblPr")?.setAttribute("firstRow", "1");
-  if (el.type !== "image" || el.fit !== "crop" && el.fit !== "contain")
-    return;
-  const box = imageBox(el);
-  const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit);
-  const blipFill = firstElement(shape, "p:blipFill");
-  if (crop === null || blipFill === null)
-    return;
-  const srcRect = shape.ownerDocument.createElementNS(NS_A, "a:srcRect");
-  for (const [side, value] of Object.entries(crop))
-    if (value !== 0)
-      srcRect.setAttribute(side, String(value));
-  for (const old of elements(blipFill, "a:srcRect"))
-    blipFill.removeChild(old);
-  blipFill.insertBefore(srcRect, firstElement(blipFill, "a:stretch") ?? firstElement(blipFill, "a:tile"));
-};
-var addElement = (slide, gen, el, lang, colors) => {
-  if (el.type === "connector") {
-    const x = Math.min(el.from[0], el.to[0]);
-    const y = Math.min(el.from[1], el.to[1]);
-    const arrow = (a) => a === void 0 || a === "none" ? null : a;
-    slide.addShape(gen.ShapeType["line"], {
-      x,
-      y,
-      w: Math.abs(el.to[0] - el.from[0]),
-      h: Math.abs(el.to[1] - el.from[1]),
-      flipH: el.to[0] < el.from[0],
-      flipV: el.to[1] < el.from[1],
-      line: {
-        color: colors.gen(el.color ?? "4A4A4A"),
-        width: el.widthPt ?? 1.5,
-        ...el.dash !== void 0 && el.dash !== "solid" && { dashType: el.dash === "longDash" ? "lgDash" : el.dash },
-        /*  the flips keep the path start at `from`: head = start  */
-        ...arrow(el.startArrow) !== null && { beginArrowType: arrow(el.startArrow) },
-        ...arrow(el.endArrow) !== null && { endArrowType: arrow(el.endArrow) }
-      }
-    });
-    return;
-  }
-  const frame = {
-    x: el.frame.x,
-    y: el.frame.y,
-    ...el.frame.w !== void 0 && { w: el.frame.w },
-    ...el.frame.h !== void 0 && { h: el.frame.h },
-    ...el.frame.rotation !== void 0 && { rotate: el.frame.rotation }
-  };
-  switch (el.type) {
-    case "textbox":
-      slide.addText(genTextRuns(el.text, el.lang ?? lang, colors), {
-        ...frame,
-        lang: el.lang ?? lang,
-        /*  text on a fill contrasts with it, else it inherits  */
-        color: el.fill !== void 0 ? colors.onFill(el.fill, el.transparency) : colors.inherit,
-        valign: "top",
-        ...boxTextOptions(el),
-        ...el.fill !== void 0 && { fill: {
-          color: colors.gen(el.fill),
-          ...el.transparency !== void 0 && { transparency: el.transparency }
-        } },
-        ...el.border !== void 0 && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } }
-      });
-      break;
-    case "table": {
-      const st = el.data.style;
-      const opts = {
-        ...frame,
-        border: { type: "solid", color: colors.gen(st?.border ?? "ACACAC"), pt: 0.5 },
-        color: colors.inherit,
-        valign: "middle"
-      };
-      if (st?.fontSize !== void 0)
-        opts.fontSize = st.fontSize;
-      if (el.textDirection !== void 0)
-        opts.textDirection = TEXT_DIRECTION_VERT[el.textDirection];
-      if (el.colWidths !== void 0) {
-        const sum = el.colWidths.reduce((a, b) => a + b, 0);
-        const w = el.frame.w ?? sum;
-        opts.w = w;
-        opts.colW = el.colWidths.map((c) => c * w / sum);
-      }
-      if (st?.headerHeight !== void 0 || st?.rowHeight !== void 0) {
-        const hh = st.headerHeight ?? st.rowHeight;
-        const rh = st.rowHeight ?? st.headerHeight;
-        const heights = [];
-        if (el.data.headers !== void 0)
-          heights.push(hh);
-        for (let i = 0; i < el.data.rows.length; i++)
-          heights.push(rh);
-        opts.rowH = heights;
-      }
-      slide.addTable(genTableRows(el, el.lang ?? lang, colors), opts);
-      break;
-    }
-    case "chart": {
-      const { type, extra } = chartType(gen, el.data.type);
-      const isXY = el.data.type === "scatter" || el.data.type === "bubble";
-      const data = isXY ? [{ name: "X", values: el.data.series[0]?.x ?? [] }, ...el.data.series.map((s) => ({
-        name: s.name,
-        values: s.y ?? [],
-        ...s.size !== void 0 && { sizes: s.size }
-      }))] : el.data.series.map((s) => ({
-        name: s.name,
-        labels: (el.data.categories ?? []).map(String),
-        values: s.values ?? []
-      }));
-      slide.addChart(type, data, {
-        ...frame,
-        ...extra,
-        chartColors: (el.data.colors ?? DEFAULT_COLORS).map((c) => colors.gen(c)),
-        ...chartOptions(el.data),
-        ...el.data.title !== void 0 && { showTitle: true, title: el.data.title },
-        ...el.data.fontSize !== void 0 && { catAxisLabelFontSize: el.data.fontSize, valAxisLabelFontSize: el.data.fontSize }
-      });
-      break;
-    }
-    case "shape":
-      slide.addText(el.text === void 0 ? "" : genTextRuns(el.text, el.lang ?? lang, colors), {
-        ...frame,
-        lang: el.lang ?? lang,
-        shape: gen.ShapeType[el.shape],
-        align: "center",
-        ...boxTextOptions(el),
-        ...el.fill !== void 0 && { fill: {
-          color: colors.gen(el.fill),
-          ...el.transparency !== void 0 && { transparency: el.transparency }
-        } },
-        ...el.border !== void 0 && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } },
-        /*  a line is nothing but its outline (PptxGenJS needs one):
-            without a border, the connector's default stroke  */
-        ...el.border === void 0 && el.shape === "line" && { line: { color: colors.gen("4A4A4A"), width: el.borderPt ?? 1.5 } },
-        color: el.fontColor !== void 0 ? colors.gen(el.fontColor) : el.fill !== void 0 ? colors.onFill(el.fill, el.transparency) : colors.inherit,
-        ...el.fontSize !== void 0 && { fontSize: el.fontSize }
-      });
-      break;
-    case "image":
-      slide.addImage({
-        path: el.path,
-        ...frame,
-        ...el.hyperlink !== void 0 && { hyperlink: { url: el.hyperlink } }
-      });
-      break;
-  }
-};
-
-// src/engine/inplace/transplant.ts
 var unwrapDefault = (mod) => {
   let candidate = mod;
   while (typeof candidate !== "function" && candidate !== null && typeof candidate === "object" && "default" in candidate)
@@ -49471,6 +50471,7 @@ var classifySlides = async (pkg, plan, parts, removed) => {
       released: [],
       partReleased: [],
       replacedImages: [],
+      charts: [],
       replaced: [],
       runImages: false,
       notesReplaced: 0
@@ -49529,7 +50530,7 @@ var removeSlides = async (pkg, removed) => {
     }
   }
 };
-var expectations = (states) => states.map(({ entry, touched, released, repairs, sourceRepairs, partReleased, replacedImages, runImages, notesReplaced }, i) => ({
+var expectations = (states) => states.map(({ entry, touched, released, repairs, sourceRepairs, partReleased, replacedImages, charts, runImages, notesReplaced }, i) => ({
   source: entry.source.kind === "self" && touched ? entry.source.part : null,
   label: `#${i} '${entry.title ?? ""}'`,
   /*  notes change when an op sets them or a text.replace replaced
@@ -49548,6 +50549,7 @@ var expectations = (states) => states.map(({ entry, touched, released, repairs, 
       properties stay) nor with added rows (copies)  */
   textReplaced: entry.edits.some((e) => e.set.text !== void 0 || e.set.cells !== void 0 || e.set.removeRows !== void 0) || entry.fills.some((f) => f.text !== void 0 && !f.append) || runImages,
   replaced: replacedImages,
+  charts,
   released,
   repaired: { before: sourceRepairs, after: repairs, released: partReleased }
 }));
@@ -49593,6 +50595,14 @@ var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
     });
     actions.push(...own2.actions);
     s.replacedImages = [...own2.swaps, ...own2.adopted];
+    s.charts = own2.charts.map((c) => c.relId);
+    for (const chart of own2.charts)
+      if (chart.warning !== null)
+        warnings.push({ code: "W_CHART_WORKBOOK", slide: {
+          id: s.entry.virtualId > 0 ? s.entry.virtualId : null,
+          index: i,
+          title: s.entry.title
+        }, message: chart.warning });
     s.replaced = own2.replaced;
     s.runImages = own2.runImages;
     s.notesReplaced = own2.notesReplaced;
@@ -49644,7 +50654,7 @@ var replaceSkipped = (states, warnings) => {
         warnings.push({
           code: "W_REPLACE_SKIPPED",
           slide: { id: s.entry.virtualId > 0 ? s.entry.virtualId : null, index, title: s.entry.title },
-          message: `text.replace (op ${replace.op}) leaves ${kind} text as it is: '${replace.find}' found in ${parts.join(", ")} -- change it in PowerPoint, or replace the ${kind === "chart" ? "chart (el.rm + el.add)" : "SmartArt"}`
+          message: `text.replace (op ${replace.op}) leaves ${kind} text as it is: '${replace.find}' found in ${parts.join(", ")} -- change it in PowerPoint, or ${kind === "chart" ? "set the chart's data (el.set data)" : "replace the SmartArt"}`
         });
     }
   });
@@ -49695,7 +50705,7 @@ var executePlan = async (outFile, plan, archive) => {
   await removeSlides(pkg, removed);
   await finishPackage(pkg.zip, parts, plan.props, plan.customProps, sectionsOut(plan, deck));
   const finalBytes = await pkg.zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
-  const after = await import_jszip7.default.loadAsync(finalBytes);
+  const after = await import_jszip8.default.loadAsync(finalBytes);
   const expects = expectations(states);
   const content = await verifyContent(archive.zip, after, expects, repaired);
   const findings = [

@@ -19,9 +19,10 @@ import { regionWithin, coverageFraction } from "../core/describe/position.js"
 import { elements, firstElement, drawingText, parseXml } from "./xml.js"
 import { normalizeRelTargets, optText, relMap, relTargets, relsPartOf, slideList } from "./parts.js"
 import { ThemeResolver, schemeColors } from "./theme.js"
+import { readChart } from "./chart.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
 import type {
-    DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
+    ChartInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
 } from "../core/model.js"
 
@@ -463,6 +464,19 @@ const readLayoutSlots = async (archive: DeckArchive): Promise<PlaceholderSlot[][
     return slots
 }
 
+/**  the data of a chart part, null when it is missing or unreadable  */
+const chartData = async (archive: DeckArchive, part: string | null): Promise<ChartInfo | null> => {
+    const text = part === null ? null : await archive.text(part)
+    if (text === null)
+        return null
+    try {
+        return readChart(parseXml(text))
+    }
+    catch {
+        return null
+    }
+}
+
 /**  extract table cell texts from a graphicFrame  */
 const tableCells = (frame: Element): string[][] =>
     elements(frame, "a:tr").map((tr) => elements(tr, "a:tc").map((tc) => drawingText(tc)))
@@ -868,6 +882,12 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                             .map((c) => emuToInch(Number(c.getAttribute("w"))))
                     Object.assign(shape, tableLayout(node))
                 }
+                if (shape.type === "chart") {
+                    const rid = firstElement(node, "c:chart")?.getAttribute("r:id") ?? ""
+                    const chart = await chartData(archive, slideRelMap.get(rid)?.target ?? null)
+                    if (chart !== null)
+                        shape.chart = chart
+                }
                 shapes.push(shape)
             }
 
@@ -901,12 +921,16 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 customProps[name] = firstElement(p, "vt:lpwstr")?.textContent ?? ""
         }
 
+    const charts = slides.flatMap((s) => s.shapes.flatMap((sh) => sh.chart === undefined ? [] : [ [ s.id, sh.name, sh.chart ] ]))
     return {
         file: archive.file,
         /*  notes live in their own part: hash them too, or a notes-only edit
             by someone else would pass an --expect-rev check  */
         rev: contentHash(...hashParts, JSON.stringify(slides.map((s) => [ s.id, s.notes ])),
-            ...(sections.length > 0 ? [ JSON.stringify(sections) ] : [])),
+            ...(sections.length > 0 ? [ JSON.stringify(sections) ] : []),
+            /*  chart data lives in the chart parts: hash it too, or a data
+                edit would pass an --expect-rev check  */
+            ...(charts.length > 0 ? [ JSON.stringify(charts) ] : [])),
         slideSize: info.slideSize,
         slides,
         sections,

@@ -242,7 +242,10 @@ The deck read model and the **`rev` token** for optimistic locking.
   text body, the `rotation`, `altText` and `title` of a shape, its click
   target (`hyperlink`: URL or `slide:id:N`), connector
   `startArrow`/`endArrow`, the text language (`lang`), a picture's media
-  file name (`image`), and -- for a body with explicit run formatting or
+  file name (`image`), a chart's data (`chart`: `type`, `categories`,
+  `series` with `name` and `values` -- `x`/`y`/`size` on scatter/bubble
+  --, as its part caches them; `multiLevel: true` for multi-level
+  categories), and -- for a body with explicit run formatting or
   links -- its `paragraphs`/`runs` (per-run font, size, bold, italic,
   strike, superscript/subscript, color, highlight, hyperlink; per
   paragraph bullet and spacing -- round-tripping into
@@ -307,7 +310,11 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   they were, only triggers pptc itself would add block the write), and
   `W_REPLACE_SKIPPED` (a `text.replace` found its text in a chart or
   SmartArt of a targeted slide, which it leaves as it is -- the message
-  names the slide and part; tell the user). Content
+  names the slide and part; tell the user) and `W_CHART_WORKBOOK` (an
+  `el.set` `data` changed a chart whose embedded workbook pptc cannot
+  rewrite -- linked from another file, unreadable, or not one table: the
+  chart shows the new data, the workbook keeps the old one, which
+  PowerPoint's *Edit Data* would bring back; tell the user). Content
   of a slide that would vanish, move or change although no op asked for it
   fails with `E_INTEGRITY`
 - `--min-font-pt N` -- readability floor for explicit font sizes (default
@@ -493,7 +500,7 @@ Recommended agent loop:
 | `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section` of a slide; `layout` changes its layout -- see below |
 | `slide.rm` / `slide.move` / `slide.copy` | structure edits |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
-| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells/rows and the stacking order -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes) |
+| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells/rows, chart data and the stacking order -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
@@ -624,7 +631,30 @@ field; each is checked against the element's type (`E_SCHEMA` otherwise):
 | `cells` | table | `[{row, col, text}]` -- 0-based grid position, header row 0; a cell covered by a merge fails |
 | `addRows` | table | `{at?, rows}` -- rows inserted at `at` (default: appended) in the format of the neighbouring body row (the row above; at 1, below the header row 0, the first body row; the first row at 0 -- not above a header row: `E_SCHEMA`); one value per column |
 | `removeRows` | table | `[indices]` -- rows taken out; a row of a vertical merge fails; removing row 0 of a table with a header row leaves it without one |
+| `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; see below |
 | `zOrder` | every element | stacking order: `front`/`back` to the top/bottom of the slide's shapes, `forward`/`backward` one shape up/down; the moves follow the op order, after the elements the document adds are placed |
+
+Chart `data` rewrites the chart in place -- one made by pptc or in
+PowerPoint/Excel, a template's included: the cached categories, values,
+series names and point counts of its part, the formulas (`Sheet1!$B$2:$B$5`,
+the chart's own sheet) and the cells of its embedded workbook (names in the
+header row, categories in the first column, one value column per series,
+shared strings, the table over the data), so PowerPoint's *Edit Data*
+shows the new data. Type, axes, labels, number formats, colours, legend
+and extensions stay. A series beyond the old ones is a copy of the last
+one (its format; the next colour: the next theme accent, pptc's next
+default colour, else PowerPoint's automatic one), trailing series go with
+their labels and trendlines; per-point formats and labels of points that
+are gone go too. Data of the wrong shape fails with `E_SCHEMA`: values
+per series unequal to the categories (or, without `categories`, to the
+chart's), `x`/`y` on a category chart or `values` on a scatter/bubble
+chart, bubbles without `size`, new `categories` on a chart with
+multi-level categories (leave them out: values only), a combination of
+scatter/bubble and other types. A workbook pptc cannot rewrite (linked
+from another file, unreadable, data not in one table) stays as it is with
+`W_CHART_WORKBOOK`. A chart planned earlier in the same document gets
+its `data` replaced (checked as an `el.add` chart). Read the current data
+with `state --level full` (`chart`) first.
 
 Table fields apply in the order `removeRows`, `addRows`, `cells`, each seeing
 the result of the one before; the table style and the cell formatting
@@ -656,7 +686,8 @@ text -- a case-insensitive substring match by default (`matchCase`,
 `slide` only --, in the speaker notes with `notes: true`, never in fields
 (slide number, date) and never in charts or SmartArt: a targeted slide
 whose chart (its titles, series names and categories -- not its numbers)
-or SmartArt holds the text raises `W_REPLACE_SKIPPED`. A match
+or SmartArt holds the text raises `W_REPLACE_SKIPPED` (series names and
+categories change with `el.set` `data`). A match
 may span runs (text split by formatting):
 the first touched run takes the replacement and keeps its format. The op
 sees the deck after every earlier op of the document (text set or

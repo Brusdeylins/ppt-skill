@@ -373,6 +373,49 @@ export const ChartSchema = z.object({
         issue([ "holeSize" ], "a hole size needs a doughnut chart")
 })
 
+/**  New data of an existing or planned chart (el.set `data`), in el.add's
+     vocabulary: `categories` and series `values` for a category chart,
+     series `x`, `y` (and bubble `size`) for a scatter or bubble chart.
+     Without `categories` a category chart keeps its own.  */
+export const ChartDataPatchSchema = z.object({
+    categories: z.array(z.union([XmlStringSchema, z.number()])).min(1).optional(),
+    series: z.array(z.object({
+        name: XmlStringSchema,
+        values: z.array(z.number()).min(1).optional(),
+        x: z.array(z.number()).min(1).optional(),
+        y: z.array(z.number()).min(1).optional(),
+        size: z.array(z.number()).min(1).optional()
+    }).strict()).min(1)
+}).strict().superRefine((d, ctx) => {
+    const issue = (path: (string | number)[], message: string): void => {
+        ctx.addIssue({ code: "custom", path, message })
+    }
+    const xy = d.series.some((s) => s.x !== undefined || s.y !== undefined || s.size !== undefined)
+    if (xy && d.categories !== undefined)
+        issue([ "categories" ], "scatter and bubble data take no 'categories' -- give each series 'x' and 'y'")
+    d.series.forEach((s, i) => {
+        if (!xy && s.values === undefined)
+            issue([ "series", i ], "a series gives 'values' (category chart) or 'x' and 'y' (scatter, bubble)")
+        else if (xy && s.values !== undefined)
+            issue([ "series", i, "values" ], "a series gives either 'values' or 'x' and 'y', not both")
+        else if (xy && (s.x === undefined || s.y === undefined || s.x.length !== s.y.length))
+            issue([ "series", i ], "a scatter or bubble series needs 'x' and 'y' of the same length")
+        else if (xy && JSON.stringify(s.x) !== JSON.stringify(d.series[0]?.x))
+            issue([ "series", i, "x" ], "all series share the same 'x' values")
+        else if (xy && s.size !== undefined && s.size.length !== s.x?.length)
+            issue([ "series", i, "size" ], "a bubble series needs one 'size' per point")
+        else if (!xy && s.values !== undefined) {
+            const count = d.categories?.length ?? d.series[0]?.values?.length
+            if (s.values.length !== count)
+                issue([ "series", i, "values" ], d.categories !== undefined
+                    ? `${s.values.length} value(s) for ${d.categories.length} categor${d.categories.length === 1 ? "y" : "ies"}`
+                    : `${s.values.length} value(s), the first series has ${count ?? 0}`)
+        }
+    })
+    if (xy && d.series.some((s) => s.size !== undefined) && d.series.some((s) => s.size === undefined))
+        issue([ "series" ], "give 'size' for every series of a bubble chart or for none")
+})
+
 /**  Shape types supported by the shape element: a curated set of the
      preset geometries (`a:prstGeom`), named as PowerPoint and PptxGenJS
      name them.  */
@@ -526,5 +569,6 @@ export type TableData = z.infer<typeof TableSchema>
 export type TableCell = z.infer<typeof TableCellSchema>
 export type TextDirection = z.infer<typeof TextDirectionSchema>
 export type ChartData = z.infer<typeof ChartSchema>
+export type ChartDataPatch = z.infer<typeof ChartDataPatchSchema>
 export type ElementSpec = z.infer<typeof ElementSchema>
 export type ZOrder = z.infer<typeof ZOrderSchema>

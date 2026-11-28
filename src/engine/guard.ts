@@ -44,6 +44,11 @@ export interface SlideExpect {
          (`to`, content hash) must come, the old ones (`from`) may go --
          `to` null: a removed footer-band placeholder's images may go  */
     replaced?: { from: string[], to: string | null }[]
+    /**  relationship ids of the charts whose data an op rewrote (el.set
+         `data`; a copy keeps its source's ids): the chart part and its
+         embedded workbook may change, its other parts (style, colors,
+         images) not  */
+    charts?: string[]
     /**  relationship ids of the source slide whose content a named repair
          removed (W_REPAIRED) -- left out of its fingerprint  */
     released?: string[]
@@ -125,7 +130,8 @@ const computeDigest = async (zip: JSZip, part: string): Promise<string> => {
 /**  type-tagged hashes of the parts a part relates to (charts one level
      deeper, so a swapped workbook or chart style is caught as well)  */
 const relatedDigests = async (zip: JSZip, part: string, xml: string | null, depth: number,
-    skip: string[] = [], repaired: string[] = [], released: string[] = []): Promise<string[]> => {
+    skip: string[] = [], repaired: string[] = [], released: string[] = [], data: string[] = [],
+    inData = false): Promise<string[]> => {
     const out: string[] = []
     const seen = new Set<string>(skip)
     for (const rel of await readRels(zip, part)) {
@@ -148,10 +154,13 @@ const relatedDigests = async (zip: JSZip, part: string, xml: string | null, dept
             one counts by its kind and its children  */
         if (zip.file(target) === null)
             continue
+        /*  a chart whose data an op rewrote, and its workbook, count by kind  */
+        const rewritten = data.includes(id) || (inData && kind === "package")
         const fixed = repaired.includes(target)
-        let hash = fixed ? "repaired" : await digest(zip, target)
+        let hash = rewritten ? "data" : fixed ? "repaired" : await digest(zip, target)
         if (depth > 0)
-            hash += `[${(await relatedDigests(zip, target, null, depth - 1, fixed ? released : [], repaired)).join(",")}]`
+            hash += `[${(await relatedDigests(zip, target, null, depth - 1, fixed ? released : [], repaired, [], [],
+                data.includes(id))).join(",")}]`
         out.push(`${kind}:${hash}`)
     }
     return out.sort()
@@ -167,9 +176,10 @@ const notesText = async (zip: JSZip, slidePart: string): Promise<string | null> 
 
 /**  fingerprint of one slide: notes text and related-part hashes  */
 const slidePrint = async (zip: JSZip, slidePart: string, skip: string[] = [],
-    repaired: string[] = [], released: string[] = []): Promise<{ notes: string | null, assets: string[] }> => {
+    repaired: string[] = [], released: string[] = [], charts: string[] = []): Promise<{ notes: string | null, assets: string[] }> => {
     const xml = await canonText(zip, slidePart) ?? ""
-    return { notes: await notesText(zip, slidePart), assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released) }
+    return { notes: await notesText(zip, slidePart),
+        assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts) }
 }
 
 /**  slide part paths in presentation order  */
@@ -225,8 +235,8 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
         const outPart = outParts[i]
         if (exp.source === null || outPart === undefined)
             continue
-        const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released)
-        const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released)
+        const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released, exp.charts)
+        const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released, exp.charts)
         if (!exp.notes && was.notes !== now.notes) {
             if (now.notes === null || now.notes === "")
                 lost.push({ slide: i, what: "speaker notes" })

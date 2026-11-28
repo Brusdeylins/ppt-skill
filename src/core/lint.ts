@@ -25,7 +25,7 @@ export type SlideAddr = { id: number | null, index: number, title: string | null
 export interface LintWarning {
     /**  stable warning code  */
     code: "W_TEXT_OVERFLOW" | "W_ELEMENT_OVERLAP" | "W_FONT_TOO_SMALL" | "W_REPAIRED" | "W_INPUT_DEFECT"
-        | "W_REPLACE_SKIPPED" | "W_OFF_GUIDE"
+        | "W_REPLACE_SKIPPED" | "W_OFF_GUIDE" | "W_CHART_WORKBOOK"
     /**  slide address the finding refers to  */
     slide: SlideAddr
     /**  placeholder idx the finding refers to (overflow, font-too-small)  */

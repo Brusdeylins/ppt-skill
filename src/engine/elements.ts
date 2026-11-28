@@ -377,7 +377,7 @@ const genTableRows = (el: Extract<ElementSpec, { type: "table" }>, lang: string,
 }
 
 /**  default series color cycle when the payload specifies none  */
-const DEFAULT_COLORS = ["4F81BD", "C0504D", "9BBB59", "8064A2", "4BACC6", "F79646"]
+export const DEFAULT_COLORS = ["4F81BD", "C0504D", "9BBB59", "8064A2", "4BACC6", "F79646"]
 
 /**  OOXML data-label positions of the pptc names  */
 const LABEL_POS: Record<string, string> = {

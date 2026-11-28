@@ -106,6 +106,8 @@ interface SlideState {
     /**  images the slide pass put in place of others or adopted from the
          layout (content guard)  */
     replacedImages: { from: string[], to: string | null }[]
+    /**  relationship ids of the charts whose data el.set rewrote  */
+    charts: string[]
     /**  replacements of each text.replace op in its existing content  */
     replaced: { op: number, count: number }[]
     /**  whether a text.replace removed a run that showed an image  */
@@ -369,7 +371,7 @@ const classifySlides = async (pkg: Package, plan: MutationPlan, parts: string[],
             sourceRepairs = (await closure(pkg, entry.source.part)).slice(1)
                 .filter((v) => partDefects(v, exists).length > 0).map((v) => v.part)
         states.push({ entry, part, closure: views, touched, sharedNotes, repairs, sourceRepairs, defects, released: [], partReleased: [],
-            replacedImages: [], replaced: [], runImages: false, notesReplaced: 0 })
+            replacedImages: [], charts: [], replaced: [], runImages: false, notesReplaced: 0 })
     }
     return states
 }
@@ -439,7 +441,7 @@ const removeSlides = async (pkg: Package, removed: Set<string>): Promise<void> =
 
 /**  what the content guard allows to change on each output slide  */
 const expectations = (states: SlideState[]): SlideExpect[] =>
-    states.map(({ entry, touched, released, repairs, sourceRepairs, partReleased, replacedImages, runImages, notesReplaced }, i) => ({
+    states.map(({ entry, touched, released, repairs, sourceRepairs, partReleased, replacedImages, charts, runImages, notesReplaced }, i) => ({
         source: entry.source.kind === "self" && touched ? entry.source.part : null,
         label: `#${i} '${entry.title ?? ""}'`,
         /*  notes change when an op sets them or a text.replace replaced
@@ -462,6 +464,7 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             || e.set.removeRows !== undefined)
             || entry.fills.some((f) => f.text !== undefined && !f.append) || runImages,
         replaced: replacedImages,
+        charts,
         released,
         repaired: { before: sourceRepairs, after: repairs, released: partReleased }
     }))
@@ -509,6 +512,11 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
         })
         actions.push(...own.actions)
         s.replacedImages = [ ...own.swaps, ...own.adopted ]
+        s.charts = own.charts.map((c) => c.relId)
+        for (const chart of own.charts)
+            if (chart.warning !== null)
+                warnings.push({ code: "W_CHART_WORKBOOK", slide: { id: s.entry.virtualId > 0 ? s.entry.virtualId : null, index: i,
+                    title: s.entry.title }, message: chart.warning })
         s.replaced = own.replaced
         s.runImages = own.runImages
         s.notesReplaced = own.notesReplaced
@@ -572,7 +580,7 @@ const replaceSkipped = (states: SlideState[], warnings: LintWarning[]): void => 
             for (const [ kind, parts ] of found)
                 warnings.push({ code: "W_REPLACE_SKIPPED", slide: { id: s.entry.virtualId > 0 ? s.entry.virtualId : null, index, title: s.entry.title },
                     message: `text.replace (op ${replace.op}) leaves ${kind} text as it is: '${replace.find}' found in ${parts.join(", ")} `
-                        + `-- change it in PowerPoint, or replace the ${kind === "chart" ? "chart (el.rm + el.add)" : "SmartArt"}` })
+                        + `-- change it in PowerPoint, or ${kind === "chart" ? "set the chart's data (el.set data)" : "replace the SmartArt"}` })
         }
     })
 }

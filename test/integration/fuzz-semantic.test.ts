@@ -6,8 +6,9 @@
 **  Integration: seeded random apply sequences checked against an expected
 **  model after EVERY apply -- not only "the file is intact", but every
 **  slide still has its own title, notes, image, chart, embedded OLE object,
-**  section and sldId, and its textboxes and table carry what el.set (text,
-**  frame, fill, transparency, alt text, image, table cells and rows) and
+**  section and sldId, and its textboxes, table and chart carry what el.set
+**  (text, frame, fill, transparency, alt text, image, table cells and
+**  rows, chart data) and
 **  text.replace made of them, its textboxes stack as el.add and el.set
 **  `zOrder` (front, back) placed them, also across layout changes
 **  (slide.fill `layout`); slide links jump to their target after moves and copies
@@ -256,7 +257,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
     let prev: Actual[] | null = null
     let order: string[] = []
     for (let round = 0; round < rounds; round++) {
-        const kind = model.length < 2 ? 0 : pick(18)
+        const kind = model.length < 2 ? 0 : pick(19)
         const ops: unknown[] = []
         let oleFor: string | null = null
 
@@ -478,6 +479,16 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                             m.links[name] = retitle
                 target.title = retitle
             }
+        }
+        else if (kind === 18 && model.some((m) => m.chart !== null)) {
+            /*  el.set data: new series names and values, one or two series  */
+            const charted = model.filter((m) => m.chart !== null)
+            const target = charted[pick(charted.length)] as Expected
+            const name = `S-${target.title}-d${round}`
+            const series = [ { name, values: [ round, 1 ] }, ...rnd() < 0.5 ? [ { name: `R${round}`, values: [ 2, round ] } ] : [] ]
+            ops.push({ op: "el.set", slide: `title:${target.title}`, name: "Diagramm",
+                data: rnd() < 0.5 ? { series } : { categories: [ "x", "y" ], series } })
+            target.chart = name
         }
         else if (kind === 13) {
             /*  text.replace in the notes of one slide  */

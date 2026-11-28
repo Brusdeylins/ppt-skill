@@ -6,8 +6,9 @@
 **  core/ops/el-set: plan transformer of `el.set` -- the in-place change of
 **  one named element: text, frame, fill (with transparency)/border/font
 **  color, alt text and title, the click target (URL or slide link), the
-**  image of a picture, the cells and rows of a table, the stacking order
-**  (in op order, after the document's new elements are placed). Every
+**  image of a picture, the cells and rows of a table, the data of a chart,
+**  the stacking order (in op order, after the document's new elements are
+**  placed). Every
 **  field is checked against the element's type. An element planned earlier
 **  in the same document has its spec patched; an existing one gets a
 **  planned edit the engine applies after the slide's fills. A table's rows
@@ -17,8 +18,9 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp } from "../../schema/ops.js"
-import type { ElementSpec, Paragraph, RichText, TableCell } from "../../schema/payloads.js"
-import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
+import { ChartSchema, type ChartDataPatch, type ElementSpec, type Paragraph, type RichText,
+    type TableCell } from "../../schema/payloads.js"
+import { seedPlaceholderName, type ChartInfo, type Frame, type ShapeInfo } from "../model.js"
 import { lintElementOverlap, lintFontSize, richTextSizes, richTextToPlain } from "../lint.js"
 import { layoutTable } from "../table-grid.js"
 import { entryLayout, resolveEntry } from "./fill-common.js"
@@ -49,6 +51,7 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     cells: [ "table" ],
     addRows: [ "table" ],
     removeRows: [ "table" ],
+    data: [ "chart" ],
     zOrder: ALL
 }
 
@@ -68,6 +71,7 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     cells: [ "table" ],
     addRows: [ "table" ],
     removeRows: [ "table" ],
+    data: [ "chart" ],
     zOrder: [ "textbox", "shape", "table", "chart", "image", "connector" ]
 }
 
@@ -271,6 +275,90 @@ const patchTable = (spec: Extract<ElementSpec, { type: "table" }>, set: ElementP
     checkTable(spec, name)
 }
 
+/**  what el.set `data` is checked against: the chart's type, its category
+     count (null: none), whether its categories have several levels and
+     how many series it has  */
+interface ChartFacts {
+    type: string
+    categories: number | null
+    multiLevel: boolean
+    series: number
+}
+
+/**
+ *  Check el.set `data` against a chart (E_SCHEMA when it does not fit):
+ *  x/y data for a scatter or bubble chart, categories and values for the
+ *  others, as many values per series as the chart has categories when it
+ *  keeps them, no new categories for multi-level ones.
+ *
+ *  @param name - the element name for messages
+ *  @param chart - the chart's facts
+ *  @param data - the new data
+ */
+const checkChartData = (name: string, chart: ChartFacts, data: ChartDataPatch): void => {
+    const fail = (message: string): never => {
+        throw new PptcError("E_SCHEMA", `chart '${name}' ${message}`)
+    }
+    const kinds = chart.type.split("+")
+    const xy = kinds.filter((k) => k === "scatter" || k === "bubble")
+    if (xy.length > 0 && xy.length < kinds.length)
+        fail(`combines ${chart.type} -- its data cannot be set, rebuild it (el.rm + el.add)`)
+    if (chart.series === 0)
+        fail("has no series to take the format from -- rebuild it (el.rm + el.add)")
+    const bubble = kinds.includes("bubble")
+    const xyData = data.series.some((s) => s.values === undefined)
+    if (xy.length > 0 && !xyData)
+        fail(`is a ${chart.type} chart -- give each series 'x' and 'y'${bubble ? " and 'size'" : ""}, no 'categories'`)
+    if (xy.length === 0 && xyData)
+        fail(`is a ${chart.type} chart -- give 'categories' and series 'values'`)
+    if (bubble && data.series.some((s) => s.size === undefined))
+        fail("is a bubble chart -- give each series 'size'")
+    if (xy.length > 0 && !bubble && data.series.some((s) => s.size !== undefined))
+        fail("is a scatter chart -- 'size' applies to bubble charts")
+    if (xy.length > 0)
+        return
+    if (data.categories !== undefined && chart.multiLevel)
+        fail("has multi-level categories, which el.set data cannot rewrite -- leave out 'categories' to keep them, "
+            + "or rebuild the chart (el.rm + el.add)")
+    const count = data.categories?.length ?? chart.categories
+    if (count === null)
+        fail("has no categories -- give 'categories'")
+    data.series.forEach((s, i) => {
+        if (s.values?.length !== count)
+            fail(`series ${i} '${s.name}' has ${s.values?.length ?? 0} value(s), the chart has ${count} categor${count === 1 ? "y" : "ies"}`)
+    })
+}
+
+/**  the facts of an existing chart after the el.set data planned for it
+     so far, null when its data cannot be read  */
+const chartFacts = (shape: ShapeInfo, edits: PlannedEdit[]): ChartFacts | null => {
+    const chart: ChartInfo | undefined = shape.chart
+    if (chart === undefined)
+        return null
+    const facts: ChartFacts = { type: chart.type, categories: chart.categories?.length ?? null,
+        multiLevel: chart.multiLevel === true, series: chart.series.length }
+    for (const edit of edits)
+        if (edit.name === shape.name && edit.set.data !== undefined) {
+            facts.categories = edit.set.data.categories?.length ?? facts.categories
+            facts.series = edit.set.data.series.length
+        }
+    return facts
+}
+
+/**  patch the data of a planned chart: new categories (else its own) and
+     series, checked as an el.add chart is  */
+const patchChart = (spec: Extract<ElementSpec, { type: "chart" }>, data: ChartDataPatch, name: string): void => {
+    checkChartData(name, { type: spec.data.type, categories: spec.data.categories?.length ?? null, multiLevel: false,
+        series: spec.data.series.length }, data)
+    const parsed = ChartSchema.safeParse({ ...spec.data, ...(data.categories !== undefined && { categories: data.categories }),
+        series: data.series })
+    if (!parsed.success) {
+        const issue = parsed.error.issues[0]
+        throw new PptcError("E_SCHEMA", `chart '${name}': ${issue?.path.join(".") ?? ""} ${issue?.message ?? "invalid data"}`.trim())
+    }
+    spec.data = parsed.data
+}
+
 /**  rich text with every run in one color  */
 const colored = (text: RichText, color: string): RichText =>
     typeof text === "string"
@@ -331,6 +419,10 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string): void => 
         case "table":
             if (set.cells !== undefined || set.addRows !== undefined || set.removeRows !== undefined)
                 patchTable(spec, set, name)
+            break
+        case "chart":
+            if (set.data !== undefined)
+                patchChart(spec, set.data, name)
             break
         default:
             break
@@ -470,6 +562,13 @@ export const elSet: OpHandler<ElSetOp> = {
                 + "give 'fill' with 'transparency'")
         if (type === "table")
             applyTableEdit(tableModel(target, entry.edits), set, target.name)
+        if (set.data !== undefined) {
+            const facts = chartFacts(target, entry.edits)
+            if (facts === null)
+                throw new PptcError("E_SCHEMA", `chart '${target.name}' has no data pptc can read (a missing or `
+                    + "malformed chart part) -- rebuild it (el.rm + el.add)")
+            checkChartData(target.name, facts, set.data)
+        }
         if (set.text !== undefined && (target.placeholderKind === "title" || target.placeholderIdx === 0))
             entry.title = richTextToPlain(set.text).join(" ")
         /*  the stacking order changes in op order, after the elements

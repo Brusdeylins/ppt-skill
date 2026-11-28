@@ -244,6 +244,36 @@ export interface ShapeInfo {
          styled body can be recreated without reading raw XML. Omitted for
          plain uniform text, where the flat `text` already suffices.  */
     paragraphs?: ParaInfo[]
+    /**  the data of a chart as its part caches it (the numbers PowerPoint
+         shows); mirrors el.add / el.set chart `data`  */
+    chart?: ChartInfo
+}
+
+/**  The data of a chart (read model): its type and, in el.add's
+     vocabulary, the categories and series -- `values` per series, or `x`,
+     `y` (and bubble `size`) on a scatter or bubble chart. A point the
+     chart leaves empty reads as null.  */
+export interface ChartInfo {
+    /**  chart type in el.add naming (`column`, `barStacked`, `line`,
+         `pie`, `doughnut`, `area`, `radar`, `scatter`, `bubble`, ...); a
+         combination chart joins its types with `+` (`column+line`)  */
+    type: string
+    /**  category labels (the first level of multi-level categories)  */
+    categories?: (string | number)[]
+    /**  true when the categories have several levels (el.set `data`
+         keeps them: it cannot give `categories`)  */
+    multiLevel?: true
+    /**  the series in their plot order  */
+    series: ChartSeriesInfo[]
+}
+
+/**  One series of a chart (read model).  */
+export interface ChartSeriesInfo {
+    name: string
+    values?: (number | null)[]
+    x?: (number | null)[]
+    y?: (number | null)[]
+    size?: (number | null)[]
 }
 
 /**  A placeholder as a layout change (`slide.fill` `layout`) matches it:

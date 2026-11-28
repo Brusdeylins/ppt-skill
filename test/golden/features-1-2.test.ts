@@ -16,7 +16,8 @@
 **  relationship, target), on the "Phase 6" slide the stacking order with
 **  preset geometries, fill transparency and theme fonts (el.add, el.set),
 **  on the "Phase 7" slides the layout changes (layout, placeholder types,
-**  idx and frames); the generic fingerprint carries the sections.
+**  idx and frames); the generic fingerprint carries the sections and the
+**  cached chart values (el.set data on the "Phase 3" charts).
 */
 
 import { describe, expect, it } from "vitest"
@@ -387,7 +388,16 @@ describe("golden 1.2 features", () => {
                 { op: "slide.fill", slide: "title:Phase 7 Bild", layout: "Content with Caption", placeholders: { "2": { text: "Unterschrift" } } }
             ] },
             { ops: [ { op: "slide.fill", slide: "title:Phase 7", layout: "TWO_COLUMN" } ] },
-            { ops: [ { op: "slide.fill", slide: "title:Phase 7", layout: "KEIN_LAYOUT" } ], fails: "E_ADDR_NOTFOUND" }
+            { ops: [ { op: "slide.fill", slide: "title:Phase 7", layout: "KEIN_LAYOUT" } ], fails: "E_ADDR_NOTFOUND" },
+            /*  chart data in place (el.set data): a series and a category
+                more, values only, a scatter shrunk to one series  */
+            { ops: [
+                { op: "el.set", slide: "6", name: "F-Bars", data: { categories: [ "a", "b", "c" ],
+                    series: [ { name: "s", values: [ 1, 3, 2 ] }, { name: "t", values: [ 2, 2, 2 ] } ] } },
+                { op: "el.set", slide: "6", name: "F-Percent", data: { series: [ { name: "a", values: [ 2, 2 ] }, { name: "b", values: [ 1, 3 ] } ] } },
+                { op: "el.set", slide: "6", name: "F-Scatter", data: { series: [ { name: "s", x: [ 1, 2 ], y: [ 2, 1 ] } ] } }
+            ] },
+            { ops: [ { op: "el.set", slide: "6", name: "F-Doughnut", data: { series: [ { name: "s", values: [ 1 ] } ] } } ], fails: "E_SCHEMA" }
         ]
 
         const prints: unknown[] = []

@@ -156,6 +156,37 @@
   anew in the document (on the layout's copy, or on the slide's own one a
   layout without that placeholder keeps; `false` removes it, a later
   `el.set` on it fails with `E_ADDR_NOTFOUND`).
+- **Chart data in place.** `el.set` takes `data` on a chart -- one made
+  by pptc or in PowerPoint/Excel, a template's included -- in the `el.add`
+  vocabulary: `{categories, series: [{name, values}]}`, scatter/bubble
+  series `x`/`y`/`size`; without `categories` a category chart keeps its
+  own (multi-level categories can only be kept). The chart part's caches
+  (series names, categories, values, point counts) are rewritten series
+  by series, a number cache keeps its format code; a series beyond the old
+  ones is cloned from the last one (format, labels; a fresh index, order
+  and unique id; the next colour: the next theme accent, pptc's next
+  default colour, else PowerPoint's automatic one), trailing series go,
+  and per-point formats, labels and legend entries of points or series
+  that are gone go with them. Type, axes, labels, colours, legend and
+  extensions stay. The formulas point at the new ranges on the chart's own
+  sheet (series in columns or in rows), and the embedded workbook follows:
+  header row, category column, value columns, shared strings, the sheet's
+  dimension and the table over the data (a calculation chain naming an
+  overwritten formula cell goes), so PowerPoint's *Edit Data* shows the
+  new data. A workbook linked from another file, unreadable, or not
+  holding the data as one table stays as it is with the new warning
+  `W_CHART_WORKBOOK`. Data of the wrong shape (values per series against
+  the categories, x/y against values, a bubble without sizes, a
+  combination with scatter/bubble) fails with `E_SCHEMA` at plan time; a
+  chart planned earlier in the document gets its data replaced and checked
+  as an `el.add` chart. The content guard lets exactly the chart part and
+  its workbook change (by the slide's relationship id, a copy's too);
+  the chart's style, colours and images, the slide's other charts and
+  every untouched slide stay checked. `state --level full` reads a
+  chart's data back (`chart`: type, categories, series with names and
+  values, `multiLevel`), and the rev covers it. The skill updates the
+  numbers of an existing chart instead of rebuilding it, reads its data
+  first and asks for missing values instead of inventing them.
 - **Alt text.** Every `el.add` element takes `altText` and `title`, and
   `el.set` sets or (with `""`) removes them on any element
   (`cNvPr@descr`/`@title`). PptxGenJS described every `el.add` picture by

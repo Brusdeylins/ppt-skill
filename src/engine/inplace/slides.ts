@@ -30,6 +30,7 @@ import { dropAnimations, removeShape, repairContent, repairRels, type Repair } f
 import type { Generated } from "./transplant.js"
 import { applyEdit, replaceExisting, replaceNotes, type ImageSwap } from "./edits.js"
 import { applyRelayout } from "./relayout.js"
+import { setChartData, type ChartDataDone } from "./chart-data.js"
 
 /**  is the shape the placeholder with the given idx  */
 const isPlaceholder = (idx: number) => (shape: Element): boolean => {
@@ -574,9 +575,11 @@ export interface SlideWork {
      replaced, the images layout content brought in, the replacements of
      each text.replace in the slide's existing content, whether a
      text.replace removed a run that showed an image (a picture-filled run),
-     and how many replacements it made in the slide's existing notes  */
+     how many replacements it made in the slide's existing notes, and the
+     charts whose data el.set rewrote  */
 export interface SlideEdited extends Repair {
     swaps: ImageSwap[]
+    charts: ChartDataDone[]
     adopted: ImageSwap[]
     replaced: { op: number, count: number }[]
     runImages: boolean
@@ -701,6 +704,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     /*  el.set changes of existing elements, in op order; what the changed
         elements referenced before may become unused (links, images)  */
     const swaps: ImageSwap[] = []
+    const charts: ChartDataDone[] = []
     const applyEdits = async (edits: PlannedEdit[]): Promise<void> => {
         for (const edit of edits) {
             const shape = need(bandShape(edit.name), `element '${edit.name}'`)
@@ -711,6 +715,8 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
             const swap = await applyEdit(pkg, part, rels, shape, edit, work.lang, listStyle(shape))
             if (swap !== null)
                 swaps.push(swap)
+            if (edit.set.data !== undefined)
+                charts.push(await setChartData(pkg, part, rels, shape, edit.set.data))
         }
     }
     await applyEdits(entry.edits.filter((e) => !banded.has(e.name)))
@@ -816,6 +822,6 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
             adopted.push({ from, to: null })
         to.forEach((hash, i) => adopted.push({ from: i === 0 ? from : [], to: hash }))
     }
-    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], swaps, adopted, replaced, runImages,
+    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], swaps, charts, adopted, replaced, runImages,
         notesReplaced }
 }

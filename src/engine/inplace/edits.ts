@@ -6,8 +6,9 @@
 **  engine/inplace/edits: the in-place changes of existing elements on one
 **  slide DOM -- el.set (text with the kept format, frame, fill, border,
 **  font color, alt text and title, the image of a picture, table cells and
-**  rows) and text.replace on the content the slide carried before the
-**  apply (shapes, placeholders, table cells, notes; never fields).
+**  rows; a chart's data: inplace/chart-data) and text.replace on the
+**  content the slide carried before the apply (shapes, placeholders,
+**  table cells, notes; never fields).
 */
 
 import { readFileSync } from "node:fs"

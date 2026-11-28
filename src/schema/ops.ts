@@ -10,7 +10,7 @@
 */
 
 import { z } from "zod"
-import { ColorSchema, ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TextStringSchema,
+import { ChartDataPatchSchema, ColorSchema, ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TextStringSchema,
     TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
 
 /**
@@ -139,11 +139,11 @@ const RowCellSchema = z.union([RichTextSchema, z.number(), z.boolean()])
 
 /**  the fields of `el.set` that change something  */
 const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "fontColor", "altText", "title",
-    "hyperlink", "image", "cells", "addRows", "removeRows", "zOrder" ] as const
+    "hyperlink", "image", "cells", "addRows", "removeRows", "data", "zOrder" ] as const
 
 /**  Op: change a named element on a slide in place -- its text, frame,
-     style, alt text, picture, table cells/rows or stacking order; each
-     field is checked against the element's type.  */
+     style, alt text, picture, table cells/rows, chart data or stacking
+     order; each field is checked against the element's type.  */
 export const ElSetSchema = z.object({
     op: z.literal("el.set"),
     slide: SlideSelectorSchema,
@@ -191,6 +191,11 @@ export const ElSetSchema = z.object({
     }).strict().optional(),
     /**  table: remove rows by 0-based index (before addRows and cells)  */
     removeRows: z.array(z.number().int().min(0)).min(1).optional(),
+    /**  chart: new data in el.add's vocabulary -- `categories` and series
+         `values` (category charts; without `categories` the chart keeps
+         its own), series `x`/`y`/`size` (scatter, bubble); the chart's
+         type, formatting and embedded workbook follow  */
+    data: ChartDataPatchSchema.optional(),
     /**  stacking order of any element: `front`/`back` to the top/bottom,
          `forward`/`backward` one element up/down (op order counts)  */
     zOrder: ZOrderSchema.optional()

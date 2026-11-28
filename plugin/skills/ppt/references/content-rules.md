@@ -93,6 +93,12 @@ Elements (tables, charts, free shapes)
     title plus empty surface). Elements must never sit on top of body
     placeholders; that layout role comes from the template sidecar or,
     failing that, the layout whose only placeholder is the title.
+-   **Chart numbers come from the user.** A chart shows the user's
+    data, never placeholder or estimated figures: missing values,
+    units or periods are asked for, not made up. A chart that is
+    already in the deck keeps its formatting -- new numbers go into it
+    in place (`el.set` `data` after reading its current `chart` data
+    with `state --level full`), it is not rebuilt.
 -   Position elements on the template's own grid: `tpl inspect`/`describe`
     report a **`contentArea`** (the body region snapped to the master's
     guides) and the raw `guides`. Place a full-width table at the
