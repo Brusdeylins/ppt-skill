@@ -39162,6 +39162,172 @@ var slideList = (zip, pres, presRels) => {
   });
 };
 
+// src/engine/theme.ts
+var MAPPED = {
+  bg1: "lt1",
+  tx1: "dk1",
+  bg2: "lt2",
+  tx2: "dk2",
+  accent1: "accent1",
+  accent2: "accent2",
+  accent3: "accent3",
+  accent4: "accent4",
+  accent5: "accent5",
+  accent6: "accent6",
+  hlink: "hlink",
+  folHlink: "folHlink"
+};
+var schemeColors = (theme) => {
+  const colors = {};
+  const scheme = firstElement(theme, "a:clrScheme");
+  for (let n = scheme?.firstChild ?? null; n !== null; n = n.nextSibling) {
+    if (n.nodeType !== 1)
+      continue;
+    const val = firstElement(n, "a:srgbClr")?.getAttribute("val") ?? firstElement(n, "a:sysClr")?.getAttribute("lastClr");
+    if (val !== null && val !== void 0)
+      colors[n.nodeName.replace(/^a:/, "")] = val.toUpperCase();
+  }
+  return colors;
+};
+var mapping = (el) => {
+  const out = {};
+  for (const slot of Object.keys(MAPPED)) {
+    const to = el?.getAttribute(slot) ?? "";
+    if (to !== "")
+      out[slot] = to;
+  }
+  return out;
+};
+var override = (doc) => {
+  const ovr = doc === null ? null : firstElement(doc, "p:clrMapOvr");
+  return mapping(ovr === null ? null : firstElement(ovr, "a:overrideClrMapping"));
+};
+var ThemeResolver = class {
+  /**
+   *  @param zip - the deck archive
+   */
+  constructor(zip) {
+    this.zip = zip;
+  }
+  zip;
+  docs = /* @__PURE__ */ new Map();
+  masters = /* @__PURE__ */ new Map();
+  first = null;
+  /**  the DOM of a part, null when missing or malformed  */
+  doc(part) {
+    let doc = this.docs.get(part);
+    if (doc === void 0) {
+      doc = (async () => {
+        try {
+          return findPart(this.zip, part) === null ? null : parseXml(await partText(this.zip, part));
+        } catch {
+          return null;
+        }
+      })();
+      this.docs.set(part, doc);
+    }
+    return doc;
+  }
+  /**  the target of a part's first relationship of a kind  */
+  async related(part, kind) {
+    try {
+      const target = (await readRels(this.zip, part)).find((r) => r.kind === kind)?.target ?? null;
+      return target === null ? null : findPart(this.zip, target);
+    } catch {
+      return null;
+    }
+  }
+  /**
+   *  The first slide master of the deck: the first of the presentation's
+   *  master list, else the first master part by name.
+   *
+   *  @returns the master part, null when the deck has none
+   */
+  firstMaster() {
+    this.first ??= (async () => {
+      const pres = await this.doc("ppt/presentation.xml");
+      let presRels;
+      try {
+        presRels = relMap(await readRels(this.zip, "ppt/presentation.xml"));
+      } catch {
+        presRels = /* @__PURE__ */ new Map();
+      }
+      const listed = (pres === null ? [] : elements(pres, "p:sldMasterId")).map((m) => presRels.get(m.getAttribute("r:id") ?? "")?.target ?? null).find((part) => part !== null && findPart(this.zip, part) !== null);
+      return listed ?? Object.keys(this.zip.files).filter((f) => /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(f)).sort((a, b) => a.localeCompare(b, "en", { numeric: true }))[0] ?? null;
+    })();
+    return this.first;
+  }
+  /**  the theme and color map of a slide master  */
+  master(part) {
+    let master = this.masters.get(part);
+    if (master === void 0) {
+      master = (async () => {
+        const theme = await this.related(part, "theme");
+        const themeDoc = theme === null ? null : await this.doc(theme);
+        const doc = await this.doc(part);
+        return {
+          theme: themeDoc === null ? null : theme,
+          scheme: themeDoc === null ? {} : schemeColors(themeDoc),
+          clrMap: mapping(doc === null ? null : firstElement(doc, "p:clrMap"))
+        };
+      })();
+      this.masters.set(part, master);
+    }
+    return master;
+  }
+  /**
+   *  The theme part of the deck's first slide master -- the theme of the
+   *  template as a whole.
+   *
+   *  @returns the theme part, null when it does not resolve
+   */
+  async templateTheme() {
+    const master = await this.firstMaster();
+    return master === null ? null : (await this.master(master)).theme;
+  }
+  /**
+   *  The theme colors of a slide, layout or master as RRGGBB (as the
+   *  theme writes them, upper case): the scheme slots of its master's
+   *  theme, and the mapped slots (`tx1`, `bg1`, `tx2`, `bg2`, accents,
+   *  links) through the master's color map, overridden by the layout's
+   *  and the slide's. Without a part: those of the first master.
+   *
+   *  @param part - a slide, layout or master part
+   *  @param doc - the part's DOM when already parsed
+   *  @returns the slots that resolve
+   */
+  async palette(part, doc) {
+    let layout = null;
+    let master = null;
+    let own2 = null;
+    if (part !== void 0) {
+      if (/^ppt\/slideMasters\//.test(part))
+        master = part;
+      else {
+        own2 = doc ?? await this.doc(part);
+        layout = /^ppt\/slideLayouts\//.test(part) ? part : await this.related(part, "slideLayout");
+        master = layout === null ? null : await this.related(layout, "slideMaster");
+      }
+    }
+    master ??= await this.firstMaster();
+    if (master === null)
+      return {};
+    const { scheme, clrMap } = await this.master(master);
+    const map2 = {
+      ...clrMap,
+      ...layout === null || layout === part ? {} : override(await this.doc(layout)),
+      ...override(own2)
+    };
+    const out = { ...scheme };
+    for (const [slot, fallback] of Object.entries(MAPPED)) {
+      const val = scheme[map2[slot] ?? fallback];
+      if (val !== void 0)
+        out[slot] = val;
+    }
+    return out;
+  }
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -39345,23 +39511,11 @@ var readSlideSize = async (archive) => {
     h: emuToInch(Number(sldSz?.getAttribute("cy") ?? "6858000"))
   };
 };
-var readTheme = async (archive) => {
-  const themePart = Object.keys(archive.zip.files).find((f) => /^ppt\/theme\/theme\d+\.xml$/.test(f)) ?? "ppt/theme/theme1.xml";
+var readTheme = async (archive, themes) => {
+  const themePart = await themes.templateTheme() ?? Object.keys(archive.zip.files).find((f) => /^ppt\/theme\/theme\d+\.xml$/.test(f)) ?? "ppt/theme/theme1.xml";
   const theme = await archive.xml(themePart);
   const fontOf = (tag2) => firstElement(firstElement(theme, tag2) ?? theme, "a:latin")?.getAttribute("typeface") ?? "Calibri";
-  const colors = {};
-  const scheme = firstElement(theme, "a:clrScheme");
-  if (scheme !== null && scheme.childNodes !== null)
-    for (let i = 0; i < scheme.childNodes.length; i++) {
-      const node2 = scheme.childNodes.item(i);
-      if (node2.nodeType !== 1)
-        continue;
-      const name = node2.nodeName.replace("a:", "");
-      const val = firstElement(node2, "a:srgbClr")?.getAttribute("val") ?? firstElement(node2, "a:sysClr")?.getAttribute("lastClr");
-      if (val !== null && val !== void 0)
-        colors[name] = val.toUpperCase();
-    }
-  return { fonts: { major: fontOf("a:majorFont"), minor: fontOf("a:minorFont") }, colors };
+  return { fonts: { major: fontOf("a:majorFont"), minor: fontOf("a:minorFont") }, colors: schemeColors(theme) };
 };
 var readLayouts = async (archive) => {
   const sizes = await masterFontSizes(archive);
@@ -39471,9 +39625,9 @@ var deriveContentArea = (layouts, guides) => {
   const y2 = snap(biggest.y + biggest.h, guides.horizontal);
   return { x: x1, y: y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1) };
 };
-var readTemplateInfo = async (archive) => {
+var readTemplateInfo = async (archive, themes = new ThemeResolver(archive.zip)) => {
   const slideSize = await readSlideSize(archive);
-  const { fonts, colors } = await readTheme(archive);
+  const { fonts, colors } = await readTheme(archive, themes);
   const layouts = await readLayouts(archive);
   const guides = await readGuides(archive);
   const hasGuides = guides.horizontal.length + guides.vertical.length > 0;
@@ -39561,11 +39715,7 @@ var colorOf = (el, colors) => {
   if (srgb !== null && srgb !== void 0)
     return srgb.toUpperCase();
   const scheme = firstElement(el, "a:schemeClr")?.getAttribute("val");
-  if (scheme !== null && scheme !== void 0) {
-    const alias = { tx1: "dk1", bg1: "lt1", tx2: "dk2", bg2: "lt2" };
-    return colors[alias[scheme] ?? scheme];
-  }
-  return void 0;
+  return scheme === null || scheme === void 0 ? void 0 : colors[scheme];
 };
 var shapeStyle = (sp, colors) => {
   const out = {};
@@ -39731,7 +39881,8 @@ var readSections = (pres) => elements(pres, "p14:section").map((sec) => ({
   slideIds: elements(sec, "p14:sldId").map((ref) => Number(ref.getAttribute("id") ?? ""))
 }));
 var readDeckState = async (archive) => {
-  const info = await readTemplateInfo(archive);
+  const themes = new ThemeResolver(archive.zip);
+  const info = await readTemplateInfo(archive, themes);
   const layoutIndexByName = new Map(info.layouts.map((l) => [l.name, l.index]));
   const pres = await archive.xml("ppt/presentation.xml");
   const presRels = await archive.xml("ppt/_rels/presentation.xml.rels");
@@ -39778,6 +39929,7 @@ var readDeckState = async (archive) => {
       layoutName = firstElement(layoutDoc, "p:cSld")?.getAttribute("name") ?? "";
       layoutIndex = layoutIndexByName.get(layoutName) ?? -1;
     }
+    const colors = await themes.palette(part, doc);
     const shapes = [];
     let title = null;
     const spTree = firstElement(doc, "p:spTree");
@@ -39808,7 +39960,7 @@ var readDeckState = async (archive) => {
         if (hyperlink !== void 0)
           shape.hyperlink = hyperlink;
         if (node2.nodeName === "p:sp")
-          Object.assign(shape, shapeStyle(node2, info.colors));
+          Object.assign(shape, shapeStyle(node2, colors));
         if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp")
           Object.assign(shape, lineEnds(node2));
         const textDirection = txBody === null ? void 0 : textDirectionOf(directChild(txBody, ["a:bodyPr"])?.getAttribute("vert"));
@@ -39822,7 +39974,7 @@ var readDeckState = async (archive) => {
             shape.lang = lang;
         }
         if (txBody !== null) {
-          const paras = richParagraphs(txBody, info.colors, linkOf);
+          const paras = richParagraphs(txBody, colors, linkOf);
           if (paras !== void 0)
             shape.paragraphs = paras;
         }
@@ -40434,10 +40586,10 @@ var setCustomProps = async (zip, patch) => {
   zip.file(CUSTOM_PROPS_PART, serializeXml(doc));
   const ct = parseXml(await partText(zip, "[Content_Types].xml"));
   if (!elements(ct, "Override").some((o) => (o.getAttribute("PartName") ?? "").toLowerCase() === `/${CUSTOM_PROPS_PART}`.toLowerCase())) {
-    const override = ct.createElementNS(ct.documentElement?.namespaceURI ?? null, "Override");
-    override.setAttribute("PartName", `/${CUSTOM_PROPS_PART}`);
-    override.setAttribute("ContentType", CUSTOM_PROPS_CT);
-    ct.documentElement?.appendChild(override);
+    const override2 = ct.createElementNS(ct.documentElement?.namespaceURI ?? null, "Override");
+    override2.setAttribute("PartName", `/${CUSTOM_PROPS_PART}`);
+    override2.setAttribute("ContentType", CUSTOM_PROPS_CT);
+    ct.documentElement?.appendChild(override2);
     zip.file("[Content_Types].xml", serializeXml(ct));
   }
   const rootRels = parseXml(await partText(zip, "_rels/.rels"));
@@ -40771,10 +40923,10 @@ var Package = class _Package {
    */
   async typeAs(part, contentType) {
     const ct = await this.xml("[Content_Types].xml");
-    const override = ct.createElementNS(ct.documentElement?.namespaceURI ?? null, "Override");
-    override.setAttribute("PartName", `/${part}`);
-    override.setAttribute("ContentType", contentType);
-    ct.documentElement?.appendChild(override);
+    const override2 = ct.createElementNS(ct.documentElement?.namespaceURI ?? null, "Override");
+    override2.setAttribute("PartName", `/${part}`);
+    override2.setAttribute("ContentType", contentType);
+    ct.documentElement?.appendChild(override2);
     this.write("[Content_Types].xml", ct);
   }
   /**
@@ -40787,9 +40939,9 @@ var Package = class _Package {
    */
   async typePart(part, sourceCtText, sourcePart) {
     const sourceCt = sourceCtText === "" ? null : parseXml(sourceCtText);
-    const override = sourceCt === null ? void 0 : elements(sourceCt, "Override").find((o) => (o.getAttribute("PartName") ?? "").toLowerCase() === `/${sourcePart.toLowerCase()}`);
-    if (override !== void 0) {
-      await this.typeAs(part, override.getAttribute("ContentType") ?? "");
+    const override2 = sourceCt === null ? void 0 : elements(sourceCt, "Override").find((o) => (o.getAttribute("PartName") ?? "").toLowerCase() === `/${sourcePart.toLowerCase()}`);
+    if (override2 !== void 0) {
+      await this.typeAs(part, override2.getAttribute("ContentType") ?? "");
       return;
     }
     const ext = path4.posix.extname(part).slice(1).toLowerCase();
@@ -47848,6 +48000,15 @@ var GenColors = class _GenColors {
   inherit;
   byName = /* @__PURE__ */ new Map();
   base;
+  /**
+   *  Switch the palette for the elements generated next: the theme of
+   *  the slide they go to.
+   *
+   *  @param palette - that slide's theme slots as RRGGBB (`readPalette`)
+   */
+  usePalette(palette) {
+    this.palette = palette;
+  }
   /**  RRGGBB of a number  */
   static hex(n) {
     return n.toString(16).toUpperCase().padStart(6, "0");
@@ -47905,32 +48066,11 @@ var contrast = (a, b) => {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 };
-var readPalette = async (zip) => {
-  const presRels = relMap(await readRels(zip, "ppt/presentation.xml"));
-  const pres = findPart(zip, "ppt/presentation.xml") === null ? null : parseXml(await partText(zip, "ppt/presentation.xml"));
-  const master = (pres === null ? [] : elements(pres, "p:sldMasterId")).map((m) => presRels.get(m.getAttribute("r:id") ?? "")?.target ?? null).find((part) => part !== null && findPart(zip, part) !== null) ?? null;
-  if (master === null)
-    return {};
-  const theme = (await readRels(zip, master)).find((r) => r.kind === "theme")?.target ?? null;
-  if (theme === null || findPart(zip, theme) === null)
-    return {};
+var readPalette = async (zip, slide, themes = new ThemeResolver(zip)) => {
   const out = {};
-  const scheme = firstElement(parseXml(await partText(zip, theme)), "a:clrScheme");
-  for (let n = scheme?.firstChild ?? null; n !== null; n = n.nextSibling) {
-    if (n.nodeType !== 1)
-      continue;
-    const slot = n.nodeName.replace(/^a:/, "");
-    const val = firstElement(n, "a:srgbClr")?.getAttribute("val") ?? firstElement(n, "a:sysClr")?.getAttribute("lastClr");
-    if (SCHEME_COLORS.includes(slot) && val !== null && val !== void 0 && /^[0-9A-Fa-f]{6}$/.test(val))
-      out[slot] = val.toUpperCase();
-  }
-  const clrMap = firstElement(parseXml(await partText(zip, master)), "p:clrMap");
-  for (const [slot, fallback] of [["tx1", "dk1"], ["bg1", "lt1"], ["tx2", "dk2"], ["bg2", "lt2"]]) {
-    const mapped = clrMap?.getAttribute(slot) ?? fallback;
-    const val = out[mapped];
-    if (val !== void 0)
+  for (const [slot, val] of Object.entries(await themes.palette(slide)))
+    if (isSchemeColor(slot) && /^[0-9A-F]{6}$/.test(val))
       out[slot] = val;
-  }
   return out;
 };
 var finishGenerated = (doc, tokens, inherit = null) => {
@@ -48386,15 +48526,16 @@ var finishSource = async (source, entries, placed, colors) => {
       source.write(part, doc);
   }
 };
-var generateElements = async (entries, lang, palette = {}) => {
+var generateElements = async (entries, lang, palettes = /* @__PURE__ */ new Map()) => {
   const withElements = entries.filter((e) => e.elements.length > 0);
   if (withElements.length === 0)
     return null;
   const gen = new PptxGenJS2();
-  const colors = new GenColors(withElements.flatMap((e) => e.elements.map((planned) => planned.spec)), palette);
+  const colors = new GenColors(withElements.flatMap((e) => e.elements.map((planned) => planned.spec)));
   const placed = /* @__PURE__ */ new Map();
   for (const [k, entry] of withElements.entries()) {
     const slide = gen.addSlide();
+    colors.usePalette(palettes.get(entry) ?? {});
     const names = entry.elements.map((planned) => {
       const name = `${planned.name !== null ? `${planned.name}-` : ""}${randomUUID()}`;
       addElement(named(slide, name), gen, planned.spec, lang, colors);
@@ -48745,7 +48886,12 @@ var untouchedParts = (pkg, states) => {
 };
 var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
   const lang = await deckLang(pkg.zip, plan.customProps);
-  const generated = plan.entries.some((e) => e.elements.length > 0) ? await generateElements(plan.entries, lang, await readPalette(pkg.zip)) : null;
+  const themes = new ThemeResolver(pkg.zip);
+  const palettes = /* @__PURE__ */ new Map();
+  for (const s of states)
+    if (s.entry.elements.length > 0 && !palettes.has(s.entry))
+      palettes.set(s.entry, await readPalette(pkg.zip, s.part, themes));
+  const generated = plan.entries.some((e) => e.elements.length > 0) ? await generateElements(plan.entries, lang, palettes) : null;
   const links = new Map([...plan.links].map(([link, entry]) => [link, states[plan.entries.indexOf(entry)].part]));
   for (const [i, s] of states.entries()) {
     if (!s.touched)

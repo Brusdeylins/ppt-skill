@@ -121,19 +121,21 @@ const finishSource = async (source: Package, entries: SlidePlanEntry[],
  *
  *  @param entries - the plan entries of the apply
  *  @param lang - the language of text that states none (the deck language)
- *  @param palette - the deck's theme slots as RRGGBB (text on fills)
+ *  @param palettes - the theme slots as RRGGBB of each entry's target
+ *                   slide (text on fills), none when missing
  *  @returns the generated elements, null when no entry has any
  */
 export const generateElements = async (entries: SlidePlanEntry[], lang: string,
-    palette: Partial<Record<SchemeColor, string>> = {}): Promise<Generated | null> => {
+    palettes: Map<SlidePlanEntry, Partial<Record<SchemeColor, string>>> = new Map()): Promise<Generated | null> => {
     const withElements = entries.filter((e) => e.elements.length > 0)
     if (withElements.length === 0)
         return null
     const gen = new PptxGenJS()
-    const colors = new GenColors(withElements.flatMap((e) => e.elements.map((planned) => planned.spec)), palette)
+    const colors = new GenColors(withElements.flatMap((e) => e.elements.map((planned) => planned.spec)))
     const placed = new Map<SlidePlanEntry, { part: string, names: string[] }>()
     for (const [ k, entry ] of withElements.entries()) {
         const slide = gen.addSlide()
+        colors.usePalette(palettes.get(entry) ?? {})
         const names = entry.elements.map((planned) => {
             const name = `${planned.name !== null ? `${planned.name}-` : ""}${randomUUID()}`
             addElement(named(slide, name), gen, planned.spec, lang, colors)

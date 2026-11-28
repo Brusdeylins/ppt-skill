@@ -18,6 +18,7 @@ import { estimateCapacity } from "../core/describe/capacity.js"
 import { regionWithin, coverageFraction } from "../core/describe/position.js"
 import { elements, firstElement, drawingText, parseXml } from "./xml.js"
 import { normalizeRelTargets, optText, relMap, relTargets, relsPartOf, slideList } from "./parts.js"
+import { ThemeResolver, schemeColors } from "./theme.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
 import type {
     DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind,
@@ -222,29 +223,18 @@ const readSlideSize = async (archive: DeckArchive): Promise<{ w: number, h: numb
     }
 }
 
-/**  read theme fonts (major/minor) and the color scheme from the first theme part  */
+/**  read theme fonts (major/minor) and the color scheme from the theme of
+     the first slide master (the first theme part of the archive only when
+     that does not resolve: it may belong to the notes or handout master)  */
 const readTheme = async (
-    archive: DeckArchive
+    archive: DeckArchive, themes: ThemeResolver
 ): Promise<{ fonts: { major: string, minor: string }, colors: Record<string, string> }> => {
-    const themePart = Object.keys(archive.zip.files)
+    const themePart = await themes.templateTheme() ?? Object.keys(archive.zip.files)
         .find((f) => /^ppt\/theme\/theme\d+\.xml$/.test(f)) ?? "ppt/theme/theme1.xml"
     const theme = await archive.xml(themePart)
     const fontOf = (tag: string): string =>
         firstElement(firstElement(theme, tag) ?? theme, "a:latin")?.getAttribute("typeface") ?? "Calibri"
-    const colors: Record<string, string> = {}
-    const scheme = firstElement(theme, "a:clrScheme")
-    if (scheme !== null && scheme.childNodes !== null)
-        for (let i = 0; i < scheme.childNodes.length; i++) {
-            const node = scheme.childNodes.item(i) as Element
-            if (node.nodeType !== 1)
-                continue
-            const name = node.nodeName.replace("a:", "")
-            const val = firstElement(node, "a:srgbClr")?.getAttribute("val")
-                ?? firstElement(node, "a:sysClr")?.getAttribute("lastClr")
-            if (val !== null && val !== undefined)
-                colors[name] = val.toUpperCase()
-        }
-    return { fonts: { major: fontOf("a:majorFont"), minor: fontOf("a:minorFont") }, colors }
+    return { fonts: { major: fontOf("a:majorFont"), minor: fontOf("a:minorFont") }, colors: schemeColors(theme) }
 }
 
 /**  read all layouts with resolved placeholder geometry, capacity and
@@ -389,11 +379,14 @@ const deriveContentArea = (
  *  placeholder geometry and capacity. Works on .potx and .pptx alike.
  *
  *  @param archive - opened archive
+ *  @param themes - the theme resolver of the archive (shared with the
+ *                  slides' theme colors)
  *  @returns the resolved template info
  */
-export const readTemplateInfo = async (archive: DeckArchive): Promise<TemplateInfo> => {
+export const readTemplateInfo = async (archive: DeckArchive,
+    themes = new ThemeResolver(archive.zip)): Promise<TemplateInfo> => {
     const slideSize = await readSlideSize(archive)
-    const { fonts, colors } = await readTheme(archive)
+    const { fonts, colors } = await readTheme(archive, themes)
     const layouts = await readLayouts(archive)
     const guides = await readGuides(archive)
     const hasGuides = guides.horizontal.length + guides.vertical.length > 0
@@ -486,7 +479,8 @@ const directChild = (parent: Element | null, names: string[]): Element | null =>
 }
 
 /**  resolve a DrawingML color container (a:solidFill, a:ln, ...) to an RRGGBB
-     hex; `a:schemeClr` references are resolved against the theme color map  */
+     hex; `a:schemeClr` references are resolved against the slide's theme
+     colors (`ThemeResolver.palette`)  */
 const colorOf = (el: Element | null, colors: Record<string, string>): string | undefined => {
     if (el === null)
         return undefined
@@ -494,11 +488,7 @@ const colorOf = (el: Element | null, colors: Record<string, string>): string | u
     if (srgb !== null && srgb !== undefined)
         return srgb.toUpperCase()
     const scheme = firstElement(el, "a:schemeClr")?.getAttribute("val")
-    if (scheme !== null && scheme !== undefined) {
-        const alias: Record<string, string> = { tx1: "dk1", bg1: "lt1", tx2: "dk2", bg2: "lt2" }
-        return colors[alias[scheme] ?? scheme]
-    }
-    return undefined
+    return scheme === null || scheme === undefined ? undefined : colors[scheme]
 }
 
 /**  autoshape style of a `p:sp` (preset, fill, border, first-run font),
@@ -705,7 +695,8 @@ const readSections = (pres: Document): DeckSection[] =>
  *  @returns the deck read model (the agent's source of truth)
  */
 export const readDeckState = async (archive: DeckArchive): Promise<DeckState> => {
-    const info = await readTemplateInfo(archive)
+    const themes = new ThemeResolver(archive.zip)
+    const info = await readTemplateInfo(archive, themes)
     const layoutIndexByName = new Map(info.layouts.map((l) => [l.name, l.index]))
     const pres = await archive.xml("ppt/presentation.xml")
     const presRels = await archive.xml("ppt/_rels/presentation.xml.rels")
@@ -758,7 +749,8 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
             layoutIndex = layoutIndexByName.get(layoutName) ?? -1
         }
 
-        /*  shapes  */
+        /*  shapes, theme colors resolved through the slide's master  */
+        const colors = await themes.palette(part, doc)
         const shapes: ShapeInfo[] = []
         let title: string | null = null
         const spTree = firstElement(doc, "p:spTree")
@@ -791,7 +783,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 if (hyperlink !== undefined)
                     shape.hyperlink = hyperlink
                 if (node.nodeName === "p:sp")
-                    Object.assign(shape, shapeStyle(node, info.colors))
+                    Object.assign(shape, shapeStyle(node, colors))
                 if (node.nodeName === "p:sp" || node.nodeName === "p:cxnSp")
                     Object.assign(shape, lineEnds(node))
                 const textDirection = txBody === null ? undefined
@@ -806,7 +798,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                         shape.lang = lang
                 }
                 if (txBody !== null) {
-                    const paras = richParagraphs(txBody, info.colors, linkOf)
+                    const paras = richParagraphs(txBody, colors, linkOf)
                     if (paras !== undefined)
                         shape.paragraphs = paras
                 }

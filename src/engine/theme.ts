@@ -1,0 +1,218 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  engine/theme: the one resolver of theme colors the reader and the
+**  element generator share. A slide's theme is the theme of its slide
+**  master (slide -> layout -> master -> theme), never the first theme part
+**  of the archive (it may belong to the notes or handout master); its color
+**  slots go through the master's color map, overridden by the layout's
+**  and then the slide's color map override.
+*/
+
+import type JSZip from "jszip"
+import type { Document, Element } from "@xmldom/xmldom"
+import { findPart, partText, readRels, relMap } from "./parts.js"
+import { elements, firstElement, parseXml } from "./xml.js"
+
+/**  the slots a color map maps, with the scheme slot each maps to by
+     default  */
+const MAPPED: Record<string, string> = {
+    bg1: "lt1", tx1: "dk1", bg2: "lt2", tx2: "dk2",
+    accent1: "accent1", accent2: "accent2", accent3: "accent3",
+    accent4: "accent4", accent5: "accent5", accent6: "accent6",
+    hlink: "hlink", folHlink: "folHlink"
+}
+
+/**  the theme of a slide master  */
+interface MasterTheme {
+    /**  the theme part, null when the master has none  */
+    theme: string | null
+    /**  the theme's color scheme (`schemeColors`)  */
+    scheme: Record<string, string>
+    /**  the master's color map: mapped slot to scheme slot  */
+    clrMap: Record<string, string>
+}
+
+/**
+ *  The color scheme of a theme: each slot (dk1, lt1, ..., folHlink) as
+ *  written, upper case -- an `a:srgbClr` value or a system color's last
+ *  color.
+ *
+ *  @param theme - the theme DOM
+ *  @returns the slots that carry a color
+ */
+export const schemeColors = (theme: Document): Record<string, string> => {
+    const colors: Record<string, string> = {}
+    const scheme = firstElement(theme, "a:clrScheme")
+    for (let n = scheme?.firstChild ?? null; n !== null; n = n.nextSibling) {
+        if (n.nodeType !== 1)
+            continue
+        const val = firstElement(n as Element, "a:srgbClr")?.getAttribute("val")
+            ?? firstElement(n as Element, "a:sysClr")?.getAttribute("lastClr")
+        if (val !== null && val !== undefined)
+            colors[n.nodeName.replace(/^a:/, "")] = val.toUpperCase()
+    }
+    return colors
+}
+
+/**  the mapping attributes a color map element sets  */
+const mapping = (el: Element | null): Record<string, string> => {
+    const out: Record<string, string> = {}
+    for (const slot of Object.keys(MAPPED)) {
+        const to = el?.getAttribute(slot) ?? ""
+        if (to !== "")
+            out[slot] = to
+    }
+    return out
+}
+
+/**  the color map override of a slide or layout, empty when it follows
+     the master (`a:masterClrMapping`) or has none  */
+const override = (doc: Document | null): Record<string, string> => {
+    const ovr = doc === null ? null : firstElement(doc, "p:clrMapOvr")
+    return mapping(ovr === null ? null : firstElement(ovr, "a:overrideClrMapping"))
+}
+
+/**
+ *  Resolve the theme colors of a deck's slides, layouts and masters.
+ *  Parts are read once per resolver; a missing or broken part reads as
+ *  none (the slide then takes the first master's theme).
+ */
+export class ThemeResolver {
+    private readonly docs = new Map<string, Promise<Document | null>>()
+    private readonly masters = new Map<string, Promise<MasterTheme>>()
+    private first: Promise<string | null> | null = null
+
+    /**
+     *  @param zip - the deck archive
+     */
+    constructor(private readonly zip: JSZip) {}
+
+    /**  the DOM of a part, null when missing or malformed  */
+    private doc(part: string): Promise<Document | null> {
+        let doc = this.docs.get(part)
+        if (doc === undefined) {
+            doc = (async (): Promise<Document | null> => {
+                try {
+                    return findPart(this.zip, part) === null ? null : parseXml(await partText(this.zip, part))
+                }
+                catch {
+                    return null
+                }
+            })()
+            this.docs.set(part, doc)
+        }
+        return doc
+    }
+
+    /**  the target of a part's first relationship of a kind  */
+    private async related(part: string, kind: string): Promise<string | null> {
+        try {
+            const target = (await readRels(this.zip, part)).find((r) => r.kind === kind)?.target ?? null
+            return target === null ? null : findPart(this.zip, target)
+        }
+        catch {
+            return null
+        }
+    }
+
+    /**
+     *  The first slide master of the deck: the first of the presentation's
+     *  master list, else the first master part by name.
+     *
+     *  @returns the master part, null when the deck has none
+     */
+    firstMaster(): Promise<string | null> {
+        this.first ??= (async (): Promise<string | null> => {
+            const pres = await this.doc("ppt/presentation.xml")
+            let presRels: ReturnType<typeof relMap>
+            try {
+                presRels = relMap(await readRels(this.zip, "ppt/presentation.xml"))
+            }
+            catch {
+                presRels = new Map()
+            }
+            const listed = (pres === null ? [] : elements(pres, "p:sldMasterId"))
+                .map((m) => presRels.get(m.getAttribute("r:id") ?? "")?.target ?? null)
+                .find((part): part is string => part !== null && findPart(this.zip, part) !== null)
+            return listed ?? Object.keys(this.zip.files)
+                .filter((f) => /^ppt\/slideMasters\/slideMaster\d+\.xml$/.test(f))
+                .sort((a, b) => a.localeCompare(b, "en", { numeric: true }))[0] ?? null
+        })()
+        return this.first
+    }
+
+    /**  the theme and color map of a slide master  */
+    private master(part: string): Promise<MasterTheme> {
+        let master = this.masters.get(part)
+        if (master === undefined) {
+            master = (async (): Promise<MasterTheme> => {
+                const theme = await this.related(part, "theme")
+                const themeDoc = theme === null ? null : await this.doc(theme)
+                const doc = await this.doc(part)
+                return {
+                    theme: themeDoc === null ? null : theme,
+                    scheme: themeDoc === null ? {} : schemeColors(themeDoc),
+                    clrMap: mapping(doc === null ? null : firstElement(doc, "p:clrMap"))
+                }
+            })()
+            this.masters.set(part, master)
+        }
+        return master
+    }
+
+    /**
+     *  The theme part of the deck's first slide master -- the theme of the
+     *  template as a whole.
+     *
+     *  @returns the theme part, null when it does not resolve
+     */
+    async templateTheme(): Promise<string | null> {
+        const master = await this.firstMaster()
+        return master === null ? null : (await this.master(master)).theme
+    }
+
+    /**
+     *  The theme colors of a slide, layout or master as RRGGBB (as the
+     *  theme writes them, upper case): the scheme slots of its master's
+     *  theme, and the mapped slots (`tx1`, `bg1`, `tx2`, `bg2`, accents,
+     *  links) through the master's color map, overridden by the layout's
+     *  and the slide's. Without a part: those of the first master.
+     *
+     *  @param part - a slide, layout or master part
+     *  @param doc - the part's DOM when already parsed
+     *  @returns the slots that resolve
+     */
+    async palette(part?: string, doc?: Document): Promise<Record<string, string>> {
+        let layout: string | null = null
+        let master: string | null = null
+        let own: Document | null = null
+        if (part !== undefined) {
+            if (/^ppt\/slideMasters\//.test(part))
+                master = part
+            else {
+                own = doc ?? await this.doc(part)
+                layout = /^ppt\/slideLayouts\//.test(part) ? part : await this.related(part, "slideLayout")
+                master = layout === null ? null : await this.related(layout, "slideMaster")
+            }
+        }
+        master ??= await this.firstMaster()
+        if (master === null)
+            return {}
+        const { scheme, clrMap } = await this.master(master)
+        const map = {
+            ...clrMap,
+            ...(layout === null || layout === part ? {} : override(await this.doc(layout))),
+            ...override(own)
+        }
+        const out = { ...scheme }
+        for (const [ slot, fallback ] of Object.entries(MAPPED)) {
+            const val = scheme[map[slot] ?? fallback]
+            if (val !== undefined)
+                out[slot] = val
+        }
+        return out
+    }
+}

@@ -299,6 +299,15 @@
   counts as a line of its own for `W_TEXT_OVERFLOW`.
 - **Fix: cloned slide-number and date fields kept the layout's language.**
   They now take the deck language like every text pptc writes.
+- **Fix: theme colors resolved against the wrong theme.** `state`
+  resolved `schemeClr` fills, borders and text colors against the first
+  theme part of the archive, which in many templates belongs to the notes
+  or handout master, so it reported other colors than PowerPoint shows.
+  One shared resolver (`engine/theme`) now follows slide, layout, master
+  and theme, and maps `tx1`/`bg1`/`tx2`/`bg2` through the master's color
+  map and the layout's and slide's overrides; `state`, the template info
+  (`tpl describe`) and the text color `el.add` picks on a fill (now per
+  target slide's master) use it.
 
 ## 1.1.0
 

@@ -22,8 +22,8 @@ import { SCHEME_COLORS, isSchemeColor, type ChartData, type ElementSpec, type Pa
     type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
 import { fitImage, imageSize, type ImageSize } from "./image-size.js"
 import { BASELINE, paragraphRun, setClickLink } from "./text.js"
-import { findPart, partText, readRels, relMap } from "./parts.js"
-import { NS_A, elements, firstElement, parseXml } from "./xml.js"
+import { ThemeResolver } from "./theme.js"
+import { NS_A, elements, firstElement } from "./xml.js"
 
 /*  the PptxGenJS surface used by pptc, typed structurally  */
 
@@ -75,7 +75,7 @@ export class GenColors {
      *  @param palette - the deck's theme slots as RRGGBB (`readPalette`),
      *                   for the text color on a fill
      */
-    constructor(specs: ElementSpec[], private readonly palette: Partial<Record<SchemeColor, string>> = {}) {
+    constructor(specs: ElementSpec[], private palette: Partial<Record<SchemeColor, string>> = {}) {
         const used = new Set([ ...JSON.stringify(specs).matchAll(/[0-9A-Fa-f]{6}/g) ].map((m) => m[0].toUpperCase()))
 
         /*  one token per theme slot, then the inherit token: all distinct  */
@@ -85,6 +85,16 @@ export class GenColors {
             base += 0x20
         this.base = base
         this.inherit = GenColors.hex(base + SCHEME_COLORS.length)
+    }
+
+    /**
+     *  Switch the palette for the elements generated next: the theme of
+     *  the slide they go to.
+     *
+     *  @param palette - that slide's theme slots as RRGGBB (`readPalette`)
+     */
+    usePalette(palette: Partial<Record<SchemeColor, string>>): void {
+        this.palette = palette
     }
 
     /**  RRGGBB of a number  */
@@ -156,42 +166,21 @@ const contrast = (a: string, b: string): number => {
 }
 
 /**
- *  The theme slots of a deck as RRGGBB: the color scheme of the first
- *  slide master's theme, `tx1`/`bg1`/`tx2`/`bg2` through the master's
- *  color map.
+ *  The theme slots of a slide as RRGGBB: the color scheme of its slide
+ *  master's theme, `tx1`/`bg1`/`tx2`/`bg2` through the master's color
+ *  map and the layout's and slide's overrides (`ThemeResolver.palette`).
  *
  *  @param zip - the deck archive
+ *  @param slide - the slide part, the first master's slots without one
+ *  @param themes - the theme resolver of the archive
  *  @returns the slots that resolve
  */
-export const readPalette = async (zip: JSZip): Promise<Partial<Record<SchemeColor, string>>> => {
-    const presRels = relMap(await readRels(zip, "ppt/presentation.xml"))
-    const pres = findPart(zip, "ppt/presentation.xml") === null ? null : parseXml(await partText(zip, "ppt/presentation.xml"))
-    const master = (pres === null ? [] : elements(pres, "p:sldMasterId"))
-        .map((m) => presRels.get(m.getAttribute("r:id") ?? "")?.target ?? null)
-        .find((part): part is string => part !== null && findPart(zip, part) !== null) ?? null
-    if (master === null)
-        return {}
-    const theme = (await readRels(zip, master)).find((r) => r.kind === "theme")?.target ?? null
-    if (theme === null || findPart(zip, theme) === null)
-        return {}
+export const readPalette = async (zip: JSZip, slide?: string,
+    themes = new ThemeResolver(zip)): Promise<Partial<Record<SchemeColor, string>>> => {
     const out: Partial<Record<SchemeColor, string>> = {}
-    const scheme = firstElement(parseXml(await partText(zip, theme)), "a:clrScheme")
-    for (let n = scheme?.firstChild ?? null; n !== null; n = n.nextSibling) {
-        if (n.nodeType !== 1)
-            continue
-        const slot = n.nodeName.replace(/^a:/, "") as SchemeColor
-        const val = firstElement(n as Element, "a:srgbClr")?.getAttribute("val")
-            ?? firstElement(n as Element, "a:sysClr")?.getAttribute("lastClr")
-        if ((SCHEME_COLORS as readonly string[]).includes(slot) && val !== null && val !== undefined && /^[0-9A-Fa-f]{6}$/.test(val))
-            out[slot] = val.toUpperCase()
-    }
-    const clrMap = firstElement(parseXml(await partText(zip, master)), "p:clrMap")
-    for (const [ slot, fallback ] of [ [ "tx1", "dk1" ], [ "bg1", "lt1" ], [ "tx2", "dk2" ], [ "bg2", "lt2" ] ] as const) {
-        const mapped = (clrMap?.getAttribute(slot) ?? fallback) as SchemeColor
-        const val = out[mapped]
-        if (val !== undefined)
+    for (const [ slot, val ] of Object.entries(await themes.palette(slide)))
+        if (isSchemeColor(slot) && /^[0-9A-F]{6}$/.test(val))
             out[slot] = val
-    }
     return out
 }
 

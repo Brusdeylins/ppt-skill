@@ -34,6 +34,7 @@ import { repairPart } from "./repair.js"
 import { createSlide, dropLinksToRemoved, editSlide } from "./slides.js"
 import { generateElements } from "./transplant.js"
 import { readPalette } from "../elements.js"
+import { ThemeResolver } from "../theme.js"
 import { mayMatch, replacePlain } from "../../core/text-replace.js"
 
 /**  is a part outside every slide's own content (presentation, masters,
@@ -484,8 +485,13 @@ const untouchedParts = (pkg: Package, states: SlideState[]): Map<string, JSZip.J
 const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: SlideState[], removed: Set<string>,
     warnings: LintWarning[]): Promise<void> => {
     const lang = await deckLang(pkg.zip, plan.customProps)
+    const themes = new ThemeResolver(pkg.zip)
+    const palettes = new Map<SlidePlanEntry, Awaited<ReturnType<typeof readPalette>>>()
+    for (const s of states)
+        if (s.entry.elements.length > 0 && !palettes.has(s.entry))
+            palettes.set(s.entry, await readPalette(pkg.zip, s.part, themes))
     const generated = plan.entries.some((e) => e.elements.length > 0)
-        ? await generateElements(plan.entries, lang, await readPalette(pkg.zip)) : null
+        ? await generateElements(plan.entries, lang, palettes) : null
     const links = new Map([ ...plan.links ].map(([ link, entry ]) => [ link, (states[plan.entries.indexOf(entry)] as SlideState).part ]))
     for (const [ i, s ] of states.entries()) {
         if (!s.touched)
