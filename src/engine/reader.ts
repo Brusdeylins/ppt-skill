@@ -16,14 +16,14 @@ import { PptcError } from "../infra/errors.js"
 import { contentHash, requireFile } from "../infra/fs.js"
 import { estimateCapacity } from "../core/describe/capacity.js"
 import { regionWithin, coverageFraction } from "../core/describe/position.js"
-import { elements, firstElement, drawingText, parseXml } from "./xml.js"
+import { childOf, elements, firstElement, drawingText, parseXml } from "./xml.js"
 import { normalizeRelTargets, optText, relMap, relTargets, relsPartOf, slideList } from "./parts.js"
 import { ThemeResolver, schemeColors } from "./theme.js"
 import { readChart } from "./chart.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
 import { tableStyleName, type DeckTableStyle } from "../core/table-styles.js"
 import type {
-    ChartInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
+    BandSlot, ChartInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
 } from "../core/model.js"
 
@@ -464,16 +464,34 @@ const slideSlot = (node: Element, name: string, text: string | null): SlideSlot 
     return { ...slotOf(ph), name, content }
 }
 
-/**  every placeholder of each layout, footer band included, by layout
+/**  every placeholder of each layout, footer band included, and the
+     footer-band placeholders with their shape name and frame, by layout
      index  */
-const readLayoutSlots = async (archive: DeckArchive): Promise<PlaceholderSlot[][]> => {
+const readLayoutSlots = async (archive: DeckArchive): Promise<{ slots: PlaceholderSlot[][], bands: BandSlot[][] }> => {
     const slots: PlaceholderSlot[][] = []
-    for (const { part } of await layoutPartsInOrder(archive))
-        slots.push(elements(await archive.xml(part), "p:sp").flatMap((sp) => {
+    const bands: BandSlot[][] = []
+    const masterFrames = new Map<string, Map<string, Frame>>()
+    for (const { part, master } of await layoutPartsInOrder(archive)) {
+        const shapes = elements(await archive.xml(part), "p:sp")
+        slots.push(shapes.flatMap((sp) => {
             const ph = firstElement(sp, "p:ph")
             return ph === null ? [] : [ slotOf(ph) ]
         }))
-    return slots
+        const band: BandSlot[] = []
+        for (const sp of shapes) {
+            const type = firstElement(sp, "p:ph")?.getAttribute("type") ?? ""
+            const ph = phFacts(sp)
+            if (ph === null || (type !== "ftr" && type !== "sldNum" && type !== "dt"))
+                continue
+            if (!masterFrames.has(master))
+                masterFrames.set(master, await masterFrameMap(archive, master))
+            const inherited = masterFrames.get(master) as Map<string, Frame>
+            band.push({ type, name: firstElement(sp, "p:cNvPr")?.getAttribute("name") ?? "",
+                frame: shapeFrame(sp) ?? inherited.get(`${ph.kind}:${ph.idx}`) ?? inherited.get(ph.kind) ?? null })
+        }
+        bands.push(band)
+    }
+    return { slots, bands }
 }
 
 /**  the data of a chart part, null when it is missing or unreadable  */
@@ -519,11 +537,11 @@ const tableLayout = (frame: Element, colors: Record<string, string>, styles: Dec
             const rowspan = Number(tc.getAttribute("rowSpan") ?? "1") || 1
             if (colspan > 1 || rowspan > 1)
                 merges.push({ row, col, rowspan, colspan })
-            const tcPr = directChild(tc, ["a:tcPr"])
+            const tcPr = childOf(tc, ["a:tcPr"])
             const textDirection = textDirectionOf(tcPr?.getAttribute("vert"))
             if (textDirection !== undefined)
                 directions.push({ row, col, textDirection })
-            const solid = on(tc.getAttribute("hMerge")) || on(tc.getAttribute("vMerge")) ? null : directChild(tcPr, ["a:solidFill"])
+            const solid = on(tc.getAttribute("hMerge")) || on(tc.getAttribute("vMerge")) ? null : childOf(tcPr, ["a:solidFill"])
             const fill = colorOf(solid, colors)
             if (fill !== undefined) {
                 const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN)
@@ -580,27 +598,15 @@ const ARROW_OF: Record<string, string> = {
 
 /**  the line end decorations of a shape's outline  */
 const lineEnds = (node: Element): Pick<ShapeInfo, "startArrow" | "endArrow"> => {
-    const ln = directChild(firstElement(node, "p:spPr"), ["a:ln"])
+    const ln = childOf(firstElement(node, "p:spPr"), ["a:ln"])
     if (ln === null)
         return {}
-    const head = ARROW_OF[directChild(ln, ["a:headEnd"])?.getAttribute("type") ?? ""]
-    const tail = ARROW_OF[directChild(ln, ["a:tailEnd"])?.getAttribute("type") ?? ""]
+    const head = ARROW_OF[childOf(ln, ["a:headEnd"])?.getAttribute("type") ?? ""]
+    const tail = ARROW_OF[childOf(ln, ["a:tailEnd"])?.getAttribute("type") ?? ""]
     return {
         ...(head !== undefined && { startArrow: head }),
         ...(tail !== undefined && { endArrow: tail })
     }
-}
-
-/**  first DIRECT child element of `parent` whose tag is one of `names`  */
-const directChild = (parent: Element | null, names: string[]): Element | null => {
-    if (parent === null || parent.childNodes === null)
-        return null
-    for (let i = 0; i < parent.childNodes.length; i++) {
-        const n = parent.childNodes.item(i) as Element
-        if (n.nodeType === 1 && names.includes(n.nodeName))
-            return n
-    }
-    return null
 }
 
 /**  resolve a DrawingML color container (a:solidFill, a:ln, ...) to an RRGGBB
@@ -624,15 +630,15 @@ const shapeStyle = (sp: Element, colors: Record<string, string>): Partial<ShapeI
     const prst = firstElement(sp, "a:prstGeom")?.getAttribute("prst")
     if (prst !== null && prst !== undefined)
         out.shape = prst
-    const solid = directChild(spPr, ["a:solidFill"])
+    const solid = childOf(spPr, ["a:solidFill"])
     const fill = colorOf(solid, colors)
     if (fill !== undefined)
         out.fill = fill
     const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN)
     if (Number.isFinite(alpha) && alpha < 100000)
         out.transparency = Math.round((100000 - alpha) / 10) / 100
-    const ln = directChild(spPr, ["a:ln"])
-    const border = colorOf(directChild(ln, ["a:solidFill"]), colors)
+    const ln = childOf(spPr, ["a:ln"])
+    const border = colorOf(childOf(ln, ["a:solidFill"]), colors)
     if (border !== undefined)
         out.border = border
     const lnW = ln?.getAttribute("w")
@@ -642,7 +648,7 @@ const shapeStyle = (sp: Element, colors: Record<string, string>): Partial<ShapeI
     const sz = rPr?.getAttribute("sz")
     if (sz !== null && sz !== undefined)
         out.fontSize = Number(sz) / 100
-    const fontColor = colorOf(directChild(rPr, ["a:solidFill"]), colors)
+    const fontColor = colorOf(childOf(rPr, ["a:solidFill"]), colors)
     if (fontColor !== undefined)
         out.fontColor = fontColor
     const face = rPr === null ? null : firstElement(rPr, "a:latin")?.getAttribute("typeface")
@@ -693,7 +699,7 @@ const runStyle = (r: Element, colors: Record<string, string>, linkOf: LinkOf): R
     const rPr = firstElement(r, "a:rPr")
     if (rPr === null)
         return out
-    const hyperlink = linkOf(directChild(rPr, ["a:hlinkClick"]))
+    const hyperlink = linkOf(childOf(rPr, ["a:hlinkClick"]))
     if (hyperlink !== undefined)
         out.hyperlink = hyperlink
     const face = firstElement(rPr, "a:latin")?.getAttribute("typeface")
@@ -714,10 +720,10 @@ const runStyle = (r: Element, colors: Record<string, string>, linkOf: LinkOf): R
         out.superscript = true
     else if (baseline < 0)
         out.subscript = true
-    const color = colorOf(directChild(rPr, ["a:solidFill"]), colors)
+    const color = colorOf(childOf(rPr, ["a:solidFill"]), colors)
     if (color !== undefined)
         out.color = color
-    const highlight = colorOf(directChild(rPr, ["a:highlight"]), colors)
+    const highlight = colorOf(childOf(rPr, ["a:highlight"]), colors)
     if (highlight !== undefined)
         out.highlight = highlight
     return out
@@ -757,7 +763,7 @@ const paragraphRuns = (p: Element, colors: Record<string, string>, linkOf: LinkO
 /**  a paragraph spacing value: points (spcPts, 1/100 pt) or a multiple
      (spcPct, 1/1000 %), undefined when set the other way or not at all  */
 const spacingOf = (pPr: Element, tag: string, unit: "a:spcPts" | "a:spcPct"): number | undefined => {
-    const val = directChild(directChild(pPr, [tag]), [unit])?.getAttribute("val")
+    const val = childOf(childOf(pPr, [tag]), [unit])?.getAttribute("val")
     if (val === null || val === undefined || val === "" || !Number.isFinite(Number(val)))
         return undefined
     return unit === "a:spcPts" ? Number(val) / 100 : Number(val) / 100000
@@ -783,11 +789,11 @@ const richParagraphs = (txBody: Element, colors: Record<string, string>, linkOf:
             const lvl = pPr.getAttribute("lvl")
             if (lvl !== null && lvl !== "" && Number(lvl) > 0)
                 para.level = Number(lvl)
-            if (directChild(pPr, ["a:buAutoNum"]) !== null)
+            if (childOf(pPr, ["a:buAutoNum"]) !== null)
                 para.bullet = "number"
-            else if (directChild(pPr, ["a:buChar"]) !== null)
+            else if (childOf(pPr, ["a:buChar"]) !== null)
                 para.bullet = true
-            else if (directChild(pPr, ["a:buNone"]) !== null)
+            else if (childOf(pPr, ["a:buNone"]) !== null)
                 para.bullet = false
             const spaceBefore = spacingOf(pPr, "a:spcBef", "a:spcPts")
             const spaceAfter = spacingOf(pPr, "a:spcAft", "a:spcPts")
@@ -910,7 +916,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 if (slot !== null)
                     slots.push(slot)
                 Object.assign(shape, description(node))
-                const hyperlink = linkOf(directChild(cNvPr, ["a:hlinkClick"]))
+                const hyperlink = linkOf(childOf(cNvPr, ["a:hlinkClick"]))
                 if (hyperlink !== undefined)
                     shape.hyperlink = hyperlink
                 if (node.nodeName === "p:sp")
@@ -918,11 +924,11 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 if (node.nodeName === "p:sp" || node.nodeName === "p:cxnSp")
                     Object.assign(shape, lineEnds(node))
                 const textDirection = txBody === null ? undefined
-                    : textDirectionOf(directChild(txBody, ["a:bodyPr"])?.getAttribute("vert"))
+                    : textDirectionOf(childOf(txBody, ["a:bodyPr"])?.getAttribute("vert"))
                 if (textDirection !== undefined)
                     shape.textDirection = textDirection
                 if (txBody !== null)
-                    Object.assign(shape, bodyLayout(directChild(txBody, ["a:bodyPr"])))
+                    Object.assign(shape, bodyLayout(childOf(txBody, ["a:bodyPr"])))
                 if (node.nodeName === "p:sp" || shape.type === "table") {
                     const lang = firstElement(node, "a:rPr")?.getAttribute("lang")
                     if (lang !== null && lang !== undefined && lang !== "")
@@ -987,6 +993,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         }
 
     const charts = slides.flatMap((s) => s.shapes.flatMap((sh) => sh.chart === undefined ? [] : [ [ s.id, sh.name, sh.chart ] ]))
+    const layoutSlots = await readLayoutSlots(archive)
     return {
         file: archive.file,
         /*  notes live in their own part: hash them too, or a notes-only edit
@@ -1000,7 +1007,8 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         slides,
         sections,
         customProps,
-        layoutSlots: await readLayoutSlots(archive),
+        layoutSlots: layoutSlots.slots,
+        layoutBands: layoutSlots.bands,
         ...(tableStyles.styles.length > 0 && { tableStyles: tableStyles.styles }),
         ...(tableStyles.def !== null && { defaultTableStyle: tableStyles.def })
     }

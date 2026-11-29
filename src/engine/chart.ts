@@ -11,7 +11,7 @@
 
 import type { Document, Element } from "@xmldom/xmldom"
 import type { ChartInfo, ChartSeriesInfo } from "../core/model.js"
-import { firstElement } from "./xml.js"
+import { childOf, childrenOf, firstElement } from "./xml.js"
 
 /**  the chart group elements of a plot area with their el.add type name
      (null: named by the bar direction and grouping)  */
@@ -25,25 +25,6 @@ const GROUPS: Record<string, string | null> = {
 /**  the data source elements of a series: categories and values of a
      category chart, x, y and bubble sizes of a scatter or bubble chart  */
 export type DataRole = "c:cat" | "c:val" | "c:xVal" | "c:yVal" | "c:bubbleSize"
-
-/**
- *  The direct child elements of an element with one of the given names.
- *
- *  @param parent - the element (null: none)
- *  @param names - qualified names
- *  @returns the matching children in document order
- */
-export const childrenOf = (parent: Element | null, names: string[]): Element[] => {
-    const out: Element[] = []
-    for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
-        if (n.nodeType === 1 && names.includes(n.nodeName))
-            out.push(n as Element)
-    return out
-}
-
-/**  the first direct child with one of the given names, null when none  */
-export const childOf = (parent: Element | null, names: string[]): Element | null =>
-    childrenOf(parent, names)[0] ?? null
 
 /**  the integer `val` of a direct child (`c:idx`, `c:order`), -1 when absent  */
 export const valOf = (parent: Element, name: string): number => {

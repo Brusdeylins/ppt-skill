@@ -12,10 +12,11 @@
 import { PptcError } from "../../infra/errors.js"
 import { resolveSlide } from "../selector.js"
 import { lintFontSize, lintPlaceholderText, richTextSizes, richTextToPlain } from "../lint.js"
-import { isFooterKind, seedPlaceholderName, type Layout, type Placeholder, type ShapeInfo } from "../model.js"
+import { isFooterKind, seedPlaceholderName, type BandType, type Layout, type Placeholder, type PlaceholderKind,
+    type ShapeInfo } from "../model.js"
 import type { PlaceholderFill } from "../../schema/ops.js"
-import { dropEdits, selectableEntries, slideAddrOf, supersedeText, type PlanContext,
-    type SlidePlanEntry } from "./registry.js"
+import { dropEdits, fileBand, fileStep, selectableEntries, slideAddrOf, stepTarget, supersedeText, type PlanContext,
+    type SlidePlanEntry, type SlideStep } from "./registry.js"
 import { startSection } from "./sections.js"
 
 /**
@@ -188,10 +189,89 @@ const heldGraphic = (ctx: PlanContext, entry: SlidePlanEntry, idx: number): { na
     return null
 }
 
-/**  the footer-band placeholders (footer, slide number, date) of a kept
-     slide  */
-const bandShapes = (ctx: PlanContext, entry: SlidePlanEntry): ShapeInfo[] =>
-    existingShapes(ctx, entry).filter((sh) => sh.placeholderKind !== null && isFooterKind(sh.placeholderKind))
+/*
+**  The band model: the footer-band placeholders (footer, slide number,
+**  date) a slide.fill sets anew. A `band` step replaces the slide's own
+**  placeholder of its type by the layout's copy (named as the layout names
+**  it); on a layout without one the slide keeps its own (a footer text goes
+**  into it), `false` removes it. Ops address the placeholder by the slide's
+**  own name before and after: a step after a `band` step of its type is
+**  tagged with the type and addresses what that step left.
+*/
+
+/**  the band type of a placeholder kind, null for other kinds  */
+export const bandOfKind = (kind: PlaceholderKind | null): BandType | null =>
+    kind === "footer" ? "ftr" : kind === "slideNumber" ? "sldNum" : kind === "date" ? "dt" : null
+
+/**  the slide's own footer-band placeholders of a type (a kept slide)  */
+const ownBand = (ctx: PlanContext, entry: SlidePlanEntry, band: BandType): ShapeInfo[] =>
+    existingShapes(ctx, entry).filter((sh) => bandOfKind(sh.placeholderKind) === band)
+
+/**
+ *  Whether the slide's layout has a footer-band placeholder of a type
+ *  (a `band` step clones it); assumed when the read model does not tell.
+ *
+ *  @param ctx - planning context
+ *  @param entry - the plan entry
+ *  @param band - the band type
+ *  @returns whether the layout has one
+ */
+export const layoutBand = (ctx: PlanContext, entry: SlidePlanEntry, band: BandType): boolean => {
+    const slots = ctx.deck.layoutSlots?.[entry.layoutIndex]
+    return slots === undefined || slots.some((s) => s.type === band)
+}
+
+/**
+ *  The band tag of a step addressing an existing shape: its band type
+ *  when it is a footer-band placeholder and a `band` step of that type
+ *  that keeps one comes before (the step then addresses what that one
+ *  left), else none.
+ *
+ *  @param entry - the plan entry
+ *  @param shape - the addressed shape
+ *  @returns the band type, undefined for a step addressing by name
+ */
+export const bandTag = (entry: SlidePlanEntry, shape: ShapeInfo): BandType | undefined => {
+    const band = bandOfKind(shape.placeholderKind)
+    const content = band === null ? null : entry.bandContent(band)
+    return band === null || content === null || content === false ? undefined : band
+}
+
+/**
+ *  Plan a footer-band field (slide.fill/slide.add `footer`, `slideNumber`,
+ *  `date`): the steps addressing the slide's own placeholder of that type
+ *  (el.set edits, stacking moves) address what the `band` step leaves --
+ *  their text gives way to the layout's copy or a footer text, `false`
+ *  drops them.
+ *
+ *  @param ctx - planning context
+ *  @param entry - the plan entry
+ *  @param band - the band type
+ *  @param content - the footer text, true to show the layout's copy,
+ *                   false to remove the placeholder
+ */
+const planBand = (ctx: PlanContext, entry: SlidePlanEntry, band: BandType, content: string | boolean): void => {
+    const names = ownBand(ctx, entry, band).map((sh) => sh.name)
+    const ours = (s: SlideStep): boolean => {
+        const target = stepTarget(s)
+        return (target !== null && names.includes(target))
+            || (s.kind === "edit" ? s.edit.band === band : (s.kind === "zOrder" || s.kind === "remove") && s.band === band)
+    }
+    const addressing = (s: SlideStep): boolean => (s.kind === "edit" || s.kind === "zOrder") && ours(s)
+    if (content === false)
+        names.forEach((name) => { dropEdits(entry, name) })
+    else {
+        /*  `true` on a layout without one keeps the slide's own as it is  */
+        if (typeof content === "string" || layoutBand(ctx, entry, band))
+            names.forEach((name) => supersedeText(entry, name))
+        for (const s of entry.steps.filter(addressing))
+            if (s.kind === "edit")
+                s.edit.band = band
+            else if (s.kind === "zOrder")
+                s.band = band
+    }
+    fileBand(entry, { kind: "band", band, content }, addressing, (s) => s.kind === "remove" && ours(s))
+}
 
 /**
  *  Plan the fill portion of an op onto an entry: resolve placeholder keys,
@@ -240,45 +320,41 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
                 entry.title = richTextToPlain(content.text).join(" ")
         }
         const phName = placeholderShapeName(ctx, entry, ph)
-        /*  the engine applies fills before el.set edits: the text of an
-            earlier el.set on the placeholder gives way to this fill  */
+        /*  the fill rewrites the placeholder's text: the text of an
+            earlier el.set on it gives way, its other fields format what
+            the fill leaves  */
         if (content.text !== undefined && entry.edits.some((e) => e.name === phName && e.set.text !== undefined)) {
             if (content.append === true)
                 throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') gets its text from an `
                     + "earlier el.set of the document -- give the whole text there instead of appending")
             supersedeText(entry, phName)
         }
-        entry.fills.push({
+        fileStep(entry, { kind: "fill", fill: {
             phIdx: ph.idx,
             phName,
             append: content.append ?? false,
             ...(content.text !== undefined && { text: content.text }),
             ...(content.image !== undefined && { image: content.image, fit: content.fit ?? "crop" }),
             ...(ph.frame !== null && { frame: ph.frame })
-        })
+        } })
     }
-    if (fill.notes !== undefined)
-        entry.notes = fill.notes
+    if (fill.notes !== undefined) {
+        /*  the notes set here replace what an earlier text.replace found
+            in the slide's existing notes  */
+        for (const { replace } of entry.stepsOf("replace"))
+            replace.notes = false
+        fileStep(entry, { kind: "notes", text: fill.notes })
+    }
     if (fill.footer !== undefined)
-        entry.footer = fill.footer
+        planBand(ctx, entry, "ftr", fill.footer)
     if (fill.background !== undefined)
-        entry.background = fill.background.color
+        fileStep(entry, { kind: "background", color: fill.background.color })
     if (fill.hidden !== undefined)
         entry.hidden = fill.hidden
     if (fill.slideNumber !== undefined)
-        entry.slideNumber = fill.slideNumber
+        planBand(ctx, entry, "sldNum", fill.slideNumber)
     if (fill.date !== undefined)
-        entry.date = fill.date
-    /*  a footer-band placeholder set anew replaces the slide's own: the
-        text of an earlier el.set on it gives way, a removed one takes its
-        edits and stacking moves along  */
-    const shapes = bandShapes(ctx, entry)
-    for (const [ kind, content ] of [ [ "footer", fill.footer ], [ "slideNumber", fill.slideNumber ], [ "date", fill.date ] ] as const)
-        for (const shape of content === undefined ? [] : shapes.filter((sh) => sh.placeholderKind === kind))
-            if (content === false)
-                dropEdits(entry, shape.name)
-            else
-                supersedeText(entry, shape.name)
+        planBand(ctx, entry, "dt", fill.date)
     if (fill.section !== undefined)
         startSection(ctx, entry, fill.section, added)
 }

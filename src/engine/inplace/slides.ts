@@ -4,11 +4,12 @@
 **  Licensed under MIT license <https://spdx.org/licenses/MIT>
 **
 **  engine/inplace/slides: everything the in-place engine does to ONE slide.
-**  A touched slide is parsed once, receives all of its planned edits
-**  (a layout change, removals, text, pictures, background, footer, notes,
-**  generated elements, the stacking order, hyperlinks, visibility,
-**  repairs) on its DOM and is serialized once. New slides are created
-**  from the deck's own layout part.
+**  A touched slide is parsed once, its plan entry's steps (a layout
+**  change, text.replace, removals, text, pictures, el.set edits,
+**  background, footer band, notes, generated elements, the stacking
+**  order) are replayed on its DOM in order, one handler per step kind,
+**  then hyperlinks, visibility and repairs follow, and it is serialized
+**  once. New slides are created from the deck's own layout part.
 */
 
 import { readFileSync } from "node:fs"
@@ -16,7 +17,8 @@ import path from "node:path"
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import { inchToEmu, type Frame } from "../../core/model.js"
-import type { PlannedEdit, PlannedElement, SlidePlanEntry } from "../../core/ops/registry.js"
+import { BAND_TYPES, type BandType, type PlannedElement, type PlannedReplace, type SlidePlanEntry, type SlideStep,
+    type StepOf } from "../../core/ops/registry.js"
 import type { SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
 import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.js"
@@ -160,9 +162,6 @@ const adoptLayoutRels = async (pkg: Package, part: string, rels: Document, layou
     return images
 }
 
-/**  the footer-band placeholders: footer, slide number and date  */
-type BandType = "ftr" | "sldNum" | "dt"
-
 /**  the shape ids that left a slide with removed shapes (a group's
      included): those no shape still on the slide carries  */
 const goneIds = (slide: Document, removed: Element[]): string[] => {
@@ -179,7 +178,8 @@ const bandShapes = (slide: Document, type: BandType): Element[] =>
  *  Set a footer-band placeholder of a slide: remove the slide's own, then
  *  (unless `content` is false) clone the layout's with its relationships --
  *  the footer with the given text, the slide number and date with their
- *  field -- in front of the shape tree's extension list. Without such a
+ *  field -- in front (the copies of one pass in the order footer, slide
+ *  number, date, as `BAND_TYPES` lists them). Without such a
  *  placeholder on the layout, the slide keeps its own (shown means
  *  present, never removed), a footer text goes into it.
  *
@@ -192,14 +192,15 @@ const bandShapes = (slide: Document, type: BandType): Element[] =>
  *  @param content - the footer text, true to show the layout's content,
  *                   false to remove the placeholder
  *  @param lang - the language of the footer text
+ *  @param copies - the layout's copies the pass put in so far, by type
  *  @returns the image parts the slide now relates to (layout content), the
  *           image parts the removed placeholder showed, the relationship
  *           ids it referenced, the shape ids that left the slide with it
  *           and the layout's copy (null when none came)
  */
 const setBandPlaceholder = async (pkg: Package, part: string, slide: Document, rels: Document, layoutPart: string | null,
-    type: BandType, content: string | boolean, lang: string): Promise<{ images: string[], removed: string[], refs: string[],
-    gone: string[], clone: Element | null }> => {
+    type: BandType, content: string | boolean, lang: string, copies: Map<BandType, Element>): Promise<{ images: string[],
+    removed: string[], refs: string[], gone: string[], clone: Element | null }> => {
     const refs: string[] = []
     const spTree = firstElement(slide, "p:spTree")
     if (spTree === null)
@@ -239,7 +240,14 @@ const setBandPlaceholder = async (pkg: Package, part: string, slide: Document, r
         for (const props of [ ...elements(clone, "a:rPr"), ...elements(clone, "a:endParaRPr") ])
             props.setAttribute("lang", lang)
     const images = await adoptLayoutRels(pkg, part, rels, layoutPart, clone)
-    spTree.insertBefore(clone, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null)
+
+    /*  in front, the copies of one pass in the order footer, slide
+        number, date  */
+    const later = [ ...copies ].filter(([ band, copy ]) => BAND_TYPES.indexOf(band) > BAND_TYPES.indexOf(type)
+        && copy.parentNode === spTree).map(([ , copy ]) => copy)
+    const anchor = stacked(spTree).find((shape) => later.includes(shape))
+        ?? elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null
+    spTree.insertBefore(clone, anchor)
     return { images, removed, refs, gone, clone }
 }
 
@@ -589,8 +597,251 @@ export interface SlideEdited extends Repair {
     notesReplaced: number
 }
 
+/**  what one slide pass carries from step to step  */
+interface Pass {
+    /**  the deck package, the slide and its work  */
+    pkg: Package
+    work: SlideWork
+    part: string
+    slide: Document
+    rels: Document
+    /**  relationship ids that content a step changed or removed referenced
+         (they go when nothing references them any more)  */
+    unused: Set<string>
+    /**  relationship ids that go although referenced (a removed SmartArt's
+         drawing, referenced from its data part)  */
+    forced: Set<string>
+    /**  shape ids that left the slide (their animations go)  */
+    gone: Set<string>
+    /**  image relationship ids of the slide before its edits  */
+    images: Set<string>
+    /**  images el.set replaced, charts whose data it rewrote  */
+    swaps: ImageSwap[]
+    charts: ChartDataDone[]
+    /**  images the layout changes brought in, relationship ids of the
+         placeholders they removed; null without a layout change  */
+    relaid: { images: string[], refs: Set<string> } | null
+    /**  images footer-band placeholders brought in and gave up  */
+    bands: { images: string[], removed: string[] }[]
+    /**  the layout's copies of footer-band placeholders the band steps put
+         in (what a step tagged with the band type addresses)  */
+    copies: Map<BandType, Element>
+    /**  replacements of each text.replace in the slide's content, whether
+         one removed a picture-filled run, those to make in its notes  */
+    replaced: { op: number, count: number }[]
+    runImages: boolean
+    notesReplaces: PlannedReplace[]
+    /**  whether a step wrote the notes  */
+    notesSet: boolean
+    /**  the shape each generated element became, null before the first
+         `add` step brought them in  */
+    placed: Map<PlannedElement, Element> | null
+    /**  the slide's layout and master (list styles, footer band), read
+         when a step first needs them -- after the layout changes  */
+    context: { layoutPart: string | null, layoutDoc: Document | null, masterDoc: Document | null } | null
+}
+
+/**  the error of an addressed shape the slide lacks  */
+const missing = (pass: Pass, what: string): PptcError =>
+    new PptcError("E_ADDR_NOTFOUND", `slide ${pass.part}: no ${what}`)
+
+/**  the slide's layout and master, read once (after the layout changes)  */
+const contextOf = async (pass: Pass): Promise<NonNullable<Pass["context"]>> => {
+    if (pass.context === null) {
+        const { pkg, part, rels } = pass
+        const layoutPart = pkg.targets(part, rels).find((t) => t.kind === "slideLayout")?.target ?? null
+        const layoutDoc = layoutPart !== null && pkg.has(layoutPart) ? await pkg.xml(layoutPart) : null
+        const masterPart = layoutPart === null || layoutDoc === null ? null
+            : pkg.targets(layoutPart, await pkg.rels(layoutPart)).find((t) => t.kind === "slideMaster")?.target ?? null
+        const masterDoc = masterPart !== null && pkg.has(masterPart) ? await pkg.xml(masterPart) : null
+        pass.context = { layoutPart, layoutDoc, masterDoc }
+    }
+    return pass.context
+}
+
+/**  the list style a placeholder inherits (bullets by level)  */
+const listStyleOf = async (pass: Pass, shape: Element): Promise<ListStyle> => {
+    const { layoutDoc, masterDoc } = await contextOf(pass)
+    return placeholderListStyle(shape, layoutDoc, masterDoc)
+}
+
+/**  a top-level shape by name -- a footer-band placeholder of a step
+     tagged with its type is what the band step left (the layout's copy,
+     else the slide's own by name)  */
+const shapeNamed = (pass: Pass, name: string, band?: BandType): Element | null =>
+    (band === undefined ? undefined : pass.copies.get(band)) ?? findShape(pass.slide, name, isTopLevel)
+
+/**  the relationship ids a shape references are candidates to go  */
+const release = (pass: Pass, shape: Element): void => {
+    for (const ref of relRefs(shape))
+        pass.unused.add(ref.attr.value)
+}
+
+/**  how the replay applies one step kind  */
+type StepHandler<K extends SlideStep["kind"]> = (pass: Pass, step: StepOf<K>) => Promise<void>
+
 /**
- *  Apply every planned edit of one slide in a single parse/serialize pass.
+ *  The replay table: one handler per step kind. A new step kind gets its
+ *  handler here; the replay loop stays as it is.
+ */
+const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
+    /*  a layout change: every later step addresses the new layout's
+        placeholders; those it removed take their animations and
+        references along, those it cloned get relationships of their own  */
+    relayout: async (pass, step) => {
+        const { pkg, part, slide, rels } = pass
+        const done = await applyRelayout(pkg, part, slide, rels, [ step.relayout ], pass.work.layouts)
+        pass.relaid ??= { images: [], refs: new Set() }
+        for (const shape of done.removed) {
+            release(pass, shape)
+            for (const ref of relRefs(shape))
+                pass.relaid.refs.add(ref.attr.value)
+        }
+        goneIds(slide, done.removed).forEach((id) => pass.gone.add(id))
+        for (const { shape, layout } of done.created)
+            pass.relaid.images.push(...await adoptLayoutRels(pkg, part, rels, layout, shape))
+    },
+
+    /*  text.replace on the content the slide carried before the apply
+        (earlier ops' changes are left out); its notes at the end  */
+    replace: async (pass, { replace }) => {
+        const done = replaceExisting(pass.slide, replace)
+        pass.replaced.push({ op: replace.op, count: done.count })
+        for (const id of done.refs) {
+            pass.unused.add(id)
+            pass.runImages ||= pass.images.has(id)
+        }
+        if (replace.notes)
+            pass.notesReplaces.push(replace)
+    },
+
+    /*  a removal: the shape's references may go, a removed SmartArt's
+        drawing goes, its animations go at the end  */
+    remove: async (pass, step) => {
+        const { pkg, slide } = pass
+        const shape = shapeNamed(pass, step.name, step.band)
+        if (shape === null)
+            return
+        release(pass, shape)
+        const targetOf = new Map(pkg.targets(pass.part, pass.rels).map((t) => [ t.id, t.target ]))
+        for (const relIds of elements(shape, "dgm:relIds")) {
+            const data = targetOf.get(relIds.getAttribute("r:dm") ?? "") ?? null
+            const relId = data !== null && pkg.has(data)
+                ? firstElement(await pkg.xml(data), "dsp:dataModelExt")?.getAttribute("relId") ?? undefined : undefined
+            if (relId !== undefined)
+                pass.forced.add(relId)
+        }
+        removeShape(shape)
+        if (step.band !== undefined && pass.copies.get(step.band) === shape)
+            pass.copies.delete(step.band)
+        goneIds(slide, [ shape ]).forEach((id) => pass.gone.add(id))
+    },
+
+    /*  a placeholder's text (its references may go unless appended to),
+        or a picture into a picture placeholder  */
+    fill: async (pass, { fill }) => {
+        const { pkg, slide, rels } = pass
+        if (fill.text !== undefined) {
+            const shape = findShape(slide, fill.phName, isPlaceholder(fill.phIdx))
+            if (shape === null)
+                throw missing(pass, `placeholder '${fill.phName}'`)
+            if (!fill.append)
+                release(pass, shape)
+            setShapeText(shape, fill.text, fill.append, pass.work.lang, false, await listStyleOf(pass, shape))
+            return
+        }
+        if (fill.image === undefined)
+            return
+        const ext = path.extname(fill.image).slice(1).toLowerCase() || "png"
+        const media = pkg.alloc.part("ppt/media", "image", `.${ext}`)
+        const bytes = readFileSync(fill.image)
+        pkg.write(media, bytes)
+        await pkg.typePart(media, "", media)
+        const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path.posix.basename(media)}`)
+        if (!fillPicturePlaceholder(slide, rid, fill.phIdx, fill.frame, imageSize(bytes), fill.fit ?? "crop"))
+            throw missing(pass, `empty picture placeholder idx ${fill.phIdx}`)
+    },
+
+    /*  an el.set: what the element referenced before may become unused;
+        every image swap counts (the content guard checks them as a
+        multiset, an image swapped again included)  */
+    edit: async (pass, { edit }) => {
+        const shape = shapeNamed(pass, edit.name, edit.band)
+        if (shape === null)
+            throw missing(pass, `element '${edit.name}'`)
+        release(pass, shape)
+        const swap = await applyEdit(pass.pkg, pass.part, pass.rels, shape, edit, pass.work.lang, await listStyleOf(pass, shape),
+            pass.work.palette)
+        if (swap !== null)
+            pass.swaps.push(swap)
+        if (edit.set.data !== undefined)
+            pass.charts.push(await setChartData(pass.pkg, pass.part, pass.rels, shape, edit.set.data))
+    },
+
+    background: async (pass, step) => {
+        setBackground(pass.slide, step.color)
+    },
+
+    /*  a footer-band placeholder set anew: the slide's own goes (its
+        references and animations along), the layout's copy comes  */
+    band: async (pass, step) => {
+        const { layoutPart } = await contextOf(pass)
+        const band = await setBandPlaceholder(pass.pkg, pass.part, pass.slide, pass.rels, layoutPart, step.band, step.content,
+            pass.work.lang, pass.copies)
+        pass.bands.push(band)
+        for (const id of band.refs)
+            pass.unused.add(id)
+        band.gone.forEach((id) => pass.gone.add(id))
+        if (band.clone !== null)
+            pass.copies.set(step.band, band.clone)
+        else if (step.content === false)
+            pass.copies.delete(step.band)
+    },
+
+    notes: async (pass, step) => {
+        const { work } = pass
+        await setNotes(pass.pkg, pass.part, pass.rels, step.text, work.notesMaster, work.lang, work.sharedNotes)
+        pass.notesSet = true
+    },
+
+    /*  a generated element enters the shape tree in front when its el.add
+        comes (the first one brings all of the slide's in), then moves
+        where its zOrder says -- a move counts only the shapes there at
+        that point  */
+    add: async (pass, step) => {
+        if (pass.placed === null)
+            pass.placed = pass.work.generated === null ? new Map()
+                : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part)
+        const shape = pass.placed.get(step.element)
+        if (shape === undefined)
+            return
+        enter(pass.slide, shape)
+        moveShape(shape, "front")
+        moveShape(shape, step.zOrder)
+    },
+
+    zOrder: async (pass, step) => {
+        const shape = typeof step.target === "string" ? shapeNamed(pass, step.target, step.band)
+            : pass.placed?.get(step.target) ?? null
+        if (shape !== null)
+            moveShape(shape, step.zOrder)
+    }
+}
+
+/**  put a shape into the slide's shape tree, in front (before the tree's
+     extension list), unless it is in already  */
+const enter = (slide: Document, shape: Element): void => {
+    const spTree = firstElement(slide, "p:spTree")
+    if (shape.parentNode === null && spTree !== null)
+        spTree.insertBefore(shape, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null)
+}
+
+/**
+ *  Apply every planned edit of one slide in a single parse/serialize pass:
+ *  the steps of its plan entry replayed in order, then what the steps
+ *  leave to the end -- the animations of the shapes that left, notes text
+ *  replacements, hyperlinks, visibility, links to removed slides,
+ *  repairs.
  *
  *  @param pkg - the deck package
  *  @param work - the slide and its plan entry
@@ -602,202 +853,49 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     const { part, entry } = work
     const slide = await pkg.xml(part)
     const rels = await pkg.rels(part)
-    const missing = (what: string): PptcError =>
-        new PptcError("E_ADDR_NOTFOUND", `slide ${part}: no ${what}`)
-    const need = (shape: Element | null, what: string): Element => {
-        if (shape === null)
-            throw missing(what)
-        return shape
+    const pass: Pass = {
+        pkg, work, part, slide, rels, unused: new Set(), forced: new Set(), gone: new Set(),
+        images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
+        swaps: [], charts: [], relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
+        notesReplaces: [], notesSet: false, placed: null, context: null
     }
+    for (const step of entry.steps)
+        await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)
 
-    /*  a layout change first: every other edit addresses the new
-        layout's placeholders  */
-    const relaid = entry.relayout === null ? null
-        : await applyRelayout(pkg, part, slide, rels, entry.relayout.steps, work.layouts)
-
-    /*  resolve every addressed shape on the unchanged slide first  */
-    const fills = entry.fills.filter((f) => f.text !== undefined).map((f) => ({
-        fill: f, shape: need(findShape(slide, f.phName, isPlaceholder(f.phIdx)), `placeholder '${f.phName}'`)
-    }))
-    const doomed = new Set<Element>()
-    for (const name of entry.removeNames) {
-        const shape = elements(slide, "p:cNvPr").map(shapeOf).find((s) =>
-            !doomed.has(s) && isTopLevel(s) && firstElement(s, "p:cNvPr")?.getAttribute("name") === name)
-        if (shape !== undefined)
-            doomed.add(shape)
-    }
-
-    /*  text.replace on the content the slide carried before the apply,
-        before any other op changes it (earlier ops' changes are left out)  */
-    const unused = new Set<string>()
-    const replaced: { op: number, count: number }[] = []
-    const images = new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id))
-    let runImages = false
-    for (const replace of entry.replaces) {
-        const done = replaceExisting(slide, replace)
-        replaced.push({ op: replace.op, count: done.count })
-        for (const id of done.refs) {
-            unused.add(id)
-            runImages ||= images.has(id)
-        }
-    }
-
-    /*  removals, then text; relationships only removed shapes or replaced
-        text used (hyperlinks) are dropped below  */
-    for (const shape of [ ...doomed, ...fills.filter((f) => !f.fill.append).map((f) => f.shape), ...relaid?.removed ?? [] ])
-        for (const ref of relRefs(shape))
-            unused.add(ref.attr.value)
-
-    /*  a removed SmartArt's drawing is referenced from its data part  */
-    const forced = new Set<string>()
-    const targetOf = new Map(pkg.targets(part, rels).map((t) => [ t.id, t.target ]))
-    for (const shape of doomed)
-        for (const relIds of elements(shape, "dgm:relIds")) {
-            const data = targetOf.get(relIds.getAttribute("r:dm") ?? "") ?? null
-            const relId = data !== null && pkg.has(data)
-                ? firstElement(await pkg.xml(data), "dsp:dataModelExt")?.getAttribute("relId") ?? undefined : undefined
-            if (relId !== undefined)
-                forced.add(relId)
-        }
-    for (const shape of doomed)
-        removeShape(shape)
-
-    /*  the shapes leaving the slide take their animations along (below)  */
-    const gone = new Set(goneIds(slide, [ ...doomed, ...relaid?.removed ?? [] ]))
-
-    /*  the list style a placeholder inherits (bullets by level)  */
-    const layoutPart = pkg.targets(part, rels).find((t) => t.kind === "slideLayout")?.target ?? null
-    const layoutDoc = layoutPart !== null && pkg.has(layoutPart) ? await pkg.xml(layoutPart) : null
-    const masterPart = layoutPart === null || layoutDoc === null ? null
-        : pkg.targets(layoutPart, await pkg.rels(layoutPart)).find((t) => t.kind === "slideMaster")?.target ?? null
-    const masterDoc = masterPart !== null && pkg.has(masterPart) ? await pkg.xml(masterPart) : null
-    const listStyle = (shape: Element): ListStyle => placeholderListStyle(shape, layoutDoc, masterDoc)
-    for (const { fill, shape } of fills)
-        setShapeText(shape, fill.text as NonNullable<typeof fill.text>, fill.append, work.lang, false, listStyle(shape))
-
-    /*  pictures into picture placeholders  */
-    for (const fill of entry.fills.filter((f) => f.image !== undefined)) {
-        const file = fill.image as string
-        const ext = path.extname(file).slice(1).toLowerCase() || "png"
-        const media = pkg.alloc.part("ppt/media", "image", `.${ext}`)
-        const bytes = readFileSync(file)
-        pkg.write(media, bytes)
-        await pkg.typePart(media, "", media)
-        const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path.posix.basename(media)}`)
-        if (!fillPicturePlaceholder(slide, rid, fill.phIdx, fill.frame, imageSize(bytes), fill.fit ?? "crop"))
-            throw missing(`empty picture placeholder idx ${fill.phIdx}`)
-    }
-
-    /*  the footer-band placeholders set anew: their edits follow the
-        layout's copy that replaces them (below)  */
-    const bandSet = [ [ "ftr", entry.footer ], [ "sldNum", entry.slideNumber ], [ "dt", entry.date ] ] as const
-    const banded = new Map<string, BandType>()
-    for (const [ type, content ] of bandSet)
-        for (const sp of content === null ? [] : bandShapes(slide, type))
-            banded.set(firstElement(sp, "p:cNvPr")?.getAttribute("name") ?? "", type)
-    const clones = new Map<BandType, Element>()
-    /*  a shape by name; a footer-band placeholder the layout's copy
-        replaced is that copy (one the slide kept is found by its name)  */
-    const bandShape = (name: string): Element | null => {
-        const band = banded.get(name)
-        const clone = band === undefined ? undefined : clones.get(band)
-        return clone ?? findShape(slide, name, isTopLevel)
-    }
-
-    /*  el.set changes of existing elements, in op order; what the changed
-        elements referenced before may become unused (links, images)  */
-    const swaps: ImageSwap[] = []
-    const charts: ChartDataDone[] = []
-    const applyEdits = async (edits: PlannedEdit[]): Promise<void> => {
-        for (const edit of edits) {
-            const shape = need(bandShape(edit.name), `element '${edit.name}'`)
-            for (const ref of relRefs(shape))
-                unused.add(ref.attr.value)
-            /*  every swap counts (the content guard checks them as a
-                multiset, an image swapped again included)  */
-            const swap = await applyEdit(pkg, part, rels, shape, edit, work.lang, listStyle(shape), work.palette)
-            if (swap !== null)
-                swaps.push(swap)
-            if (edit.set.data !== undefined)
-                charts.push(await setChartData(pkg, part, rels, shape, edit.set.data))
-        }
-    }
-    await applyEdits(entry.edits.filter((e) => !banded.has(e.name)))
-
-    /*  background, footer, slide number, date, notes  */
-    if (entry.background !== null)
-        setBackground(slide, entry.background)
-    const bands: { images: string[], removed: string[] }[] = []
-
-    /*  the placeholders a layout change removed or cloned from the layout:
-        images as a footer-band placeholder's (content guard)  */
-    if (relaid !== null) {
-        const images: string[] = []
-        for (const { shape, layout } of relaid.created)
-            images.push(...await adoptLayoutRels(pkg, part, rels, layout, shape))
-        const refs = new Set(relaid.removed.flatMap((shape) => relRefs(shape).map((ref) => ref.attr.value)))
-        bands.push({ images, removed: pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && refs.has(t.id))
-            .map((t) => t.target as string) })
-    }
-    for (const [ type, content ] of bandSet)
-        if (content !== null) {
-            const band = await setBandPlaceholder(pkg, part, slide, rels, layoutPart, type, content, work.lang)
-            bands.push(band)
-            if (band.clone !== null)
-                clones.set(type, band.clone)
-            for (const id of band.refs)
-                unused.add(id)
-            band.gone.forEach((id) => gone.add(id))
-        }
-    await applyEdits(entry.edits.filter((e) => banded.has(e.name)))
+    /*  the images of the placeholders a layout change removed or cloned:
+        as a footer-band placeholder's (content guard)  */
+    const relaid = pass.relaid
+    const bands = relaid === null ? pass.bands : [ { images: relaid.images, removed: pkg.targets(part, rels)
+        .filter((t) => t.kind === "image" && t.target !== null && relaid.refs.has(t.id)).map((t) => t.target as string) },
+    ...pass.bands ]
 
     /*  exactly the animations of the removed shapes go; a sound only they
         used goes with its relationship (legitimately gone content)  */
+    const { unused, forced, gone } = pass
     const animated = gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid))
     const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value))
     const animReleased = [ ...new Set(animated) ].filter((id) => !still.has(id))
     animReleased.forEach((id) => unused.add(id))
-    const notesReplaces = entry.notes === null ? entry.replaces.filter((r) => r.notes) : []
+
+    /*  text.replace in the notes the apply leaves as they are (a slide
+        gets its own copy of shared notes)  */
     let notesReplaced = 0
-    if (entry.notes !== null)
-        await setNotes(pkg, part, rels, entry.notes, work.notesMaster, work.lang, work.sharedNotes)
-    else if (work.sharedNotes || notesReplaces.length > 0) {
+    if (!pass.notesSet && (work.sharedNotes || pass.notesReplaces.length > 0)) {
         const copy = await unshareNotes(pkg, part, rels)
-        if (copy !== null && notesReplaces.length > 0) {
+        if (copy !== null && pass.notesReplaces.length > 0) {
             const notes = await pkg.xml(copy)
-            for (const replace of notesReplaces) {
+            for (const replace of pass.notesReplaces) {
                 const count = replaceNotes(notes, replace)
-                replaced.push({ op: replace.op, count })
+                pass.replaced.push({ op: replace.op, count })
                 notesReplaced += count
             }
             pkg.write(copy, notes)
         }
     }
 
-    /*  generated elements, the stacking order, hyperlinks, visibility,
-        links, repairs  */
-    const placed = work.generated === null ? new Map<PlannedElement, Element>()
-        : await work.generated.transplant(pkg, entry, slide, rels, part)
-
-    /*  a generated element enters the shape tree in front when its el.add
-        comes, so a move counts only the shapes there at that point  */
-    const spTree = firstElement(slide, "p:spTree")
-    const enter = (shape: Element): void => {
-        if (shape.parentNode === null && spTree !== null)
-            spTree.insertBefore(shape, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null)
-    }
-    for (const z of entry.zOrder) {
-        const shape = typeof z.target === "string" ? bandShape(z.target) : placed.get(z.target) ?? null
-        if (shape === null)
-            continue
-        if (z.add) {
-            enter(shape)
-            moveShape(shape, "front")
-        }
-        moveShape(shape, z.zOrder)
-    }
-    for (const shape of placed.values())
-        enter(shape)
+    /*  generated elements, hyperlinks, visibility, links, repairs  */
+    for (const shape of pass.placed?.values() ?? [])
+        enter(slide, shape)
     wireHyperlinks(pkg, part, slide, rels, work.links)
     setSlideVisibility(slide, entry.hidden)
     dropLinksToRemoved(pkg, part, slide, rels, work.removed)
@@ -807,8 +905,9 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         repaired.actions.unshift(`dropped relationships ${dropped.join(",")}`)
     pkg.write(part, slide)
     pkg.writeRels(part, rels)
-    /*  a band placeholder's images: the layout's come, the removed
-        placeholder's may go  */
+
+    /*  a footer-band placeholder's images: the layout's come, the
+        removed placeholder's may go  */
     const digestOf = async (image: string): Promise<string[]> => {
         const file = pkg.zip.file(image)
         return file === null ? [] : [ digestBytes(await file.async("nodebuffer")) ]
@@ -825,6 +924,6 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
             adopted.push({ from, to: null })
         to.forEach((hash, i) => adopted.push({ from: i === 0 ? from : [], to: hash }))
     }
-    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], swaps, charts, adopted, replaced, runImages,
-        notesReplaced }
+    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], swaps: pass.swaps, charts: pass.charts,
+        adopted, replaced: pass.replaced, runImages: pass.runImages, notesReplaced }
 }

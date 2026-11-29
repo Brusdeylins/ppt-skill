@@ -35,12 +35,14 @@ second leaf: every layer above may import it, it imports nothing but zod.
 | `core/selector.ts` | selector grammar `id:/title:/index:/$ref` + resolver |
 | `core/describe/*` | pure geometry→semantics: position bands, ASCII minimap, capacity model, Markdown narration |
 | `core/lint.ts` | capacity lint over the describe model (a paragraph with an explicit size in lines of that size), the overlap, font-size and guide lints (`W_OFF_GUIDE`: element edges against the `contentArea` -- inner guides take gutters, a band between two horizontal guides outside it holds source lines --), the slide bounds of a table el.set resized (`W_OFF_SLIDE`) |
-| `core/ops/registry.ts` | op contract (`plan(ctx, op)`) and the MutationPlan model (entries, sections, resolved slide links) |
+| `core/ops/registry.ts` | op contract (`plan(ctx, op)`) and the MutationPlan model (entries, sections, resolved slide links); a slide's work is ONE step list (`SlidePlanEntry.steps`, the `SlideStep` union: `relayout`, `replace`, `remove`, `fill`, `edit`, `background`, `band`, `notes`, `add`, `zOrder`) filed by `fileStep`/`fileBand` -- see [The slide pass](#the-slide-pass-one-step-list) --; the work by kind (`fills`, `edits`, `elements`, `zOrder`, `footer`, ...) are read-only views of it |
 | `core/ops/*` | one plan transformer per op (slide-add, slide-edit, elements, el-set, replace, sections) |
-| `core/ops/el-set.ts` | `el.set`: every field checked against the element's type; a planned element's spec is patched, an existing element gets a planned edit; existing tables are modelled through the document (rows, columns, merges, header row) so cell, row and column addresses fail at plan time; a table style is resolved to its GUID (`core/table-styles.ts`); a `zOrder` becomes a stacking-order step of the slide (`SlidePlanEntry.zOrder`, in op order with el.add's placements) |
+| `core/ops/el-set.ts` | `el.set`: every field checked against the element's type; a planned element's spec is patched, an existing element gets an `edit` step; a table style is resolved to its GUID (`core/table-styles.ts`); a `zOrder` becomes a `zOrder` step of the slide (in op order with el.add's `add` steps) |
+| `core/ops/el-set-table.ts` | el.set on tables: existing tables modelled through the document (rows, columns, merges, header row, sizes) so cell, row and column addresses fail at plan time; a planned table's payload patched in the engine's order |
+| `core/ops/el-set-chart.ts` | el.set `data` on charts: checked against an existing chart's cached data (after the data planned for it), patched into a planned chart |
 | `core/ops/replace.ts` | `text.replace` with sequence semantics: the content planned so far is replaced and counted while planning, the slide's existing content is left to the engine with what earlier ops replaced or removed excluded |
 | `core/text-replace.ts` | the plain-text find/replace over runs shared by planner and engine: a match may span runs, the first touched run takes the replacement, emptied runs go |
-| `core/ops/fill-common.ts` | the shared fill payload (placeholders, notes, footer, background, hidden) planned identically for `slide.add` and `slide.fill`; text into a placeholder whose slot holds a picture, table or chart fails (`E_SCHEMA`, after a layout change of the document too); a fill's text supersedes an earlier el.set text of the placeholder, a footer-band field the edits of the band placeholder it replaces or removes (the engine applies a slide's work by kind, so the planner keeps op order) |
+| `core/ops/fill-common.ts` | the shared fill payload (placeholders, notes, footer, background, hidden) planned identically for `slide.add` and `slide.fill`; text into a placeholder whose slot holds a picture, table or chart fails (`E_SCHEMA`, after a layout change of the document too); a fill's text supersedes an earlier el.set text of the placeholder; the band model: a footer, slide-number or date field becomes a `band` step -- the layout's band placeholders are known per layout (`DeckState.layoutBands`) --, the steps addressing the slide's own placeholder of that type before and after it address what it leaves (band tag), their text gives way to the layout's copy or a footer text, `false` drops them |
 | `core/ops/relayout.ts` | the layout change of a kept slide (`slide.fill` `layout`): its placeholders matched to the new layout's by type and idx (same idx first, then in idx order; the footer band by type), what the engine does to each one (retarget with the new frame or its own, keep an unmatched one with content -- frame from the old layout, a fresh idx on collision --, remove an empty one), `PptcPh-<idx>` names following the idx with every planned reference; the plan's read model of the slide switches to the new layout (`SlidePlanEntry.relayout`), so the op's fills and later ops address it; the new layout's placeholders the slide lacks come empty (the footer band excepted) |
 | `core/table-grid.ts` | the HTML-like grid of a table payload with merged cells (positions, column count, plan-time checks) |
 | `core/table-styles.ts` | PowerPoint's 74 built-in table styles (name and fixed GUID, verified against Microsoft's list and LibreOffice's predefined styles) and the resolution of a style name or GUID -- built in or defined in the deck's `ppt/tableStyles.xml` -- to the `a:tableStyleId` GUID, and back to a name |
@@ -50,7 +52,7 @@ second leaf: every layer above may import it, it imports nothing but zod.
 | `engine/seed.ts` | slides and decks from layouts: `slideFromLayout` (empty slide with cloned placeholders `PptcPh-<idx>`), `buildEmptyDeck` for `new` |
 | `engine/inplace/engine.ts` | `runSession`: package repairs, slide structure, slide classification (touched, repairs), one pass per touched slide, slide list, package-wide steps, self-checks (verify, content guard, byte guard), atomic write; `preflight` for `--dry-run` |
 | `engine/inplace/package.ts` | part-level package access; rel-graph clone under fresh names (`slide.copy`, transplanted parts) |
-| `engine/inplace/slides.ts` | everything done to ONE slide in a single parse/serialize pass: a layout change, text.replace on the existing content, removals (with exactly their animation effects; a footer-band placeholder removed or set anew too), text, picture placeholders, el.set edits, background, footer/slide number/date (cloned from the layout with relationships of their own, in the deck language), notes (an existing notes part keeps all but its body text; a new one is built from the notes master's placeholders), transplanted elements, the stacking order (el.add placements and el.set `zOrder` replayed in op order; a transplanted shape enters the shape tree at its el.add's step), hyperlinks (URLs, and slide links to their target's output part with a slide jump), visibility, links to removed slides, repairs |
+| `engine/inplace/slides.ts` | everything done to ONE slide in a single parse/serialize pass: the plan entry's steps replayed in order, one handler per step kind (`REPLAY`) -- a layout change, text.replace on the existing content, removals (with exactly their animation effects; a footer-band placeholder removed or set anew too), text, picture placeholders, el.set edits, background, footer/slide number/date (cloned from the layout with relationships of their own, in the deck language, the copies of one pass in the order footer, slide number, date), notes (an existing notes part keeps all but its body text; a new one is built from the notes master's placeholders), transplanted elements (entering the shape tree at their el.add's step), stacking moves --, then hyperlinks (URLs, and slide links to their target's output part with a slide jump), visibility, links to removed slides, repairs |
 | `engine/inplace/relayout.ts` | the planned layout changes on one slide DOM, before its other edits: placeholders retargeted (type, idx, frame dropped or written, a picture re-cropped the way it was fitted), kept or removed, the new layout's missing ones cloned empty (inheriting their frame); the layout relationship points at the new layout |
 | `engine/inplace/edits.ts` | the in-place changes of existing elements: el.set (text with the kept format, frame, fill, border, font color, alt text, click target, image swap; a table's rows and columns -- in the format and width of their neighbour, the frame following --, the row banding of a table banded by its own fills kept after row changes, its style (the cells' own fills, borders, colours and bold cleared) and style options, cell texts and formats -- text on a new fill by contrast; chart data: `chart-data.ts`) and text.replace on a slide's and its notes' text bodies |
 | `engine/inplace/repair.ts` | the repairs of the triggers `defects.ts` detects, on any part: duplicate/dead relationships, references to missing relationships (smallest valid removal, named -- inside a slide's timing its media node, effect or trigger sequence), duplicate shape ids (the first shape of an id keeps it, and its animations), animations of missing shapes; `dropAnimations`: the targeted removal of the animations of shapes that left a slide (effects, media nodes, trigger sequences, build entries; emptied groups and sequences pruned, a click group that lost its click effect starting with the next one, the timing only when nothing is left) |
@@ -66,7 +68,7 @@ second leaf: every layer above may import it, it imports nothing but zod.
 | `engine/defects.ts` | the repair triggers of a single part (duplicate or dead relationships, references to missing relationships, duplicate shape ids, animations of a slide targeting a missing shape, notes ownership) -- ONE rule set: the engine detects its input defects with it and repairs exactly these, verify reports them |
 | `engine/verify.ts` | read-only integrity check: every XML part well-formed (strictly: characters XML 1.0 does not allow, raw or as a reference, fail too), the part rules of `defects.ts` on every part plus the package-level rules (slide list, content types, notes 1:1, app properties, orphans); backs `pptc verify` and the self-verify before every write (`E_INTEGRITY`) |
 | `engine/guard.ts` | content self-check and byte guard before every write: each touched slide must keep its notes and related parts (images, charts, embeddings) unless an op changes them -- a chart whose data an el.set rewrote may change, with its workbook, by the slide's relationship id -- an image swap declares exactly its new image (by content hash) and the old ones that may go -- counted as a multiset, so images moved or exchanged between pictures are checked in any op order --, a removed footer-band placeholder (or one a layout change removed) the images it showed; notes may change only where an op set them or a text.replace counted a replacement in them --, layouts/masters must not change (`E_INTEGRITY`) |
-| `engine/xml.ts` | shared XML DOM helpers: parse/serialize, OOXML namespaces, element queries, relationship references, escaping |
+| `engine/xml.ts` | shared XML DOM helpers: parse/serialize, OOXML namespaces, element queries (descendants, direct children by name or namespace), relationship references, escaping |
 | `engine/parts.ts` | the OPC layer below every engine module: case-insensitive part names, relationships read through the DOM, the relationship-type taxonomy, content types, part removal, asset GC, layout order, and `PartAllocator`: every fresh part name, relationship id, sldId and shape id of an apply |
 | `infra/args.ts` | `util.parseArgs` wrapper with usage errors |
 | `infra/errors.ts` | `PptcError` with stable codes and the exit-code table |
@@ -97,14 +99,11 @@ touch       a kept slide is touched when an op edits or (un)hides it, it
 generate    PptxGenJS renders every el.add element of the apply into one
             in-memory deck
 slides      repairs of the slide's other parts (notes, charts, ...), then
-            one pass per touched slide: a layout change first, then
-            text.replace on the existing
-            content, removals, text, picture placeholders, el.set edits,
-            background, footer/slide number/date (an el.set or stacking
-            move on a band placeholder set anew follows the layout's
-            copy; without one on the layout the slide's own stays), notes,
-            transplanted elements, hyperlinks (slide links to the output part of their
-            target), visibility, links to removed slides, repairs
+            one pass per touched slide: its step list replayed in order
+            (see below), then the animations of the shapes that left,
+            text.replace in the notes, hyperlinks (slide links to the
+            output part of their target), visibility, links to removed
+            slides, repairs
 package     sldIdLst (kept ids, fresh ids for new and copied slides), removed
             slides and links to them, then engine/post.ts: notes sweep, doc
             props, asset GC, sections (planned: written with the output
@@ -116,6 +115,53 @@ verify      self-check the produced bytes against the known repair triggers,
             E_INTEGRITY, nothing is written (inherited: W_INPUT_DEFECT)
 write       tmp file + rename (atomic), re-read → rev.after + ref→id map
 ```
+
+## The slide pass: one step list
+
+The planner turns the ops of a document into one step list per slide
+(`SlidePlanEntry.steps`); the planner's own model of the slide (the
+stacking order the overlap lint sees, the table and chart models, the
+title, what a text.replace must leave out) and the engine replay the same
+list in the same order. A step kind is one member of the `SlideStep`
+union and one handler in the engine's replay table
+(`engine/inplace/slides.ts` `REPLAY`); the replay loop does not know the
+kinds.
+
+| Step | From | The engine |
+|---|---|---|
+| `relayout` | slide.fill `layout` | retargets, keeps or removes placeholders, clones the new layout's missing ones |
+| `replace` | text.replace | replaces in the content the slide carried before the apply, leaving out what earlier ops replaced or removed; the notes at the end of the pass |
+| `remove` | el.rm | removes the shape; its references and animations go |
+| `fill` | slide.add/slide.fill placeholders | writes the text, or a picture into a picture placeholder |
+| `edit` | el.set on an existing element | applies the fields (text with the kept format, frame, table, chart data, ...) |
+| `background` | slide.fill `background` | the solid background (the last one counts) |
+| `band` | `footer`, `slideNumber`, `date` | the slide's own placeholder goes, the layout's copy comes in front -- the copies of one pass in the order footer, slide number, date; without one on the layout the slide keeps its own (a footer text goes into it) |
+| `notes` | `notes` | the notes body (the last one counts) |
+| `add` | el.add, img.prompts | the generated element enters in front (the first `add` brings the slide's generated shapes in), then moves by its `zOrder` |
+| `zOrder` | el.set `zOrder` | moves an existing shape or a planned element |
+
+A step is filed where its op comes, except where the ops' contract
+files it ahead (`fileStep`, `fileBand`):
+
+- `relayout` and `replace` read the slide as it came: they go ahead of
+  every other step, in op order (a layout change renames the names the
+  earlier steps hold, `PptcPh-<idx>`);
+- a `fill` rewrites its placeholder's content: it goes ahead of the steps
+  addressing that placeholder -- an earlier el.set's other fields format
+  the text it leaves, the el.set's text gives way --, a fill of a
+  placeholder removed earlier ahead of the removal;
+- a `band` step goes ahead of the stacking steps and of the steps
+  addressing the slide's placeholder of its type, which it tags
+  (`band`): they address what the band step leaves -- the layout's copy,
+  named as the layout names it, else the slide's own by name; a band
+  step set anew takes the place of the earlier one of its type (unless a
+  removal of that placeholder lies between);
+- a `remove` goes ahead of the stacking steps (they count the shapes that
+  remain), the fills of its element along.
+
+So the stacking steps always count the shapes the content steps leave,
+and two ops meeting on one element compose in op order. Animations will
+be steps of the same list.
 
 ## Engine constraints (why it is built this way)
 
@@ -203,10 +249,10 @@ write       tmp file + rename (atomic), re-read → rev.after + ref→id map
 2. Create the plan transformer in `core/ops/` fulfilling `OpHandler`
    (`plan(ctx, op)` rewrites the MutationPlan; never touch files).
 3. Register it in `core/ops/planner.ts` (`HANDLERS`).
-4. If the op introduces a new *kind* of mutation, teach
-   `engine/inplace/slides.ts` (per slide) or `engine/post.ts` (package-wide)
-   to interpret it, and mark the slide as touched in
-   `engine/inplace/engine.ts`.
+4. If the op introduces a new *kind* of mutation of a slide, add a
+   `SlideStep` member (`core/ops/registry.ts`, filed by `fileStep`) and
+   its handler in the replay table of `engine/inplace/slides.ts`; a
+   package-wide one goes to `engine/post.ts`.
 5. Add a unit test for the transformer and extend the integration roundtrip.
 
 ## Testing strategy

@@ -20,7 +20,8 @@ import { seedPlaceholderName, type Frame, type Layout, type Placeholder, type Pl
     type SlideSlot } from "../model.js"
 import { blank, overlapObstacles } from "./elements.js"
 import { entryLayout } from "./fill-common.js"
-import { dropEdits, slideAddrOf, type PlanContext, type RelayoutAction, type RelayoutPlan, type SlidePlanEntry } from "./registry.js"
+import { dropEdits, dropSteps, fileStep, slideAddrOf, type PlanContext, type PlannedRelayout, type RelayoutAction,
+    type RelayoutPlan, type SlidePlanEntry } from "./registry.js"
 
 /**  the placeholder types of the footer band (and the header of notes)  */
 const BANDS = [ "dt", "ftr", "sldNum", "hdr" ]
@@ -141,19 +142,29 @@ const renameSeeded = (entry: SlidePlanEntry, actions: RelayoutAction[]): void =>
         shape.name = to(shape.name)
     for (const slot of plan.slots)
         slot.name = to(slot.name)
-    for (const fill of entry.fills)
-        fill.phName = to(fill.phName)
-    for (const edit of entry.edits)
-        edit.name = to(edit.name)
-    for (const z of entry.zOrder)
-        if (typeof z.target === "string")
-            z.target = to(z.target)
-    entry.removeNames = entry.removeNames.map(to)
-    for (const replace of entry.replaces) {
-        replace.skip = replace.skip.map(to)
-        for (const cell of replace.skipCells)
-            cell.name = to(cell.name)
-    }
+    for (const step of entry.steps)
+        switch (step.kind) {
+            case "fill":
+                step.fill.phName = to(step.fill.phName)
+                break
+            case "edit":
+                step.edit.name = to(step.edit.name)
+                break
+            case "zOrder":
+                if (typeof step.target === "string")
+                    step.target = to(step.target)
+                break
+            case "remove":
+                step.name = to(step.name)
+                break
+            case "replace":
+                step.replace.skip = step.replace.skip.map(to)
+                for (const cell of step.replace.skipCells)
+                    cell.name = to(cell.name)
+                break
+            default:
+                break
+        }
 }
 
 /**  the read model a first layout change starts from: the slide's
@@ -224,7 +235,7 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
             if (shape !== undefined)
                 plan.shapes.splice(plan.shapes.indexOf(shape), 1)
             dropEdits(entry, slot.name)
-            entry.fills = entry.fills.filter((f) => f.phName !== slot.name)
+            dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name)
             continue
         }
         let frame: RelayoutAction["frame"] = null
@@ -313,7 +324,9 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
         plan.shapes.push({ name, id: 0, type: "placeholder", placeholderIdx: target.idx,
             placeholderKind: newPh?.kind ?? "other", frame: null, text: null })
     }
-    plan.steps.push({ layoutIndex, actions, create })
+    const step: PlannedRelayout = { layoutIndex, actions, create }
+    plan.steps.push(step)
+    fileStep(entry, { kind: "relayout", relayout: step })
     entry.layoutIndex = layoutIndex
     for (const lint of lints)
         lint()

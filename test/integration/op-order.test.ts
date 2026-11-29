@@ -4,8 +4,9 @@
 **  Licensed under MIT license <https://spdx.org/licenses/MIT>
 **
 **  Integration: ops of one document that meet on the same element lose
-**  nothing silently although the engine applies a slide's work by kind
-**  (fills, el.set edits, footer band, elements). el.rm takes the edits
+**  nothing silently -- the planner files a slide's work as one step list
+**  the engine replays in order (fills, el.set edits, footer band,
+**  elements, removals). el.rm takes the edits
 **  and stacking moves planned for the element along; a later slide.fill
 **  text replaces an earlier el.set text (an append to it is rejected) and
 **  the tracked title follows; an el.set on a footer, slide-number or date
@@ -13,7 +14,10 @@
 **  the same document, in either order -- a stacking move too, also when
 **  the layout's copy has another name; one removed is gone. On a layout
 **  without such a placeholder the slide keeps its own (a footer text goes
-**  into it), and the el.set edits apply to it.
+**  into it), and the el.set edits apply to it. Since 1.3 an el.rm after a
+**  slide.fill footer removes the layout's copy, a slide number turned on
+**  on a layout without one keeps an earlier el.set text, and the copies
+**  count in the stacking order the overlap lint sees.
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
@@ -183,5 +187,44 @@ describe("footer-band placeholders on a layout without them", () => {
             { op: "el.set", slide: "0", name: number, fontColor: "00B050" }
         ])
         expect(await shape(number)).toMatchObject({ fontColor: "00B050" })
+    })
+})
+
+describe("footer-band placeholders in op order (1.3: one step list per slide)", () => {
+    it("removes the layout's copy a slide.fill footer brought in when an el.rm follows", async () => {
+        const footer = await placeholder("footer")
+        await apply(deck, [
+            { op: "slide.fill", slide: "0", footer: "Weg" },
+            { op: "el.rm", slide: "0", name: footer }
+        ])
+        expect(await placeholder("footer")).toBe("")
+        await apply(deck, [
+            { op: "el.rm", slide: "0", name: await placeholder("slideNumber") },
+            { op: "slide.fill", slide: "0", slideNumber: true }
+        ])
+        expect(await placeholder("slideNumber")).not.toBe("")
+    })
+
+    it("keeps an earlier el.set text of the slide's own slide number on true when the layout has none", async () => {
+        await dropFromLayout([ "sldNum" ])
+        const number = await placeholder("slideNumber")
+        await apply(deck, [
+            { op: "el.set", slide: "0", name: number, text: "Seite" },
+            { op: "slide.fill", slide: "0", slideNumber: true }
+        ])
+        expect(await shape(number)).toMatchObject({ text: "Seite" })
+    })
+
+    it("lints the layout's copy of a footer placeholder lying over a panel that gets text", async () => {
+        const overlaps = (warnings: unknown[]): string[] =>
+            (warnings as { code: string, element: string, covers: string }[]).filter((w) => w.code === "W_ELEMENT_OVERLAP")
+                .map((w) => `${w.element} > ${w.covers.replace(/-[0-9a-f-]{36}$/, "")}`)
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [
+            { type: "shape", name: "Leiste", shape: "rect", frame: { x: 0, y: 6.4, w: 13.3, h: 1.1 }, fill: "lt2" } ] } ])
+        const footer = await placeholder("footer")
+        expect(overlaps(await apply(deck, [
+            { op: "slide.fill", slide: "0", footer: "Fuss" },
+            { op: "el.set", slide: "0", name: "Leiste", text: "Leiste" }
+        ]))).toEqual([ `${footer} > Leiste` ])
     })
 })

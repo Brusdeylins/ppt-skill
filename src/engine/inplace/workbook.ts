@@ -13,7 +13,7 @@
 import JSZip from "jszip"
 import type { Document, Element } from "@xmldom/xmldom"
 import { findPart, partText, readRels, relsPartOf, removeParts } from "../parts.js"
-import { NS_R, parseXml, serializeXml } from "../xml.js"
+import { NS_R, childrenNS, parseXml, serializeXml } from "../xml.js"
 
 /**  the SpreadsheetML main namespace  */
 const NS_MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
@@ -55,13 +55,7 @@ export interface SheetEdit {
 }
 
 /**  the direct children of an element in the SpreadsheetML namespace  */
-const kids = (parent: Element | null, local: string): Element[] => {
-    const out: Element[] = []
-    for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
-        if (n.nodeType === 1 && (n as Element).localName === local && (n as Element).namespaceURI === NS_MAIN)
-            out.push(n as Element)
-    return out
-}
+const kids = (parent: Element | null, local: string): Element[] => childrenNS(parent, NS_MAIN, local)
 
 /**  every descendant in the SpreadsheetML namespace with a local name  */
 const all = (scope: Document | Element, local: string): Element[] => {

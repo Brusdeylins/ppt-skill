@@ -13,8 +13,9 @@ import { PptcError } from "../../infra/errors.js"
 import type { Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText } from "../../schema/payloads.js"
 import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
-import { dropEdits, slideAddrOf, type OpHandler, type PlanContext, type PlannedElement, type SlidePlanEntry } from "./registry.js"
-import { entryLayout, existingShapes, resolveEntry } from "./fill-common.js"
+import { BAND_TYPES, dropEdits, dropSteps, fileStep, slideAddrOf, type BandType, type OpHandler, type PlanContext,
+    type PlannedElement, type SlidePlanEntry } from "./registry.js"
+import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEntry } from "./fill-common.js"
 
 export { existingShapes }
 import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
@@ -158,6 +159,11 @@ export const plannedAtBack = (entry: SlidePlanEntry, target: string | PlannedEle
 export const blank = (text: RichText | undefined): boolean =>
     text === undefined || richTextToPlain(text).join("").trim() === ""
 
+/**  whether a planned element is a plain panel: a textbox or autoshape
+     without text  */
+export const plainPanel = (spec: ElementSpec): boolean =>
+    (spec.type === "shape" || spec.type === "textbox") && blank(spec.text)
+
 /**
  *  Whether an existing non-placeholder textbox or autoshape carries no
  *  text after the el.set edits planned for it so far (a plain panel).
@@ -208,42 +214,85 @@ export const overlapObstacles = (ctx: PlanContext, entry: SlidePlanEntry, self: 
     }
     for (const planned of entry.elements) {
         const frame = specFrame(planned.spec)
-        const panel = (planned.spec.type === "shape" || planned.spec.type === "textbox") && blank(planned.spec.text)
-        if (frame !== null && !panel && planned.spec.type !== "image" && !plannedAtBack(entry, planned)
+        if (frame !== null && !plainPanel(planned.spec) && planned.spec.type !== "image" && !plannedAtBack(entry, planned)
             && (planned.name === null || (!planned.name.startsWith(PROMPT_BOX_PREFIX) && planned.name !== self)))
             obstacles.push({ name: planned.name ?? planned.spec.type, frame })
     }
     return obstacles
 }
 
+/**  one element of a slide's planned stacking order: an existing top-level
+     shape (its full name), an element planned in the document, or the
+     layout's copy of a footer-band placeholder a `band` step brings  */
+type Stacked = string | PlannedElement | { band: BandType, name: string, frame: Frame | null }
+
 /**
- *  The stacking order of a slide's elements after the moves planned so
- *  far, back to front: the existing top-level shapes as read (without
- *  those removed), the elements the document adds entering in front, all
- *  moved in op order as the engine moves them.
+ *  The stacking order of a slide's elements after the steps planned so
+ *  far, back to front: the existing top-level shapes as read, then the
+ *  slide's steps replayed as the engine replays them -- removals, the
+ *  footer-band placeholders set anew (the slide's own leaves, the
+ *  layout's copy enters in front, in the order footer, slide number,
+ *  date), the elements the document adds entering in front, the moves.
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
- *  @returns full shape names and planned elements, back to front
+ *  @returns the slide's elements, back to front
  */
-const plannedStack = (ctx: PlanContext, entry: SlidePlanEntry): (string | PlannedElement)[] => {
-    const order: (string | PlannedElement)[] = existingShapes(ctx, entry).map((sh) => sh.name)
-        .filter((name) => !entry.removeNames.includes(name))
-    for (const z of entry.zOrder) {
-        let at = order.indexOf(z.target)
-        if (z.add) {
-            if (at >= 0)
-                order.splice(at, 1)
-            order.push(z.target)
-            at = order.length - 1
-        }
-        if (at < 0)
-            continue
+const plannedStack = (ctx: PlanContext, entry: SlidePlanEntry): Stacked[] => {
+    const shapes = existingShapes(ctx, entry)
+    const order: Stacked[] = shapes.map((sh) => sh.name)
+    const bands = new Map<BandType, Stacked>()
+    const find = (target: string | PlannedElement, band: BandType | undefined): number =>
+        order.indexOf(band !== undefined ? bands.get(band) ?? target : target)
+    const move = (at: number, zOrder: string): void => {
+        const item = order[at] as Stacked
         order.splice(at, 1)
-        const to = z.zOrder === "front" ? order.length : z.zOrder === "back" ? 0
-            : z.zOrder === "forward" ? Math.min(at + 1, order.length) : Math.max(at - 1, 0)
-        order.splice(to, 0, z.target)
+        const to = zOrder === "front" ? order.length : zOrder === "back" ? 0
+            : zOrder === "forward" ? Math.min(at + 1, order.length) : Math.max(at - 1, 0)
+        order.splice(to, 0, item)
     }
+    for (const step of entry.steps)
+        switch (step.kind) {
+            case "remove": {
+                const at = find(step.name, step.band)
+                if (at >= 0)
+                    order.splice(at, 1)
+                break
+            }
+            case "band": {
+                /*  the layout's copy replaces the slide's own; without one
+                    on the layout the slide keeps its own unless removed  */
+                const slot = ctx.deck.layoutBands?.[entry.layoutIndex]?.find((b) => b.type === step.band)
+                const copies = step.content !== false && slot !== undefined && layoutBand(ctx, entry, step.band)
+                if (step.content !== false && !copies)
+                    break
+                const own = (item: Stacked): boolean => item === bands.get(step.band) || (typeof item === "string"
+                    && bandOfKind(shapes.find((sh) => sh.name === item)?.placeholderKind ?? null) === step.band)
+                for (let at = order.findIndex(own); at >= 0; at = order.findIndex(own))
+                    order.splice(at, 1)
+                bands.delete(step.band)
+                if (slot !== undefined && copies) {
+                    const copy = { band: step.band, name: slot.name, frame: slot.frame }
+                    const later = order.findIndex((item) => [ ...bands ].some(([ type, b ]) => b === item
+                        && BAND_TYPES.indexOf(type) > BAND_TYPES.indexOf(step.band)))
+                    order.splice(later < 0 ? order.length : later, 0, copy)
+                    bands.set(step.band, copy)
+                }
+                break
+            }
+            case "add":
+                order.push(step.element)
+                move(order.length - 1, step.zOrder)
+                break
+            case "zOrder": {
+                const at = find(step.target, step.band)
+                if (at >= 0)
+                    move(at, step.zOrder)
+                break
+            }
+            default:
+                break
+        }
     return order
 }
 
@@ -270,9 +319,9 @@ export const coveringOverlaps = (ctx: PlanContext, entry: SlidePlanEntry, target
     const warnings: LintWarning[] = []
     for (const above of at < 0 ? [] : order.slice(at + 1)) {
         const sh = typeof above === "string" ? shapes.find((s) => s.name === above) : undefined
-        const cover = typeof above !== "string" ? specFrame(above.spec)
-            : sh === undefined || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame)
-        const coverName = typeof above === "string" ? above : above.name ?? above.spec.type
+        const cover = typeof above === "string" ? sh === undefined || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame)
+            : "band" in above ? above.frame : specFrame(above.spec)
+        const coverName = typeof above === "string" ? above : "band" in above ? above.name : above.name ?? above.spec.type
         if (cover === null || coverName.startsWith(PROMPT_BOX_PREFIX))
             continue
         const overlap = lintElementOverlap(coverName, cover, [ { name, frame } ], slide)
@@ -318,9 +367,7 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
                     ctx.plan.warnings.push(tooSmall)
             }
             /*  a new element goes to the front, then where its zOrder says  */
-            const planned = { name: spec.name ?? null, spec }
-            entry.elements.push(planned)
-            entry.zOrder.push({ target: planned, zOrder: spec.zOrder ?? "front", add: true })
+            fileStep(entry, { kind: "add", element: { name: spec.name ?? null, spec }, zOrder: spec.zOrder ?? "front" })
         }
     }
 }
@@ -344,16 +391,16 @@ export const elRm: OpHandler<Extract<Op, { op: "el.rm" }>> = {
         const entry = resolveEntry(ctx, op.slide)
         /*  cancel elements generated earlier in the same run, with their
             stacking moves  */
-        const plannedBefore = entry.elements.length
-        entry.elements = entry.elements.filter((e) =>
-            e.name === null || !nameMatches(e.name, op.name))
-        const cancelled = plannedBefore - entry.elements.length
-        entry.zOrder = entry.zOrder.filter((z) => typeof z.target === "string" || entry.elements.includes(z.target))
+        const cancel = entry.elements.filter((e) => e.name !== null && nameMatches(e.name, op.name))
+        dropSteps(entry, (s) => (s.kind === "add" && cancel.includes(s.element))
+            || (s.kind === "zOrder" && typeof s.target !== "string" && cancel.includes(s.target)))
+        const cancelled = cancel.length
         /*  remove all matching existing elements (full names, incl. UUID
             suffix); the edits planned for them go with them  */
         const matches = existingShapes(ctx, entry).filter((sh) => nameMatches(sh.name, op.name))
         for (const shape of matches) {
-            entry.removeNames.push(shape.name)
+            const band = bandTag(entry, shape)
+            fileStep(entry, { kind: "remove", name: shape.name, ...band !== undefined && { band } })
             dropEdits(entry, shape.name)
         }
         if (cancelled === 0 && matches.length === 0)
@@ -399,9 +446,7 @@ export const imgPrompts: OpHandler<Extract<Op, { op: "img.prompts" }>> = {
                 border: PROMPT_BORDER,
                 borderPt: 1
             }
-            const planned = { name: `${PROMPT_BOX_PREFIX}-${pic.idx}`, spec }
-            entry.elements.push(planned)
-            entry.zOrder.push({ target: planned, zOrder: "front", add: true })
+            fileStep(entry, { kind: "add", element: { name: `${PROMPT_BOX_PREFIX}-${pic.idx}`, spec }, zOrder: "front" })
         }
     }
 }

@@ -13,7 +13,7 @@
 
 import type { Document, Element, Node } from "@xmldom/xmldom"
 import { PptcError } from "../infra/errors.js"
-import { NS_A, colorElement, firstElement } from "./xml.js"
+import { NS_A, childrenOf, colorElement, firstElement } from "./xml.js"
 import type { Paragraph, RichText, Run } from "../schema/payloads.js"
 import { replaceRuns, type ReplaceSpec } from "../core/text-replace.js"
 
@@ -23,15 +23,6 @@ import { replaceRuns, type ReplaceSpec } from "../core/text-replace.js"
 interface KeptFormat {
     pPr: Element | null
     rPr: Element | null
-}
-
-/**  the direct children of an element with one of the given names  */
-const children = (parent: Element, names: string[]): Element[] => {
-    const out: Element[] = []
-    for (let n = parent.firstChild; n !== null; n = n.nextSibling)
-        if (n.nodeType === 1 && names.includes(n.nodeName))
-            out.push(n as Element)
-    return out
 }
 
 /**  marker attribute the engine replaces by a hyperlink relationship: a
@@ -50,7 +41,7 @@ export const setClickLink = (shape: Element, target: string | null): void => {
     const cNvPr = firstElement(shape, "p:cNvPr")
     if (cNvPr === null)
         return
-    for (const old of children(cNvPr, [ "a:hlinkClick" ]))
+    for (const old of childrenOf(cNvPr, [ "a:hlinkClick" ]))
         cNvPr.removeChild(old)
     if (target === null || target === "")
         return
@@ -91,10 +82,10 @@ const BULLET_INDENT = 342900
 /**  put a child into its place by the schema order of its parent, after
      removing the children of the given names  */
 const place = (parent: Element, child: Element, order: string[], replaces: string[]): void => {
-    for (const old of children(parent, replaces))
+    for (const old of childrenOf(parent, replaces))
         parent.removeChild(old)
     const rank = order.indexOf(child.nodeName)
-    parent.insertBefore(child, children(parent, order.slice(rank + 1))[0] ?? null)
+    parent.insertBefore(child, childrenOf(parent, order.slice(rank + 1))[0] ?? null)
 }
 
 /**  apply a run's own character format to run properties: on a fresh
@@ -168,7 +159,7 @@ const keptRunProps = (doc: Document, kept: Element, lang: string | undefined, de
         if (attr !== null && attr.name !== "err")
             rPr.setAttribute(attr.name, attr.value)
     }
-    for (const child of children(kept, RPR_ORDER.filter((name) => ![ "a:hlinkClick", "a:hlinkMouseOver", "a:extLst" ].includes(name))))
+    for (const child of childrenOf(kept, RPR_ORDER.filter((name) => ![ "a:hlinkClick", "a:hlinkMouseOver", "a:extLst" ].includes(name))))
         rPr.appendChild(doc.importNode(child, true))
     rPr.setAttribute("lang", lang ?? kept.getAttribute("lang") ?? deckLang)
     return rPr
@@ -178,7 +169,7 @@ const keptRunProps = (doc: Document, kept: Element, lang: string | undefined, de
      without its click target  */
 const breakProps = (rPr: Element): Element => {
     const props = rPr.cloneNode(true) as Element
-    for (const link of children(props, [ "a:hlinkClick", "a:hlinkMouseOver" ]))
+    for (const link of childrenOf(props, [ "a:hlinkClick", "a:hlinkMouseOver" ]))
         props.removeChild(link)
     return props
 }
@@ -248,18 +239,18 @@ export type ListStyle = (lvl: number) => StyleLevel
 
 /**  the level properties (`a:lvlNpPr`) of a list style, null when absent  */
 const levelProps = (style: Element | null, lvl: number): Element | null =>
-    style === null ? null : children(style, [ `a:lvl${lvl + 1}pPr` ])[0] ?? null
+    style === null ? null : childrenOf(style, [ `a:lvl${lvl + 1}pPr` ])[0] ?? null
 
 /**  the list style of a shape's text body, null when it has none  */
 const ownListStyle = (shape: Element | null): Element | null => {
-    const txBody = shape === null ? null : children(shape, [ "p:txBody" ])[0] ?? null
-    return txBody === null ? null : children(txBody, [ "a:lstStyle" ])[0] ?? null
+    const txBody = shape === null ? null : childrenOf(shape, [ "p:txBody" ])[0] ?? null
+    return txBody === null ? null : childrenOf(txBody, [ "a:lstStyle" ])[0] ?? null
 }
 
 /**  the placeholder shapes of a layout or master  */
 const placeholdersOf = (doc: Document | null): { sp: Element, ph: Element }[] => {
     const tree = doc === null ? null : firstElement(doc, "p:spTree")
-    return (tree === null ? [] : children(tree, [ "p:sp" ])).flatMap((sp) => {
+    return (tree === null ? [] : childrenOf(tree, [ "p:sp" ])).flatMap((sp) => {
         const ph = firstElement(sp, "p:ph")
         return ph === null ? [] : [ { sp, ph } ]
     })
@@ -289,12 +280,12 @@ export const placeholderListStyle = (shape: Element, layout: Document | null, ma
     const kind = [ "title", "ctrTitle" ].includes(type) ? "title" : [ "dt", "ftr", "sldNum", "hdr" ].includes(type) ? type : "body"
     const masterSp = placeholdersOf(master).find((p) => typeOf(p.ph) === kind)?.sp ?? null
     const txStyles = master === null ? null : firstElement(master, "p:txStyles")
-    const textStyle = txStyles === null ? null : children(txStyles, [
+    const textStyle = txStyles === null ? null : childrenOf(txStyles, [
         kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle" ])[0] ?? null
     const chain = [ ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle ]
     return (lvl) => {
         const levels = chain.map((style) => levelProps(style, lvl)).filter((l): l is Element => l !== null)
-        const bullet = levels.map((l) => children(l, BULLETS)[0]).find((b) => b !== undefined)
+        const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== undefined)
         const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0"
         return { bullet: bullet !== undefined && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 }
     }
@@ -329,13 +320,13 @@ const applyBullet = (doc: Document, pPr: Element, bullet: boolean | "number", st
         place(pPr, num, PPR_ORDER, BULLETS)
         return
     }
-    for (const old of children(pPr, [ "a:buNone", "a:buAutoNum" ]))
+    for (const old of childrenOf(pPr, [ "a:buNone", "a:buAutoNum" ]))
         pPr.removeChild(old)
     if (style.bullet)
         return
-    if (children(pPr, [ "a:buChar", "a:buBlip" ]).length > 0)
+    if (childrenOf(pPr, [ "a:buChar", "a:buBlip" ]).length > 0)
         return
-    if (children(pPr, [ "a:buSzTx", "a:buSzPct", "a:buSzPts" ]).length === 0) {
+    if (childrenOf(pPr, [ "a:buSzTx", "a:buSzPct", "a:buSzPts" ]).length === 0) {
         const size = doc.createElementNS(NS_A, "a:buSzPct")
         size.setAttribute("val", "100000")
         place(pPr, size, PPR_ORDER, [])
@@ -370,7 +361,7 @@ const buildParagraph = (doc: Document, p: Paragraph, lang: string, kept: KeptFor
             pPr.setAttribute("lvl", String(p.level))
 
         /*  a kept bullet character gets the hanging indent of the new level  */
-        if (relevel && p.bullet === undefined && children(pPr, [ "a:buChar", "a:buBlip" ]).length > 0)
+        if (relevel && p.bullet === undefined && childrenOf(pPr, [ "a:buChar", "a:buBlip" ]).length > 0)
             applyBullet(doc, pPr, true, style)
         if (p.alignment !== undefined)
             pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p.alignment])
@@ -414,16 +405,16 @@ export const setBodyText = (txBody: Element, text: RichText, append: boolean, la
     const doc = txBody.ownerDocument as Document
     const styleAt: ListStyle = typeof styleBullets === "function" ? styleBullets
         : () => ({ bullet: styleBullets, hanging: false })
-    const first = children(txBody, [ "a:p" ])[0]
+    const first = childrenOf(txBody, [ "a:p" ])[0]
     const kept: KeptFormat | null = !keep || first === undefined ? null : {
-        pPr: children(first, [ "a:pPr" ])[0] ?? null,
-        rPr: children(txBody, [ "a:p" ]).flatMap((p) => children(p, [ "a:r" ]))
-            .map((r) => children(r, [ "a:rPr" ])[0] ?? null)[0] ?? children(first, [ "a:endParaRPr" ])[0] ?? null
+        pPr: childrenOf(first, [ "a:pPr" ])[0] ?? null,
+        rPr: childrenOf(txBody, [ "a:p" ]).flatMap((p) => childrenOf(p, [ "a:r" ]))
+            .map((r) => childrenOf(r, [ "a:rPr" ])[0] ?? null)[0] ?? childrenOf(first, [ "a:endParaRPr" ])[0] ?? null
     }
     if (!append) {
-        for (const p of children(txBody, [ "a:p" ]))
+        for (const p of childrenOf(txBody, [ "a:p" ]))
             txBody.removeChild(p)
-        for (const fit of children(txBody, [ "a:bodyPr" ]).flatMap((bodyPr) => children(bodyPr, [ "a:normAutofit" ]))) {
+        for (const fit of childrenOf(txBody, [ "a:bodyPr" ]).flatMap((bodyPr) => childrenOf(bodyPr, [ "a:normAutofit" ]))) {
             fit.removeAttribute("fontScale")
             fit.removeAttribute("lnSpcReduction")
         }
@@ -481,7 +472,7 @@ export const setShapeText = (shape: Element, text: RichText, append: boolean, la
 export const replaceInBody = (txBody: Element, spec: ReplaceSpec): { count: number, dropped: Element[] } => {
     let count = 0
     const dropped: Element[] = []
-    for (const p of children(txBody, [ "a:p" ])) {
+    for (const p of childrenOf(txBody, [ "a:p" ])) {
         const segments: Element[][] = [ [] ]
         for (let n = p.firstChild; n !== null; n = n.nextSibling)
             if (n.nodeType === 1 && n.nodeName === "a:r")
@@ -489,7 +480,7 @@ export const replaceInBody = (txBody: Element, spec: ReplaceSpec): { count: numb
             else if (n.nodeType === 1)
                 segments.push([])
         for (const runs of segments.filter((seg) => seg.length > 0)) {
-            const ts = runs.map((r) => children(r, [ "a:t" ])[0] ?? null)
+            const ts = runs.map((r) => childrenOf(r, [ "a:t" ])[0] ?? null)
             const done = replaceRuns(ts.map((t) => t?.textContent ?? ""), spec)
             if (done.count === 0)
                 continue

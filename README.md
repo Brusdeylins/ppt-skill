@@ -715,7 +715,9 @@ earlier `el.set` text of the placeholder (an `append` to it fails with
 `E_SCHEMA` -- give the whole text once), and `title:` selectors follow;
 an `el.set` on a footer, slide-number or date placeholder (a stacking
 move included) holds although a `slide.fill` sets that field anew in the
-document (either order), and
+document (either order; its text gives way to the layout's copy, but for
+`true` on a layout without one, where the slide keeps its own as it is),
+an `el.rm` after it removes the layout's copy, and
 one removed by `false` is gone (`E_ADDR_NOTFOUND` for a later `el.set`). Every `el.add` element also takes `altText` and `title`; a picture
 is never described by its file path. Replacing an image keeps the old alt
 text: give `altText` together with `image`. Replacing an image destroys the old

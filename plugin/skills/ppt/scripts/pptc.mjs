@@ -10251,12 +10251,12 @@ var require_grammar = __commonJS({
       reg(/\(/, S_OPT, PCDATA, S_OPT, /\)/)
     );
     var _children_quantity = /[?*+]?/;
-    var children4 = reg(
+    var children = reg(
       /\([^>]+\)/,
       _children_quantity
       /*regg(choice, '|', seq), _children_quantity*/
     );
-    var contentspec = regg("EMPTY", "|", "ANY", "|", Mixed, "|", children4);
+    var contentspec = regg("EMPTY", "|", "ANY", "|", Mixed, "|", children);
     var ELEMENTDECL_START = "<!ELEMENT";
     var elementdecl = reg(ELEMENTDECL_START, S, regg(QName, "|", PEReference), S, regg(contentspec, "|", PEReference), S_OPT, ">");
     var NotationType = reg("NOTATION", S, /\(/, S_OPT, Name, regg(S_OPT, /\|/, S_OPT, Name), "*", S_OPT, /\)/);
@@ -16803,30 +16803,189 @@ var VERSION = true ? "1.2.0" : "0.0.0-dev";
 import path8 from "node:path";
 
 // src/core/ops/registry.ts
-var newPlanEntry = (source, virtualId, title, layoutIndex, hidden = false) => ({
-  source,
-  virtualId,
-  title,
-  layoutIndex,
-  fills: [],
-  notes: null,
-  footer: null,
-  background: null,
-  hidden,
-  slideNumber: null,
-  date: null,
-  elements: [],
-  edits: [],
-  zOrder: [],
-  removeNames: [],
-  replaces: [],
-  replaced: [],
-  section: null,
-  relayout: null
-});
+var BAND_TYPES = ["ftr", "sldNum", "dt"];
+var SlidePlanEntry = class _SlidePlanEntry {
+  /**
+   *  Create a plan entry with an empty step list.
+   *
+   *  @param source - where the slide content comes from
+   *  @param virtualId - virtual id during planning: real sldId for kept
+   *                     slides, negative for new
+   *  @param title - tracked title (for title: selectors within the same
+   *                 ops document)
+   *  @param layoutIndex - layout index the slide uses (-1 when unknown)
+   *  @param hidden - whether the output slide is hidden ("Hide Slide",
+   *                  `show="0"`): kept slides inherit the source slide's
+   *                  state, new slides default visible
+   */
+  constructor(source, virtualId, title, layoutIndex, hidden = false) {
+    this.source = source;
+    this.virtualId = virtualId;
+    this.title = title;
+    this.layoutIndex = layoutIndex;
+    this.hidden = hidden;
+  }
+  source;
+  virtualId;
+  title;
+  layoutIndex;
+  hidden;
+  /**  op-ordered work on the slide's content (see `SlideStep`)  */
+  steps = [];
+  /**  replacements text.replace ops made in the slide's planned content
+       (fills, el.set texts, elements, footer, notes), per op  */
+  replaced = [];
+  /**  the section the slide belongs to once the plan models sections
+       (`MutationPlan.sections` not null), null otherwise  */
+  section = null;
+  /**  the read model of a kept slide after its layout changes
+       (slide.fill `layout`), null when the slide keeps its layout  */
+  relayout = null;
+  /**  the steps of one kind, in list order  */
+  stepsOf(kind) {
+    return this.steps.filter((s) => s.kind === kind);
+  }
+  /**  placeholder fills  */
+  get fills() {
+    return this.stepsOf("fill").map((s) => s.fill);
+  }
+  /**  el.set changes of existing elements  */
+  get edits() {
+    return this.stepsOf("edit").map((s) => s.edit);
+  }
+  /**  elements to generate via PptxGenJS, in op order  */
+  get elements() {
+    return this.stepsOf("add").map((s) => s.element);
+  }
+  /**  stacking-order changes (el.add placements, el.set zOrder)  */
+  get zOrder() {
+    return this.steps.flatMap((s) => s.kind === "add" ? [{ target: s.element, zOrder: s.zOrder, add: true }] : s.kind === "zOrder" ? [{ target: s.target, zOrder: s.zOrder, add: false }] : []);
+  }
+  /**  existing elements to remove, by shape name  */
+  get removeNames() {
+    return this.stepsOf("remove").map((s) => s.name);
+  }
+  /**  text.replace ops on the slide's existing content, in op order  */
+  get replaces() {
+    return this.stepsOf("replace").map((s) => s.replace);
+  }
+  /**  speaker notes to set, null = leave untouched  */
+  get notes() {
+    return this.stepsOf("notes").at(-1)?.text ?? null;
+  }
+  /**  solid background color (RRGGBB or theme color), null = leave
+       untouched  */
+  get background() {
+    return this.stepsOf("background").at(-1)?.color ?? null;
+  }
+  /**  footer text to set, null = leave untouched  */
+  get footer() {
+    return this.bandContent("ftr");
+  }
+  /**  show (true) or remove (false) the slide number, null = leave
+       untouched  */
+  get slideNumber() {
+    return this.bandContent("sldNum");
+  }
+  /**  show (true) or remove (false) the date, null = leave untouched  */
+  get date() {
+    return this.bandContent("dt");
+  }
+  /**  the content the last `band` step of a type sets, null when none  */
+  bandContent(band) {
+    return this.stepsOf("band").findLast((s) => s.band === band)?.content ?? null;
+  }
+  /**  whether the slide's content changes (a text.replace alone may
+       find nothing: the engine checks)  */
+  get changes() {
+    return this.steps.some((s) => s.kind !== "replace");
+  }
+  /**
+   *  A copy of the entry for another output slide (slide.copy): the
+   *  steps and the read model deep-copied together, so a later op on
+   *  the copy never reaches the original's planned elements, and the
+   *  copy's stacking steps keep their own elements.
+   *
+   *  @param virtualId - the copy's virtual id
+   *  @returns the copy
+   */
+  copy(virtualId) {
+    const copy = new _SlidePlanEntry(this.source, virtualId, this.title, this.layoutIndex, this.hidden);
+    const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced });
+    copy.steps = work.steps;
+    copy.relayout = work.relayout;
+    copy.replaced = work.replaced;
+    copy.section = this.section;
+    return copy;
+  }
+};
+var newPlanEntry = (source, virtualId, title, layoutIndex, hidden = false) => new SlidePlanEntry(source, virtualId, title, layoutIndex, hidden);
+var isStacking = (step) => step.kind === "add" || step.kind === "zOrder";
+var stepTarget = (step) => {
+  switch (step.kind) {
+    case "remove":
+      return step.name;
+    case "fill":
+      return step.fill.phName;
+    case "edit":
+      return step.edit.name;
+    case "zOrder":
+      return typeof step.target === "string" ? step.target : null;
+    default:
+      return null;
+  }
+};
+var firstIndex = (steps, pick2) => {
+  const at = steps.findIndex(pick2);
+  return at < 0 ? steps.length : at;
+};
+var fileStep = (entry, step) => {
+  const steps = entry.steps;
+  switch (step.kind) {
+    case "relayout":
+      steps.splice(firstIndex(steps, (s) => s.kind !== "relayout"), 0, step);
+      break;
+    case "replace":
+      steps.splice(firstIndex(steps, (s) => s.kind !== "relayout" && s.kind !== "replace"), 0, step);
+      break;
+    case "fill": {
+      const name = step.fill.phName;
+      steps.splice(firstIndex(steps, (s) => (s.kind === "edit" || s.kind === "remove") && stepTarget(s) === name), 0, step);
+      break;
+    }
+    case "remove": {
+      const at = firstIndex(steps, isStacking);
+      const along = steps.slice(at).filter((s) => s.kind === "fill" && s.fill.phName === step.name);
+      entry.steps = [
+        ...steps.slice(0, at).filter((s) => !along.includes(s)),
+        ...along,
+        step,
+        ...steps.slice(at).filter((s) => !along.includes(s))
+      ];
+      break;
+    }
+    case "notes":
+    case "background":
+      entry.steps = [...steps.filter((s) => s.kind !== step.kind), step];
+      break;
+    default:
+      steps.push(step);
+  }
+};
+var fileBand = (entry, step, addressing, removes) => {
+  const steps = entry.steps;
+  const earlier = steps.findLastIndex((s) => s.kind === "band" && s.band === step.band);
+  if (earlier >= 0 && !steps.slice(earlier).some(removes)) {
+    steps[earlier] = step;
+    return;
+  }
+  steps.splice(Math.min(firstIndex(steps, isStacking), firstIndex(steps, addressing)), 0, step);
+};
+var dropSteps = (entry, drop) => {
+  entry.steps = entry.steps.filter((s) => !drop(s));
+};
 var dropEdits = (entry, name) => {
-  entry.edits = entry.edits.filter((e) => e.name !== name);
-  entry.zOrder = entry.zOrder.filter((z2) => z2.target !== name);
+  dropSteps(entry, (s) => (s.kind === "edit" || s.kind === "zOrder") && stepTarget(s) === name);
 };
 var supersedeText = (entry, name) => {
   let dropped = false;
@@ -16835,7 +16994,7 @@ var supersedeText = (entry, name) => {
       delete edit.set.text;
       dropped = true;
     }
-  entry.edits = entry.edits.filter((e) => Object.values(e.set).some((v) => v !== void 0));
+  dropSteps(entry, (s) => s.kind === "edit" && !Object.values(s.edit.set).some((v) => v !== void 0));
   return dropped;
 };
 var slideAddrOf = (ctx, entry) => ({
@@ -17354,7 +17513,39 @@ var heldGraphic = (ctx, entry, idx) => {
   }
   return null;
 };
-var bandShapes = (ctx, entry) => existingShapes(ctx, entry).filter((sh) => sh.placeholderKind !== null && isFooterKind(sh.placeholderKind));
+var bandOfKind = (kind) => kind === "footer" ? "ftr" : kind === "slideNumber" ? "sldNum" : kind === "date" ? "dt" : null;
+var ownBand = (ctx, entry, band) => existingShapes(ctx, entry).filter((sh) => bandOfKind(sh.placeholderKind) === band);
+var layoutBand = (ctx, entry, band) => {
+  const slots = ctx.deck.layoutSlots?.[entry.layoutIndex];
+  return slots === void 0 || slots.some((s) => s.type === band);
+};
+var bandTag = (entry, shape) => {
+  const band = bandOfKind(shape.placeholderKind);
+  const content = band === null ? null : entry.bandContent(band);
+  return band === null || content === null || content === false ? void 0 : band;
+};
+var planBand = (ctx, entry, band, content) => {
+  const names = ownBand(ctx, entry, band).map((sh) => sh.name);
+  const ours = (s) => {
+    const target = stepTarget(s);
+    return target !== null && names.includes(target) || (s.kind === "edit" ? s.edit.band === band : (s.kind === "zOrder" || s.kind === "remove") && s.band === band);
+  };
+  const addressing = (s) => (s.kind === "edit" || s.kind === "zOrder") && ours(s);
+  if (content === false)
+    names.forEach((name) => {
+      dropEdits(entry, name);
+    });
+  else {
+    if (typeof content === "string" || layoutBand(ctx, entry, band))
+      names.forEach((name) => supersedeText(entry, name));
+    for (const s of entry.steps.filter(addressing))
+      if (s.kind === "edit")
+        s.edit.band = band;
+      else if (s.kind === "zOrder")
+        s.band = band;
+  }
+  fileBand(entry, { kind: "band", band, content }, addressing, (s) => s.kind === "remove" && ours(s));
+};
 var planFill = (ctx, entry, fill, added = false) => {
   const layout = entryLayout(ctx, entry);
   for (const [key, content] of Object.entries(fill.placeholders ?? {})) {
@@ -17396,34 +17587,30 @@ var planFill = (ctx, entry, fill, added = false) => {
         throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') gets its text from an earlier el.set of the document -- give the whole text there instead of appending`);
       supersedeText(entry, phName);
     }
-    entry.fills.push({
+    fileStep(entry, { kind: "fill", fill: {
       phIdx: ph.idx,
       phName,
       append: content.append ?? false,
       ...content.text !== void 0 && { text: content.text },
       ...content.image !== void 0 && { image: content.image, fit: content.fit ?? "crop" },
       ...ph.frame !== null && { frame: ph.frame }
-    });
+    } });
   }
-  if (fill.notes !== void 0)
-    entry.notes = fill.notes;
+  if (fill.notes !== void 0) {
+    for (const { replace } of entry.stepsOf("replace"))
+      replace.notes = false;
+    fileStep(entry, { kind: "notes", text: fill.notes });
+  }
   if (fill.footer !== void 0)
-    entry.footer = fill.footer;
+    planBand(ctx, entry, "ftr", fill.footer);
   if (fill.background !== void 0)
-    entry.background = fill.background.color;
+    fileStep(entry, { kind: "background", color: fill.background.color });
   if (fill.hidden !== void 0)
     entry.hidden = fill.hidden;
   if (fill.slideNumber !== void 0)
-    entry.slideNumber = fill.slideNumber;
+    planBand(ctx, entry, "sldNum", fill.slideNumber);
   if (fill.date !== void 0)
-    entry.date = fill.date;
-  const shapes = bandShapes(ctx, entry);
-  for (const [kind, content] of [["footer", fill.footer], ["slideNumber", fill.slideNumber], ["date", fill.date]])
-    for (const shape of content === void 0 ? [] : shapes.filter((sh) => sh.placeholderKind === kind))
-      if (content === false)
-        dropEdits(entry, shape.name);
-      else
-        supersedeText(entry, shape.name);
+    planBand(ctx, entry, "dt", fill.date);
   if (fill.section !== void 0)
     startSection(ctx, entry, fill.section, added);
 };
@@ -17800,6 +17987,7 @@ var plannedFrame = (entry, name, frame) => {
 };
 var plannedAtBack = (entry, target) => entry.zOrder.findLast((z2) => z2.target === target)?.zOrder === "back";
 var blank = (text) => text === void 0 || richTextToPlain(text).join("").trim() === "";
+var plainPanel = (spec) => (spec.type === "shape" || spec.type === "textbox") && blank(spec.text);
 var textless = (entry, shape) => {
   if (shape.placeholderIdx !== null || shape.type !== "shape" && shape.type !== "textbox")
     return false;
@@ -17827,28 +18015,60 @@ var overlapObstacles = (ctx, entry, self2 = null) => {
   }
   for (const planned of entry.elements) {
     const frame = specFrame(planned.spec);
-    const panel = (planned.spec.type === "shape" || planned.spec.type === "textbox") && blank(planned.spec.text);
-    if (frame !== null && !panel && planned.spec.type !== "image" && !plannedAtBack(entry, planned) && (planned.name === null || !planned.name.startsWith(PROMPT_BOX_PREFIX) && planned.name !== self2))
+    if (frame !== null && !plainPanel(planned.spec) && planned.spec.type !== "image" && !plannedAtBack(entry, planned) && (planned.name === null || !planned.name.startsWith(PROMPT_BOX_PREFIX) && planned.name !== self2))
       obstacles.push({ name: planned.name ?? planned.spec.type, frame });
   }
   return obstacles;
 };
 var plannedStack = (ctx, entry) => {
-  const order = existingShapes(ctx, entry).map((sh) => sh.name).filter((name) => !entry.removeNames.includes(name));
-  for (const z2 of entry.zOrder) {
-    let at = order.indexOf(z2.target);
-    if (z2.add) {
-      if (at >= 0)
-        order.splice(at, 1);
-      order.push(z2.target);
-      at = order.length - 1;
-    }
-    if (at < 0)
-      continue;
+  const shapes = existingShapes(ctx, entry);
+  const order = shapes.map((sh) => sh.name);
+  const bands = /* @__PURE__ */ new Map();
+  const find = (target, band) => order.indexOf(band !== void 0 ? bands.get(band) ?? target : target);
+  const move = (at, zOrder) => {
+    const item = order[at];
     order.splice(at, 1);
-    const to = z2.zOrder === "front" ? order.length : z2.zOrder === "back" ? 0 : z2.zOrder === "forward" ? Math.min(at + 1, order.length) : Math.max(at - 1, 0);
-    order.splice(to, 0, z2.target);
-  }
+    const to = zOrder === "front" ? order.length : zOrder === "back" ? 0 : zOrder === "forward" ? Math.min(at + 1, order.length) : Math.max(at - 1, 0);
+    order.splice(to, 0, item);
+  };
+  for (const step of entry.steps)
+    switch (step.kind) {
+      case "remove": {
+        const at = find(step.name, step.band);
+        if (at >= 0)
+          order.splice(at, 1);
+        break;
+      }
+      case "band": {
+        const slot = ctx.deck.layoutBands?.[entry.layoutIndex]?.find((b) => b.type === step.band);
+        const copies = step.content !== false && slot !== void 0 && layoutBand(ctx, entry, step.band);
+        if (step.content !== false && !copies)
+          break;
+        const own2 = (item) => item === bands.get(step.band) || typeof item === "string" && bandOfKind(shapes.find((sh) => sh.name === item)?.placeholderKind ?? null) === step.band;
+        for (let at = order.findIndex(own2); at >= 0; at = order.findIndex(own2))
+          order.splice(at, 1);
+        bands.delete(step.band);
+        if (slot !== void 0 && copies) {
+          const copy = { band: step.band, name: slot.name, frame: slot.frame };
+          const later = order.findIndex((item) => [...bands].some(([type, b]) => b === item && BAND_TYPES.indexOf(type) > BAND_TYPES.indexOf(step.band)));
+          order.splice(later < 0 ? order.length : later, 0, copy);
+          bands.set(step.band, copy);
+        }
+        break;
+      }
+      case "add":
+        order.push(step.element);
+        move(order.length - 1, step.zOrder);
+        break;
+      case "zOrder": {
+        const at = find(step.target, step.band);
+        if (at >= 0)
+          move(at, step.zOrder);
+        break;
+      }
+      default:
+        break;
+    }
   return order;
 };
 var coveringOverlaps = (ctx, entry, target, name, frame, slide) => {
@@ -17858,8 +18078,8 @@ var coveringOverlaps = (ctx, entry, target, name, frame, slide) => {
   const warnings = [];
   for (const above of at < 0 ? [] : order.slice(at + 1)) {
     const sh = typeof above === "string" ? shapes.find((s) => s.name === above) : void 0;
-    const cover = typeof above !== "string" ? specFrame(above.spec) : sh === void 0 || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame);
-    const coverName = typeof above === "string" ? above : above.name ?? above.spec.type;
+    const cover = typeof above === "string" ? sh === void 0 || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame) : "band" in above ? above.frame : specFrame(above.spec);
+    const coverName = typeof above === "string" ? above : "band" in above ? above.name : above.name ?? above.spec.type;
     if (cover === null || coverName.startsWith(PROMPT_BOX_PREFIX))
       continue;
     const overlap = lintElementOverlap(coverName, cover, [{ name, frame }], slide);
@@ -17893,9 +18113,7 @@ var elAdd = {
         if (tooSmall !== null)
           ctx.plan.warnings.push(tooSmall);
       }
-      const planned = { name: spec.name ?? null, spec };
-      entry.elements.push(planned);
-      entry.zOrder.push({ target: planned, zOrder: spec.zOrder ?? "front", add: true });
+      fileStep(entry, { kind: "add", element: { name: spec.name ?? null, spec }, zOrder: spec.zOrder ?? "front" });
     }
   }
 };
@@ -17904,13 +18122,13 @@ var elRm = {
   name: "el.rm",
   plan(ctx, op) {
     const entry = resolveEntry(ctx, op.slide);
-    const plannedBefore = entry.elements.length;
-    entry.elements = entry.elements.filter((e) => e.name === null || !nameMatches(e.name, op.name));
-    const cancelled = plannedBefore - entry.elements.length;
-    entry.zOrder = entry.zOrder.filter((z2) => typeof z2.target === "string" || entry.elements.includes(z2.target));
+    const cancel = entry.elements.filter((e) => e.name !== null && nameMatches(e.name, op.name));
+    dropSteps(entry, (s) => s.kind === "add" && cancel.includes(s.element) || s.kind === "zOrder" && typeof s.target !== "string" && cancel.includes(s.target));
+    const cancelled = cancel.length;
     const matches = existingShapes(ctx, entry).filter((sh) => nameMatches(sh.name, op.name));
     for (const shape of matches) {
-      entry.removeNames.push(shape.name);
+      const band = bandTag(entry, shape);
+      fileStep(entry, { kind: "remove", name: shape.name, ...band !== void 0 && { band } });
       dropEdits(entry, shape.name);
     }
     if (cancelled === 0 && matches.length === 0)
@@ -17957,9 +18175,7 @@ var imgPrompts = {
         border: PROMPT_BORDER,
         borderPt: 1
       };
-      const planned = { name: `${PROMPT_BOX_PREFIX}-${pic.idx}`, spec };
-      entry.elements.push(planned);
-      entry.zOrder.push({ target: planned, zOrder: "front", add: true });
+      fileStep(entry, { kind: "add", element: { name: `${PROMPT_BOX_PREFIX}-${pic.idx}`, spec }, zOrder: "front" });
     }
   }
 };
@@ -18066,19 +18282,29 @@ var renameSeeded = (entry, actions) => {
     shape.name = to(shape.name);
   for (const slot of plan.slots)
     slot.name = to(slot.name);
-  for (const fill of entry.fills)
-    fill.phName = to(fill.phName);
-  for (const edit of entry.edits)
-    edit.name = to(edit.name);
-  for (const z2 of entry.zOrder)
-    if (typeof z2.target === "string")
-      z2.target = to(z2.target);
-  entry.removeNames = entry.removeNames.map(to);
-  for (const replace of entry.replaces) {
-    replace.skip = replace.skip.map(to);
-    for (const cell of replace.skipCells)
-      cell.name = to(cell.name);
-  }
+  for (const step of entry.steps)
+    switch (step.kind) {
+      case "fill":
+        step.fill.phName = to(step.fill.phName);
+        break;
+      case "edit":
+        step.edit.name = to(step.edit.name);
+        break;
+      case "zOrder":
+        if (typeof step.target === "string")
+          step.target = to(step.target);
+        break;
+      case "remove":
+        step.name = to(step.name);
+        break;
+      case "replace":
+        step.replace.skip = step.replace.skip.map(to);
+        for (const cell of step.replace.skipCells)
+          cell.name = to(cell.name);
+        break;
+      default:
+        break;
+    }
 };
 var startPlan = (ctx, part) => {
   const slide = ctx.deck.slides.find((s) => s.part === part);
@@ -18135,7 +18361,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
       if (shape !== void 0)
         plan.shapes.splice(plan.shapes.indexOf(shape), 1);
       dropEdits(entry, slot.name);
-      entry.fills = entry.fills.filter((f) => f.phName !== slot.name);
+      dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name);
       continue;
     }
     let frame = null;
@@ -18214,7 +18440,9 @@ var planRelayout = (ctx, entry, layoutIndex) => {
       text: null
     });
   }
-  plan.steps.push({ layoutIndex, actions, create: create2 });
+  const step = { layoutIndex, actions, create: create2 };
+  plan.steps.push(step);
+  fileStep(entry, { kind: "relayout", relayout: step });
   entry.layoutIndex = layoutIndex;
   for (const lint of lints)
     lint();
@@ -18258,28 +18486,288 @@ var slideCopy = {
   name: "slide.copy",
   plan(ctx, op) {
     const source = resolveEntry(ctx, op.slide);
-    const elements2 = source.elements.map((e) => ({ name: e.name, spec: structuredClone(e.spec) }));
-    const copy = {
-      ...source,
-      virtualId: ctx.nextVirtualId--,
-      fills: structuredClone(source.fills),
-      elements: elements2,
-      edits: structuredClone(source.edits),
-      /*  stacking-order changes follow the copied elements  */
-      zOrder: source.zOrder.flatMap((z2) => {
-        if (typeof z2.target === "string")
-          return [{ ...z2 }];
-        const copied = elements2[source.elements.indexOf(z2.target)];
-        return copied === void 0 ? [] : [{ ...z2, target: copied }];
-      }),
-      removeNames: [...source.removeNames],
-      replaces: structuredClone(source.replaces),
-      replaced: structuredClone(source.replaced),
-      relayout: structuredClone(source.relayout)
-    };
+    const copy = source.copy(ctx.nextVirtualId--);
     ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
     registerRef(ctx, op.ref, copy);
   }
+};
+
+// src/core/ops/el-set-table.ts
+var scaleTo = (sizes, total) => {
+  const sum = sizes.reduce((a, b) => a + b, 0);
+  return sum > 0 ? sizes.map((v) => v * total / sum) : sizes;
+};
+var mergeAt = (merges, row, col) => merges.find((m) => m.row <= row && row < m.row + m.rowspan && m.col <= col && col < m.col + m.colspan) ?? null;
+var spansInto = (merges, row) => merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null;
+var spansAcross = (merges, col) => merges.find((m) => m.colspan > 1 && m.col < col && col < m.col + m.colspan) ?? null;
+var mergedColumn = (merges, col) => merges.find((m) => m.colspan > 1 && m.col <= col && col < m.col + m.colspan) ?? null;
+var columnsToRemove = (set2, cols, merges, fail) => {
+  const remove = [...new Set(set2.removeCols ?? [])].sort((a, b) => b - a);
+  for (const col of remove) {
+    if (col >= cols)
+      fail(`column ${col} is out of range (0-${cols - 1})`);
+    const merge2 = mergedColumn(merges, col);
+    if (merge2 !== null)
+      fail(`column ${col} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+  }
+  if (remove.length >= cols)
+    fail("a table keeps at least one column");
+  return remove;
+};
+var columnsToAdd = (add, cols, rows, merges, fail) => {
+  const at = add.at ?? cols;
+  if (at > cols)
+    fail(`column position ${at} is out of range (0-${cols})`);
+  const merge2 = spansAcross(merges, at);
+  if (merge2 !== null)
+    fail(`column position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+  for (const [i, col] of (add.cols ?? []).entries())
+    if (col.length !== rows)
+      fail(`added column ${i} has ${col.length} value(s), the table has ${rows} row(s)`);
+  return { at, n: add.cols?.length ?? add.count ?? 0 };
+};
+var applyTableEdit = (model, set2, name) => {
+  const fail = (message) => {
+    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
+  };
+  if (set2.frame?.w !== void 0)
+    model.widths = scaleTo(model.widths, set2.frame.w);
+  if (set2.frame?.h !== void 0)
+    model.heights = scaleTo(model.heights, set2.frame.h);
+  if (set2.removeRows !== void 0) {
+    const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
+    for (const row of rows) {
+      if (row >= model.origin.length)
+        fail(`row ${row} is out of range (0-${model.origin.length - 1})`);
+      const merge2 = model.merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
+      if (merge2 !== void 0)
+        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    }
+    if (rows.length >= model.origin.length)
+      fail("a table keeps at least one row");
+    if (rows.includes(0))
+      model.header = false;
+    for (const row of rows) {
+      model.origin.splice(row, 1);
+      model.heights.splice(row, 1);
+      model.merges = model.merges.filter((m) => m.row !== row).map((m) => m.row > row ? { ...m, row: m.row - 1 } : m);
+    }
+  }
+  if (set2.removeCols !== void 0)
+    for (const col of columnsToRemove(set2, model.cols, model.merges, fail)) {
+      model.colOrigin.splice(col, 1);
+      model.widths.splice(col, 1);
+      model.cols--;
+      model.merges = model.merges.filter((m) => m.col !== col).map((m) => m.col > col ? { ...m, col: m.col - 1 } : m);
+    }
+  if (set2.addRows !== void 0) {
+    const at = set2.addRows.at ?? model.origin.length;
+    if (at > model.origin.length)
+      fail(`row position ${at} is out of range (0-${model.origin.length})`);
+    if (at === 0 && model.header)
+      fail("row 0 is the header row -- insert at 1 or later");
+    const merge2 = spansInto(model.merges, at);
+    if (merge2 !== null)
+      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    for (const [i, row] of set2.addRows.rows.entries())
+      if (row.length !== model.cols)
+        fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`);
+    const n = set2.addRows.rows.length;
+    const like = model.heights[at === 1 && model.heights.length > 1 ? 1 : at > 0 ? at - 1 : 0] ?? 0;
+    model.origin.splice(at, 0, ...new Array(n).fill(null));
+    model.heights.splice(at, 0, ...new Array(n).fill(like));
+    model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m);
+  }
+  if (set2.addCols !== void 0) {
+    const { at, n } = columnsToAdd(set2.addCols, model.cols, model.origin.length, model.merges, fail);
+    model.colOrigin.splice(at, 0, ...new Array(n).fill(null));
+    model.widths.splice(at, 0, ...new Array(n).fill(model.widths[at > 0 ? at - 1 : 0] ?? 0));
+    model.cols += n;
+    model.merges = model.merges.map((m) => m.col >= at ? { ...m, col: m.col + n } : m);
+  }
+  if (set2.banding?.firstRow !== void 0)
+    model.header = set2.banding.firstRow;
+  for (const cell of set2.cells ?? []) {
+    if (cell.row >= model.origin.length || cell.col >= model.cols)
+      fail(`cell row ${cell.row}, column ${cell.col} is out of range (${model.origin.length} row(s), ${model.cols} column(s))`);
+    const merge2 = mergeAt(model.merges, cell.row, cell.col);
+    if (merge2 !== null && (merge2.row !== cell.row || merge2.col !== cell.col))
+      fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    const origin = model.origin[cell.row];
+    const colOrigin = model.colOrigin[cell.col];
+    if (cell.text !== void 0 && origin !== null && origin !== void 0 && colOrigin !== null && colOrigin !== void 0)
+      model.overwritten.add(`${origin},${colOrigin}`);
+  }
+};
+var tableModel = (shape, edits) => {
+  const rows = shape.table ?? [];
+  const cols = shape.colWidths?.length ?? rows[0]?.length ?? 0;
+  const model = {
+    origin: rows.map((_, i) => i),
+    colOrigin: [...Array(cols).keys()],
+    cols,
+    merges: (shape.merges ?? []).map((m) => ({ ...m })),
+    overwritten: /* @__PURE__ */ new Set(),
+    header: shape.headerRow === true,
+    widths: [...shape.colWidths ?? new Array(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols))],
+    heights: new Array(rows.length).fill((shape.frame?.h ?? 0) / Math.max(1, rows.length))
+  };
+  for (const edit of edits)
+    if (edit.name === shape.name)
+      applyTableEdit(model, edit.set, shape.name);
+  return model;
+};
+var payloadCell = (value) => typeof value === "object" ? { text: value } : value;
+var CELL_FORMAT = ["bold", "fill", "transparency", "color", "align", "valign", "textDirection"];
+var cellObject = (cell) => typeof cell === "object" && cell !== null ? { ...cell } : { text: String(cell) };
+var simplest = (cell) => Object.keys(cell).every((k) => k === "text") && typeof cell.text === "string" ? cell.text : cell;
+var formatCell = (old, cell) => {
+  const out = cellObject(old);
+  if (cell.text !== void 0)
+    out.text = cell.text;
+  if (cell.fill !== void 0) {
+    out.fill = cell.fill;
+    if (cell.transparency !== void 0)
+      out.transparency = cell.transparency;
+    else
+      delete out.transparency;
+    delete out.color;
+  }
+  if (cell.color !== void 0)
+    out.color = cell.color;
+  if (cell.bold !== void 0)
+    out.bold = cell.bold;
+  if (cell.align !== void 0)
+    out.align = cell.align;
+  return simplest(out);
+};
+var neighbourCell = (neighbour, value, header) => {
+  const text = value === void 0 ? "" : typeof value === "object" ? value : String(value);
+  const format = typeof neighbour === "object" && neighbour !== null ? Object.fromEntries(CELL_FORMAT.flatMap((k) => neighbour[k] === void 0 ? [] : [[k, neighbour[k]]])) : {};
+  if (Object.keys(format).length === 0)
+    return header || typeof text === "object" || value === void 0 ? simplest({ text }) : value;
+  return { ...format, text };
+};
+var plannedWidths = (spec, cols) => {
+  if (spec.colWidths !== void 0) {
+    const sum = spec.colWidths.reduce((a, b) => a + b, 0);
+    const w = spec.frame.w ?? sum;
+    return spec.colWidths.map((c) => c * w / sum);
+  }
+  return spec.frame.w === void 0 ? null : new Array(cols).fill(spec.frame.w / cols);
+};
+var setPlannedWidths = (spec, widths) => {
+  if (widths === null)
+    return;
+  spec.colWidths = widths;
+  if (spec.frame.w !== void 0)
+    spec.frame.w = widths.reduce((a, b) => a + b, 0);
+};
+var patchTable = (spec, set2, name, styles) => {
+  const fail = (message) => {
+    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
+  };
+  const headers = spec.data.headers !== void 0;
+  let rows = [...headers ? [spec.data.headers] : [], ...spec.data.rows];
+  let headerKept = headers;
+  const grid = () => {
+    const g = layoutTable(rows);
+    if (typeof g === "string")
+      return fail(g);
+    return { cols: g.cols, cells: g.cells, merges: g.cells.flat().filter((c) => c.colspan > 1 || c.rowspan > 1) };
+  };
+  if (set2.removeRows !== void 0) {
+    const { merges } = grid();
+    const remove = [...new Set(set2.removeRows)].sort((a, b) => b - a);
+    for (const row of remove) {
+      if (row >= rows.length)
+        fail(`row ${row} is out of range (0-${rows.length - 1})`);
+      const merge2 = merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
+      if (merge2 !== void 0)
+        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    }
+    for (const row of remove) {
+      rows.splice(row, 1);
+      if (row === 0) {
+        headerKept = false;
+        delete spec.banding?.firstRow;
+      }
+    }
+  }
+  if (set2.removeCols !== void 0) {
+    const { cols, cells, merges } = grid();
+    const remove = columnsToRemove(set2, cols, merges, fail);
+    const widths = plannedWidths(spec, cols);
+    rows = rows.map((row, r) => row.filter((_, k) => !remove.includes(cells[r]?.[k]?.col ?? -1)));
+    setPlannedWidths(spec, widths === null ? null : widths.filter((_, c) => !remove.includes(c)));
+    if (spec.colAlign !== void 0)
+      spec.colAlign = spec.colAlign.filter((_, c) => !remove.includes(c));
+  }
+  if (set2.addRows !== void 0) {
+    const { cols, merges } = grid();
+    const at = set2.addRows.at ?? rows.length;
+    if (at > rows.length)
+      fail(`row position ${at} is out of range (0-${rows.length})`);
+    if (at === 0 && (spec.banding?.firstRow ?? headerKept))
+      fail("row 0 is the header row -- insert at 1 or later");
+    const merge2 = spansInto(merges, at);
+    if (merge2 !== null)
+      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    for (const [i, row] of set2.addRows.rows.entries())
+      if (row.length !== cols)
+        fail(`added row ${i} has ${row.length} cell(s), the table has ${cols} column(s)`);
+    rows.splice(at, 0, ...set2.addRows.rows.map((row) => row.map(payloadCell)));
+  }
+  if (set2.addCols !== void 0) {
+    const { cols, cells, merges } = grid();
+    const { at, n } = columnsToAdd(set2.addCols, cols, rows.length, merges, fail);
+    const add = set2.addCols;
+    const widths = plannedWidths(spec, cols);
+    const model = at > 0 ? at - 1 : 0;
+    const neighbour = (r) => {
+      for (const [r2, placed] of cells.entries())
+        for (const [k, c] of placed.entries())
+          if (c.row <= r && r < c.row + c.rowspan && c.col <= model && model < c.col + c.colspan)
+            return rows[r2]?.[k];
+      return void 0;
+    };
+    rows = rows.map((row, r) => {
+      const k = (cells[r] ?? []).findIndex((c) => c.col >= at);
+      const pos = k < 0 ? row.length : k;
+      const fresh = [...Array(n).keys()].map((i) => neighbourCell(neighbour(r), add.cols?.[i]?.[r], r === 0 && headerKept));
+      return [...row.slice(0, pos), ...fresh, ...row.slice(pos)];
+    });
+    if (widths !== null)
+      setPlannedWidths(spec, [...widths.slice(0, at), ...new Array(n).fill(widths[model]), ...widths.slice(at)]);
+    if (spec.colAlign !== void 0)
+      spec.colAlign = [...spec.colAlign.slice(0, at), ...new Array(n).fill(spec.colAlign[model]), ...spec.colAlign.slice(at)];
+  }
+  if (set2.style !== void 0)
+    spec.style = tableStyleId(set2.style, name, styles);
+  if (set2.banding !== void 0)
+    spec.banding = { ...spec.banding, ...set2.banding };
+  if (set2.cells !== void 0) {
+    const { cols, cells, merges } = grid();
+    rows = rows.map((row) => [...row]);
+    for (const cell of set2.cells) {
+      if (cell.row >= rows.length || cell.col >= cols)
+        fail(`cell row ${cell.row}, column ${cell.col} is out of range (${rows.length} row(s), ${cols} column(s))`);
+      const k = (cells[cell.row] ?? []).findIndex((c) => c.col === cell.col);
+      if (k < 0) {
+        const merge2 = mergeAt(merges, cell.row, cell.col);
+        fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
+      }
+      const row = rows[cell.row];
+      row[k] = formatCell(row[k], cell);
+    }
+  }
+  const body = headerKept ? rows.slice(1) : rows;
+  if (body.length === 0)
+    fail("a table keeps at least one body row");
+  spec.data = { ...spec.data, ...headerKept ? { headers: rows[0] } : {}, rows: body };
+  if (!headerKept)
+    delete spec.data.headers;
+  checkTable(spec, name);
 };
 
 // node_modules/zod/v4/classic/external.js
@@ -38485,335 +38973,7 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
   }).strict()
 ]);
 
-// src/core/ops/el-set.ts
-var ALL = ["placeholder", "textbox", "shape", "picture", "table", "chart", "connector", "group", "other"];
-var EXISTING_TYPES = {
-  text: ["placeholder", "textbox", "shape"],
-  frame: ALL,
-  fill: ["placeholder", "textbox", "shape"],
-  transparency: ["placeholder", "textbox", "shape"],
-  border: ["placeholder", "textbox", "shape", "picture", "connector"],
-  borderPt: ["placeholder", "textbox", "shape", "picture", "connector"],
-  fontColor: ["placeholder", "textbox", "shape"],
-  altText: ALL,
-  title: ALL,
-  hyperlink: ["placeholder", "textbox", "shape", "picture"],
-  image: ["picture"],
-  cells: ["table"],
-  addRows: ["table"],
-  removeRows: ["table"],
-  addCols: ["table"],
-  removeCols: ["table"],
-  style: ["table"],
-  banding: ["table"],
-  data: ["chart"],
-  zOrder: ALL
-};
-var PLANNED_TYPES = {
-  text: ["textbox", "shape"],
-  frame: ["textbox", "shape", "table", "chart", "image"],
-  fill: ["textbox", "shape"],
-  transparency: ["textbox", "shape"],
-  border: ["textbox", "shape", "connector"],
-  borderPt: ["textbox", "shape", "connector"],
-  fontColor: ["textbox", "shape"],
-  altText: ["textbox", "shape", "table", "chart", "image", "connector"],
-  title: ["textbox", "shape", "table", "chart", "image", "connector"],
-  hyperlink: ["textbox", "shape", "image"],
-  image: ["image"],
-  cells: ["table"],
-  addRows: ["table"],
-  removeRows: ["table"],
-  addCols: ["table"],
-  removeCols: ["table"],
-  style: ["table"],
-  banding: ["table"],
-  data: ["chart"],
-  zOrder: ["textbox", "shape", "table", "chart", "image", "connector"]
-};
-var LINE_GEOMETRY = /^(line|straightConnector\d|bentConnector\d|curvedConnector\d)$/;
-var fieldsOf = (patch) => Object.keys(patch).filter((k) => patch[k] !== void 0);
-var checkFields = (name, type, fields, allowed) => {
-  for (const field of fields)
-    if (!allowed[field].includes(type))
-      throw new PptcError("E_SCHEMA", `element '${name}' is a ${type} -- '${field}' applies to ${allowed[field].join(", ")} only`);
-};
-var scaleTo = (sizes, total) => {
-  const sum = sizes.reduce((a, b) => a + b, 0);
-  return sum > 0 ? sizes.map((v) => v * total / sum) : sizes;
-};
-var mergeAt = (merges, row, col) => merges.find((m) => m.row <= row && row < m.row + m.rowspan && m.col <= col && col < m.col + m.colspan) ?? null;
-var spansInto = (merges, row) => merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null;
-var spansAcross = (merges, col) => merges.find((m) => m.colspan > 1 && m.col < col && col < m.col + m.colspan) ?? null;
-var mergedColumn = (merges, col) => merges.find((m) => m.colspan > 1 && m.col <= col && col < m.col + m.colspan) ?? null;
-var columnsToRemove = (set2, cols, merges, fail) => {
-  const remove = [...new Set(set2.removeCols ?? [])].sort((a, b) => b - a);
-  for (const col of remove) {
-    if (col >= cols)
-      fail(`column ${col} is out of range (0-${cols - 1})`);
-    const merge2 = mergedColumn(merges, col);
-    if (merge2 !== null)
-      fail(`column ${col} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-  }
-  if (remove.length >= cols)
-    fail("a table keeps at least one column");
-  return remove;
-};
-var columnsToAdd = (add, cols, rows, merges, fail) => {
-  const at = add.at ?? cols;
-  if (at > cols)
-    fail(`column position ${at} is out of range (0-${cols})`);
-  const merge2 = spansAcross(merges, at);
-  if (merge2 !== null)
-    fail(`column position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-  for (const [i, col] of (add.cols ?? []).entries())
-    if (col.length !== rows)
-      fail(`added column ${i} has ${col.length} value(s), the table has ${rows} row(s)`);
-  return { at, n: add.cols?.length ?? add.count ?? 0 };
-};
-var applyTableEdit = (model, set2, name) => {
-  const fail = (message) => {
-    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
-  };
-  if (set2.frame?.w !== void 0)
-    model.widths = scaleTo(model.widths, set2.frame.w);
-  if (set2.frame?.h !== void 0)
-    model.heights = scaleTo(model.heights, set2.frame.h);
-  if (set2.removeRows !== void 0) {
-    const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
-    for (const row of rows) {
-      if (row >= model.origin.length)
-        fail(`row ${row} is out of range (0-${model.origin.length - 1})`);
-      const merge2 = model.merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
-      if (merge2 !== void 0)
-        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    }
-    if (rows.length >= model.origin.length)
-      fail("a table keeps at least one row");
-    if (rows.includes(0))
-      model.header = false;
-    for (const row of rows) {
-      model.origin.splice(row, 1);
-      model.heights.splice(row, 1);
-      model.merges = model.merges.filter((m) => m.row !== row).map((m) => m.row > row ? { ...m, row: m.row - 1 } : m);
-    }
-  }
-  if (set2.removeCols !== void 0)
-    for (const col of columnsToRemove(set2, model.cols, model.merges, fail)) {
-      model.colOrigin.splice(col, 1);
-      model.widths.splice(col, 1);
-      model.cols--;
-      model.merges = model.merges.filter((m) => m.col !== col).map((m) => m.col > col ? { ...m, col: m.col - 1 } : m);
-    }
-  if (set2.addRows !== void 0) {
-    const at = set2.addRows.at ?? model.origin.length;
-    if (at > model.origin.length)
-      fail(`row position ${at} is out of range (0-${model.origin.length})`);
-    if (at === 0 && model.header)
-      fail("row 0 is the header row -- insert at 1 or later");
-    const merge2 = spansInto(model.merges, at);
-    if (merge2 !== null)
-      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    for (const [i, row] of set2.addRows.rows.entries())
-      if (row.length !== model.cols)
-        fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`);
-    const n = set2.addRows.rows.length;
-    const like = model.heights[at === 1 && model.heights.length > 1 ? 1 : at > 0 ? at - 1 : 0] ?? 0;
-    model.origin.splice(at, 0, ...new Array(n).fill(null));
-    model.heights.splice(at, 0, ...new Array(n).fill(like));
-    model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m);
-  }
-  if (set2.addCols !== void 0) {
-    const { at, n } = columnsToAdd(set2.addCols, model.cols, model.origin.length, model.merges, fail);
-    model.colOrigin.splice(at, 0, ...new Array(n).fill(null));
-    model.widths.splice(at, 0, ...new Array(n).fill(model.widths[at > 0 ? at - 1 : 0] ?? 0));
-    model.cols += n;
-    model.merges = model.merges.map((m) => m.col >= at ? { ...m, col: m.col + n } : m);
-  }
-  if (set2.banding?.firstRow !== void 0)
-    model.header = set2.banding.firstRow;
-  for (const cell of set2.cells ?? []) {
-    if (cell.row >= model.origin.length || cell.col >= model.cols)
-      fail(`cell row ${cell.row}, column ${cell.col} is out of range (${model.origin.length} row(s), ${model.cols} column(s))`);
-    const merge2 = mergeAt(model.merges, cell.row, cell.col);
-    if (merge2 !== null && (merge2.row !== cell.row || merge2.col !== cell.col))
-      fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    const origin = model.origin[cell.row];
-    const colOrigin = model.colOrigin[cell.col];
-    if (cell.text !== void 0 && origin !== null && origin !== void 0 && colOrigin !== null && colOrigin !== void 0)
-      model.overwritten.add(`${origin},${colOrigin}`);
-  }
-};
-var tableModel = (shape, edits) => {
-  const rows = shape.table ?? [];
-  const cols = shape.colWidths?.length ?? rows[0]?.length ?? 0;
-  const model = {
-    origin: rows.map((_, i) => i),
-    colOrigin: [...Array(cols).keys()],
-    cols,
-    merges: (shape.merges ?? []).map((m) => ({ ...m })),
-    overwritten: /* @__PURE__ */ new Set(),
-    header: shape.headerRow === true,
-    widths: [...shape.colWidths ?? new Array(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols))],
-    heights: new Array(rows.length).fill((shape.frame?.h ?? 0) / Math.max(1, rows.length))
-  };
-  for (const edit of edits)
-    if (edit.name === shape.name)
-      applyTableEdit(model, edit.set, shape.name);
-  return model;
-};
-var payloadCell = (value) => typeof value === "object" ? { text: value } : value;
-var CELL_FORMAT = ["bold", "fill", "transparency", "color", "align", "valign", "textDirection"];
-var cellObject = (cell) => typeof cell === "object" && cell !== null ? { ...cell } : { text: String(cell) };
-var simplest = (cell) => Object.keys(cell).every((k) => k === "text") && typeof cell.text === "string" ? cell.text : cell;
-var formatCell = (old, cell) => {
-  const out = cellObject(old);
-  if (cell.text !== void 0)
-    out.text = cell.text;
-  if (cell.fill !== void 0) {
-    out.fill = cell.fill;
-    if (cell.transparency !== void 0)
-      out.transparency = cell.transparency;
-    else
-      delete out.transparency;
-    delete out.color;
-  }
-  if (cell.color !== void 0)
-    out.color = cell.color;
-  if (cell.bold !== void 0)
-    out.bold = cell.bold;
-  if (cell.align !== void 0)
-    out.align = cell.align;
-  return simplest(out);
-};
-var neighbourCell = (neighbour, value, header) => {
-  const text = value === void 0 ? "" : typeof value === "object" ? value : String(value);
-  const format = typeof neighbour === "object" && neighbour !== null ? Object.fromEntries(CELL_FORMAT.flatMap((k) => neighbour[k] === void 0 ? [] : [[k, neighbour[k]]])) : {};
-  if (Object.keys(format).length === 0)
-    return header || typeof text === "object" || value === void 0 ? simplest({ text }) : value;
-  return { ...format, text };
-};
-var plannedWidths = (spec, cols) => {
-  if (spec.colWidths !== void 0) {
-    const sum = spec.colWidths.reduce((a, b) => a + b, 0);
-    const w = spec.frame.w ?? sum;
-    return spec.colWidths.map((c) => c * w / sum);
-  }
-  return spec.frame.w === void 0 ? null : new Array(cols).fill(spec.frame.w / cols);
-};
-var setPlannedWidths = (spec, widths) => {
-  if (widths === null)
-    return;
-  spec.colWidths = widths;
-  if (spec.frame.w !== void 0)
-    spec.frame.w = widths.reduce((a, b) => a + b, 0);
-};
-var patchTable = (spec, set2, name, styles) => {
-  const fail = (message) => {
-    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
-  };
-  const headers = spec.data.headers !== void 0;
-  let rows = [...headers ? [spec.data.headers] : [], ...spec.data.rows];
-  let headerKept = headers;
-  const grid = () => {
-    const g = layoutTable(rows);
-    if (typeof g === "string")
-      return fail(g);
-    return { cols: g.cols, cells: g.cells, merges: g.cells.flat().filter((c) => c.colspan > 1 || c.rowspan > 1) };
-  };
-  if (set2.removeRows !== void 0) {
-    const { merges } = grid();
-    const remove = [...new Set(set2.removeRows)].sort((a, b) => b - a);
-    for (const row of remove) {
-      if (row >= rows.length)
-        fail(`row ${row} is out of range (0-${rows.length - 1})`);
-      const merge2 = merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
-      if (merge2 !== void 0)
-        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    }
-    for (const row of remove) {
-      rows.splice(row, 1);
-      if (row === 0) {
-        headerKept = false;
-        delete spec.banding?.firstRow;
-      }
-    }
-  }
-  if (set2.removeCols !== void 0) {
-    const { cols, cells, merges } = grid();
-    const remove = columnsToRemove(set2, cols, merges, fail);
-    const widths = plannedWidths(spec, cols);
-    rows = rows.map((row, r) => row.filter((_, k) => !remove.includes(cells[r]?.[k]?.col ?? -1)));
-    setPlannedWidths(spec, widths === null ? null : widths.filter((_, c) => !remove.includes(c)));
-    if (spec.colAlign !== void 0)
-      spec.colAlign = spec.colAlign.filter((_, c) => !remove.includes(c));
-  }
-  if (set2.addRows !== void 0) {
-    const { cols, merges } = grid();
-    const at = set2.addRows.at ?? rows.length;
-    if (at > rows.length)
-      fail(`row position ${at} is out of range (0-${rows.length})`);
-    if (at === 0 && (spec.banding?.firstRow ?? headerKept))
-      fail("row 0 is the header row -- insert at 1 or later");
-    const merge2 = spansInto(merges, at);
-    if (merge2 !== null)
-      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    for (const [i, row] of set2.addRows.rows.entries())
-      if (row.length !== cols)
-        fail(`added row ${i} has ${row.length} cell(s), the table has ${cols} column(s)`);
-    rows.splice(at, 0, ...set2.addRows.rows.map((row) => row.map(payloadCell)));
-  }
-  if (set2.addCols !== void 0) {
-    const { cols, cells, merges } = grid();
-    const { at, n } = columnsToAdd(set2.addCols, cols, rows.length, merges, fail);
-    const add = set2.addCols;
-    const widths = plannedWidths(spec, cols);
-    const model = at > 0 ? at - 1 : 0;
-    const neighbour = (r) => {
-      for (const [r2, placed] of cells.entries())
-        for (const [k, c] of placed.entries())
-          if (c.row <= r && r < c.row + c.rowspan && c.col <= model && model < c.col + c.colspan)
-            return rows[r2]?.[k];
-      return void 0;
-    };
-    rows = rows.map((row, r) => {
-      const k = (cells[r] ?? []).findIndex((c) => c.col >= at);
-      const pos = k < 0 ? row.length : k;
-      const fresh = [...Array(n).keys()].map((i) => neighbourCell(neighbour(r), add.cols?.[i]?.[r], r === 0 && headerKept));
-      return [...row.slice(0, pos), ...fresh, ...row.slice(pos)];
-    });
-    if (widths !== null)
-      setPlannedWidths(spec, [...widths.slice(0, at), ...new Array(n).fill(widths[model]), ...widths.slice(at)]);
-    if (spec.colAlign !== void 0)
-      spec.colAlign = [...spec.colAlign.slice(0, at), ...new Array(n).fill(spec.colAlign[model]), ...spec.colAlign.slice(at)];
-  }
-  if (set2.style !== void 0)
-    spec.style = tableStyleId(set2.style, name, styles);
-  if (set2.banding !== void 0)
-    spec.banding = { ...spec.banding, ...set2.banding };
-  if (set2.cells !== void 0) {
-    const { cols, cells, merges } = grid();
-    rows = rows.map((row) => [...row]);
-    for (const cell of set2.cells) {
-      if (cell.row >= rows.length || cell.col >= cols)
-        fail(`cell row ${cell.row}, column ${cell.col} is out of range (${rows.length} row(s), ${cols} column(s))`);
-      const k = (cells[cell.row] ?? []).findIndex((c) => c.col === cell.col);
-      if (k < 0) {
-        const merge2 = mergeAt(merges, cell.row, cell.col);
-        fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
-      }
-      const row = rows[cell.row];
-      row[k] = formatCell(row[k], cell);
-    }
-  }
-  const body = headerKept ? rows.slice(1) : rows;
-  if (body.length === 0)
-    fail("a table keeps at least one body row");
-  spec.data = { ...spec.data, ...headerKept ? { headers: rows[0] } : {}, rows: body };
-  if (!headerKept)
-    delete spec.data.headers;
-  checkTable(spec, name);
-};
+// src/core/ops/el-set-chart.ts
 var checkChartData = (name, chart, data) => {
   const fail = (message) => {
     throw new PptcError("E_SCHEMA", `chart '${name}' ${message}`);
@@ -38882,6 +39042,60 @@ var patchChart = (spec, data, name) => {
     throw new PptcError("E_SCHEMA", `chart '${name}': ${issue2?.path.join(".") ?? ""} ${issue2?.message ?? "invalid data"}`.trim());
   }
   spec.data = parsed.data;
+};
+
+// src/core/ops/el-set.ts
+var ALL = ["placeholder", "textbox", "shape", "picture", "table", "chart", "connector", "group", "other"];
+var EXISTING_TYPES = {
+  text: ["placeholder", "textbox", "shape"],
+  frame: ALL,
+  fill: ["placeholder", "textbox", "shape"],
+  transparency: ["placeholder", "textbox", "shape"],
+  border: ["placeholder", "textbox", "shape", "picture", "connector"],
+  borderPt: ["placeholder", "textbox", "shape", "picture", "connector"],
+  fontColor: ["placeholder", "textbox", "shape"],
+  altText: ALL,
+  title: ALL,
+  hyperlink: ["placeholder", "textbox", "shape", "picture"],
+  image: ["picture"],
+  cells: ["table"],
+  addRows: ["table"],
+  removeRows: ["table"],
+  addCols: ["table"],
+  removeCols: ["table"],
+  style: ["table"],
+  banding: ["table"],
+  data: ["chart"],
+  zOrder: ALL
+};
+var PLANNED_TYPES = {
+  text: ["textbox", "shape"],
+  frame: ["textbox", "shape", "table", "chart", "image"],
+  fill: ["textbox", "shape"],
+  transparency: ["textbox", "shape"],
+  border: ["textbox", "shape", "connector"],
+  borderPt: ["textbox", "shape", "connector"],
+  fontColor: ["textbox", "shape"],
+  altText: ["textbox", "shape", "table", "chart", "image", "connector"],
+  title: ["textbox", "shape", "table", "chart", "image", "connector"],
+  hyperlink: ["textbox", "shape", "image"],
+  image: ["image"],
+  cells: ["table"],
+  addRows: ["table"],
+  removeRows: ["table"],
+  addCols: ["table"],
+  removeCols: ["table"],
+  style: ["table"],
+  banding: ["table"],
+  data: ["chart"],
+  zOrder: ["textbox", "shape", "table", "chart", "image", "connector"]
+};
+var LINE_GEOMETRY = /^(line|straightConnector\d|bentConnector\d|curvedConnector\d)$/;
+var fieldsOf = (patch) => Object.keys(patch).filter((k) => patch[k] !== void 0);
+var checkFields = (name, type, fields, allowed) => {
+  for (const field of fields)
+    if (!allowed[field].includes(type))
+      throw new PptcError("E_SCHEMA", `element '${name}' is a ${type} -- '${field}' applies to ${allowed[field].join(", ")} only`);
 };
 var colored = (text, color) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line, color })) : text.map((p) => p.runs === void 0 ? { ...p, color } : { ...p, runs: p.runs.map((r) => ({ ...r, color })) });
 var patchSpec = (spec, set2, name, styles) => {
@@ -38979,10 +39193,10 @@ var elSet = {
     }
     const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, op.name));
     if (planned !== void 0) {
-      const panel2 = (planned.spec.type === "shape" || planned.spec.type === "textbox") && blank(planned.spec.text);
+      const panel2 = plainPanel(planned.spec);
       patchSpec(planned.spec, set2, op.name, ctx.deck.tableStyles ?? []);
       if (set2.zOrder !== void 0)
-        entry.zOrder.push({ target: planned, zOrder: set2.zOrder, add: false });
+        fileStep(entry, { kind: "zOrder", target: planned, zOrder: set2.zOrder });
       const frame = specFrame(planned.spec);
       if (set2.frame !== void 0 && !prompt && frame !== null && set2.zOrder !== "back") {
         const overlap = lintElementOverlap(op.name, frame, overlapObstacles(ctx, entry, planned.name), slideAddr);
@@ -39073,13 +39287,14 @@ var elSet = {
     }
     if (set2.text !== void 0 && (target.placeholderKind === "title" || target.placeholderIdx === 0))
       entry.title = richTextToPlain(set2.text).join(" ");
+    const band = bandTag(entry, target);
     if (set2.zOrder !== void 0) {
-      entry.zOrder.push({ target: target.name, zOrder: set2.zOrder, add: false });
+      fileStep(entry, { kind: "zOrder", target: target.name, zOrder: set2.zOrder, ...band !== void 0 && { band } });
       delete set2.zOrder;
     }
     const panel = textless(entry, target);
     if (fieldsOf(set2).length > 0)
-      entry.edits.push({ name: target.name, set: set2 });
+      fileStep(entry, { kind: "edit", edit: { name: target.name, set: set2, ...band !== void 0 && { band } } });
     if (panel && !prompt && !textless(entry, target) && !plannedAtBack(entry, target.name)) {
       const frame = plannedFrame(entry, target.name, target.frame);
       if (frame !== null)
@@ -39240,20 +39455,22 @@ var textReplace = {
       }
       for (const planned of entry.elements)
         replaceSpec(planned.spec, rich);
-      if (entry.footer !== null)
-        entry.footer = plain(entry.footer);
-      if (op.notes === true && entry.notes !== null)
-        entry.notes = plain(entry.notes);
+      const footer = entry.stepsOf("band").findLast((b) => b.band === "ftr");
+      if (typeof footer?.content === "string")
+        footer.content = plain(footer.content);
+      const notes = entry.stepsOf("notes").at(-1);
+      if (op.notes === true && notes !== void 0)
+        notes.text = plain(notes.text);
       if (count > 0)
         entry.replaced.push({ op: ctx.opIndex, count });
       if (entry.title !== null)
         entry.title = replacePlain(entry.title, spec).text;
-      entry.replaces.push({
+      fileStep(entry, { kind: "replace", replace: {
         op: ctx.opIndex,
         ...spec,
         notes: op.notes === true && entry.notes === null,
         ...skipped(ctx, entry)
-      });
+      } });
     }
   }
 };
@@ -39768,6 +39985,15 @@ var elements = (scope, qname) => {
   return out;
 };
 var firstElement = (scope, qname) => scope.getElementsByTagName(qname).item(0);
+var childrenOf = (parent, names) => {
+  const out = [];
+  for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
+    if (n.nodeType === 1 && (names === void 0 || names.includes(n.nodeName)))
+      out.push(n);
+  return out;
+};
+var childOf = (parent, names) => childrenOf(parent, names)[0] ?? null;
+var childrenNS = (parent, ns, local) => childrenOf(parent).filter((el) => el.localName === local && el.namespaceURI === ns);
 var paragraphText = (p) => {
   let text = "";
   const walk = (el) => {
@@ -40305,14 +40531,6 @@ var GROUPS = {
   "c:surfaceChart": "surface",
   "c:surface3DChart": "surface"
 };
-var childrenOf = (parent, names) => {
-  const out = [];
-  for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
-    if (n.nodeType === 1 && names.includes(n.nodeName))
-      out.push(n);
-  return out;
-};
-var childOf = (parent, names) => childrenOf(parent, names)[0] ?? null;
 var valOf = (parent, name) => {
   const v = Number(childOf(parent, [name])?.getAttribute("val") ?? "");
   return Number.isInteger(v) ? v : -1;
@@ -40767,12 +40985,32 @@ var slideSlot = (node2, name, text) => {
 };
 var readLayoutSlots = async (archive) => {
   const slots = [];
-  for (const { part } of await layoutPartsInOrder(archive))
-    slots.push(elements(await archive.xml(part), "p:sp").flatMap((sp) => {
+  const bands = [];
+  const masterFrames = /* @__PURE__ */ new Map();
+  for (const { part, master } of await layoutPartsInOrder(archive)) {
+    const shapes = elements(await archive.xml(part), "p:sp");
+    slots.push(shapes.flatMap((sp) => {
       const ph = firstElement(sp, "p:ph");
       return ph === null ? [] : [slotOf(ph)];
     }));
-  return slots;
+    const band = [];
+    for (const sp of shapes) {
+      const type = firstElement(sp, "p:ph")?.getAttribute("type") ?? "";
+      const ph = phFacts(sp);
+      if (ph === null || type !== "ftr" && type !== "sldNum" && type !== "dt")
+        continue;
+      if (!masterFrames.has(master))
+        masterFrames.set(master, await masterFrameMap(archive, master));
+      const inherited = masterFrames.get(master);
+      band.push({
+        type,
+        name: firstElement(sp, "p:cNvPr")?.getAttribute("name") ?? "",
+        frame: shapeFrame(sp) ?? inherited.get(`${ph.kind}:${ph.idx}`) ?? inherited.get(ph.kind) ?? null
+      });
+    }
+    bands.push(band);
+  }
+  return { slots, bands };
 };
 var chartData = async (archive, part) => {
   const text = part === null ? null : await archive.text(part);
@@ -40798,11 +41036,11 @@ var tableLayout = (frame, colors, styles) => {
       const rowspan = Number(tc.getAttribute("rowSpan") ?? "1") || 1;
       if (colspan > 1 || rowspan > 1)
         merges.push({ row, col, rowspan, colspan });
-      const tcPr = directChild(tc, ["a:tcPr"]);
+      const tcPr = childOf(tc, ["a:tcPr"]);
       const textDirection = textDirectionOf(tcPr?.getAttribute("vert"));
       if (textDirection !== void 0)
         directions.push({ row, col, textDirection });
-      const solid = on(tc.getAttribute("hMerge")) || on(tc.getAttribute("vMerge")) ? null : directChild(tcPr, ["a:solidFill"]);
+      const solid = on(tc.getAttribute("hMerge")) || on(tc.getAttribute("vMerge")) ? null : childOf(tcPr, ["a:solidFill"]);
       const fill = colorOf(solid, colors);
       if (fill !== void 0) {
         const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN);
@@ -40847,25 +41085,15 @@ var ARROW_OF = {
   oval: "oval"
 };
 var lineEnds = (node2) => {
-  const ln = directChild(firstElement(node2, "p:spPr"), ["a:ln"]);
+  const ln = childOf(firstElement(node2, "p:spPr"), ["a:ln"]);
   if (ln === null)
     return {};
-  const head = ARROW_OF[directChild(ln, ["a:headEnd"])?.getAttribute("type") ?? ""];
-  const tail = ARROW_OF[directChild(ln, ["a:tailEnd"])?.getAttribute("type") ?? ""];
+  const head = ARROW_OF[childOf(ln, ["a:headEnd"])?.getAttribute("type") ?? ""];
+  const tail = ARROW_OF[childOf(ln, ["a:tailEnd"])?.getAttribute("type") ?? ""];
   return {
     ...head !== void 0 && { startArrow: head },
     ...tail !== void 0 && { endArrow: tail }
   };
-};
-var directChild = (parent, names) => {
-  if (parent === null || parent.childNodes === null)
-    return null;
-  for (let i = 0; i < parent.childNodes.length; i++) {
-    const n = parent.childNodes.item(i);
-    if (n.nodeType === 1 && names.includes(n.nodeName))
-      return n;
-  }
-  return null;
 };
 var colorOf = (el, colors) => {
   if (el === null)
@@ -40882,15 +41110,15 @@ var shapeStyle = (sp, colors) => {
   const prst = firstElement(sp, "a:prstGeom")?.getAttribute("prst");
   if (prst !== null && prst !== void 0)
     out.shape = prst;
-  const solid = directChild(spPr, ["a:solidFill"]);
+  const solid = childOf(spPr, ["a:solidFill"]);
   const fill = colorOf(solid, colors);
   if (fill !== void 0)
     out.fill = fill;
   const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN);
   if (Number.isFinite(alpha) && alpha < 1e5)
     out.transparency = Math.round((1e5 - alpha) / 10) / 100;
-  const ln = directChild(spPr, ["a:ln"]);
-  const border = colorOf(directChild(ln, ["a:solidFill"]), colors);
+  const ln = childOf(spPr, ["a:ln"]);
+  const border = colorOf(childOf(ln, ["a:solidFill"]), colors);
   if (border !== void 0)
     out.border = border;
   const lnW = ln?.getAttribute("w");
@@ -40900,7 +41128,7 @@ var shapeStyle = (sp, colors) => {
   const sz = rPr?.getAttribute("sz");
   if (sz !== null && sz !== void 0)
     out.fontSize = Number(sz) / 100;
-  const fontColor = colorOf(directChild(rPr, ["a:solidFill"]), colors);
+  const fontColor = colorOf(childOf(rPr, ["a:solidFill"]), colors);
   if (fontColor !== void 0)
     out.fontColor = fontColor;
   const face = rPr === null ? null : firstElement(rPr, "a:latin")?.getAttribute("typeface");
@@ -40940,7 +41168,7 @@ var runStyle = (r, colors, linkOf) => {
   const rPr = firstElement(r, "a:rPr");
   if (rPr === null)
     return out;
-  const hyperlink = linkOf(directChild(rPr, ["a:hlinkClick"]));
+  const hyperlink = linkOf(childOf(rPr, ["a:hlinkClick"]));
   if (hyperlink !== void 0)
     out.hyperlink = hyperlink;
   const face = firstElement(rPr, "a:latin")?.getAttribute("typeface");
@@ -40961,10 +41189,10 @@ var runStyle = (r, colors, linkOf) => {
     out.superscript = true;
   else if (baseline < 0)
     out.subscript = true;
-  const color = colorOf(directChild(rPr, ["a:solidFill"]), colors);
+  const color = colorOf(childOf(rPr, ["a:solidFill"]), colors);
   if (color !== void 0)
     out.color = color;
-  const highlight = colorOf(directChild(rPr, ["a:highlight"]), colors);
+  const highlight = colorOf(childOf(rPr, ["a:highlight"]), colors);
   if (highlight !== void 0)
     out.highlight = highlight;
   return out;
@@ -40996,7 +41224,7 @@ var paragraphRuns = (p, colors, linkOf) => {
   return runs;
 };
 var spacingOf = (pPr, tag2, unit) => {
-  const val = directChild(directChild(pPr, [tag2]), [unit])?.getAttribute("val");
+  const val = childOf(childOf(pPr, [tag2]), [unit])?.getAttribute("val");
   if (val === null || val === void 0 || val === "" || !Number.isFinite(Number(val)))
     return void 0;
   return unit === "a:spcPts" ? Number(val) / 100 : Number(val) / 1e5;
@@ -41014,11 +41242,11 @@ var richParagraphs = (txBody, colors, linkOf) => {
       const lvl = pPr.getAttribute("lvl");
       if (lvl !== null && lvl !== "" && Number(lvl) > 0)
         para.level = Number(lvl);
-      if (directChild(pPr, ["a:buAutoNum"]) !== null)
+      if (childOf(pPr, ["a:buAutoNum"]) !== null)
         para.bullet = "number";
-      else if (directChild(pPr, ["a:buChar"]) !== null)
+      else if (childOf(pPr, ["a:buChar"]) !== null)
         para.bullet = true;
-      else if (directChild(pPr, ["a:buNone"]) !== null)
+      else if (childOf(pPr, ["a:buNone"]) !== null)
         para.bullet = false;
       const spaceBefore = spacingOf(pPr, "a:spcBef", "a:spcPts");
       const spaceAfter = spacingOf(pPr, "a:spcAft", "a:spcPts");
@@ -41121,18 +41349,18 @@ var readDeckState = async (archive) => {
         if (slot !== null)
           slots.push(slot);
         Object.assign(shape, description(node2));
-        const hyperlink = linkOf(directChild(cNvPr, ["a:hlinkClick"]));
+        const hyperlink = linkOf(childOf(cNvPr, ["a:hlinkClick"]));
         if (hyperlink !== void 0)
           shape.hyperlink = hyperlink;
         if (node2.nodeName === "p:sp")
           Object.assign(shape, shapeStyle(node2, colors));
         if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp")
           Object.assign(shape, lineEnds(node2));
-        const textDirection = txBody === null ? void 0 : textDirectionOf(directChild(txBody, ["a:bodyPr"])?.getAttribute("vert"));
+        const textDirection = txBody === null ? void 0 : textDirectionOf(childOf(txBody, ["a:bodyPr"])?.getAttribute("vert"));
         if (textDirection !== void 0)
           shape.textDirection = textDirection;
         if (txBody !== null)
-          Object.assign(shape, bodyLayout(directChild(txBody, ["a:bodyPr"])));
+          Object.assign(shape, bodyLayout(childOf(txBody, ["a:bodyPr"])));
         if (node2.nodeName === "p:sp" || shape.type === "table") {
           const lang = firstElement(node2, "a:rPr")?.getAttribute("lang");
           if (lang !== null && lang !== void 0 && lang !== "")
@@ -41199,6 +41427,7 @@ var readDeckState = async (archive) => {
         customProps[name] = firstElement(p, "vt:lpwstr")?.textContent ?? "";
     }
   const charts = slides.flatMap((s) => s.shapes.flatMap((sh) => sh.chart === void 0 ? [] : [[s.id, sh.name, sh.chart]]));
+  const layoutSlots = await readLayoutSlots(archive);
   return {
     file: archive.file,
     /*  notes live in their own part: hash them too, or a notes-only edit
@@ -41213,7 +41442,8 @@ var readDeckState = async (archive) => {
     slides,
     sections,
     customProps,
-    layoutSlots: await readLayoutSlots(archive),
+    layoutSlots: layoutSlots.slots,
+    layoutBands: layoutSlots.bands,
     ...tableStyles2.styles.length > 0 && { tableStyles: tableStyles2.styles },
     ...tableStyles2.def !== null && { defaultTableStyle: tableStyles2.def }
   };
@@ -42265,19 +42495,12 @@ var removeShape = (shape) => {
       doomed = up;
   doomed.parentNode?.removeChild(doomed);
 };
-var children = (el) => {
-  const out = [];
-  for (let n = el.firstChild; n !== null; n = n.nextSibling)
-    if (n.nodeType === 1)
-      out.push(n);
-  return out;
-};
 var EFFECT_NODES = ["clickEffect", "withEffect", "afterEffect"];
 var isEffect = (node2) => {
-  const cTn = node2.nodeName === "p:par" ? children(node2).find((c) => c.nodeName === "p:cTn") ?? null : null;
+  const cTn = node2.nodeName === "p:par" ? childrenOf(node2).find((c) => c.nodeName === "p:cTn") ?? null : null;
   return cTn !== null && (cTn.hasAttribute("presetClass") || EFFECT_NODES.includes(cTn.getAttribute("nodeType") ?? ""));
 };
-var nodeTypeOf = (par) => children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") ?? null;
+var nodeTypeOf = (par) => childrenOf(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") ?? null;
 var clickGroupOf = (node2) => {
   for (let n = node2; n !== null && n.nodeType === 1; n = n.parentNode)
     if (n.nodeName === "p:par" && n.parentNode?.parentNode?.parentNode?.nodeName === "p:seq")
@@ -42286,12 +42509,12 @@ var clickGroupOf = (node2) => {
 };
 var animationUnit = (el) => {
   for (let n = el; n !== null && n.nodeType === 1; n = n.parentNode)
-    if (["p:audio", "p:video", "p:timing"].includes(n.nodeName) || isEffect(n) || n.nodeName === "p:seq" && children(n).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") === "interactiveSeq")
+    if (["p:audio", "p:video", "p:timing"].includes(n.nodeName) || isEffect(n) || n.nodeName === "p:seq" && childrenOf(n).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") === "interactiveSeq")
       return n;
   return null;
 };
 var effectKeys = (scope) => [...isEffect(scope) ? [scope] : [], ...elements(scope, "p:par").filter(isEffect)].flatMap((par) => {
-  const grp = children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("grpId") ?? "";
+  const grp = childrenOf(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("grpId") ?? "";
   return elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`);
 });
 var removeTimeNode = (node2) => {
@@ -42299,7 +42522,7 @@ var removeTimeNode = (node2) => {
     const list = gone.parentNode;
     list?.removeChild(gone);
     gone = null;
-    if (list === null || children(list).length > 0)
+    if (list === null || childrenOf(list).length > 0)
       break;
     if (list.nodeName === "p:subTnLst" || list.nodeName === "p:tnLst")
       list.parentNode?.removeChild(list);
@@ -42330,11 +42553,11 @@ var removeAnimations = (timing, units, dead) => {
   for (const group of clicked) {
     const first = attached(group, timing) ? elements(group, "p:par").find(isEffect) : void 0;
     if (first !== void 0 && nodeTypeOf(first) !== "clickEffect" && !elements(group, "p:par").some((par) => isEffect(par) && nodeTypeOf(par) === "clickEffect"))
-      children(first).find((c) => c.nodeName === "p:cTn")?.setAttribute("nodeType", "clickEffect");
+      childrenOf(first).find((c) => c.nodeName === "p:cTn")?.setAttribute("nodeType", "clickEffect");
   }
   const kept = new Set(effectKeys(timing));
-  for (const bldLst of children(timing).filter((c) => c.nodeName === "p:bldLst")) {
-    for (const bld of children(bldLst).filter((c) => ANIMATION_TARGETS.includes(c.nodeName))) {
+  for (const bldLst of childrenOf(timing).filter((c) => c.nodeName === "p:bldLst")) {
+    for (const bld of childrenOf(bldLst).filter((c) => ANIMATION_TARGETS.includes(c.nodeName))) {
       const spid = bld.getAttribute("spid") ?? "";
       const key = `${spid}|${bld.getAttribute("grpId") ?? ""}`;
       if (dead(spid) || keys.has(key) && !kept.has(key)) {
@@ -42342,10 +42565,10 @@ var removeAnimations = (timing, units, dead) => {
         removed.push(bld);
       }
     }
-    if (children(bldLst).length === 0)
+    if (childrenOf(bldLst).length === 0)
       timing.removeChild(bldLst);
   }
-  if (removed.length > 0 && !children(timing).some((c) => c.nodeName === "p:tnLst" || c.nodeName === "p:bldLst"))
+  if (removed.length > 0 && !childrenOf(timing).some((c) => c.nodeName === "p:tnLst" || c.nodeName === "p:bldLst"))
     timing.parentNode?.removeChild(timing);
   return removed;
 };
@@ -42499,14 +42722,14 @@ var repairContent = (pkg, part, doc, rels) => {
   const actions = dropped.actions.map((what) => `removed ${what}`);
   const released = [...dropped.released];
   const slide = doc.documentElement?.nodeName === "p:sld" ? doc.documentElement : null;
-  const missing = slide === null ? [] : deadAnimationTargets(doc);
-  if (slide !== null && missing.length > 0) {
+  const missing2 = slide === null ? [] : deadAnimationTargets(doc);
+  if (slide !== null && missing2.length > 0) {
     const ids = shapeIdsOf(doc);
     const refs = dropAnimations(doc, (spid) => !ids.has(spid));
     const still = new Set(relRefs(slide).map((ref) => ref.attr.value));
     const valid = new Set(elements(rels, "Relationship").map((r) => r.getAttribute("Id") ?? ""));
     released.push(...[...new Set(refs)].filter((id) => valid.has(id) && !still.has(id) && !released.includes(id)));
-    actions.push(`removed the animations of missing shape ids ${missing.join(",")}`);
+    actions.push(`removed the animations of missing shape ids ${missing2.join(",")}`);
   }
   repairRels(pkg, part, doc, rels, /* @__PURE__ */ new Set(), new Set(released));
   if (slide !== null && uniquifyShapeIds(doc))
@@ -42755,19 +42978,12 @@ var buildEmptyDeck = async (template) => {
 };
 
 // src/engine/text.ts
-var children2 = (parent, names) => {
-  const out = [];
-  for (let n = parent.firstChild; n !== null; n = n.nextSibling)
-    if (n.nodeType === 1 && names.includes(n.nodeName))
-      out.push(n);
-  return out;
-};
 var HLINK_ATTR = "pptc-hlink";
 var setClickLink = (shape, target) => {
   const cNvPr = firstElement(shape, "p:cNvPr");
   if (cNvPr === null)
     return;
-  for (const old of children2(cNvPr, ["a:hlinkClick"]))
+  for (const old of childrenOf(cNvPr, ["a:hlinkClick"]))
     cNvPr.removeChild(old);
   if (target === null || target === "")
     return;
@@ -42824,10 +43040,10 @@ var RUN_FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattF
 var BULLETS = ["a:buNone", "a:buAutoNum", "a:buChar", "a:buBlip"];
 var BULLET_INDENT = 342900;
 var place = (parent, child, order, replaces) => {
-  for (const old of children2(parent, replaces))
+  for (const old of childrenOf(parent, replaces))
     parent.removeChild(old);
   const rank = order.indexOf(child.nodeName);
-  parent.insertBefore(child, children2(parent, order.slice(rank + 1))[0] ?? null);
+  parent.insertBefore(child, childrenOf(parent, order.slice(rank + 1))[0] ?? null);
 };
 var applyRunFormat = (doc, rPr, run, merge2) => {
   if (run.bold !== void 0)
@@ -42896,14 +43112,14 @@ var keptRunProps = (doc, kept, lang, deckLang2) => {
     if (attr !== null && attr.name !== "err")
       rPr.setAttribute(attr.name, attr.value);
   }
-  for (const child of children2(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
+  for (const child of childrenOf(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
     rPr.appendChild(doc.importNode(child, true));
   rPr.setAttribute("lang", lang ?? kept.getAttribute("lang") ?? deckLang2);
   return rPr;
 };
 var breakProps = (rPr) => {
   const props = rPr.cloneNode(true);
-  for (const link of children2(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
+  for (const link of childrenOf(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
     props.removeChild(link);
   return props;
 };
@@ -42948,14 +43164,14 @@ var paragraphRun = (p) => ({
   ...p.color !== void 0 && { color: p.color },
   ...p.highlight !== void 0 && { highlight: p.highlight }
 });
-var levelProps = (style, lvl) => style === null ? null : children2(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
+var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
 var ownListStyle = (shape) => {
-  const txBody = shape === null ? null : children2(shape, ["p:txBody"])[0] ?? null;
-  return txBody === null ? null : children2(txBody, ["a:lstStyle"])[0] ?? null;
+  const txBody = shape === null ? null : childrenOf(shape, ["p:txBody"])[0] ?? null;
+  return txBody === null ? null : childrenOf(txBody, ["a:lstStyle"])[0] ?? null;
 };
 var placeholdersOf = (doc) => {
   const tree = doc === null ? null : firstElement(doc, "p:spTree");
-  return (tree === null ? [] : children2(tree, ["p:sp"])).flatMap((sp) => {
+  return (tree === null ? [] : childrenOf(tree, ["p:sp"])).flatMap((sp) => {
     const ph = firstElement(sp, "p:ph");
     return ph === null ? [] : [{ sp, ph }];
   });
@@ -42970,13 +43186,13 @@ var placeholderListStyle = (shape, layout, master) => {
   const kind = ["title", "ctrTitle"].includes(type) ? "title" : ["dt", "ftr", "sldNum", "hdr"].includes(type) ? type : "body";
   const masterSp = placeholdersOf(master).find((p) => typeOf(p.ph) === kind)?.sp ?? null;
   const txStyles = master === null ? null : firstElement(master, "p:txStyles");
-  const textStyle = txStyles === null ? null : children2(txStyles, [
+  const textStyle = txStyles === null ? null : childrenOf(txStyles, [
     kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
   ])[0] ?? null;
   const chain = [ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle];
   return (lvl) => {
     const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
-    const bullet = levels.map((l) => children2(l, BULLETS)[0]).find((b) => b !== void 0);
+    const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== void 0);
     const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
     return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
   };
@@ -43001,13 +43217,13 @@ var applyBullet = (doc, pPr, bullet, style) => {
     place(pPr, num, PPR_ORDER, BULLETS);
     return;
   }
-  for (const old of children2(pPr, ["a:buNone", "a:buAutoNum"]))
+  for (const old of childrenOf(pPr, ["a:buNone", "a:buAutoNum"]))
     pPr.removeChild(old);
   if (style.bullet)
     return;
-  if (children2(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+  if (childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
     return;
-  if (children2(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
+  if (childrenOf(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
     const size = doc.createElementNS(NS_A, "a:buSzPct");
     size.setAttribute("val", "100000");
     place(pPr, size, PPR_ORDER, []);
@@ -43030,7 +43246,7 @@ var buildParagraph = (doc, p, lang, kept, styleAt) => {
     }
     if (p.level !== void 0)
       pPr.setAttribute("lvl", String(p.level));
-    if (relevel && p.bullet === void 0 && children2(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+    if (relevel && p.bullet === void 0 && childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
       applyBullet(doc, pPr, true, style);
     if (p.alignment !== void 0)
       pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p.alignment]);
@@ -43053,15 +43269,15 @@ var buildParagraph = (doc, p, lang, kept, styleAt) => {
 var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = false) => {
   const doc = txBody.ownerDocument;
   const styleAt = typeof styleBullets === "function" ? styleBullets : () => ({ bullet: styleBullets, hanging: false });
-  const first = children2(txBody, ["a:p"])[0];
+  const first = childrenOf(txBody, ["a:p"])[0];
   const kept = !keep || first === void 0 ? null : {
-    pPr: children2(first, ["a:pPr"])[0] ?? null,
-    rPr: children2(txBody, ["a:p"]).flatMap((p) => children2(p, ["a:r"])).map((r) => children2(r, ["a:rPr"])[0] ?? null)[0] ?? children2(first, ["a:endParaRPr"])[0] ?? null
+    pPr: childrenOf(first, ["a:pPr"])[0] ?? null,
+    rPr: childrenOf(txBody, ["a:p"]).flatMap((p) => childrenOf(p, ["a:r"])).map((r) => childrenOf(r, ["a:rPr"])[0] ?? null)[0] ?? childrenOf(first, ["a:endParaRPr"])[0] ?? null
   };
   if (!append) {
-    for (const p of children2(txBody, ["a:p"]))
+    for (const p of childrenOf(txBody, ["a:p"]))
       txBody.removeChild(p);
-    for (const fit of children2(txBody, ["a:bodyPr"]).flatMap((bodyPr) => children2(bodyPr, ["a:normAutofit"]))) {
+    for (const fit of childrenOf(txBody, ["a:bodyPr"]).flatMap((bodyPr) => childrenOf(bodyPr, ["a:normAutofit"]))) {
       fit.removeAttribute("fontScale");
       fit.removeAttribute("lnSpcReduction");
     }
@@ -43088,7 +43304,7 @@ var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) =
 var replaceInBody = (txBody, spec) => {
   let count = 0;
   const dropped = [];
-  for (const p of children2(txBody, ["a:p"])) {
+  for (const p of childrenOf(txBody, ["a:p"])) {
     const segments = [[]];
     for (let n = p.firstChild; n !== null; n = n.nextSibling)
       if (n.nodeType === 1 && n.nodeName === "a:r")
@@ -43096,7 +43312,7 @@ var replaceInBody = (txBody, spec) => {
       else if (n.nodeType === 1)
         segments.push([]);
     for (const runs of segments.filter((seg) => seg.length > 0)) {
-      const ts = runs.map((r) => children2(r, ["a:t"])[0] ?? null);
+      const ts = runs.map((r) => childrenOf(r, ["a:t"])[0] ?? null);
       const done = replaceRuns(ts.map((t) => t?.textContent ?? ""), spec);
       if (done.count === 0)
         continue;
@@ -43668,18 +43884,11 @@ var addElement = (slide, gen, el, lang, colors) => {
 var FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
 var NS_ASVG = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
 var SVG_EXT = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
-var children3 = (parent, names) => {
-  const out = [];
-  for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
-    if (n.nodeType === 1 && names.includes(n.nodeName))
-      out.push(n);
-  return out;
-};
 var insertOrdered = (parent, child, followers) => {
-  parent.insertBefore(child, children3(parent, followers)[0] ?? null);
+  parent.insertBefore(child, childrenOf(parent, followers)[0] ?? null);
 };
 var ensureChild = (parent, name, followers) => {
-  const found = children3(parent, [name])[0];
+  const found = childrenOf(parent, [name])[0];
   if (found !== void 0)
     return found;
   const el = parent.ownerDocument.createElementNS(NS_A, name);
@@ -43687,7 +43896,7 @@ var ensureChild = (parent, name, followers) => {
   return el;
 };
 var setSolidFill = (props, color, followers) => {
-  for (const old of children3(props, FILLS))
+  for (const old of childrenOf(props, FILLS))
     props.removeChild(old);
   const fill = props.ownerDocument.createElementNS(NS_A, "a:solidFill");
   fill.appendChild(colorElement(props.ownerDocument, color));
@@ -43697,7 +43906,7 @@ var COLORS = ["a:scrgbClr", "a:srgbClr", "a:hslClr", "a:sysClr", "a:schemeClr", 
 var setAlpha = (color, transparency) => {
   if (color === null)
     return;
-  for (const old of children3(color, ["a:alpha"]))
+  for (const old of childrenOf(color, ["a:alpha"]))
     color.removeChild(old);
   if (transparency <= 0)
     return;
@@ -43705,11 +43914,11 @@ var setAlpha = (color, transparency) => {
   alpha.setAttribute("val", String(Math.round((100 - transparency) * 1e3)));
   color.appendChild(alpha);
 };
-var shapeProps = (shape) => children3(shape, ["p:spPr", "p:grpSpPr"])[0] ?? null;
-var transformOf = (shape) => shape.nodeName === "p:graphicFrame" ? children3(shape, ["p:xfrm"])[0] ?? null : children3(shapeProps(shape), ["a:xfrm"])[0] ?? null;
+var shapeProps = (shape) => childrenOf(shape, ["p:spPr", "p:grpSpPr"])[0] ?? null;
+var transformOf = (shape) => shape.nodeName === "p:graphicFrame" ? childrenOf(shape, ["p:xfrm"])[0] ?? null : childrenOf(shapeProps(shape), ["a:xfrm"])[0] ?? null;
 var boxOf = (xfrm) => {
-  const off = children3(xfrm, ["a:off"])[0];
-  const ext = children3(xfrm, ["a:ext"])[0];
+  const off = childrenOf(xfrm, ["a:off"])[0];
+  const ext = childrenOf(xfrm, ["a:ext"])[0];
   if (off === void 0 || ext === void 0)
     return null;
   const box = {
@@ -43720,10 +43929,10 @@ var boxOf = (xfrm) => {
   };
   return Object.values(box).every(Number.isFinite) ? box : null;
 };
-var rowsOf = (tbl) => children3(tbl, ["a:tr"]);
-var cellsOf = (tr) => children3(tr, ["a:tc"]);
+var rowsOf = (tbl) => childrenOf(tbl, ["a:tr"]);
+var cellsOf = (tr) => childrenOf(tr, ["a:tc"]);
 var scaleTable = (tbl, axis, total) => {
-  const items = axis === "w" ? children3(children3(tbl, ["a:tblGrid"])[0] ?? null, ["a:gridCol"]) : rowsOf(tbl);
+  const items = axis === "w" ? childrenOf(childrenOf(tbl, ["a:tblGrid"])[0] ?? null, ["a:gridCol"]) : rowsOf(tbl);
   const attr = axis === "w" ? "w" : "h";
   const sizes = items.map((el) => Number(el.getAttribute(attr) ?? "0") || 0);
   const sum = sizes.reduce((a, b) => a + b, 0);
@@ -43793,19 +44002,19 @@ var RUN_FILL_FOLLOWERS = [
   "a:rtl",
   "a:extLst"
 ];
-var runProps = (shape) => bodyRunProps(children3(shape, ["p:txBody"])[0] ?? null);
+var runProps = (shape) => bodyRunProps(childrenOf(shape, ["p:txBody"])[0] ?? null);
 var bodyRunProps = (txBody) => {
   const out = [];
-  for (const p of children3(txBody, ["a:p"])) {
-    for (const r of children3(p, ["a:r", "a:fld"])) {
-      let rPr = children3(r, ["a:rPr"])[0];
+  for (const p of childrenOf(txBody, ["a:p"])) {
+    for (const r of childrenOf(p, ["a:r", "a:fld"])) {
+      let rPr = childrenOf(r, ["a:rPr"])[0];
       if (rPr === void 0) {
         rPr = r.ownerDocument.createElementNS(NS_A, "a:rPr");
         r.insertBefore(rPr, r.firstChild);
       }
       out.push(rPr);
     }
-    out.push(...children3(p, ["a:endParaRPr"]));
+    out.push(...childrenOf(p, ["a:endParaRPr"]));
   }
   return out;
 };
@@ -43823,7 +44032,7 @@ var setDescription = (shape, attr, value) => {
     cNvPr.setAttribute(attr, value);
 };
 var cellBody = (tc) => {
-  const found = children3(tc, ["a:txBody"])[0];
+  const found = childrenOf(tc, ["a:txBody"])[0];
   if (found !== void 0)
     return found;
   const doc = tc.ownerDocument;
@@ -43855,9 +44064,9 @@ var originCell = (rows, row, col) => {
   }
 };
 var lookOf = (tc) => {
-  const fill = children3(children3(tc, ["a:tcPr"])[0] ?? null, FILLS)[0] ?? null;
-  const rPr = firstElement(children3(tc, ["a:txBody"])[0] ?? tc, "a:rPr");
-  const color = children3(rPr, ["a:solidFill"])[0] ?? null;
+  const fill = childrenOf(childrenOf(tc, ["a:tcPr"])[0] ?? null, FILLS)[0] ?? null;
+  const rPr = firstElement(childrenOf(tc, ["a:txBody"])[0] ?? tc, "a:rPr");
+  const color = childrenOf(rPr, ["a:solidFill"])[0] ?? null;
   return { fill, color, key: `${fill === null ? "" : fill.toString()}|${color === null ? "" : color.toString()}` };
 };
 var rowLook = (tr) => {
@@ -43866,7 +44075,7 @@ var rowLook = (tr) => {
   return looks.reduce((best, l) => best === null || count(l.key) > count(best.key) ? l : best, null);
 };
 var bodyRows = (tbl) => {
-  const tblPr = children3(tbl, ["a:tblPr"])[0] ?? null;
+  const tblPr = childrenOf(tbl, ["a:tblPr"])[0] ?? null;
   const rows = rowsOf(tbl);
   return rows.slice(isOn(tblPr, "firstRow") ? 1 : 0, rows.length - (isOn(tblPr, "lastRow") ? 1 : 0));
 };
@@ -43881,12 +44090,12 @@ var rowBanding = (tbl) => {
 };
 var setLook = (tc, look) => {
   const tcPr = cellProps(tc);
-  for (const old of children3(tcPr, FILLS))
+  for (const old of childrenOf(tcPr, FILLS))
     tcPr.removeChild(old);
   if (look.fill !== null)
     insertOrdered(tcPr, look.fill.cloneNode(true), CELL_FILL_FOLLOWERS);
-  for (const rPr of bodyRunProps(children3(tc, ["a:txBody"])[0] ?? null)) {
-    for (const old of children3(rPr, ["a:solidFill"]))
+  for (const rPr of bodyRunProps(childrenOf(tc, ["a:txBody"])[0] ?? null)) {
+    for (const old of childrenOf(rPr, ["a:solidFill"]))
       rPr.removeChild(old);
     if (look.color !== null)
       insertOrdered(rPr, look.color.cloneNode(true), RUN_FILL_FOLLOWERS);
@@ -43914,18 +44123,18 @@ var freshCell = (tc) => {
 var setTableStyle = (tbl, style) => {
   const doc = tbl.ownerDocument;
   const tblPr = ensureChild(tbl, "a:tblPr", ["a:tblGrid", "a:tr", "a:extLst"]);
-  for (const old of children3(tblPr, ["a:tableStyle", "a:tableStyleId"]))
+  for (const old of childrenOf(tblPr, ["a:tableStyle", "a:tableStyleId"]))
     tblPr.removeChild(old);
   const id = doc.createElementNS(NS_A, "a:tableStyleId");
   id.appendChild(doc.createTextNode(style));
   insertOrdered(tblPr, id, ["a:extLst"]);
   for (const tc of rowsOf(tbl).flatMap(cellsOf)) {
-    const tcPr = children3(tc, ["a:tcPr"])[0] ?? null;
-    for (const old of children3(tcPr, [...CELL_BORDERS2, ...STYLED_FILLS]))
+    const tcPr = childrenOf(tc, ["a:tcPr"])[0] ?? null;
+    for (const old of childrenOf(tcPr, [...CELL_BORDERS2, ...STYLED_FILLS]))
       tcPr?.removeChild(old);
-    for (const rPr of bodyRunProps(children3(tc, ["a:txBody"])[0] ?? null)) {
+    for (const rPr of bodyRunProps(childrenOf(tc, ["a:txBody"])[0] ?? null)) {
       rPr.removeAttribute("b");
-      for (const old of children3(rPr, ["a:solidFill"]))
+      for (const old of childrenOf(rPr, ["a:solidFill"]))
         rPr.removeChild(old);
     }
   }
@@ -43937,7 +44146,7 @@ var setCell = (tc, cell, lang, palette) => {
   if (cell.fill !== void 0) {
     const tcPr = cellProps(tc);
     setSolidFill(tcPr, cell.fill, CELL_FILL_FOLLOWERS);
-    setAlpha(children3(children3(tcPr, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null, cell.transparency ?? 0);
+    setAlpha(childrenOf(childrenOf(tcPr, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null, cell.transparency ?? 0);
   }
   const color = cell.color ?? (cell.fill === void 0 ? void 0 : contrastSlot(cell.fill, cell.transparency, palette));
   const body = color === void 0 && cell.bold === void 0 && cell.align === void 0 ? null : cellBody(tc);
@@ -43947,8 +44156,8 @@ var setCell = (tc, cell, lang, palette) => {
     for (const rPr of bodyRunProps(body))
       rPr.setAttribute("b", cell.bold ? "1" : "0");
   if (cell.align !== void 0)
-    for (const p of children3(body, ["a:p"])) {
-      let pPr = children3(p, ["a:pPr"])[0];
+    for (const p of childrenOf(body, ["a:p"])) {
+      let pPr = childrenOf(p, ["a:pPr"])[0];
       if (pPr === void 0) {
         pPr = tc.ownerDocument.createElementNS(NS_A, "a:pPr");
         p.insertBefore(pPr, p.firstChild);
@@ -43956,7 +44165,7 @@ var setCell = (tc, cell, lang, palette) => {
       pPr.setAttribute("algn", ALIGN[cell.align]);
     }
 };
-var tableWidth = (tbl) => children3(children3(tbl, ["a:tblGrid"])[0] ?? null, ["a:gridCol"]).reduce((sum, gc) => sum + (Number(gc.getAttribute("w") ?? "0") || 0), 0);
+var tableWidth = (tbl) => childrenOf(childrenOf(tbl, ["a:tblGrid"])[0] ?? null, ["a:gridCol"]).reduce((sum, gc) => sum + (Number(gc.getAttribute("w") ?? "0") || 0), 0);
 var editTable = (shape, set2, lang, palette) => {
   const tbl = firstElement(shape, "a:tbl");
   if (tbl === null)
@@ -43969,11 +44178,11 @@ var editTable = (shape, set2, lang, palette) => {
     if (tr !== void 0)
       tbl.removeChild(tr);
     if (row === 0)
-      children3(tbl, ["a:tblPr"])[0]?.removeAttribute("firstRow");
+      childrenOf(tbl, ["a:tblPr"])[0]?.removeAttribute("firstRow");
   }
-  const grid = children3(tbl, ["a:tblGrid"])[0] ?? null;
+  const grid = childrenOf(tbl, ["a:tblGrid"])[0] ?? null;
   for (const col of [...new Set(set2.removeCols ?? [])].sort((a, b) => b - a)) {
-    const gridCol = children3(grid, ["a:gridCol"])[col];
+    const gridCol = childrenOf(grid, ["a:gridCol"])[col];
     if (gridCol !== void 0)
       grid?.removeChild(gridCol);
     for (const tr of rowsOf(tbl)) {
@@ -43988,10 +44197,10 @@ var editTable = (shape, set2, lang, palette) => {
     const model = at === 1 && rows.length > 1 ? rows[1] : rows[at > 0 ? at - 1 : 0];
     if (model === void 0)
       throw new PptcError("E_ENGINE", "table without rows");
-    const anchor2 = rows[at] ?? children3(tbl, ["a:extLst"])[0] ?? null;
+    const anchor2 = rows[at] ?? childrenOf(tbl, ["a:extLst"])[0] ?? null;
     for (const values of set2.addRows.rows) {
       const tr = model.cloneNode(true);
-      for (const ext2 of children3(tr, ["a:extLst"]))
+      for (const ext2 of childrenOf(tr, ["a:extLst"]))
         tr.removeChild(ext2);
       cellsOf(tr).forEach((tc, i) => {
         const fresh = freshCell(tc);
@@ -44002,11 +44211,11 @@ var editTable = (shape, set2, lang, palette) => {
     }
   }
   if (set2.addCols !== void 0 && grid !== null) {
-    const gridCols = children3(grid, ["a:gridCol"]);
+    const gridCols = childrenOf(grid, ["a:gridCol"]);
     const at = set2.addCols.at ?? gridCols.length;
     const n = set2.addCols.cols?.length ?? set2.addCols.count ?? 0;
     const model = at > 0 ? at - 1 : 0;
-    const anchor2 = gridCols[at] ?? children3(grid, ["a:extLst"])[0] ?? null;
+    const anchor2 = gridCols[at] ?? childrenOf(grid, ["a:extLst"])[0] ?? null;
     for (let i = 0; i < n; i++) {
       const gridCol = doc.createElementNS(NS_A, "a:gridCol");
       gridCol.setAttribute("w", gridCols[model]?.getAttribute("w") ?? "0");
@@ -44017,7 +44226,7 @@ var editTable = (shape, set2, lang, palette) => {
       const source = originCell(rows, r, model);
       if (source === void 0)
         throw new PptcError("E_ENGINE", `table row ${r} without column ${model}`);
-      const next = cellsOf(tr)[at] ?? children3(tr, ["a:extLst"])[0] ?? null;
+      const next = cellsOf(tr)[at] ?? childrenOf(tr, ["a:extLst"])[0] ?? null;
       for (let i = 0; i < n; i++) {
         const tc = freshCell(source);
         setBodyText(cellBody(tc), cellText(set2.addCols?.cols?.[i]?.[r] ?? ""), false, lang, true);
@@ -44046,7 +44255,7 @@ var editTable = (shape, set2, lang, palette) => {
     setCell(tc, cell, lang, palette);
   }
   const after = { h: tableHeight(tbl), w: tableWidth(tbl) };
-  const ext = children3(transformOf(shape), ["a:ext"])[0];
+  const ext = childrenOf(transformOf(shape), ["a:ext"])[0];
   if (after.h !== before.h && ext !== void 0 && after.h > 0)
     ext.setAttribute("cy", String(after.h));
   if (after.w !== before.w && ext !== void 0 && after.w > 0)
@@ -44058,8 +44267,8 @@ var partDigest = async (pkg, part) => {
 };
 var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
   const doc = shape.ownerDocument;
-  const blipFill = children3(shape, ["p:blipFill"])[0] ?? null;
-  const blip = children3(blipFill, ["a:blip"])[0] ?? null;
+  const blipFill = childrenOf(shape, ["p:blipFill"])[0] ?? null;
+  const blip = childrenOf(blipFill, ["a:blip"])[0] ?? null;
   if (blipFill === null || blip === null)
     throw new PptcError("E_ADDR_NOTFOUND", `slide ${slidePart}: the picture has no image`);
   const targets = new Map(pkg.targets(slidePart, rels).map((t) => [t.id, t.target]));
@@ -44082,7 +44291,7 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
     const extEl = svg.parentNode;
     const extLst = extEl.parentNode;
     extLst.removeChild(extEl);
-    if (children3(extLst, ["a:ext"]).length === 0)
+    if (childrenOf(extLst, ["a:ext"]).length === 0)
       extLst.parentNode?.removeChild(extLst);
   }
   if (ext === "svg") {
@@ -44094,17 +44303,17 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
     extEl.appendChild(svg);
     extLst.appendChild(extEl);
   }
-  const srcRect = children3(blipFill, ["a:srcRect"])[0];
+  const srcRect = childrenOf(blipFill, ["a:srcRect"])[0];
   const contained = srcRect !== void 0 && ["l", "t", "r", "b"].some((a) => Number(srcRect.getAttribute(a) ?? "0") < 0);
   fitToFrame(shape, imageSize(bytes), contained ? "contain" : "crop");
   return { from, to: digestBytes(bytes) };
 };
 var fitToFrame = (shape, size, fit) => {
-  const blipFill = children3(shape, ["p:blipFill"])[0] ?? null;
+  const blipFill = childrenOf(shape, ["p:blipFill"])[0] ?? null;
   const box = boxOf(transformOf(shape));
-  if (blipFill === null || box === null || children3(blipFill, ["a:tile"]).length > 0)
+  if (blipFill === null || box === null || childrenOf(blipFill, ["a:tile"]).length > 0)
     return;
-  let srcRect = children3(blipFill, ["a:srcRect"])[0];
+  let srcRect = childrenOf(blipFill, ["a:srcRect"])[0];
   const crop = fitImage(box, size, fit);
   if (srcRect === void 0 && crop !== null)
     srcRect = ensureChild(blipFill, "a:srcRect", ["a:tile", "a:stretch"]);
@@ -44128,8 +44337,8 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
   const swap = set2.image === void 0 ? null : await replaceImage(pkg, slidePart, rels, shape, set2.image);
   if (set2.fill !== void 0 || set2.transparency !== void 0) {
     const props = shapeProps(shape);
-    const color = () => props === null ? null : children3(children3(props, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null;
-    const alpha = children3(color(), ["a:alpha"])[0]?.getAttribute("val") ?? null;
+    const color = () => props === null ? null : childrenOf(childrenOf(props, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null;
+    const alpha = childrenOf(color(), ["a:alpha"])[0]?.getAttribute("val") ?? null;
     if (props !== null && set2.fill !== void 0)
       setSolidFill(props, set2.fill, ["a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst"]);
     const transparency = set2.transparency ?? (alpha === null ? 0 : (1e5 - Number(alpha)) / 1e3);
@@ -44180,7 +44389,7 @@ var replaceExisting = (slide, replace) => {
     for (const tbl of elements(shape, "a:tbl"))
       rowsOf(tbl).forEach((tr, row) => {
         cellsOf(tr).forEach((tc, col) => {
-          const body = children3(tc, ["a:txBody"])[0];
+          const body = childrenOf(tc, ["a:txBody"])[0];
           if (body !== void 0 && !replace.skipCells.some((c) => c.name === name && (c.row === row || c.row === -1) && (c.col === col || c.col === -1)))
             take(replaceInBody(body, replace));
         });
@@ -44319,13 +44528,7 @@ var colLetters = (index) => {
     s = String.fromCharCode(65 + (n - 1) % 26) + s;
   return s;
 };
-var kids = (parent, local) => {
-  const out = [];
-  for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
-    if (n.nodeType === 1 && n.localName === local && n.namespaceURI === NS_MAIN)
-      out.push(n);
-  return out;
-};
+var kids = (parent, local) => childrenNS(parent, NS_MAIN, local);
 var all = (scope, local) => {
   const list = scope.getElementsByTagNameNS(NS_MAIN, local);
   const out = [];
@@ -45180,8 +45383,8 @@ var goneIds = (slide, removed) => {
   const present = shapeIdsOf(slide);
   return removed.flatMap((shape) => elements(shape, "p:cNvPr")).map((el) => el.getAttribute("id") ?? "").filter((id) => !present.has(id));
 };
-var bandShapes2 = (slide, type) => elements(slide, "p:sp").filter((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === type);
-var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, content, lang) => {
+var bandShapes = (slide, type) => elements(slide, "p:sp").filter((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === type);
+var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, content, lang, copies) => {
   const refs = [];
   const spTree = firstElement(slide, "p:spTree");
   if (spTree === null)
@@ -45189,13 +45392,13 @@ var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, conten
   const source = content === false || layoutPart === null || !pkg.has(layoutPart) ? void 0 : elements(await pkg.xml(layoutPart), "p:sp").find((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === type);
   if (content !== false && source === void 0) {
     if (typeof content === "string") {
-      for (const txBody2 of bandShapes2(slide, type).map((sp) => firstElement(sp, "p:txBody")))
+      for (const txBody2 of bandShapes(slide, type).map((sp) => firstElement(sp, "p:txBody")))
         if (txBody2 !== null)
           setBodyText(txBody2, content, false, lang, false, true);
     }
     return { images: [], removed: [], refs, gone: [], clone: null };
   }
-  const old = bandShapes2(slide, type);
+  const old = bandShapes(slide, type);
   for (const sp of old) {
     refs.push(...relRefs(sp).map((ref) => ref.attr.value));
     sp.parentNode?.removeChild(sp);
@@ -45213,7 +45416,9 @@ var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, conten
     for (const props of [...elements(clone2, "a:rPr"), ...elements(clone2, "a:endParaRPr")])
       props.setAttribute("lang", lang);
   const images = await adoptLayoutRels(pkg, part, rels, layoutPart, clone2);
-  spTree.insertBefore(clone2, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
+  const later = [...copies].filter(([band, copy]) => BAND_TYPES.indexOf(band) > BAND_TYPES.indexOf(type) && copy.parentNode === spTree).map(([, copy]) => copy);
+  const anchor2 = stacked(spTree).find((shape) => later.includes(shape)) ?? elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null;
+  spTree.insertBefore(clone2, anchor2);
   return { images, removed, refs, gone, clone: clone2 };
 };
 var xfrmBox = (xfrm) => {
@@ -45436,157 +45641,233 @@ var createSlide = async (pkg, layoutPart) => {
   await pkg.typeAs(part, "application/vnd.openxmlformats-officedocument.presentationml.slide+xml");
   return part;
 };
-var editSlide = async (pkg, work) => {
-  const { part, entry } = work;
-  const slide = await pkg.xml(part);
-  const rels = await pkg.rels(part);
-  const missing = (what) => new PptcError("E_ADDR_NOTFOUND", `slide ${part}: no ${what}`);
-  const need = (shape, what) => {
-    if (shape === null)
-      throw missing(what);
-    return shape;
-  };
-  const relaid = entry.relayout === null ? null : await applyRelayout(pkg, part, slide, rels, entry.relayout.steps, work.layouts);
-  const fills = entry.fills.filter((f) => f.text !== void 0).map((f) => ({
-    fill: f,
-    shape: need(findShape(slide, f.phName, isPlaceholder(f.phIdx)), `placeholder '${f.phName}'`)
-  }));
-  const doomed = /* @__PURE__ */ new Set();
-  for (const name of entry.removeNames) {
-    const shape = elements(slide, "p:cNvPr").map(shapeOf2).find((s) => !doomed.has(s) && isTopLevel(s) && firstElement(s, "p:cNvPr")?.getAttribute("name") === name);
-    if (shape !== void 0)
-      doomed.add(shape);
+var missing = (pass, what) => new PptcError("E_ADDR_NOTFOUND", `slide ${pass.part}: no ${what}`);
+var contextOf = async (pass) => {
+  if (pass.context === null) {
+    const { pkg, part, rels } = pass;
+    const layoutPart = pkg.targets(part, rels).find((t) => t.kind === "slideLayout")?.target ?? null;
+    const layoutDoc = layoutPart !== null && pkg.has(layoutPart) ? await pkg.xml(layoutPart) : null;
+    const masterPart = layoutPart === null || layoutDoc === null ? null : pkg.targets(layoutPart, await pkg.rels(layoutPart)).find((t) => t.kind === "slideMaster")?.target ?? null;
+    const masterDoc = masterPart !== null && pkg.has(masterPart) ? await pkg.xml(masterPart) : null;
+    pass.context = { layoutPart, layoutDoc, masterDoc };
   }
-  const unused = /* @__PURE__ */ new Set();
-  const replaced = [];
-  const images = new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id));
-  let runImages = false;
-  for (const replace of entry.replaces) {
-    const done = replaceExisting(slide, replace);
-    replaced.push({ op: replace.op, count: done.count });
-    for (const id of done.refs) {
-      unused.add(id);
-      runImages ||= images.has(id);
+  return pass.context;
+};
+var listStyleOf = async (pass, shape) => {
+  const { layoutDoc, masterDoc } = await contextOf(pass);
+  return placeholderListStyle(shape, layoutDoc, masterDoc);
+};
+var shapeNamed = (pass, name, band) => (band === void 0 ? void 0 : pass.copies.get(band)) ?? findShape(pass.slide, name, isTopLevel);
+var release = (pass, shape) => {
+  for (const ref of relRefs(shape))
+    pass.unused.add(ref.attr.value);
+};
+var REPLAY = {
+  /*  a layout change: every later step addresses the new layout's
+      placeholders; those it removed take their animations and
+      references along, those it cloned get relationships of their own  */
+  relayout: async (pass, step) => {
+    const { pkg, part, slide, rels } = pass;
+    const done = await applyRelayout(pkg, part, slide, rels, [step.relayout], pass.work.layouts);
+    pass.relaid ??= { images: [], refs: /* @__PURE__ */ new Set() };
+    for (const shape of done.removed) {
+      release(pass, shape);
+      for (const ref of relRefs(shape))
+        pass.relaid.refs.add(ref.attr.value);
     }
-  }
-  for (const shape of [...doomed, ...fills.filter((f) => !f.fill.append).map((f) => f.shape), ...relaid?.removed ?? []])
-    for (const ref of relRefs(shape))
-      unused.add(ref.attr.value);
-  const forced = /* @__PURE__ */ new Set();
-  const targetOf = new Map(pkg.targets(part, rels).map((t) => [t.id, t.target]));
-  for (const shape of doomed)
+    goneIds(slide, done.removed).forEach((id) => pass.gone.add(id));
+    for (const { shape, layout } of done.created)
+      pass.relaid.images.push(...await adoptLayoutRels(pkg, part, rels, layout, shape));
+  },
+  /*  text.replace on the content the slide carried before the apply
+      (earlier ops' changes are left out); its notes at the end  */
+  replace: async (pass, { replace }) => {
+    const done = replaceExisting(pass.slide, replace);
+    pass.replaced.push({ op: replace.op, count: done.count });
+    for (const id of done.refs) {
+      pass.unused.add(id);
+      pass.runImages ||= pass.images.has(id);
+    }
+    if (replace.notes)
+      pass.notesReplaces.push(replace);
+  },
+  /*  a removal: the shape's references may go, a removed SmartArt's
+      drawing goes, its animations go at the end  */
+  remove: async (pass, step) => {
+    const { pkg, slide } = pass;
+    const shape = shapeNamed(pass, step.name, step.band);
+    if (shape === null)
+      return;
+    release(pass, shape);
+    const targetOf = new Map(pkg.targets(pass.part, pass.rels).map((t) => [t.id, t.target]));
     for (const relIds of elements(shape, "dgm:relIds")) {
       const data = targetOf.get(relIds.getAttribute("r:dm") ?? "") ?? null;
       const relId = data !== null && pkg.has(data) ? firstElement(await pkg.xml(data), "dsp:dataModelExt")?.getAttribute("relId") ?? void 0 : void 0;
       if (relId !== void 0)
-        forced.add(relId);
+        pass.forced.add(relId);
     }
-  for (const shape of doomed)
     removeShape(shape);
-  const gone = new Set(goneIds(slide, [...doomed, ...relaid?.removed ?? []]));
-  const layoutPart = pkg.targets(part, rels).find((t) => t.kind === "slideLayout")?.target ?? null;
-  const layoutDoc = layoutPart !== null && pkg.has(layoutPart) ? await pkg.xml(layoutPart) : null;
-  const masterPart = layoutPart === null || layoutDoc === null ? null : pkg.targets(layoutPart, await pkg.rels(layoutPart)).find((t) => t.kind === "slideMaster")?.target ?? null;
-  const masterDoc = masterPart !== null && pkg.has(masterPart) ? await pkg.xml(masterPart) : null;
-  const listStyle = (shape) => placeholderListStyle(shape, layoutDoc, masterDoc);
-  for (const { fill, shape } of fills)
-    setShapeText(shape, fill.text, fill.append, work.lang, false, listStyle(shape));
-  for (const fill of entry.fills.filter((f) => f.image !== void 0)) {
-    const file2 = fill.image;
-    const ext = path6.extname(file2).slice(1).toLowerCase() || "png";
+    if (step.band !== void 0 && pass.copies.get(step.band) === shape)
+      pass.copies.delete(step.band);
+    goneIds(slide, [shape]).forEach((id) => pass.gone.add(id));
+  },
+  /*  a placeholder's text (its references may go unless appended to),
+      or a picture into a picture placeholder  */
+  fill: async (pass, { fill }) => {
+    const { pkg, slide, rels } = pass;
+    if (fill.text !== void 0) {
+      const shape = findShape(slide, fill.phName, isPlaceholder(fill.phIdx));
+      if (shape === null)
+        throw missing(pass, `placeholder '${fill.phName}'`);
+      if (!fill.append)
+        release(pass, shape);
+      setShapeText(shape, fill.text, fill.append, pass.work.lang, false, await listStyleOf(pass, shape));
+      return;
+    }
+    if (fill.image === void 0)
+      return;
+    const ext = path6.extname(fill.image).slice(1).toLowerCase() || "png";
     const media = pkg.alloc.part("ppt/media", "image", `.${ext}`);
-    const bytes = readFileSync7(file2);
+    const bytes = readFileSync7(fill.image);
     pkg.write(media, bytes);
     await pkg.typePart(media, "", media);
     const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path6.posix.basename(media)}`);
     if (!fillPicturePlaceholder(slide, rid, fill.phIdx, fill.frame, imageSize(bytes), fill.fit ?? "crop"))
-      throw missing(`empty picture placeholder idx ${fill.phIdx}`);
+      throw missing(pass, `empty picture placeholder idx ${fill.phIdx}`);
+  },
+  /*  an el.set: what the element referenced before may become unused;
+      every image swap counts (the content guard checks them as a
+      multiset, an image swapped again included)  */
+  edit: async (pass, { edit }) => {
+    const shape = shapeNamed(pass, edit.name, edit.band);
+    if (shape === null)
+      throw missing(pass, `element '${edit.name}'`);
+    release(pass, shape);
+    const swap = await applyEdit(
+      pass.pkg,
+      pass.part,
+      pass.rels,
+      shape,
+      edit,
+      pass.work.lang,
+      await listStyleOf(pass, shape),
+      pass.work.palette
+    );
+    if (swap !== null)
+      pass.swaps.push(swap);
+    if (edit.set.data !== void 0)
+      pass.charts.push(await setChartData(pass.pkg, pass.part, pass.rels, shape, edit.set.data));
+  },
+  background: async (pass, step) => {
+    setBackground(pass.slide, step.color);
+  },
+  /*  a footer-band placeholder set anew: the slide's own goes (its
+      references and animations along), the layout's copy comes  */
+  band: async (pass, step) => {
+    const { layoutPart } = await contextOf(pass);
+    const band = await setBandPlaceholder(
+      pass.pkg,
+      pass.part,
+      pass.slide,
+      pass.rels,
+      layoutPart,
+      step.band,
+      step.content,
+      pass.work.lang,
+      pass.copies
+    );
+    pass.bands.push(band);
+    for (const id of band.refs)
+      pass.unused.add(id);
+    band.gone.forEach((id) => pass.gone.add(id));
+    if (band.clone !== null)
+      pass.copies.set(step.band, band.clone);
+    else if (step.content === false)
+      pass.copies.delete(step.band);
+  },
+  notes: async (pass, step) => {
+    const { work } = pass;
+    await setNotes(pass.pkg, pass.part, pass.rels, step.text, work.notesMaster, work.lang, work.sharedNotes);
+    pass.notesSet = true;
+  },
+  /*  a generated element enters the shape tree in front when its el.add
+      comes (the first one brings all of the slide's in), then moves
+      where its zOrder says -- a move counts only the shapes there at
+      that point  */
+  add: async (pass, step) => {
+    if (pass.placed === null)
+      pass.placed = pass.work.generated === null ? /* @__PURE__ */ new Map() : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part);
+    const shape = pass.placed.get(step.element);
+    if (shape === void 0)
+      return;
+    enter(pass.slide, shape);
+    moveShape(shape, "front");
+    moveShape(shape, step.zOrder);
+  },
+  zOrder: async (pass, step) => {
+    const shape = typeof step.target === "string" ? shapeNamed(pass, step.target, step.band) : pass.placed?.get(step.target) ?? null;
+    if (shape !== null)
+      moveShape(shape, step.zOrder);
   }
-  const bandSet = [["ftr", entry.footer], ["sldNum", entry.slideNumber], ["dt", entry.date]];
-  const banded = /* @__PURE__ */ new Map();
-  for (const [type, content] of bandSet)
-    for (const sp of content === null ? [] : bandShapes2(slide, type))
-      banded.set(firstElement(sp, "p:cNvPr")?.getAttribute("name") ?? "", type);
-  const clones = /* @__PURE__ */ new Map();
-  const bandShape = (name) => {
-    const band = banded.get(name);
-    const clone2 = band === void 0 ? void 0 : clones.get(band);
-    return clone2 ?? findShape(slide, name, isTopLevel);
+};
+var enter = (slide, shape) => {
+  const spTree = firstElement(slide, "p:spTree");
+  if (shape.parentNode === null && spTree !== null)
+    spTree.insertBefore(shape, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
+};
+var editSlide = async (pkg, work) => {
+  const { part, entry } = work;
+  const slide = await pkg.xml(part);
+  const rels = await pkg.rels(part);
+  const pass = {
+    pkg,
+    work,
+    part,
+    slide,
+    rels,
+    unused: /* @__PURE__ */ new Set(),
+    forced: /* @__PURE__ */ new Set(),
+    gone: /* @__PURE__ */ new Set(),
+    images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
+    swaps: [],
+    charts: [],
+    relaid: null,
+    bands: [],
+    copies: /* @__PURE__ */ new Map(),
+    replaced: [],
+    runImages: false,
+    notesReplaces: [],
+    notesSet: false,
+    placed: null,
+    context: null
   };
-  const swaps = [];
-  const charts = [];
-  const applyEdits = async (edits) => {
-    for (const edit of edits) {
-      const shape = need(bandShape(edit.name), `element '${edit.name}'`);
-      for (const ref of relRefs(shape))
-        unused.add(ref.attr.value);
-      const swap = await applyEdit(pkg, part, rels, shape, edit, work.lang, listStyle(shape), work.palette);
-      if (swap !== null)
-        swaps.push(swap);
-      if (edit.set.data !== void 0)
-        charts.push(await setChartData(pkg, part, rels, shape, edit.set.data));
-    }
-  };
-  await applyEdits(entry.edits.filter((e) => !banded.has(e.name)));
-  if (entry.background !== null)
-    setBackground(slide, entry.background);
-  const bands = [];
-  if (relaid !== null) {
-    const images2 = [];
-    for (const { shape, layout } of relaid.created)
-      images2.push(...await adoptLayoutRels(pkg, part, rels, layout, shape));
-    const refs = new Set(relaid.removed.flatMap((shape) => relRefs(shape).map((ref) => ref.attr.value)));
-    bands.push({ images: images2, removed: pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && refs.has(t.id)).map((t) => t.target) });
-  }
-  for (const [type, content] of bandSet)
-    if (content !== null) {
-      const band = await setBandPlaceholder(pkg, part, slide, rels, layoutPart, type, content, work.lang);
-      bands.push(band);
-      if (band.clone !== null)
-        clones.set(type, band.clone);
-      for (const id of band.refs)
-        unused.add(id);
-      band.gone.forEach((id) => gone.add(id));
-    }
-  await applyEdits(entry.edits.filter((e) => banded.has(e.name)));
+  for (const step of entry.steps)
+    await REPLAY[step.kind](pass, step);
+  const relaid = pass.relaid;
+  const bands = relaid === null ? pass.bands : [
+    { images: relaid.images, removed: pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && relaid.refs.has(t.id)).map((t) => t.target) },
+    ...pass.bands
+  ];
+  const { unused, forced, gone } = pass;
   const animated = gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid));
   const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value));
   const animReleased = [...new Set(animated)].filter((id) => !still.has(id));
   animReleased.forEach((id) => unused.add(id));
-  const notesReplaces = entry.notes === null ? entry.replaces.filter((r) => r.notes) : [];
   let notesReplaced = 0;
-  if (entry.notes !== null)
-    await setNotes(pkg, part, rels, entry.notes, work.notesMaster, work.lang, work.sharedNotes);
-  else if (work.sharedNotes || notesReplaces.length > 0) {
+  if (!pass.notesSet && (work.sharedNotes || pass.notesReplaces.length > 0)) {
     const copy = await unshareNotes(pkg, part, rels);
-    if (copy !== null && notesReplaces.length > 0) {
+    if (copy !== null && pass.notesReplaces.length > 0) {
       const notes = await pkg.xml(copy);
-      for (const replace of notesReplaces) {
+      for (const replace of pass.notesReplaces) {
         const count = replaceNotes(notes, replace);
-        replaced.push({ op: replace.op, count });
+        pass.replaced.push({ op: replace.op, count });
         notesReplaced += count;
       }
       pkg.write(copy, notes);
     }
   }
-  const placed = work.generated === null ? /* @__PURE__ */ new Map() : await work.generated.transplant(pkg, entry, slide, rels, part);
-  const spTree = firstElement(slide, "p:spTree");
-  const enter = (shape) => {
-    if (shape.parentNode === null && spTree !== null)
-      spTree.insertBefore(shape, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
-  };
-  for (const z2 of entry.zOrder) {
-    const shape = typeof z2.target === "string" ? bandShape(z2.target) : placed.get(z2.target) ?? null;
-    if (shape === null)
-      continue;
-    if (z2.add) {
-      enter(shape);
-      moveShape(shape, "front");
-    }
-    moveShape(shape, z2.zOrder);
-  }
-  for (const shape of placed.values())
-    enter(shape);
+  for (const shape of pass.placed?.values() ?? [])
+    enter(slide, shape);
   wireHyperlinks(pkg, part, slide, rels, work.links);
   setSlideVisibility(slide, entry.hidden);
   dropLinksToRemoved(pkg, part, slide, rels, work.removed);
@@ -45615,11 +45896,11 @@ var editSlide = async (pkg, work) => {
   return {
     ...repaired,
     released: [.../* @__PURE__ */ new Set([...repaired.released, ...animReleased])],
-    swaps,
-    charts,
+    swaps: pass.swaps,
+    charts: pass.charts,
     adopted,
-    replaced,
-    runImages,
+    replaced: pass.replaced,
+    runImages: pass.runImages,
     notesReplaced
   };
 };
@@ -51080,7 +51361,7 @@ var withStdoutShield = async (fn) => {
     console.warn = original.warn;
   }
 };
-var hasEdits = (e) => e.fills.length > 0 || e.edits.length > 0 || e.zOrder.length > 0 || e.removeNames.length > 0 || e.elements.length > 0 || e.notes !== null || e.footer !== null || e.background !== null || e.slideNumber !== null || e.date !== null || e.relayout !== null;
+var hasEdits = (e) => e.changes;
 var replacesMatch = (e, slide, notes) => {
   const text = (doc) => doc === null ? "" : elements(doc, "a:t").map((t) => t.textContent ?? "").join("");
   const slideText = e.replaces.length > 0 ? text(slide) : "";

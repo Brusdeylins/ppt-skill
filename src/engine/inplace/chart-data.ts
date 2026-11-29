@@ -16,10 +16,10 @@
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import type { ChartDataPatch } from "../../schema/payloads.js"
-import { childOf, childrenOf, isXyGroup, multiLevel, seriesOf, valOf, type DataRole } from "../chart.js"
+import { isXyGroup, multiLevel, seriesOf, valOf, type DataRole } from "../chart.js"
 import { DEFAULT_COLORS } from "../elements.js"
 import { bytesOf } from "../parts.js"
-import { NS_R, elements, firstElement } from "../xml.js"
+import { NS_R, childOf, childrenOf, elements, firstElement } from "../xml.js"
 import type { Package } from "./package.js"
 import { type Box, type SheetEdit, colIndex, colLetters, editWorkbook } from "./workbook.js"
 

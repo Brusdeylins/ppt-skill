@@ -140,10 +140,7 @@ const withStdoutShield = async <T>(fn: () => Promise<T>): Promise<T> => {
 }
 
 /**  does the plan change the content of the slide (not only its position)  */
-const hasEdits = (e: SlidePlanEntry): boolean =>
-    e.fills.length > 0 || e.edits.length > 0 || e.zOrder.length > 0 || e.removeNames.length > 0 || e.elements.length > 0
-        || e.notes !== null || e.footer !== null || e.background !== null || e.slideNumber !== null
-        || e.date !== null || e.relayout !== null
+const hasEdits = (e: SlidePlanEntry): boolean => e.changes
 
 /**  whether a text.replace of the plan may find something on a slide (in
      its notes too, when it replaces there): a slide whose text holds no

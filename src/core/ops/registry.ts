@@ -5,14 +5,16 @@
 **
 **  core/ops/registry: the op contract and the mutation plan model. Every op
 **  is a pure plan transformer: it validates its input against the current
-**  virtual deck and rewrites the planned slide list. The engine session later
-**  interprets the finished plan in one pass -- ops never touch files.
+**  virtual deck and rewrites the planned slide list; the work on a slide is
+**  one step list both the planner's model and the engine replay in order.
+**  The engine session later interprets the finished plan in one pass --
+**  ops never touch files.
 */
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp, Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
-import type { DeckState, Frame, Layout, ShapeInfo, SlideSlot, TemplateInfo } from "../model.js"
+import type { BandType, DeckState, Frame, Layout, ShapeInfo, SlideSlot, TemplateInfo } from "../model.js"
 import type { GuideGrid, LintWarning, SlideAddr } from "../lint.js"
 import type { SelectableSlide } from "../selector.js"
 
@@ -43,9 +45,14 @@ export interface PlannedElement {
     spec: ElementSpec
 }
 
-/**  one change of the stacking order on a slide, applied in op order
-     after the generated elements are in place: an existing top-level
-     shape (by its full name) or an element planned in the document  */
+export type { BandType }
+
+/**  the band types in the order their layout copies enter a slide  */
+export const BAND_TYPES: readonly BandType[] = [ "ftr", "sldNum", "dt" ]
+
+/**  one change of the stacking order on a slide (the view of the
+     slide's `add` and `zOrder` steps): an existing top-level shape (by
+     its full name) or an element planned in the document  */
 export interface PlannedZOrder {
     /**  the element: a shape name, or the planned element itself  */
     target: string | PlannedElement
@@ -60,14 +67,69 @@ export interface PlannedZOrder {
      placeholder that inherits its frame carries all four of x, y, w, h.  */
 export type ElementPatch = Omit<ElSetOp, "op" | "slide" | "name">
 
-/**  one el.set on an existing element, applied in op order after the
-     slide's placeholder fills  */
+/**  one el.set on an existing element  */
 export interface PlannedEdit {
     /**  full shape name of the element  */
     name: string
     /**  what changes  */
     set: ElementPatch
+    /**  a footer-band placeholder after a `band` step of its type: the
+         step addresses what that step left -- the layout's copy (named
+         as the layout names it), else the slide's own by `name`  */
+    band?: BandType
 }
+
+/**
+ *  One step of a slide's work, replayed by the planner's model and by the
+ *  engine in the order of `SlidePlanEntry.steps`. The planner files a step
+ *  where the op comes, with these exceptions (`fileStep`), each keeping
+ *  the contract of the ops (README "Ops of one document that meet"):
+ *
+ *  -   `relayout` and `replace` read the slide as it came (a layout
+ *      change re-bases the slide, text.replace sees what the slide
+ *      carried): they file ahead of every other step, in op order;
+ *  -   a `fill` rewrites its placeholder's content: it files ahead of the
+ *      steps addressing the placeholder (el.set fields then format the
+ *      text it leaves, an earlier el.set text gives way);
+ *  -   a `band` step replaces the slide's placeholder of its type: it
+ *      files ahead of the stacking steps and of the steps addressing that
+ *      placeholder (they address what it leaves), a band set anew takes
+ *      the place of the earlier one of its type;
+ *  -   a `remove` files ahead of the stacking steps (they count the
+ *      shapes that remain), the fills of its element along.
+ *
+ *  A step kind is added by a member here and a handler in the engine's
+ *  replay table (`engine/inplace/slides.ts`).
+ */
+export type SlideStep =
+    /**  a layout change of a kept slide (slide.fill `layout`)  */
+    | { kind: "relayout", relayout: PlannedRelayout }
+    /**  a text.replace on the content the slide carries before the apply  */
+    | { kind: "replace", replace: PlannedReplace }
+    /**  an existing top-level element removed (el.rm), by full name; a
+         footer-band placeholder after a `band` step of its type as that
+         step left it  */
+    | { kind: "remove", name: string, band?: BandType }
+    /**  a placeholder fill (text or picture)  */
+    | { kind: "fill", fill: PlannedFill }
+    /**  an el.set on an existing element  */
+    | { kind: "edit", edit: PlannedEdit }
+    /**  a solid background colour  */
+    | { kind: "background", color: string }
+    /**  a footer-band placeholder set anew: the footer text, `true` to
+         show the layout's copy, `false` to remove it  */
+    | { kind: "band", band: BandType, content: string | boolean }
+    /**  the speaker notes  */
+    | { kind: "notes", text: string }
+    /**  an element el.add generates: it enters in front, then moves where
+         its `zOrder` says  */
+    | { kind: "add", element: PlannedElement, zOrder: ZOrder }
+    /**  a stacking move (el.set `zOrder`) of an existing top-level shape
+         (by full name) or an element planned in the document  */
+    | { kind: "zOrder", target: string | PlannedElement, zOrder: ZOrder, band?: BandType }
+
+/**  a step of one kind  */
+export type StepOf<K extends SlideStep["kind"]> = Extract<SlideStep, { kind: K }>
 
 /**  one text.replace as the engine applies it to the content a slide
      carries before the apply (planned content is replaced while planning)  */
@@ -150,55 +212,139 @@ export interface PlannedSection {
     id: string | null
 }
 
-/**  the planned future of one output slide  */
-export interface SlidePlanEntry {
-    /**  where the slide content comes from  */
-    source: { kind: "self", part: string } | { kind: "seed", layoutIndex: number }
-    /**  virtual id during planning: real sldId for kept slides, negative for new  */
-    virtualId: number
-    /**  tracked title (for title: selectors within the same ops document)  */
-    title: string | null
-    /**  layout index the slide uses (-1 when unknown)  */
-    layoutIndex: number
-    /**  placeholder fills to apply  */
-    fills: PlannedFill[]
-    /**  speaker notes to set, null = leave untouched  */
-    notes: string | null
-    /**  footer text to set, null = leave untouched  */
-    footer: string | null
-    /**  solid background color (RRGGBB), null = leave untouched  */
-    background: string | null
-    /**  whether the output slide is hidden ("Hide Slide", `show="0"`). Kept
-         slides inherit the source slide's state; new slides default visible  */
-    hidden: boolean
-    /**  elements to generate via PptxGenJS  */
-    elements: PlannedElement[]
-    /**  show (true) or remove (false) the slide number, null = leave untouched  */
-    slideNumber: boolean | null
-    /**  show (true) or remove (false) the date, null = leave untouched  */
-    date: boolean | null
-    /**  el.set changes of existing elements, in op order  */
-    edits: PlannedEdit[]
-    /**  stacking-order changes (el.add placements, el.set zOrder), in op
-         order  */
-    zOrder: PlannedZOrder[]
-    /**  existing elements to remove, by shape name  */
-    removeNames: string[]
-    /**  text.replace ops on the slide's existing content, in op order  */
-    replaces: PlannedReplace[]
+/**  the planned future of one output slide: its identity and state, and
+     the work on its content as one step list (`steps`); the work by kind
+     (`fills`, `edits`, `elements`, ...) are read-only views of the list  */
+export class SlidePlanEntry {
+    /**  op-ordered work on the slide's content (see `SlideStep`)  */
+    steps: SlideStep[] = []
     /**  replacements text.replace ops made in the slide's planned content
          (fills, el.set texts, elements, footer, notes), per op  */
-    replaced: { op: number, count: number }[]
+    replaced: { op: number, count: number }[] = []
     /**  the section the slide belongs to once the plan models sections
          (`MutationPlan.sections` not null), null otherwise  */
-    section: PlannedSection | null
-    /**  layout changes of a kept slide (slide.fill `layout`), null when
-         the slide keeps its layout  */
-    relayout: RelayoutPlan | null
+    section: PlannedSection | null = null
+    /**  the read model of a kept slide after its layout changes
+         (slide.fill `layout`), null when the slide keeps its layout  */
+    relayout: RelayoutPlan | null = null
+
+    /**
+     *  Create a plan entry with an empty step list.
+     *
+     *  @param source - where the slide content comes from
+     *  @param virtualId - virtual id during planning: real sldId for kept
+     *                     slides, negative for new
+     *  @param title - tracked title (for title: selectors within the same
+     *                 ops document)
+     *  @param layoutIndex - layout index the slide uses (-1 when unknown)
+     *  @param hidden - whether the output slide is hidden ("Hide Slide",
+     *                  `show="0"`): kept slides inherit the source slide's
+     *                  state, new slides default visible
+     */
+    constructor (
+        public source: { kind: "self", part: string } | { kind: "seed", layoutIndex: number },
+        public virtualId: number,
+        public title: string | null,
+        public layoutIndex: number,
+        public hidden = false
+    ) {}
+
+    /**  the steps of one kind, in list order  */
+    stepsOf<K extends SlideStep["kind"]>(kind: K): StepOf<K>[] {
+        return this.steps.filter((s): s is StepOf<K> => s.kind === kind)
+    }
+
+    /**  placeholder fills  */
+    get fills(): PlannedFill[] {
+        return this.stepsOf("fill").map((s) => s.fill)
+    }
+
+    /**  el.set changes of existing elements  */
+    get edits(): PlannedEdit[] {
+        return this.stepsOf("edit").map((s) => s.edit)
+    }
+
+    /**  elements to generate via PptxGenJS, in op order  */
+    get elements(): PlannedElement[] {
+        return this.stepsOf("add").map((s) => s.element)
+    }
+
+    /**  stacking-order changes (el.add placements, el.set zOrder)  */
+    get zOrder(): PlannedZOrder[] {
+        return this.steps.flatMap((s): PlannedZOrder[] => s.kind === "add" ? [ { target: s.element, zOrder: s.zOrder, add: true } ]
+            : s.kind === "zOrder" ? [ { target: s.target, zOrder: s.zOrder, add: false } ] : [])
+    }
+
+    /**  existing elements to remove, by shape name  */
+    get removeNames(): string[] {
+        return this.stepsOf("remove").map((s) => s.name)
+    }
+
+    /**  text.replace ops on the slide's existing content, in op order  */
+    get replaces(): PlannedReplace[] {
+        return this.stepsOf("replace").map((s) => s.replace)
+    }
+
+    /**  speaker notes to set, null = leave untouched  */
+    get notes(): string | null {
+        return this.stepsOf("notes").at(-1)?.text ?? null
+    }
+
+    /**  solid background color (RRGGBB or theme color), null = leave
+         untouched  */
+    get background(): string | null {
+        return this.stepsOf("background").at(-1)?.color ?? null
+    }
+
+    /**  footer text to set, null = leave untouched  */
+    get footer(): string | null {
+        return this.bandContent("ftr") as string | null
+    }
+
+    /**  show (true) or remove (false) the slide number, null = leave
+         untouched  */
+    get slideNumber(): boolean | null {
+        return this.bandContent("sldNum") as boolean | null
+    }
+
+    /**  show (true) or remove (false) the date, null = leave untouched  */
+    get date(): boolean | null {
+        return this.bandContent("dt") as boolean | null
+    }
+
+    /**  the content the last `band` step of a type sets, null when none  */
+    bandContent(band: BandType): string | boolean | null {
+        return this.stepsOf("band").findLast((s) => s.band === band)?.content ?? null
+    }
+
+    /**  whether the slide's content changes (a text.replace alone may
+         find nothing: the engine checks)  */
+    get changes(): boolean {
+        return this.steps.some((s) => s.kind !== "replace")
+    }
+
+    /**
+     *  A copy of the entry for another output slide (slide.copy): the
+     *  steps and the read model deep-copied together, so a later op on
+     *  the copy never reaches the original's planned elements, and the
+     *  copy's stacking steps keep their own elements.
+     *
+     *  @param virtualId - the copy's virtual id
+     *  @returns the copy
+     */
+    copy(virtualId: number): SlidePlanEntry {
+        const copy = new SlidePlanEntry(this.source, virtualId, this.title, this.layoutIndex, this.hidden)
+        const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced })
+        copy.steps = work.steps
+        copy.relayout = work.relayout
+        copy.replaced = work.replaced
+        copy.section = this.section
+        return copy
+    }
 }
 
 /**
- *  Create a fresh plan entry with all mutation fields at their defaults.
+ *  Create a fresh plan entry with an empty step list.
  *
  *  @param source - where the slide content comes from
  *  @param virtualId - virtual id during planning
@@ -214,39 +360,113 @@ export const newPlanEntry = (
     title: string | null,
     layoutIndex: number,
     hidden = false
-): SlidePlanEntry => ({
-    source,
-    virtualId,
-    title,
-    layoutIndex,
-    fills: [],
-    notes: null,
-    footer: null,
-    background: null,
-    hidden,
-    slideNumber: null,
-    date: null,
-    elements: [],
-    edits: [],
-    zOrder: [],
-    removeNames: [],
-    replaces: [],
-    replaced: [],
-    section: null,
-    relayout: null
-})
+): SlidePlanEntry => new SlidePlanEntry(source, virtualId, title, layoutIndex, hidden)
+
+/**  the stacking steps: they replay after the shapes they count are in
+     place  */
+const isStacking = (step: SlideStep): boolean => step.kind === "add" || step.kind === "zOrder"
+
+/**  the shape name a step addresses, null for none (or a planned element)  */
+export const stepTarget = (step: SlideStep): string | null => {
+    switch (step.kind) {
+        case "remove": return step.name
+        case "fill": return step.fill.phName
+        case "edit": return step.edit.name
+        case "zOrder": return typeof step.target === "string" ? step.target : null
+        default: return null
+    }
+}
+
+/**  the index of the first step a predicate accepts, the list's length
+     when none  */
+const firstIndex = (steps: SlideStep[], pick: (step: SlideStep) => boolean): number => {
+    const at = steps.findIndex(pick)
+    return at < 0 ? steps.length : at
+}
+
+/**
+ *  File a step into a slide's step list where its replay keeps the ops'
+ *  contract (see `SlideStep`); a `band` step is filed by `fileBand`.
+ *
+ *  @param entry - the plan entry
+ *  @param step - the step
+ */
+export const fileStep = (entry: SlidePlanEntry, step: Exclude<SlideStep, StepOf<"band">>): void => {
+    const steps = entry.steps
+    switch (step.kind) {
+        case "relayout":
+            steps.splice(firstIndex(steps, (s) => s.kind !== "relayout"), 0, step)
+            break
+        case "replace":
+            steps.splice(firstIndex(steps, (s) => s.kind !== "relayout" && s.kind !== "replace"), 0, step)
+            break
+        case "fill": {
+            const name = step.fill.phName
+            steps.splice(firstIndex(steps, (s) => (s.kind === "edit" || s.kind === "remove") && stepTarget(s) === name), 0, step)
+            break
+        }
+        case "remove": {
+            /*  ahead of the stacking steps, the fills of its element along  */
+            const at = firstIndex(steps, isStacking)
+            const along = steps.slice(at).filter((s) => s.kind === "fill" && s.fill.phName === step.name)
+            entry.steps = [ ...steps.slice(0, at).filter((s) => !along.includes(s)), ...along, step,
+                ...steps.slice(at).filter((s) => !along.includes(s)) ]
+            break
+        }
+        case "notes":
+        case "background":
+            /*  the last one counts  */
+            entry.steps = [ ...steps.filter((s) => s.kind !== step.kind), step ]
+            break
+        default:
+            steps.push(step)
+    }
+}
+
+/**
+ *  File a footer-band step: it takes the place of an earlier one of its
+ *  type (unless a removal of the placeholder lies between), else it goes
+ *  ahead of the stacking steps and of the given steps addressing the
+ *  placeholder.
+ *
+ *  @param entry - the plan entry
+ *  @param step - the band step
+ *  @param addressing - the steps addressing the slide's placeholder of
+ *                      that type (el.set edits and stacking moves)
+ *  @param removes - whether a step removes the slide's placeholder of
+ *                   that type
+ */
+export const fileBand = (entry: SlidePlanEntry, step: StepOf<"band">, addressing: (step: SlideStep) => boolean,
+    removes: (step: SlideStep) => boolean): void => {
+    const steps = entry.steps
+    const earlier = steps.findLastIndex((s) => s.kind === "band" && s.band === step.band)
+    if (earlier >= 0 && !steps.slice(earlier).some(removes)) {
+        steps[earlier] = step
+        return
+    }
+    steps.splice(Math.min(firstIndex(steps, isStacking), firstIndex(steps, addressing)), 0, step)
+}
+
+/**
+ *  Drop the steps a predicate accepts.
+ *
+ *  @param entry - the plan entry
+ *  @param drop - whether a step goes
+ */
+export const dropSteps = (entry: SlidePlanEntry, drop: (step: SlideStep) => boolean): void => {
+    entry.steps = entry.steps.filter((s) => !drop(s))
+}
 
 /**
  *  Drop every el.set edit and stacking move planned so far for an
- *  existing element (it is removed: el.rm, or a footer-band placeholder
- *  turned off).
+ *  existing element (it is removed: el.rm, a footer-band placeholder
+ *  turned off, a layout change).
  *
  *  @param entry - the plan entry
  *  @param name - the full shape name
  */
 export const dropEdits = (entry: SlidePlanEntry, name: string): void => {
-    entry.edits = entry.edits.filter((e) => e.name !== name)
-    entry.zOrder = entry.zOrder.filter((z) => z.target !== name)
+    dropSteps(entry, (s) => (s.kind === "edit" || s.kind === "zOrder") && stepTarget(s) === name)
 }
 
 /**
@@ -266,7 +486,7 @@ export const supersedeText = (entry: SlidePlanEntry, name: string): boolean => {
             delete edit.set.text
             dropped = true
         }
-    entry.edits = entry.edits.filter((e) => Object.values(e.set).some((v) => v !== undefined))
+    dropSteps(entry, (s) => s.kind === "edit" && !Object.values(s.edit.set).some((v) => v !== undefined))
     return dropped
 }
 

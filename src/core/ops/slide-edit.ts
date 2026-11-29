@@ -10,7 +10,7 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { SlideFillOp, Op } from "../../schema/ops.js"
-import { registerRef, type OpHandler, type SlidePlanEntry } from "./registry.js"
+import { registerRef, type OpHandler } from "./registry.js"
 import { planFill, resolveEntry } from "./fill-common.js"
 import { joinNeighbour } from "./sections.js"
 import { planRelayout } from "./relayout.js"
@@ -59,27 +59,9 @@ export const slideCopy: OpHandler<Extract<Op, { op: "slide.copy" }>> = {
     name: "slide.copy",
     plan(ctx, op): void {
         const source = resolveEntry(ctx, op.slide)
-        /*  deep-copy planned elements: a later el.set on the copy must
-            not patch the original's planned spec through aliasing  */
-        const elements = source.elements.map((e) => ({ name: e.name, spec: structuredClone(e.spec) }))
-        const copy: SlidePlanEntry = {
-            ...source,
-            virtualId: ctx.nextVirtualId--,
-            fills: structuredClone(source.fills),
-            elements,
-            edits: structuredClone(source.edits),
-            /*  stacking-order changes follow the copied elements  */
-            zOrder: source.zOrder.flatMap((z) => {
-                if (typeof z.target === "string")
-                    return [ { ...z } ]
-                const copied = elements[source.elements.indexOf(z.target)]
-                return copied === undefined ? [] : [ { ...z, target: copied } ]
-            }),
-            removeNames: [...source.removeNames],
-            replaces: structuredClone(source.replaces),
-            replaced: structuredClone(source.replaced),
-            relayout: structuredClone(source.relayout)
-        }
+        /*  deep-copy the planned work: a later op on the copy must not
+            reach the original's planned elements through aliasing  */
+        const copy = source.copy(ctx.nextVirtualId--)
         ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy)
         registerRef(ctx, op.ref, copy)
     }

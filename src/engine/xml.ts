@@ -213,6 +213,44 @@ export const firstElement = (scope: Document | Element, qname: string): Element 
     scope.getElementsByTagName(qname).item(0) as Element | null
 
 /**
+ *  The direct child elements of an element: all of them, or those with
+ *  one of the given qualified names.
+ *
+ *  @param parent - the element (null: none)
+ *  @param names - qualified names, all children when absent
+ *  @returns the matching children in document order
+ */
+export const childrenOf = (parent: Element | null, names?: readonly string[]): Element[] => {
+    const out: Element[] = []
+    for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
+        if (n.nodeType === 1 && (names === undefined || names.includes(n.nodeName)))
+            out.push(n as Element)
+    return out
+}
+
+/**
+ *  The first direct child element with one of the given qualified names.
+ *
+ *  @param parent - the element (null: none)
+ *  @param names - qualified names
+ *  @returns the child, null when none
+ */
+export const childOf = (parent: Element | null, names: readonly string[]): Element | null =>
+    childrenOf(parent, names)[0] ?? null
+
+/**
+ *  The direct child elements in a namespace with a local name (whatever
+ *  prefix the producer gave the namespace).
+ *
+ *  @param parent - the element (null: none)
+ *  @param ns - the namespace URI
+ *  @param local - the local name
+ *  @returns the matching children in document order
+ */
+export const childrenNS = (parent: Element | null, ns: string, local: string): Element[] =>
+    childrenOf(parent).filter((el) => el.localName === local && el.namespaceURI === ns)
+
+/**
  *  The text of one paragraph: its `a:t` texts in order, a line break
  *  (`a:br`) as a vertical tab -- the form the text writers take it in.
  *

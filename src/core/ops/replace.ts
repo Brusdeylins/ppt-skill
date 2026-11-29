@@ -17,8 +17,8 @@ import type { ElementSpec, RichText } from "../../schema/payloads.js"
 import { replacePlain, replaceRichText, type ReplaceSpec } from "../text-replace.js"
 import { resolveEntry } from "./fill-common.js"
 import { existingShapes } from "./elements.js"
-import { tableModel } from "./el-set.js"
-import type { OpHandler, PlanContext, PlannedReplace, SlidePlanEntry } from "./registry.js"
+import { tableModel } from "./el-set-table.js"
+import { fileStep, type OpHandler, type PlanContext, type PlannedReplace, type SlidePlanEntry } from "./registry.js"
 
 /**  a table cell value with its text replaced  */
 const replaceCell = (cell: unknown, rich: (t: RichText) => RichText): unknown => {
@@ -109,10 +109,12 @@ export const textReplace: OpHandler<TextReplaceOp> = {
             }
             for (const planned of entry.elements)
                 replaceSpec(planned.spec, rich)
-            if (entry.footer !== null)
-                entry.footer = plain(entry.footer)
-            if (op.notes === true && entry.notes !== null)
-                entry.notes = plain(entry.notes)
+            const footer = entry.stepsOf("band").findLast((b) => b.band === "ftr")
+            if (typeof footer?.content === "string")
+                footer.content = plain(footer.content)
+            const notes = entry.stepsOf("notes").at(-1)
+            if (op.notes === true && notes !== undefined)
+                notes.text = plain(notes.text)
             if (count > 0)
                 entry.replaced.push({ op: ctx.opIndex, count })
 
@@ -121,8 +123,8 @@ export const textReplace: OpHandler<TextReplaceOp> = {
                 entry.title = replacePlain(entry.title, spec).text
 
             /*  the content the slide carries before the apply  */
-            entry.replaces.push({ op: ctx.opIndex, ...spec, notes: op.notes === true && entry.notes === null,
-                ...skipped(ctx, entry) })
+            fileStep(entry, { kind: "replace", replace: { op: ctx.opIndex, ...spec, notes: op.notes === true && entry.notes === null,
+                ...skipped(ctx, entry) } })
         }
     }
 }

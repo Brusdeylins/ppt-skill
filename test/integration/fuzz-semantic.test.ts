@@ -70,9 +70,10 @@ const powerPointStyled = async (file: string): Promise<string> => {
 
 /**  expected content of one slide; `boxes` maps a textbox name to
      "text|x|fill|altText|transparency" and the table to its cells,
-     `stack` lists the textboxes back to front  */
+     `stack` lists the textboxes back to front; `titled` whether its
+     layout has a title placeholder (a fill can retitle it)  */
 interface Expected { title: string, notes: string, image: string | null, chart: string | null, ole: string | null, id: number | null,
-    section: string | null, boxes: Record<string, string>, stack: string[], links: Record<string, string | null> }
+    section: string | null, boxes: Record<string, string>, stack: string[], links: Record<string, string | null>, titled: boolean }
 
 /**  what one slide actually shows  */
 interface Actual { title: string, notes: string | null, id: number, image: string | null, chart: string | null, ole: string | null, section: string | null,
@@ -288,7 +289,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                 ops.push({ op: "el.add", slide: "$n", elements })
             oleFor = rnd() < 0.25 ? t : null
             model.splice(at, 0, { title: t, notes: `notes-${t}`, image: withImage ? t : null, chart: withChart ? `S-${t}` : null,
-                ole: oleFor === null ? null : `ole-${t}`, id: null, section: null, boxes, stack: [], links: {} })
+                ole: oleFor === null ? null : `ole-${t}`, id: null, section: null, boxes, stack: [], links: {}, titled: true })
 
             /*  the others keep their sections, the new slide starts its own  */
             if (section !== null) {
@@ -315,8 +316,11 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             const [ moved ] = model.splice(i, 1)
             model.splice(to, 0, moved as Expected)
         }
-        else if (kind === 3) {
-            const i = pick(model.length)
+        else if (kind === 3 && model.some((m) => m.titled)) {
+            /*  a copy retitled by a fill: of a slide whose layout has a
+                title placeholder  */
+            const picked = pick(model.length)
+            const i = (model[picked] as Expected).titled ? picked : model.findIndex((m) => m.titled)
             const src = model[i] as Expected
             const t = title()
             ops.push({ op: "slide.copy", slide: `title:${src.title}`, ref: "c" },
@@ -489,6 +493,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             const retitle = layout.title && rnd() < 0.5 ? title() : null
             ops.push({ op: "slide.fill", slide: `title:${target.title}`, layout: layout.index,
                 ...(retitle !== null && { placeholders: { title: { text: retitle } } }) })
+            target.titled = layout.title
             if (retitle !== null) {
                 for (const m of model)
                     for (const [ name, to ] of Object.entries(m.links))

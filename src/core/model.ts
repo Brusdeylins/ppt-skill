@@ -298,6 +298,20 @@ export interface PlaceholderSlot {
     idx: number
 }
 
+/**  The footer-band placeholder types: footer, slide number and date.  */
+export type BandType = "ftr" | "sldNum" | "dt"
+
+/**  A footer-band placeholder of a layout (planner facts of the read
+     model, not part of the `state` output).  */
+export interface BandSlot {
+    /**  OOXML placeholder type  */
+    type: BandType
+    /**  shape name -- the name its copy carries on a slide  */
+    name: string
+    /**  resolved geometry in inches, null when unresolvable  */
+    frame: Frame | null
+}
+
 /**  A top-level placeholder of a slide as a layout change sees it.  */
 export interface SlideSlot extends PlaceholderSlot {
     /**  shape name  */
@@ -367,6 +381,10 @@ export interface DeckState {
     /**  every placeholder of each layout (footer band included), by
          layout index, for a layout change; not part of the `state` output  */
     layoutSlots?: PlaceholderSlot[][]
+    /**  the footer-band placeholders of each layout, by layout index:
+         what a slide.fill footer, slideNumber or date clones onto a slide
+         (the planner's band model); not part of the `state` output  */
+    layoutBands?: BandSlot[][]
     /**  the table styles the deck defines (ppt/tableStyles.xml), GUID and
          name, and the GUID of its default style (new tables in
          PowerPoint), when it has them  */

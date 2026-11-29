@@ -1,5 +1,48 @@
 # Changelog
 
+## 1.3.0
+
+- **One step list per slide (internal).** The work on a slide is no
+  longer applied kind by kind (layout change, text.replace, removals,
+  fills, edits, background, footer band, notes, elements, stacking
+  order) with the planner patching the op order back in (superseded
+  texts, dropped edits, redirects of edits to a footer-band copy in the
+  engine); the planner files every op as a step of ONE list per slide
+  (`SlidePlanEntry.steps`: `relayout`, `replace`, `remove`, `fill`,
+  `edit`, `background`, `band`, `notes`, `add`, `zOrder`) and both its
+  own model of the slide and the engine replay that list in order -- the
+  engine through a table of one handler per step kind, so later step
+  kinds (animations) add a handler, not a phase. Where the ops' contract
+  needs it the planner files a step ahead: layout changes and
+  text.replace first (they read the slide as it came), a fill ahead of
+  the edits of its placeholder, a footer-band step and a removal ahead
+  of the stacking moves. The footer band is modelled in the planner:
+  the layouts' footer, slide-number and date placeholders are read per
+  layout, and the steps addressing a band placeholder set anew carry
+  its type, so el.set, el.rm and stacking moves compose with a
+  slide.fill `footer`/`slideNumber`/`date` in op order. The results are
+  unchanged for every document but the three cases below -- all golden
+  snapshots, the private goldens and a differential run of about 5,000
+  random op documents against the 1.2.0 engine agree.
+- **el.rm after a slide.fill footer.** An `el.rm` of a footer,
+  slide-number or date placeholder after a `slide.fill` set it anew in
+  the same document removes the layout's copy; it was cloned back.
+- **A slide number turned on keeps an el.set text.** `slideNumber: true`
+  or `date: true` on a layout without that placeholder keeps the slide's
+  own as it is -- an earlier `el.set` text of it in the same document is
+  no longer dropped.
+- **Footer-band copies in the stacking order.** The layout's copies a
+  `slide.fill` footer, slide number or date brings in (in front) now lie
+  over the slide's other shapes in the planner's stacking order too: a
+  panel that gets text under one warns (`W_ELEMENT_OVERLAP`) as for any
+  other element in front of it.
+- **Shared XML helpers (internal).** The six copies of the direct-children
+  query (text writer, in-place edits, chart reader, workbook, repairs,
+  reader) are one helper in `engine/xml.ts` (`childrenOf`, `childOf`,
+  `childrenNS`); the plain-panel predicate of the overlap lint is one
+  function (`plainPanel`); el.set's table and chart planning have modules
+  of their own (`core/ops/el-set-table.ts`, `el-set-chart.ts`).
+
 ## 1.2.0
 
 - **PptxGenJS 4.0.1.** The `el.add` generator moves from 3.12.0 to 4.0.1,

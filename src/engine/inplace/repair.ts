@@ -16,7 +16,7 @@
 import type { Document, Element } from "@xmldom/xmldom"
 import { ANIMATION_TARGETS, deadAnimationTargets, shapeIdsOf } from "../defects.js"
 import { PartAllocator, RELS, relIs } from "../parts.js"
-import { NS_A, elements, firstElement, inFallback, relRefs } from "../xml.js"
+import { NS_A, childrenOf, elements, firstElement, inFallback, relRefs } from "../xml.js"
 import type { Package } from "./package.js"
 
 /**  the elements a shape tree is made of: the smallest unit a dead
@@ -61,28 +61,19 @@ export const removeShape = (shape: Element): void => {
     doomed.parentNode?.removeChild(doomed)
 }
 
-/**  the element children of an element  */
-const children = (el: Element): Element[] => {
-    const out: Element[] = []
-    for (let n = el.firstChild; n !== null; n = n.nextSibling)
-        if (n.nodeType === 1)
-            out.push(n as Element)
-    return out
-}
-
 /**  the time nodes of one animation effect, as PowerPoint marks them  */
 const EFFECT_NODES = [ "clickEffect", "withEffect", "afterEffect" ]
 
 /**  whether a time node is one animation effect: a `p:par` whose common
      time node carries a preset class or an effect node type  */
 const isEffect = (node: Element): boolean => {
-    const cTn = node.nodeName === "p:par" ? children(node).find((c) => c.nodeName === "p:cTn") ?? null : null
+    const cTn = node.nodeName === "p:par" ? childrenOf(node).find((c) => c.nodeName === "p:cTn") ?? null : null
     return cTn !== null && (cTn.hasAttribute("presetClass") || EFFECT_NODES.includes(cTn.getAttribute("nodeType") ?? ""))
 }
 
 /**  the effect node type of an effect (`clickEffect`, `withEffect`, ...)  */
 const nodeTypeOf = (par: Element): string | null =>
-    children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") ?? null
+    childrenOf(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") ?? null
 
 /**  the click group of a time node: the `p:par` directly in a sequence's
      time node list (main or interactive sequence), null outside one  */
@@ -99,7 +90,7 @@ const clickGroupOf = (node: Element): Element | null => {
 const animationUnit = (el: Element): Element | null => {
     for (let n: Element | null = el; n !== null && n.nodeType === 1; n = n.parentNode as Element | null)
         if ([ "p:audio", "p:video", "p:timing" ].includes(n.nodeName) || isEffect(n)
-            || (n.nodeName === "p:seq" && children(n).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") === "interactiveSeq"))
+            || (n.nodeName === "p:seq" && childrenOf(n).find((c) => c.nodeName === "p:cTn")?.getAttribute("nodeType") === "interactiveSeq"))
             return n
     return null
 }
@@ -108,7 +99,7 @@ const animationUnit = (el: Element): Element | null => {
      (`<spid>|<grpId>`), as the build list names them  */
 const effectKeys = (scope: Element): string[] =>
     [ ...isEffect(scope) ? [ scope ] : [], ...elements(scope, "p:par").filter(isEffect) ].flatMap((par) => {
-        const grp = children(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("grpId") ?? ""
+        const grp = childrenOf(par).find((c) => c.nodeName === "p:cTn")?.getAttribute("grpId") ?? ""
         return elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`)
     })
 
@@ -121,7 +112,7 @@ const removeTimeNode = (node: Element): void => {
         const list = gone.parentNode as Element | null
         list?.removeChild(gone)
         gone = null
-        if (list === null || children(list).length > 0)
+        if (list === null || childrenOf(list).length > 0)
             break
         if (list.nodeName === "p:subTnLst" || list.nodeName === "p:tnLst")
             list.parentNode?.removeChild(list)
@@ -168,11 +159,11 @@ const removeAnimations = (timing: Element, units: Element[], dead: (spid: string
         const first = attached(group, timing) ? elements(group, "p:par").find(isEffect) : undefined
         if (first !== undefined && nodeTypeOf(first) !== "clickEffect" && !elements(group, "p:par").some((par) =>
             isEffect(par) && nodeTypeOf(par) === "clickEffect"))
-            children(first).find((c) => c.nodeName === "p:cTn")?.setAttribute("nodeType", "clickEffect")
+            childrenOf(first).find((c) => c.nodeName === "p:cTn")?.setAttribute("nodeType", "clickEffect")
     }
     const kept = new Set(effectKeys(timing))
-    for (const bldLst of children(timing).filter((c) => c.nodeName === "p:bldLst")) {
-        for (const bld of children(bldLst).filter((c) => ANIMATION_TARGETS.includes(c.nodeName))) {
+    for (const bldLst of childrenOf(timing).filter((c) => c.nodeName === "p:bldLst")) {
+        for (const bld of childrenOf(bldLst).filter((c) => ANIMATION_TARGETS.includes(c.nodeName))) {
             const spid = bld.getAttribute("spid") ?? ""
             const key = `${spid}|${bld.getAttribute("grpId") ?? ""}`
             if (dead(spid) || (keys.has(key) && !kept.has(key))) {
@@ -180,10 +171,10 @@ const removeAnimations = (timing: Element, units: Element[], dead: (spid: string
                 removed.push(bld)
             }
         }
-        if (children(bldLst).length === 0)
+        if (childrenOf(bldLst).length === 0)
             timing.removeChild(bldLst)
     }
-    if (removed.length > 0 && !children(timing).some((c) => c.nodeName === "p:tnLst" || c.nodeName === "p:bldLst"))
+    if (removed.length > 0 && !childrenOf(timing).some((c) => c.nodeName === "p:tnLst" || c.nodeName === "p:bldLst"))
         timing.parentNode?.removeChild(timing)
     return removed
 }

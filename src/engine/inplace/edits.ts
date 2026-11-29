@@ -24,7 +24,7 @@ import { digestBytes } from "../guard.js"
 import { fitImage, imageSize, type ImageFit, type ImageSize } from "../image-size.js"
 import { REL } from "../parts.js"
 import { replaceInBody, setBodyText, setClickLink, setShapeText, type ListStyle } from "../text.js"
-import { NS_A, NS_R, colorElement, elements, firstElement, relRefs } from "../xml.js"
+import { NS_A, NS_R, childrenOf, colorElement, elements, firstElement, relRefs } from "../xml.js"
 import type { Package } from "./package.js"
 
 /**  DrawingML fill elements (one of them per fill slot)  */
@@ -36,24 +36,15 @@ const NS_ASVG = "http://schemas.microsoft.com/office/drawing/2016/SVG/main"
 /**  the URI of the SVG picture extension  */
 const SVG_EXT = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}"
 
-/**  the direct children of an element with one of the given names  */
-const children = (parent: Element | null, names: string[]): Element[] => {
-    const out: Element[] = []
-    for (let n = parent?.firstChild ?? null; n !== null; n = n.nextSibling)
-        if (n.nodeType === 1 && names.includes(n.nodeName))
-            out.push(n as Element)
-    return out
-}
-
 /**  insert a child before the first direct child named in `followers`
      (schema order), at the end when there is none  */
 const insertOrdered = (parent: Element, child: Element, followers: string[]): void => {
-    parent.insertBefore(child, children(parent, followers)[0] ?? null)
+    parent.insertBefore(child, childrenOf(parent, followers)[0] ?? null)
 }
 
 /**  a direct child, created in schema order when missing  */
 const ensureChild = (parent: Element, name: string, followers: string[]): Element => {
-    const found = children(parent, [ name ])[0]
+    const found = childrenOf(parent, [ name ])[0]
     if (found !== undefined)
         return found
     const el = (parent.ownerDocument as Document).createElementNS(NS_A, name)
@@ -63,7 +54,7 @@ const ensureChild = (parent: Element, name: string, followers: string[]): Elemen
 
 /**  replace the fill of a property element by a solid color  */
 const setSolidFill = (props: Element, color: string, followers: string[]): void => {
-    for (const old of children(props, FILLS))
+    for (const old of childrenOf(props, FILLS))
         props.removeChild(old)
     const fill = (props.ownerDocument as Document).createElementNS(NS_A, "a:solidFill")
     fill.appendChild(colorElement(props.ownerDocument as Document, color))
@@ -77,7 +68,7 @@ const COLORS = [ "a:scrgbClr", "a:srgbClr", "a:hslClr", "a:sysClr", "a:schemeClr
 const setAlpha = (color: Element | null, transparency: number): void => {
     if (color === null)
         return
-    for (const old of children(color, [ "a:alpha" ]))
+    for (const old of childrenOf(color, [ "a:alpha" ]))
         color.removeChild(old)
     if (transparency <= 0)
         return
@@ -88,18 +79,18 @@ const setAlpha = (color: Element | null, transparency: number): void => {
 
 /**  the shape properties of an element (`p:spPr`, a group's `p:grpSpPr`)  */
 const shapeProps = (shape: Element): Element | null =>
-    children(shape, [ "p:spPr", "p:grpSpPr" ])[0] ?? null
+    childrenOf(shape, [ "p:spPr", "p:grpSpPr" ])[0] ?? null
 
 /**  the transform of an element: `p:xfrm` of a graphic frame, else the
      `a:xfrm` of its shape properties  */
 export const transformOf = (shape: Element): Element | null =>
-    shape.nodeName === "p:graphicFrame" ? children(shape, [ "p:xfrm" ])[0] ?? null
-        : children(shapeProps(shape), [ "a:xfrm" ])[0] ?? null
+    shape.nodeName === "p:graphicFrame" ? childrenOf(shape, [ "p:xfrm" ])[0] ?? null
+        : childrenOf(shapeProps(shape), [ "a:xfrm" ])[0] ?? null
 
 /**  the box of a transform in EMU, null when incomplete  */
 export const boxOf = (xfrm: Element | null): { x: number, y: number, w: number, h: number } | null => {
-    const off = children(xfrm, [ "a:off" ])[0]
-    const ext = children(xfrm, [ "a:ext" ])[0]
+    const off = childrenOf(xfrm, [ "a:off" ])[0]
+    const ext = childrenOf(xfrm, [ "a:ext" ])[0]
     if (off === undefined || ext === undefined)
         return null
     const box = { x: Number(off.getAttribute("x")), y: Number(off.getAttribute("y")),
@@ -108,13 +99,13 @@ export const boxOf = (xfrm: Element | null): { x: number, y: number, w: number, 
 }
 
 /**  the rows of a table and the cells of a row (direct children)  */
-const rowsOf = (tbl: Element): Element[] => children(tbl, [ "a:tr" ])
-const cellsOf = (tr: Element): Element[] => children(tr, [ "a:tc" ])
+const rowsOf = (tbl: Element): Element[] => childrenOf(tbl, [ "a:tr" ])
+const cellsOf = (tr: Element): Element[] => childrenOf(tr, [ "a:tc" ])
 
 /**  scale the column widths (`w`) or row heights (`h`) of a table to a
      new total; returns the total written  */
 const scaleTable = (tbl: Element, axis: "w" | "h", total: number): number => {
-    const items = axis === "w" ? children(children(tbl, [ "a:tblGrid" ])[0] ?? null, [ "a:gridCol" ]) : rowsOf(tbl)
+    const items = axis === "w" ? childrenOf(childrenOf(tbl, [ "a:tblGrid" ])[0] ?? null, [ "a:gridCol" ]) : rowsOf(tbl)
     const attr = axis === "w" ? "w" : "h"
     const sizes = items.map((el) => Number(el.getAttribute(attr) ?? "0") || 0)
     const sum = sizes.reduce((a, b) => a + b, 0)
@@ -184,22 +175,22 @@ const RUN_FILL_FOLLOWERS = [ "a:effectLst", "a:effectDag", "a:highlight", "a:uLn
 /**  the run property elements of a shape's text (runs, fields, paragraph
      ends); a run without properties gets them  */
 const runProps = (shape: Element): Element[] =>
-    bodyRunProps(children(shape, [ "p:txBody" ])[0] ?? null)
+    bodyRunProps(childrenOf(shape, [ "p:txBody" ])[0] ?? null)
 
 /**  the run property elements of a text body (runs, fields, paragraph
      ends); a run without properties gets them  */
 const bodyRunProps = (txBody: Element | null): Element[] => {
     const out: Element[] = []
-    for (const p of children(txBody, [ "a:p" ])) {
-        for (const r of children(p, [ "a:r", "a:fld" ])) {
-            let rPr = children(r, [ "a:rPr" ])[0]
+    for (const p of childrenOf(txBody, [ "a:p" ])) {
+        for (const r of childrenOf(p, [ "a:r", "a:fld" ])) {
+            let rPr = childrenOf(r, [ "a:rPr" ])[0]
             if (rPr === undefined) {
                 rPr = (r.ownerDocument as Document).createElementNS(NS_A, "a:rPr")
                 r.insertBefore(rPr, r.firstChild)
             }
             out.push(rPr)
         }
-        out.push(...children(p, [ "a:endParaRPr" ]))
+        out.push(...childrenOf(p, [ "a:endParaRPr" ]))
     }
     return out
 }
@@ -223,7 +214,7 @@ const setDescription = (shape: Element, attr: "descr" | "title", value: string):
 
 /**  a cell's text body, created when the cell has none  */
 const cellBody = (tc: Element): Element => {
-    const found = children(tc, [ "a:txBody" ])[0]
+    const found = childrenOf(tc, [ "a:txBody" ])[0]
     if (found !== undefined)
         return found
     const doc = tc.ownerDocument as Document
@@ -281,9 +272,9 @@ interface CellLook { fill: Element | null, color: Element | null, key: string }
 
 /**  the look of a cell  */
 const lookOf = (tc: Element): CellLook => {
-    const fill = children(children(tc, [ "a:tcPr" ])[0] ?? null, FILLS)[0] ?? null
-    const rPr = firstElement(children(tc, [ "a:txBody" ])[0] ?? tc, "a:rPr")
-    const color = children(rPr, [ "a:solidFill" ])[0] ?? null
+    const fill = childrenOf(childrenOf(tc, [ "a:tcPr" ])[0] ?? null, FILLS)[0] ?? null
+    const rPr = firstElement(childrenOf(tc, [ "a:txBody" ])[0] ?? tc, "a:rPr")
+    const color = childrenOf(rPr, [ "a:solidFill" ])[0] ?? null
     return { fill, color, key: `${fill === null ? "" : fill.toString()}|${color === null ? "" : color.toString()}` }
 }
 
@@ -298,7 +289,7 @@ const rowLook = (tr: Element): CellLook | null => {
 /**  the body rows of a table: without a header row (`firstRow`) and a
      total row (`lastRow`)  */
 const bodyRows = (tbl: Element): Element[] => {
-    const tblPr = children(tbl, [ "a:tblPr" ])[0] ?? null
+    const tblPr = childrenOf(tbl, [ "a:tblPr" ])[0] ?? null
     const rows = rowsOf(tbl)
     return rows.slice(isOn(tblPr, "firstRow") ? 1 : 0, rows.length - (isOn(tblPr, "lastRow") ? 1 : 0))
 }
@@ -320,12 +311,12 @@ const rowBanding = (tbl: Element): [ CellLook, CellLook ] | null => {
 /**  give a cell a look: its fill and the color of every run  */
 const setLook = (tc: Element, look: CellLook): void => {
     const tcPr = cellProps(tc)
-    for (const old of children(tcPr, FILLS))
+    for (const old of childrenOf(tcPr, FILLS))
         tcPr.removeChild(old)
     if (look.fill !== null)
         insertOrdered(tcPr, look.fill.cloneNode(true) as Element, CELL_FILL_FOLLOWERS)
-    for (const rPr of bodyRunProps(children(tc, [ "a:txBody" ])[0] ?? null)) {
-        for (const old of children(rPr, [ "a:solidFill" ]))
+    for (const rPr of bodyRunProps(childrenOf(tc, [ "a:txBody" ])[0] ?? null)) {
+        for (const old of childrenOf(rPr, [ "a:solidFill" ]))
             rPr.removeChild(old)
         if (look.color !== null)
             insertOrdered(rPr, look.color.cloneNode(true) as Element, RUN_FILL_FOLLOWERS)
@@ -362,18 +353,18 @@ const freshCell = (tc: Element): Element => {
 const setTableStyle = (tbl: Element, style: string): void => {
     const doc = tbl.ownerDocument as Document
     const tblPr = ensureChild(tbl, "a:tblPr", [ "a:tblGrid", "a:tr", "a:extLst" ])
-    for (const old of children(tblPr, [ "a:tableStyle", "a:tableStyleId" ]))
+    for (const old of childrenOf(tblPr, [ "a:tableStyle", "a:tableStyleId" ]))
         tblPr.removeChild(old)
     const id = doc.createElementNS(NS_A, "a:tableStyleId")
     id.appendChild(doc.createTextNode(style))
     insertOrdered(tblPr, id, [ "a:extLst" ])
     for (const tc of rowsOf(tbl).flatMap(cellsOf)) {
-        const tcPr = children(tc, [ "a:tcPr" ])[0] ?? null
-        for (const old of children(tcPr, [ ...CELL_BORDERS, ...STYLED_FILLS ]))
+        const tcPr = childrenOf(tc, [ "a:tcPr" ])[0] ?? null
+        for (const old of childrenOf(tcPr, [ ...CELL_BORDERS, ...STYLED_FILLS ]))
             tcPr?.removeChild(old)
-        for (const rPr of bodyRunProps(children(tc, [ "a:txBody" ])[0] ?? null)) {
+        for (const rPr of bodyRunProps(childrenOf(tc, [ "a:txBody" ])[0] ?? null)) {
             rPr.removeAttribute("b")
-            for (const old of children(rPr, [ "a:solidFill" ]))
+            for (const old of childrenOf(rPr, [ "a:solidFill" ]))
                 rPr.removeChild(old)
         }
     }
@@ -392,7 +383,7 @@ const setCell = (tc: Element, cell: NonNullable<PlannedEdit["set"]["cells"]>[num
     if (cell.fill !== undefined) {
         const tcPr = cellProps(tc)
         setSolidFill(tcPr, cell.fill, CELL_FILL_FOLLOWERS)
-        setAlpha(children(children(tcPr, [ "a:solidFill" ])[0] ?? null, COLORS)[0] ?? null, cell.transparency ?? 0)
+        setAlpha(childrenOf(childrenOf(tcPr, [ "a:solidFill" ])[0] ?? null, COLORS)[0] ?? null, cell.transparency ?? 0)
     }
     const color = cell.color ?? (cell.fill === undefined ? undefined : contrastSlot(cell.fill, cell.transparency, palette))
     const body = color === undefined && cell.bold === undefined && cell.align === undefined ? null : cellBody(tc)
@@ -402,8 +393,8 @@ const setCell = (tc: Element, cell: NonNullable<PlannedEdit["set"]["cells"]>[num
         for (const rPr of bodyRunProps(body))
             rPr.setAttribute("b", cell.bold ? "1" : "0")
     if (cell.align !== undefined)
-        for (const p of children(body, [ "a:p" ])) {
-            let pPr = children(p, [ "a:pPr" ])[0]
+        for (const p of childrenOf(body, [ "a:p" ])) {
+            let pPr = childrenOf(p, [ "a:pPr" ])[0]
             if (pPr === undefined) {
                 pPr = (tc.ownerDocument as Document).createElementNS(NS_A, "a:pPr")
                 p.insertBefore(pPr, p.firstChild)
@@ -414,7 +405,7 @@ const setCell = (tc: Element, cell: NonNullable<PlannedEdit["set"]["cells"]>[num
 
 /**  the sum of a table's column widths  */
 const tableWidth = (tbl: Element): number =>
-    children(children(tbl, [ "a:tblGrid" ])[0] ?? null, [ "a:gridCol" ])
+    childrenOf(childrenOf(tbl, [ "a:tblGrid" ])[0] ?? null, [ "a:gridCol" ])
         .reduce((sum, gc) => sum + (Number(gc.getAttribute("w") ?? "0") || 0), 0)
 
 /**  edit a table in the planner's order: remove rows, then columns, add
@@ -436,11 +427,11 @@ const editTable = (shape: Element, set: PlannedEdit["set"], lang: string, palett
 
         /*  without its header row the table has none  */
         if (row === 0)
-            children(tbl, [ "a:tblPr" ])[0]?.removeAttribute("firstRow")
+            childrenOf(tbl, [ "a:tblPr" ])[0]?.removeAttribute("firstRow")
     }
-    const grid = children(tbl, [ "a:tblGrid" ])[0] ?? null
+    const grid = childrenOf(tbl, [ "a:tblGrid" ])[0] ?? null
     for (const col of [ ...new Set(set.removeCols ?? []) ].sort((a, b) => b - a)) {
-        const gridCol = children(grid, [ "a:gridCol" ])[col]
+        const gridCol = childrenOf(grid, [ "a:gridCol" ])[col]
         if (gridCol !== undefined)
             grid?.removeChild(gridCol)
         for (const tr of rowsOf(tbl)) {
@@ -458,12 +449,12 @@ const editTable = (shape: Element, set: PlannedEdit["set"], lang: string, palett
         const model = at === 1 && rows.length > 1 ? rows[1] : rows[at > 0 ? at - 1 : 0]
         if (model === undefined)
             throw new PptcError("E_ENGINE", "table without rows")
-        const anchor = rows[at] ?? children(tbl, [ "a:extLst" ])[0] ?? null
+        const anchor = rows[at] ?? childrenOf(tbl, [ "a:extLst" ])[0] ?? null
         for (const values of set.addRows.rows) {
             const tr = model.cloneNode(true) as Element
 
             /*  the copy is a row of its own: no merges, no row id  */
-            for (const ext of children(tr, [ "a:extLst" ]))
+            for (const ext of childrenOf(tr, [ "a:extLst" ]))
                 tr.removeChild(ext)
             cellsOf(tr).forEach((tc, i) => {
                 const fresh = freshCell(tc)
@@ -474,13 +465,13 @@ const editTable = (shape: Element, set: PlannedEdit["set"], lang: string, palett
         }
     }
     if (set.addCols !== undefined && grid !== null) {
-        const gridCols = children(grid, [ "a:gridCol" ])
+        const gridCols = childrenOf(grid, [ "a:gridCol" ])
         const at = set.addCols.at ?? gridCols.length
         const n = set.addCols.cols?.length ?? set.addCols.count ?? 0
         const model = at > 0 ? at - 1 : 0
 
         /*  the new columns take the width of their neighbour  */
-        const anchor = gridCols[at] ?? children(grid, [ "a:extLst" ])[0] ?? null
+        const anchor = gridCols[at] ?? childrenOf(grid, [ "a:extLst" ])[0] ?? null
         for (let i = 0; i < n; i++) {
             const gridCol = doc.createElementNS(NS_A, "a:gridCol")
             gridCol.setAttribute("w", gridCols[model]?.getAttribute("w") ?? "0")
@@ -493,7 +484,7 @@ const editTable = (shape: Element, set: PlannedEdit["set"], lang: string, palett
             const source = originCell(rows, r, model)
             if (source === undefined)
                 throw new PptcError("E_ENGINE", `table row ${r} without column ${model}`)
-            const next = cellsOf(tr)[at] ?? children(tr, [ "a:extLst" ])[0] ?? null
+            const next = cellsOf(tr)[at] ?? childrenOf(tr, [ "a:extLst" ])[0] ?? null
             for (let i = 0; i < n; i++) {
                 const tc = freshCell(source)
                 setBodyText(cellBody(tc), cellText(set.addCols?.cols?.[i]?.[r] ?? ""), false, lang, true)
@@ -522,7 +513,7 @@ const editTable = (shape: Element, set: PlannedEdit["set"], lang: string, palett
         setCell(tc, cell, lang, palette)
     }
     const after = { h: tableHeight(tbl), w: tableWidth(tbl) }
-    const ext = children(transformOf(shape), [ "a:ext" ])[0]
+    const ext = childrenOf(transformOf(shape), [ "a:ext" ])[0]
     if (after.h !== before.h && ext !== undefined && after.h > 0)
         ext.setAttribute("cy", String(after.h))
     if (after.w !== before.w && ext !== undefined && after.w > 0)
@@ -548,8 +539,8 @@ export interface ImageSwap {
      for a contained picture (a negative inset), the new image contained  */
 const replaceImage = async (pkg: Package, slidePart: string, rels: Document, shape: Element, file: string): Promise<ImageSwap> => {
     const doc = shape.ownerDocument as Document
-    const blipFill = children(shape, [ "p:blipFill" ])[0] ?? null
-    const blip = children(blipFill, [ "a:blip" ])[0] ?? null
+    const blipFill = childrenOf(shape, [ "p:blipFill" ])[0] ?? null
+    const blip = childrenOf(blipFill, [ "a:blip" ])[0] ?? null
     if (blipFill === null || blip === null)
         throw new PptcError("E_ADDR_NOTFOUND", `slide ${slidePart}: the picture has no image`)
     const targets = new Map(pkg.targets(slidePart, rels).map((t) => [ t.id, t.target ]))
@@ -576,7 +567,7 @@ const replaceImage = async (pkg: Package, slidePart: string, rels: Document, sha
         const extEl = svg.parentNode as Element
         const extLst = extEl.parentNode as Element
         extLst.removeChild(extEl)
-        if (children(extLst, [ "a:ext" ]).length === 0)
+        if (childrenOf(extLst, [ "a:ext" ]).length === 0)
             extLst.parentNode?.removeChild(extLst)
     }
     if (ext === "svg") {
@@ -594,7 +585,7 @@ const replaceImage = async (pkg: Package, slidePart: string, rels: Document, sha
         picture, whose insets letterbox the old image (a negative one) --
         it is contained whole; an unknown image size or frame stretches,
         a tiled fill stays as it is  */
-    const srcRect = children(blipFill, [ "a:srcRect" ])[0]
+    const srcRect = childrenOf(blipFill, [ "a:srcRect" ])[0]
     const contained = srcRect !== undefined && [ "l", "t", "r", "b" ].some((a) => Number(srcRect.getAttribute(a) ?? "0") < 0)
     fitToFrame(shape, imageSize(bytes), contained ? "contain" : "crop")
     return { from, to: digestBytes(bytes) }
@@ -609,11 +600,11 @@ const replaceImage = async (pkg: Package, slidePart: string, rels: Document, sha
  *  @param fit - how the image takes the frame
  */
 export const fitToFrame = (shape: Element, size: ImageSize | null, fit: ImageFit): void => {
-    const blipFill = children(shape, [ "p:blipFill" ])[0] ?? null
+    const blipFill = childrenOf(shape, [ "p:blipFill" ])[0] ?? null
     const box = boxOf(transformOf(shape))
-    if (blipFill === null || box === null || children(blipFill, [ "a:tile" ]).length > 0)
+    if (blipFill === null || box === null || childrenOf(blipFill, [ "a:tile" ]).length > 0)
         return
-    let srcRect = children(blipFill, [ "a:srcRect" ])[0]
+    let srcRect = childrenOf(blipFill, [ "a:srcRect" ])[0]
     const crop = fitImage(box, size, fit)
     if (srcRect === undefined && crop !== null)
         srcRect = ensureChild(blipFill, "a:srcRect", [ "a:tile", "a:stretch" ])
@@ -658,10 +649,10 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
     if (set.fill !== undefined || set.transparency !== undefined) {
         const props = shapeProps(shape)
         const color = (): Element | null =>
-            props === null ? null : children(children(props, [ "a:solidFill" ])[0] ?? null, COLORS)[0] ?? null
+            props === null ? null : childrenOf(childrenOf(props, [ "a:solidFill" ])[0] ?? null, COLORS)[0] ?? null
 
         /*  a new fill keeps the element's transparency  */
-        const alpha = children(color(), [ "a:alpha" ])[0]?.getAttribute("val") ?? null
+        const alpha = childrenOf(color(), [ "a:alpha" ])[0]?.getAttribute("val") ?? null
         if (props !== null && set.fill !== undefined)
             setSolidFill(props, set.fill, [ "a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst" ])
         const transparency = set.transparency ?? (alpha === null ? 0 : (100000 - Number(alpha)) / 1000)
@@ -715,7 +706,7 @@ export const replaceExisting = (slide: Document, replace: PlannedReplace): { cou
         for (const tbl of elements(shape, "a:tbl"))
             rowsOf(tbl).forEach((tr, row) => {
                 cellsOf(tr).forEach((tc, col) => {
-                    const body = children(tc, [ "a:txBody" ])[0]
+                    const body = childrenOf(tc, [ "a:txBody" ])[0]
                     if (body !== undefined && !replace.skipCells.some((c) => c.name === name && (c.row === row || c.row === -1)
                         && (c.col === col || c.col === -1)))
                         take(replaceInBody(body, replace))
