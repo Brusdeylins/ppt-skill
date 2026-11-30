@@ -88,7 +88,12 @@
   `E_SCHEMA`; `el.rm` of a connector a planned move follows fails.
   `W_ANIM_STATIC` also flags a move (by offsets or to places) ending over
   text. `state --level full` reads the expansion back as the normal
-  flat list.
+  flat list. Skill: `SKILL.md` "Explainer animations" and
+  `references/explainer-animations.md` (when to make one, storyboard
+  first and confirmed by the user, named elements placed by the layout
+  rules, one `anim.explain`, timeline vs Morph, readable without
+  animation, notes per step, three worked examples); `ppt-prepare`
+  plans an explainer as a storyboard on request.
 - **Chains of `after` effects.** Three or more effects after each other
   in one click group now play one after the other: each new time group
   starts at the end of the previous one counted from the click group's

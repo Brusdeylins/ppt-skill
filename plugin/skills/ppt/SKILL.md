@@ -82,8 +82,10 @@ Execution Rules
   glued to; they stay, unglued at that end) -> remove those connectors or
   glue them anew (el.rm + el.add) -- ask the user which, if the intent is
   unclear, W_ANIM_STATIC (an element an exit effect hides lies over text:
-  the static picture -- print, PDF -- shows it, not the text) -> move it
-  off the text, or let the text enter instead of the cover leaving,
+  the static picture -- print, PDF -- shows it, not the text; or an
+  explainer's move ends over text: the slide show's end picture hides
+  it) -> move it off the text, or let the text enter instead of the
+  cover leaving,
   W_MORPH_UNMATCHED (on a Morph slide an element meant to morph has no
   partner on the slide before it: it fades instead) -> give both elements
   the same `!!name` with `el.set rename` (pptc never renames on its own),
@@ -161,8 +163,9 @@ footer <deck> ["text"] [--number] [--date]        # footer (+ slide number/date)
 Ops (in one JSON document, applied atomically): `slide.add`, `slide.fill`,
 `slide.rm`, `slide.move`, `slide.copy`, `slide.morph`, `el.add`,
 `el.rm`, `el.set`, `img.prompts`, `meta.props`, `text.replace`,
-`section.rename`, `section.rm`, `anim.add`, `anim.set`, `anim.clear` (see
-"Animations" and "Transitions and Morph" below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
+`section.rename`, `section.rm`, `anim.add`, `anim.set`, `anim.clear`,
+`anim.explain` (see "Animations", "Transitions and Morph" and "Explainer
+animations" below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
 `$ref` (doc-local), or `index:N` (escape hatch only). The fill payload of
 `slide.add`/`slide.fill` takes `placeholders` (a picture fill takes `fit`:
 `crop` -- the default --, `contain`, `stretch`), `notes`, `footer`,
@@ -473,6 +476,45 @@ Charts cross-fade, they do not morph. Each slide of a series must read
 on its own (print, PDF show only the states). Report to the user what
 the audience sees ("slide 4 -> 5: the boxes move into a row, the hint
 fades out").
+
+**Explainer animations.** An explainer makes a concept understandable
+step by step -- a request travelling through a system, a process
+building up, a state that changes -- from native, editable elements and
+ONE `anim.explain` op. Make one only when the user asks for an
+animated or step-by-step explanation (or the approved plan names one),
+and only for content with a sequence; a static diagram is the default.
+Read `references/explainer-animations.md` before the first one (the
+workflow, the op, three worked examples). The rules: (1) STORYBOARD
+FIRST -- write the steps in plain language, one idea per click (three
+to seven), and what the end picture shows; confirm it with the user
+(Asking the User procedure) before building. (2) On an existing slide
+read `state --slide SEL --level full` first; an existing timeline is
+someone's work -- ask before replacing it (`mode: "replace"`), else add
+after it (`"append"`). (3) Place NAMED elements with the layout rules
+(content area, guides, lints): boxes with a `fill` (a colour highlight
+needs one), connectors glued to them (`{el, side}`; a database as a
+rounded rectangle -- `can` does not glue), a small token (ellipse
+0.3 in, contrasting accent) added last at the start of the first
+connector, the explanation as one text with one paragraph per step.
+(4) Then one `anim.explain {slide, mode, steps: [{show, hide, highlight,
+move, say, wait}], on?, defaults?}`: `show`/`hide` names or `{el,
+paragraph}` (fade), `highlight` `{el}` (fill colour until the next step)
+or `{el, style: "pulse"}`, `move` `{el, to: {dx, dy}|{x, y}}` or `{el,
+along: "Connector", reverse?}`, `say` the speaker's sentence of that
+step (notes paragraph `[n] ...`; other notes paragraphs stay -- set an
+intro with `notes` before the op), `wait: s` continues without a click.
+Build elements first, the explainer last; after moving boxes run it
+again (`mode: "replace"` replaces its own expansion and its `[n]`
+paragraphs). Timeline vs Morph: `anim.explain` for things that appear,
+light up, travel or leave on ONE picture; `slide.morph` when the picture
+itself changes (re-arrange, state change, zoom) -- a shape whose text
+changes morphs only as a `!!` pair. The STATIC picture (PDF, print) must
+tell the story: every element that matters stays, `hide` only helpers
+(the token), the explanation text holds every sentence; W_ANIM_STATIC
+flags a hidden element over text or a move ending over text. Report per
+click what happens ("click 1: the request travels from the browser to
+the load balancer, which lights up; ...") and that it plays only in the
+slide show.
 
 It also patches elements and picture fills planned earlier in the SAME
 ops document (a planned connector takes no frame -- give its from/to --

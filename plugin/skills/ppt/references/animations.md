@@ -183,6 +183,9 @@ Patterns
   `changeFillColor` `color: "accent2"` -- on the element being discussed.
 - **Interactive detail:** `on: {click: "Info"}` with a `fade` entrance of
   the detail box -- the presenter clicks the info element.
+- **Explainer (a flow, a build-up told step by step):** not by hand --
+  `anim.explain` turns plain steps (show, hide, highlight, move along a
+  connector, say) into these effects; see `explainer-animations.md`.
 
 Errors
 ------
