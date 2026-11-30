@@ -149,7 +149,7 @@ const oracle = []
 const skipped = []
 for (const file of readdirSync(dir).filter((f) => /^gen-\d+\.pptx$/.test(f)).sort()) {
     const manifest = JSON.parse(readFileSync(path.join(dir, file.replace(/\.pptx$/, ".json")), "utf8"))
-    if (reopened !== null && reopened[file] !== null && reopened[file] !== manifest.length) {
+    if (reopened !== null && reopened[file] !== manifest.length) {
         skipped.push(`${file}: not reopened`)
         continue
     }

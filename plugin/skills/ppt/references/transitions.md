@@ -102,7 +102,11 @@ Pairing -- which elements morph:
 
 - Same name and same type pair: a copy keeps its names, so `slide.morph`
   pairs everything it did not remove (Microsoft's documented way: a
-  duplicated slide).
+  duplicated slide) -- but a shape whose TEXT changes (a box "8" -> "9",
+  a label reworded) fades out and in instead of moving (seen in
+  PowerPoint's slide show; with `by: "word"` its matching words still
+  move). To morph it, give it a `!!name` BEFORE copying: `el.set rename`
+  on the source slide, then `slide.morph` -- the copy keeps the name.
 - To pair two DIFFERENT elements (a circle that becomes a square, a
   label renamed, an element added separately on each slide): give both the
   same name starting with `!!` -- `el.set rename` on existing ones, or an

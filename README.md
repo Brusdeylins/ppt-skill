@@ -970,8 +970,11 @@ and `slide.fill`, and the sugar op `slide.morph` for PowerPoint's Morph.
   `!!`, and that charts cross-fade. Beyond that PowerPoint's matching is
   undocumented; the report labels pptc's view of it: the same full name
   and type (a duplicated slide keeps its names -- `slide.morph` and
-  `slide.copy` keep the names of elements planned on the source), else
-  the same type and the same text or picture. `result.morph` (also on
+  `slide.copy` keep the names of elements planned on the source) -- a
+  shape only with the same text: one whose text changes fades out and in
+  (PowerPoint's slide show, seen in the video check; with `by` `word` or
+  `char` its matching words still move), unless both carry one `!!name`
+  --, else the same type and the same text or picture. `result.morph` (also on
   `--dry-run`) lists per Morph slide the pairs (`match`: `!!`, `name`,
   `content`), `fadeOut` and `fadeIn`. pptc never renames on its own:
   `el.set rename` gives two elements a `!!name` (an `el.add` name with

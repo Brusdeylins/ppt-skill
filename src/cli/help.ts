@@ -138,8 +138,9 @@ Pairing (Microsoft, 'Morph transition: Tips and tricks'): two elements
 of one type named alike with a leading "!!" always morph; a "!!" element
 never pairs with one without; charts cross-fade. Beyond that pptc
 reports its view of PowerPoint's undocumented matching: the same full
-name and type (a copy keeps its names), else the same type and text or
-picture. result.morph (also on --dry-run): per Morph slide the "pairs"
+name and type (a copy keeps its names) -- a shape whose text changes
+only as a "!!" pair, else it fades out and in --, else the same type
+and text or picture. result.morph (also on --dry-run): per Morph slide the "pairs"
 (match "!!"|"name"|"content"), "fadeOut", "fadeIn". W_MORPH_UNMATCHED:
 an element meant to morph has no partner -- name both "!!name" with
 el.set rename (pptc never renames on its own; an el.add name with "!!"

@@ -12,9 +12,11 @@
 **  the same type named alike with a leading `!!` always morph, a `!!`
 **  element never pairs with one without; charts cross-fade. Beyond that
 **  the report labels PowerPoint's undocumented matching as a heuristic:
-**  the same name and type (a duplicated slide keeps its names), else the
-**  same type and the same text or picture. W_MORPH_UNMATCHED flags an
-**  element that looks meant to morph but has no partner.
+**  the same name and type (a duplicated slide keeps its names) -- a shape
+**  only with the same text: one whose text changes fades out and in, as
+**  the video check of PowerPoint's slide show showed --, else the same
+**  type and the same text or picture. W_MORPH_UNMATCHED flags an element
+**  that looks meant to morph but has no partner.
 */
 
 import { PptcError } from "../../infra/errors.js"
@@ -41,6 +43,8 @@ interface MorphElement {
     kind: MorphKind
     /**  its text, or its picture; "" when none  */
     content: string
+    /**  a placeholder (a title's text changes from slide to slide)  */
+    placeholder?: true
 }
 
 /**  how an element pair matches: `!!` (forced by name), `name` (the same
@@ -117,7 +121,8 @@ const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] 
         const content = found.shape.type === "picture" || image !== null && fill?.image !== undefined ? `@${image ?? ""}` : text
         if (found.shape.type === "placeholder" && content === "")
             continue
-        out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content })
+        out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content,
+            ...found.shape.type === "placeholder" && { placeholder: true as const } })
     }
     for (const element of entry.elements) {
         const base = element.rename ?? element.name ?? element.spec.type
@@ -156,7 +161,10 @@ const pairElements = (before: MorphElement[], after: MorphElement[]): { pairs: [
         }
     }
     take("!!", (a, b) => forced(b.full) && a.full === b.full)
-    take("name", (a, b) => !forced(b.full) && a.full !== null && a.full === b.full)
+    /*  a shape whose text changes does not pair by its name (seen in
+        PowerPoint's own slide show: it fades out, the new one fades in --
+        "!!" forces the pair, as Microsoft documents)  */
+    take("name", (a, b) => !forced(b.full) && a.full !== null && a.full === b.full && (b.kind !== "shape" || a.content === b.content))
     take("content", (a, b) => !forced(b.full) && a.content !== "" && a.content === b.content)
     return { pairs, out: before.filter((a) => free.has(a)), in: after.filter((b) => !pairs.some(([ , p ]) => p === b)) }
 }
@@ -212,13 +220,18 @@ export const planMorphs = (ctx: PlanContext): MorphReport[] => {
             if (mine)
                 continue
             const twin = other.find((o) => o.name === e.name)
-            if (twin !== undefined)
+            /*  a placeholder's new text (the next title) is no slip  */
+            if (twin !== undefined && !(twin.full === e.full && e.placeholder === true))
                 warn(e.name, twin.kind !== e.kind
                     ? `'${e.name}' is a ${e.kind} on this slide but a ${twin.kind} on the previous one: Morph pairs only elements of one type `
                         + "-- it fades in, the other out"
-                    : `'${e.name}' has no Morph partner: the previous slide's '${twin.name}' carries another full name (elements added `
-                        + `separately get names of their own) -- it fades in, the other out; rename both to '!!${e.name}' (el.set rename) `
-                        + "to morph them")
+                    : twin.full === e.full
+                        ? `'${e.name}' changes its text: PowerPoint morphs a shape with another text only as a '!!' pair -- it fades in, the `
+                            + `old one out${transition.dir === "object" ? "" : " (its matching words still move)"}; rename both to '!!${e.name}' (el.set `
+                            + "rename) to morph it"
+                        : `'${e.name}' has no Morph partner: the previous slide's '${twin.name}' carries another full name (elements added `
+                            + `separately get names of their own) -- it fades in, the other out; rename both to '!!${e.name}' (el.set `
+                            + "rename) to morph them")
         }
     })
     return reports

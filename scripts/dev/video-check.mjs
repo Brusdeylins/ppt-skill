@@ -16,8 +16,9 @@
 **  transition shows.
 **
 **  The sandboxed PowerPoint opens and writes only in folders it was
-**  granted -- a new one asks with a dialog -- so the copy and the movie go
-**  through demo/render/anim-gen, the folder of the animation generator.
+**  granted -- a new one asks with a dialog -- so it never sees the deck
+**  where it was built: the copy and the movie go through demo/render/
+**  itself, and only node moves the movie on.
 **  A hang (no answer within the time limit) stops the run: the deck is
 **  closed without saving and reported as defective -- a bug to fix before
 **  anything is committed.
@@ -31,7 +32,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
-const stage = path.join(root, "demo", "render", "anim-gen")
+const stage = path.join(root, "demo", "render")
 const outDir = path.join(root, "demo", "render", "video")
 const decks = process.argv.slice(2)
 
@@ -59,7 +60,7 @@ const openPresentations = () => {
     const out = osa("tell application \"Microsoft PowerPoint\" to get name of every presentation", 30)
     if (out === null)
         throw new Error("cannot list PowerPoint's presentations")
-    return out === "" ? [] : out.split(", ")
+    return out === "" || out === "missing value" ? [] : out.split(", ")
 }
 
 /*  close one presentation by its name, without saving  */

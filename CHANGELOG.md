@@ -100,8 +100,10 @@
   `match` `!!`/`name`/`content`, `fadeOut`, `fadeIn`) by Microsoft's
   documented rules (a `!!name` pair of one type always morphs, never with
   a name without `!!`; charts cross-fade) and, labelled as such, the
-  undocumented matching (same full name and type, else same type and
-  text or picture). **W_MORPH_UNMATCHED** (escalates under `--strict`):
+  undocumented matching (same full name and type -- a shape only with
+  the same text: one whose text changes fades, as the video check of
+  PowerPoint's slide show showed --, else same type and text or
+  picture). **W_MORPH_UNMATCHED** (escalates under `--strict`):
   an element meant to morph has no partner -- name both `!!name` with
   `el.set rename` (pptc never renames on its own). A copy (`slide.copy`,
   `slide.morph`) of a slide planned in the same document keeps its

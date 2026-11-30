@@ -19560,8 +19560,9 @@ Pairing (Microsoft, 'Morph transition: Tips and tricks'): two elements
 of one type named alike with a leading "!!" always morph; a "!!" element
 never pairs with one without; charts cross-fade. Beyond that pptc
 reports its view of PowerPoint's undocumented matching: the same full
-name and type (a copy keeps its names), else the same type and text or
-picture. result.morph (also on --dry-run): per Morph slide the "pairs"
+name and type (a copy keeps its names) -- a shape whose text changes
+only as a "!!" pair, else it fades out and in --, else the same type
+and text or picture. result.morph (also on --dry-run): per Morph slide the "pairs"
 (match "!!"|"name"|"content"), "fadeOut", "fadeIn". W_MORPH_UNMATCHED:
 an element meant to morph has no partner -- name both "!!name" with
 el.set rename (pptc never renames on its own; an el.add name with "!!"
@@ -43834,7 +43835,13 @@ var morphElements = (ctx, entry) => {
     const content = found.shape.type === "picture" || image !== null && fill?.image !== void 0 ? `@${image ?? ""}` : text;
     if (found.shape.type === "placeholder" && content === "")
       continue;
-    out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content });
+    out.push({
+      full: found.name,
+      name: found.name.replace(SUFFIX, "") || found.shape.type,
+      kind: kindOfShape(found.shape),
+      content,
+      ...found.shape.type === "placeholder" && { placeholder: true }
+    });
   }
   for (const element of entry.elements) {
     const base = element.rename ?? element.name ?? element.spec.type;
@@ -43860,7 +43867,7 @@ var pairElements = (before, after) => {
     }
   };
   take("!!", (a, b) => forced(b.full) && a.full === b.full);
-  take("name", (a, b) => !forced(b.full) && a.full !== null && a.full === b.full);
+  take("name", (a, b) => !forced(b.full) && a.full !== null && a.full === b.full && (b.kind !== "shape" || a.content === b.content));
   take("content", (a, b) => !forced(b.full) && a.content !== "" && a.content === b.content);
   return { pairs, out: before.filter((a) => free.has(a)), in: after.filter((b) => !pairs.some(([, p2]) => p2 === b)) };
 };
@@ -43903,8 +43910,8 @@ var planMorphs = (ctx) => {
       if (mine)
         continue;
       const twin = other.find((o) => o.name === e.name);
-      if (twin !== void 0)
-        warn(e.name, twin.kind !== e.kind ? `'${e.name}' is a ${e.kind} on this slide but a ${twin.kind} on the previous one: Morph pairs only elements of one type -- it fades in, the other out` : `'${e.name}' has no Morph partner: the previous slide's '${twin.name}' carries another full name (elements added separately get names of their own) -- it fades in, the other out; rename both to '!!${e.name}' (el.set rename) to morph them`);
+      if (twin !== void 0 && !(twin.full === e.full && e.placeholder === true))
+        warn(e.name, twin.kind !== e.kind ? `'${e.name}' is a ${e.kind} on this slide but a ${twin.kind} on the previous one: Morph pairs only elements of one type -- it fades in, the other out` : twin.full === e.full ? `'${e.name}' changes its text: PowerPoint morphs a shape with another text only as a '!!' pair -- it fades in, the old one out${transition.dir === "object" ? "" : " (its matching words still move)"}; rename both to '!!${e.name}' (el.set rename) to morph it` : `'${e.name}' has no Morph partner: the previous slide's '${twin.name}' carries another full name (elements added separately get names of their own) -- it fades in, the other out; rename both to '!!${e.name}' (el.set rename) to morph them`);
     }
   });
   return reports;

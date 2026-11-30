@@ -252,8 +252,12 @@ describe("slide.morph", () => {
         expect(result.result.slides.m).toEqual({ id: copy?.id, index: 1 })
         const report = (result.result as { morph?: MorphReport[] }).morph
         expect(report).toHaveLength(1)
-        expect(report?.[0]).toMatchObject({ index: 1, id: copy?.id, by: "word", fadeOut: [ "B" ], fadeIn: [ "C" ] })
-        expect(report?.[0]?.pairs).toEqual(expect.arrayContaining([ { from: "A", to: "A", match: "name" }, { from: "T", to: "T", match: "name" } ]))
+        /*  A and T change their text: a shape with another text pairs
+            only as a "!!" pair  */
+        expect(report?.[0]).toMatchObject({ index: 1, id: copy?.id, by: "word", fadeOut: [ "A", "B", "T" ], fadeIn: [ "A", "T", "C" ] })
+        expect(codes(result.warnings, "W_MORPH_UNMATCHED").map((w) => w.message)).toEqual([
+            expect.stringMatching(/^'A' changes its text: .* \(its matching words still move\); rename both to '!!A'/),
+            expect.stringMatching(/^'T' changes its text: /) ])
         expect(await verifyFile(deck)).toEqual([])
     })
 
@@ -331,9 +335,10 @@ describe("slide.morph", () => {
         expect(drei?.fadeOut).toEqual(expect.arrayContaining([ "B", "T" ]))
         expect(neu?.fadeIn).toEqual([])
         /*  the new slide's empty placeholders and Drei's slide number
-            are no Morph elements; Drei's title and A leave  */
+            are no Morph elements; Drei's title and A leave; Drei's title
+            ("Drei" after "Eins") fades in, without a warning  */
         expect(neu?.fadeOut).toEqual([ "PptcPh-0", "A" ])
-        expect(drei?.fadeIn).toEqual([])
+        expect(drei?.fadeIn).toEqual([ "PptcPh-0" ])
     })
 
     it("fails at plan time with the change's position", async () => {

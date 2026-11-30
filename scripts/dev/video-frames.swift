@@ -7,9 +7,10 @@
 **  the maintainer's video check (macOS only, AVFoundation and AppKit of
 **  the system, no other tool): one PNG every <step> seconds and a contact
 **  sheet of them (sheet-NN.png, 4 x 4 frames each, every frame labelled
-**  with its time).
+**  with its time); with <from> and <to> (seconds) only that span, for a
+**  closer look at one transition.
 **
-**  Usage: swift scripts/dev/video-frames.swift <movie> <out-dir> [step]
+**  Usage: swift scripts/dev/video-frames.swift <movie> <out-dir> [step [from to]]
 */
 
 import AVFoundation
@@ -23,10 +24,11 @@ guard args.count >= 3 else {
 let movie = URL(fileURLWithPath: args[1])
 let out = URL(fileURLWithPath: args[2])
 let step = args.count > 3 ? Double(args[3]) ?? 0.5 : 0.5
+let from = args.count > 5 ? Double(args[4]) ?? 0 : 0
 try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
 
 let asset = AVURLAsset(url: movie)
-let seconds = CMTimeGetSeconds(asset.duration)
+let seconds = args.count > 5 ? min(Double(args[5]) ?? 0, CMTimeGetSeconds(asset.duration)) : CMTimeGetSeconds(asset.duration)
 let generator = AVAssetImageGenerator(asset: asset)
 generator.appliesPreferredTrackTransform = true
 generator.requestedTimeToleranceBefore = .zero
@@ -35,7 +37,7 @@ generator.maximumSize = CGSize(width: 960, height: 540)
 
 /*  the frames, every `step` seconds  */
 var frames: [(String, Double)] = []
-var t = 0.0
+var t = from
 while t < seconds {
     let image = try generator.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600), actualTime: nil)
     let file = out.appendingPathComponent(String(format: "frame-%06.2f.png", t))
@@ -66,4 +68,4 @@ for (n, start) in stride(from: 0, to: frames.count, by: cols * rows).enumerated(
     let file = out.appendingPathComponent(String(format: "sheet-%02d.png", n + 1))
     try NSBitmapImageRep(data: sheet.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: file)
 }
-print("\(frames.count) frames of \(String(format: "%.1f", seconds)) s in \(out.path)")
+print("\(frames.count) frames up to \(String(format: "%.1f", seconds)) s in \(out.path)")

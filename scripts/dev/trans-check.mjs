@@ -96,9 +96,12 @@ build("transitions.pptx", [
     ...slide("s8", 8, "Kein Übergang mehr", { type: "vortex" }, "Folie 8: der Wirbel wurde wieder entfernt -- sie erscheint OHNE "
         + "Übergang (schlagartig)."),
     { op: "slide.fill", slide: "$s8", transition: "none" },
+    /*  a shape whose text changes morphs only as a `!!` pair  */
+    { op: "el.set", slide: "$s8", name: "Überschrift", rename: "!!Titel" },
+    { op: "el.set", slide: "$s8", name: "Nummer8", rename: "!!Zahl" },
     { op: "slide.morph", from: "$s8", ref: "s9", by: "word", changes: [
-        { op: "el.set", name: "Überschrift", text: [ { runs: [ { text: "Übergang mehr: Morph nach Wörtern", bold: true, size: 28 } ] } ] },
-        { op: "el.set", name: "Nummer8", text: "9", frame: { x: 8, y: 3.5, w: 3, h: 2.5 }, fill: "accent2" }
+        { op: "el.set", name: "!!Titel", text: [ { runs: [ { text: "Übergang mehr: Morph nach Wörtern", bold: true, size: 28 } ] } ] },
+        { op: "el.set", name: "!!Zahl", text: "9", frame: { x: 8, y: 3.5, w: 3, h: 2.5 }, fill: "accent2" }
     ] },
     { op: "slide.fill", slide: "$s9", notes: "Übergang in Folie 9: Morph nach Wörtern (1 s) -- das Rechteck gleitet nach rechts unten, "
         + "wird kleiner und orange, die Ziffer wird zu \"9\"; in der Überschrift gleiten \"Übergang\" und \"mehr\" an ihren neuen "
@@ -116,8 +119,10 @@ build("morph.pptx", [
         { type: "shape", shape: "ellipse", name: "Kreis", frame: { x: 10.5, y: 1.4, w: 1.5, h: 1.5 }, fill: "accent4" },
         { type: "textbox", name: "Hinweis", frame: { x: 9, y: 4.5, w: 3.5, h: 0.8 }, text: "Hinweis (verschwindet)" },
         words("erst planen dann bauen dann prüfen") ] },
-    /*  the circle and the square carry other names: a `!!` pair  */
+    /*  the circle and the square carry other names: a `!!` pair; the
+        sentence changes its text: a `!!` pair too  */
     { op: "el.set", slide: "$m1", name: "Kreis", rename: "!!Form" },
+    { op: "el.set", slide: "$m1", name: "Satz", rename: "!!Satz" },
     { op: "slide.morph", from: "$m1", ref: "m2", by: "word", changes: [
         { op: "el.set", name: "A", frame: { x: 0.8, y: 3, w: 3, h: 1.4 } },
         { op: "el.set", name: "B", frame: { x: 4.6, y: 3, w: 3, h: 1.4 }, fill: "accent5" },
@@ -127,13 +132,13 @@ build("morph.pptx", [
             fill: "accent1" } ] },
         { op: "el.rm", name: "Hinweis" },
         { op: "el.add", elements: [ { type: "shape", shape: "star5", name: "Neu", frame: { x: 11, y: 5, w: 1, h: 1 }, fill: "accent2" } ] },
-        { op: "el.set", name: "Satz", text: [ { runs: [ { text: "erst planen dann prüfen dann bauen", size: 24 } ] } ] }
+        { op: "el.set", name: "!!Satz", text: [ { runs: [ { text: "erst planen dann prüfen dann bauen", size: 24 } ] } ] }
     ] },
     { op: "slide.fill", slide: "$m2", notes: "Morph (Wörter, 1 s) aus Folie 1: A, B, C gleiten in eine Reihe und werden breiter, B und C "
         + "wechseln die Farbe; der Kreis \"!!Form\" wird zum Rechteck (!!-Paar, obwohl ein anderes Element); der Hinweis blendet "
         + "aus; der Stern \"Neu\" hat KEINEN Partner und blendet ein; im Satz tauschen \"bauen\" und \"prüfen\" die Plätze." },
     { op: "slide.morph", from: "$m2", ref: "m3", duration: 1.5, changes: [
-        { op: "el.set", name: "B", frame: { x: 1.5, y: 1.3, w: 10.3, h: 4.6 } },
+        { op: "el.set", name: "B", frame: { x: 1.5, y: 1.3, w: 10.3, h: 4.6 }, zOrder: "front" },
         { op: "el.set", name: "A", frame: { x: 0.2, y: 6.6, w: 0.6, h: 0.3 } },
         { op: "el.set", name: "C", frame: { x: 12.4, y: 6.6, w: 0.6, h: 0.3 } }
     ] },

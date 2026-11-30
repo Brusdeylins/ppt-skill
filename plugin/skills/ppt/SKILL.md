@@ -462,10 +462,11 @@ a highlight on ONE slide. Build a Morph series with `slide.morph {from,
 ref?, changes: [el.set|el.add|el.rm payloads without slide], by?,
 duration?}`: it copies the slide right after it (its animations dropped),
 applies the changes, sets Morph (1 s). Pairing: same name and type pairs
-(a copy keeps its names); to pair two DIFFERENT elements (another
-shape, a renamed one, an element added separately on each slide) give
-both the same `!!name` (`el.set rename`, or `el.add` name `!!...` --
-written as given). `result.morph` (also on `--dry-run`) lists per Morph
+(a copy keeps its names) -- but a shape whose TEXT changes fades out and
+in; to morph it, and to pair two DIFFERENT elements (another shape, a
+renamed one, an element added separately on each slide), give both the
+same `!!name` (`el.set rename` on the source before `slide.morph`, or
+`el.add` name `!!...` -- written as given). `result.morph` (also on `--dry-run`) lists per Morph
 slide `pairs`, `fadeOut`, `fadeIn` -- check it says what you intend;
 W_MORPH_UNMATCHED marks an element meant to morph without a partner.
 Charts cross-fade, they do not morph. Each slide of a series must read

@@ -24,7 +24,8 @@
 **  writes and opens files only in folders it was granted (a new folder
 **  asks with a dialog), so it works in demo/render/anim-gen -- the folder
 **  of the animation generator -- and the decks are moved to their own
-**  folder afterwards. `scripts/dev/trans-extract.mjs` turns them into the
+**  folder afterwards; `reopen` opens copies in demo/render/ itself.
+**  `scripts/dev/trans-extract.mjs` turns them into the
 **  committed catalogue and oracle fixture.
 **
 **  Usage: node scripts/dev/trans-gen.mjs gen [first-batch]|reopen
@@ -86,7 +87,7 @@ const openPresentations = () => {
     const out = osa("tell application \"Microsoft PowerPoint\" to get name of every presentation", 30)
     if (out === null)
         throw new Error("cannot list PowerPoint's presentations")
-    return out === "" ? [] : out.split(", ")
+    return out === "" || out === "missing value" ? [] : out.split(", ")
 }
 
 /*  close every presentation that was not open before, without saving  */
@@ -186,7 +187,7 @@ const gen = (first) => {
 const reopen = () => {
     const result = {}
     for (const file of readdirSync(outDir).filter((f) => /^gen-\d+\.pptx$/.test(f)).sort()) {
-        const staged = path.join(stage, `trans-${file}`)
+        const staged = path.join(root, "demo", "render", `trans-${file}`)
         copyFileSync(path.join(outDir, file), staged)
         const before = openPresentations()
         const out = osa([ "tell application \"Microsoft PowerPoint\"", "with timeout of 120 seconds",
