@@ -94,11 +94,13 @@
   rules, one `anim.explain`, timeline vs Morph, readable without
   animation, notes per step, three worked examples); `ppt-prepare`
   plans an explainer as a storyboard on request.
+  `scripts/dev/explain-check.mjs` builds the maintainer's check decks.
 - **Chains of `after` effects.** Three or more effects after each other
   in one click group now play one after the other: each new time group
   starts at the end of the previous one counted from the click group's
   start, as PowerPoint writes it (it started too early once a delayed
-  group preceded it -- found by the video check of the explainer decks).
+  group preceded it -- found by the video check of the explainer decks,
+  `scripts/dev/explain-check.mjs`).
 - **Slide transitions.** A `transition` field on `slide.add` and
   `slide.fill`: `{type, dir?, by?, duration?, advance?: {click?, after?}}`
   sets the slide's transition in place of the one it has, `"none"`
