@@ -11,12 +11,14 @@
 **  ops never touch files.
 */
 
+import { randomUUID } from "node:crypto"
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp, Op } from "../../schema/ops.js"
 import type { AnimType, ConnectorSide, ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
 import type { BandType, DeckState, Frame, Layout, ShapeInfo, SlideSlot, TemplateInfo } from "../model.js"
 import type { GuideGrid, LintWarning, SlideAddr } from "../lint.js"
 import type { SelectableSlide } from "../selector.js"
+import type { MorphReport } from "./morph.js"
 
 /**  one planned placeholder fill on a slide  */
 export interface PlannedFill {
@@ -59,6 +61,10 @@ export interface PlannedElement {
     /**  the exact shape name an el.set `rename` gave it (no generated
          suffix)  */
     rename?: string
+    /**  the generated suffix of its name, fixed when a copy of its slide
+         is planned (slide.copy, slide.morph): the copy's element carries
+         the same name, as PowerPoint's duplicate does (Morph pairs them)  */
+    uid?: string
 }
 
 /**  a slide's transition as an op sets it: `none` removes it; `set`
@@ -343,6 +349,9 @@ export class SlidePlanEntry {
     /**  the names el.set `rename` gave existing elements, by key: later
          ops address them by the new name  */
     renamed = new Map<string, string>()
+    /**  the transition an op sets (slide.add/slide.fill `transition`,
+         slide.morph), null: the slide keeps its own  */
+    transition: PlannedTransition | null = null
 
     /**
      *  Create a plan entry with an empty step list.
@@ -452,7 +461,7 @@ export class SlidePlanEntry {
     /**  whether the slide's content changes (a text.replace alone may
          find nothing: the engine checks)  */
     get changes(): boolean {
-        return this.steps.some((s) => s.kind !== "replace")
+        return this.transition !== null || this.steps.some((s) => s.kind !== "replace")
     }
 
     /**
@@ -466,11 +475,15 @@ export class SlidePlanEntry {
      */
     copy(virtualId: number): SlidePlanEntry {
         const copy = new SlidePlanEntry(this.source, virtualId, this.title, this.layoutIndex, this.hidden)
-        const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed })
+        for (const element of this.elements)
+            element.uid ??= randomUUID()
+        const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed,
+            transition: this.transition })
         copy.steps = work.steps
         copy.relayout = work.relayout
         copy.replaced = work.replaced
         copy.renamed = work.renamed
+        copy.transition = work.transition
         copy.section = this.section
         return copy
     }
@@ -646,6 +659,9 @@ export interface MutationPlan {
     /**  slide-link targets (`slide:SEL` of a hyperlink) resolved against
          the plan after the whole document  */
     links: Map<string, SlidePlanEntry>
+    /**  the pairing of every slide the document gives a Morph
+         transition, after the whole document  */
+    morphs: MorphReport[]
 }
 
 /**  shared mutable state all op transformers operate on  */

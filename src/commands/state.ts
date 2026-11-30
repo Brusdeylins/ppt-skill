@@ -4,9 +4,10 @@
 **  Licensed under MIT license <https://spdx.org/licenses/MIT>
 **
 **  commands/state: the read plane for decks. One command, three zoom levels:
-**  summary (deck overview), text (all text content), full (complete shape
-**  model with geometry, ids and the animations). Always includes the rev
-**  token.
+**  summary (deck overview, the transition by type), text (all text
+**  content and the transitions), full (complete shape model with
+**  geometry, ids, the animations and the transitions). Always includes the
+**  rev token.
 */
 
 import { PptcError } from "../infra/errors.js"
@@ -35,7 +36,9 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
         ...(slide.hidden && { hidden: true })
     }
     if (level === "summary")
-        return { ...base, shapes: slide.shapes.length, hasNotes: slide.notes !== null }
+        return { ...base, shapes: slide.shapes.length, hasNotes: slide.notes !== null,
+            ...slide.transition !== undefined && { transition: slide.transition.type } }
+    const transition = slide.transition !== undefined ? { transition: slide.transition } : {}
     const section = slide.section !== null ? { section: slide.section } : {}
     if (level === "text")
         return {
@@ -50,9 +53,11 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
                     ...(s.text !== null && { text: s.text }),
                     ...(s.table !== undefined && { table: s.table })
                 })),
-            notes: slide.notes
+            notes: slide.notes,
+            ...transition
         }
-    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...slide.animations !== undefined && { animations: slide.animations } }
+    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...slide.animations !== undefined && { animations: slide.animations },
+        ...transition }
 }
 
 /**  the deck's table styles (full level): the default style of new

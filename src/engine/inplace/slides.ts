@@ -8,8 +8,9 @@
 **  change, text.replace, removals, text, pictures, el.set edits,
 **  background, footer band, notes, generated elements, the stacking
 **  order) are replayed on its DOM in order, one handler per step kind,
-**  then hyperlinks, visibility and repairs follow, and it is serialized
-**  once. New slides are created from the deck's own layout part.
+**  then hyperlinks, visibility, the transition and repairs follow, and it
+**  is serialized once. New slides are created from the deck's own layout
+**  part.
 */
 
 import { readFileSync } from "node:fs"
@@ -21,6 +22,7 @@ import { BAND_TYPES, elementKey, keyPath, type AnimElement, type BandType, type 
     type PlannedReplace, type SlidePlanEntry, type SlideStep, type StepOf } from "../../core/ops/registry.js"
 import { findEffect } from "../../core/anim/effects.js"
 import { appendEffects, type EffectSpec, type SequenceRef } from "../timing.js"
+import { writeTransition } from "../transition.js"
 import type { SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
 import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.js"
@@ -1061,6 +1063,8 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         enter(slide, shape)
     wireHyperlinks(pkg, part, slide, rels, work.links)
     setSlideVisibility(slide, entry.hidden)
+    if (entry.transition !== null)
+        writeTransition(slide, entry.transition)
     dropLinksToRemoved(pkg, part, slide, rels, work.removed)
     const dropped = repairRels(pkg, part, slide, rels, unused, forced).filter((id) => !unused.has(id) && !forced.has(id))
     const repaired = repairContent(pkg, part, slide, rels)

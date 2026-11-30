@@ -25,6 +25,7 @@ import { routeOf, sideOfSite, type Chain } from "../core/geometry.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
 import { tableStyleName, type DeckTableStyle } from "../core/table-styles.js"
 import { slideAnimations } from "./anim-state.js"
+import { readTransition } from "./transition.js"
 import type {
     BandSlot, ChartInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
@@ -1048,8 +1049,9 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         const hidden = show === "0" || show === "false"
         /*  the animations, their targets by element address  */
         const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null)
+        const transition = readTransition(doc)
         slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, hidden, part, section: sectionOf.get(id) ?? null,
-            slots, ...animations !== null && { animations } })
+            slots, ...animations !== null && { animations }, ...transition !== null && { transition } })
     }
 
     /*  custom document properties: the deck's self-describing memory  */

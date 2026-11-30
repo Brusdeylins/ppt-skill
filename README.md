@@ -177,6 +177,7 @@ pptc --help                          # overview, plain text
 pptc apply --help                    # any command in detail (options explained)
 pptc help ops --plain                # the write API: ops document anatomy
 pptc help anim --plain               # animations and the effect catalogue
+pptc help transitions --plain        # slide transitions, Morph and the catalogue
 pptc help selectors --plain          # slide addressing
 pptc state deck.pptx --plain         # readable slide list
 pptc tpl describe corp.potx --plain  # readable template description
@@ -228,10 +229,13 @@ for speaker notes, ...). Reports `issues` with severities; exit 7 when a
 
 The deck read model and the **`rev` token** for optimistic locking.
 
-- `--level summary` -- ids, indices, titles, layout indices, and `hidden:
-  true` on every hidden slide ("Hide Slide"); preserved across `apply`
+- `--level summary` -- ids, indices, titles, layout indices, `hidden:
+  true` on every hidden slide ("Hide Slide"; preserved across `apply`),
+  and the `transition` of a slide that has one, by its type (`"fade"`)
 - `--level text` (default) -- plus all placeholder texts and notes (a
-  group child's text with its `path`), and
+  group child's text with its `path`), each slide's `transition` in the
+  form the `transition` field takes it (see
+  [Transitions and Morph](#transitions-and-morph)), and
   each slide's `section` (with the deck's `sections` in order) when the
   deck has sections
 - `--level full` -- plus every shape, listed back to front (the stacking
@@ -263,7 +267,7 @@ The deck read model and the **`rev` token** for optimistic locking.
   `slide.fill`) -- enough to recreate or edit a styled table, diagram or
   code block without touching the raw XML; and the slide's `animations`
   (`main`, `triggers: [{ click, steps }]`) in the form `anim.set` takes
-  them (see [Animations](#animations)). Colors read as RRGGBB, theme
+  them (see [Animations](#animations)) and its `transition`. Colors read as RRGGBB, theme
   colors resolved against the deck's theme
   `--level full` also lists the deck's table styles (`tableStyles`:
   `default` -- the style PowerPoint gives new tables -- and the styles
@@ -327,7 +331,13 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   `W_ANIM_STATIC` (an element an exit effect hides lies over the text of
   another one: the static picture -- print, PDF, a viewer without
   animations -- shows the element, not the text; keep the end picture
-  complete: move it off the text, or let the text enter instead). Not escalated, since it is found during
+  complete: move it off the text, or let the text enter instead) and
+  `W_MORPH_UNMATCHED` (on a slide the document gives a Morph transition,
+  an element meant to morph has no partner on the slide before it: a
+  `!!` name without its twin, a `!!` name twice, or an element whose name
+  -- as ops address it -- the other slide leaves unmatched under another
+  full name or type; it fades instead of morphing -- name both `!!name`
+  with `el.set rename`). Not escalated, since it is found during
   the write: `W_REPAIRED` (the input deck carried PowerPoint repair
   triggers on a slide or a layout -- duplicate shape ids, dead or duplicate
   relationships, references to missing relationships, animations of
@@ -355,6 +365,13 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   because an end moved, per output slide: `{ "index": 0, "id": 256,
   "connectors": [ "Pfeil", "Bogen" ] }` (also on `--dry-run`, `id` null
   for a slide the apply creates)
+- `result.morph` -- per slide the document gives a Morph transition (also
+  on `--dry-run`): `{ "index": 3, "id": 260, "by": "object", "pairs": [
+  { "from": "Box", "to": "Box", "match": "name" } ], "fadeOut": [ "Alt" ],
+  "fadeIn": [ "Neu" ] }` -- the elements it morphs from the slide before
+  it (`match`: `!!`, `name` or `content`; a chart pair `crossfade: true`),
+  those that fade out and those that fade in (see
+  [Transitions and Morph](#transitions-and-morph))
 - `--rev R` -- optimistic lock: fail with exit 6 unless the deck still has
   revision `R` (alternative: `expectRev` inside the document)
 - `--out F` -- write the result to a new file, leave the input untouched
@@ -459,7 +476,9 @@ Anatomy:
   without one the slide keeps its own, if any, and `el.set` edits apply
   to it --, `false` removes it with that content; omitted keeps
   it as it is), `section` (starts a PowerPoint section at
-  the slide -- see [Sections](#sections)). Text accepts plain
+  the slide -- see [Sections](#sections)), `transition` (the slide's
+  transition in place of the one it has, `"none"` removes it; omitted
+  keeps it -- see [Transitions and Morph](#transitions-and-morph)). Text accepts plain
   strings (`\n` = new paragraph, `\v` -- a vertical tab -- a line break
   inside the paragraph, as PowerPoint writes it) or rich text (runs with
   bold/italic/color/size, bullet levels).
@@ -528,8 +547,9 @@ Recommended agent loop:
 | Op | Purpose |
 |---|---|
 | `slide.add` | add a slide from a template layout (`layout`: index or name; optional `ref`, `at`, inline fill) |
-| `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section` of a slide; `layout` changes its layout -- see below |
-| `slide.rm` / `slide.move` / `slide.copy` | structure edits |
+| `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section`, `transition` of a slide; `layout` changes its layout -- see below |
+| `slide.rm` / `slide.move` / `slide.copy` | structure edits (a copy keeps the transition and the animations; the copy of a slide planned in the same document keeps its elements' names) |
+| `slide.morph` | the next state of a slide for a Morph transition: copy `from` right after it (its animations dropped), apply `changes` (`el.add`/`el.set`/`el.rm` payloads without `slide`) to the copy, give it the Morph transition (`by`, `duration` default 1 s, `advance`); `ref` names the copy -- see [Transitions and Morph](#transitions-and-morph) |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
 | `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); a group's child by its path (`"name": ["Gruppe", "Kind"]`, nested groups one name per level, as `state --level full` lists them); `el.set` takes text, frame, style, border dash, alt text, image, table cells, rows, columns, style and style options, chart data, the stacking order and a new name -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes), a group's child (not the last one: remove the group) and the glue of the connectors glued to it (they keep their place, `W_CONNECTOR_UNGLUED`) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
@@ -898,6 +918,75 @@ sequence, in the order they play.
   touches gains none; verify checks that every time node id is unique
   and every build entry has its effect.
 
+### Transitions and Morph
+
+How a slide enters in the slide show: a `transition` field on `slide.add`
+and `slide.fill`, and the sugar op `slide.morph` for PowerPoint's Morph.
+
+```json
+{ "op": "slide.fill", "slide": "id:257", "transition": { "type": "fade" } }
+{ "op": "slide.fill", "slide": "id:258", "transition": { "type": "push", "dir": "left",
+  "duration": 0.8, "advance": { "click": true, "after": 5 } } }
+{ "op": "slide.fill", "slide": "id:259", "transition": "none" }
+{ "op": "slide.morph", "from": "id:257", "ref": "next", "changes": [
+  { "op": "el.set", "name": "Box", "frame": { "x": 8, "y": 4 }, "fill": "accent2" },
+  { "op": "el.rm", "name": "Hint" },
+  { "op": "el.add", "elements": [ { "type": "shape", "shape": "ellipse", "name": "Dot",
+    "frame": { "x": 1, "y": 5, "w": 1, "h": 1 } } ] } ] }
+```
+
+- **`transition`** `{type, dir?, by?, duration?, advance?: {click?,
+  after?}}` sets the slide's transition in place of the one it has;
+  `"none"` removes it (`{type: "none", advance: {after: 5}}` keeps no
+  effect but advances after 5 s). `type` and `dir` come from the
+  catalogue (`pptc help transitions`): PowerPoint's menu names (`fade`,
+  `push`, `wipe`, `split`, `cover`, `shape`, `vortex`, ...) and their
+  Effect Options -- for a moving transition the side the new slide comes
+  from (`push` `dir: "left"` = *From Left*); `by` (`object`, `word`,
+  `char`) only for `morph`. Without `duration` a transition takes the
+  duration of PowerPoint's menu; `advance` defaults to on click, `after`
+  (seconds) advances automatically. An unknown type or option fails with
+  `E_SCHEMA` naming the valid ones. A sound the old transition plays
+  stays (pptc sets none).
+- **Catalogue.** 149 transition x option templates, PowerPoint's own XML:
+  generated at development time by PowerPoint itself
+  (`scripts/dev/trans-gen.mjs`, never at runtime) and bundled; the
+  writer reproduces every transition PowerPoint wrote byte for byte (the
+  oracle test) -- `p:transition` with PowerPoint's speeds (`spd`) and,
+  where the effect or a duration needs a newer reader, the
+  `mc:AlternateContent` with a fallback for older ones.
+- **Foreign transitions** stay byte for byte unless a `transition` field
+  or `slide.morph` addresses the slide; a copy keeps its source's.
+- **Morph.** `{type: "morph", by}` or **`slide.morph`** `{from, ref?,
+  changes, by?, duration?, advance?}`: the copy of `from` goes right
+  after it, its animations dropped; `changes` -- `el.add`, `el.set`,
+  `el.rm` payloads without `slide`, addressed as everywhere (group paths
+  included) -- apply to the copy in order; `ref` names it for later ops.
+  PowerPoint morphs the elements the two slides share from the old
+  state into the new: what moves, resizes, recolours or changes its text.
+- **Pairing.** Microsoft documents (*Morph transition: Tips and tricks*)
+  that two elements of the same type whose names start with `!!` and are
+  equal always morph, that a `!!` element never pairs with one without
+  `!!`, and that charts cross-fade. Beyond that PowerPoint's matching is
+  undocumented; the report labels pptc's view of it: the same full name
+  and type (a duplicated slide keeps its names -- `slide.morph` and
+  `slide.copy` keep the names of elements planned on the source), else
+  the same type and the same text or picture. `result.morph` (also on
+  `--dry-run`) lists per Morph slide the pairs (`match`: `!!`, `name`,
+  `content`), `fadeOut` and `fadeIn`. pptc never renames on its own:
+  `el.set rename` gives two elements a `!!name` (an `el.add` name with
+  `!!` is written as given, without the generated suffix).
+  `W_MORPH_UNMATCHED` flags an element meant to morph without a partner.
+- **Read back.** `state` reads a slide's `transition` in the same form
+  (fields at their default left out, `sound: true` when it plays one; a
+  transition the catalogue does not know reads `type: "unknown"` with
+  its `effect` element).
+- **Guard and verify.** The content guard fails a transition that
+  changes on a slide no op set it on; verify checks that a slide has at
+  most one transition, in schema order, that an `mc:AlternateContent`
+  holding it has one in each branch and declares the prefixes its choice
+  requires, and that a slide's `mc:Ignorable` prefixes are declared.
+
 ### Layout change
 
 `{ "op": "slide.fill", "slide": "id:257", "layout": "TWO_COLUMN" }`
@@ -1027,6 +1116,15 @@ npm run lint       # eslint (incl. TSDoc) + tsc --noEmit
 npm run build      # esbuild bundle -> dst/pptc.mjs
 npm run plugin:sync # rebuild + copy the bundle into the plugin (+ both VERSION files)
 ```
+
+The transition catalogue (`src/core/anim/transition-catalogue.ts`) is
+made the same way: `node scripts/dev/trans-gen.mjs gen` and `reopen`
+(PowerPoint writes one slide per entry effect of its scripting
+dictionary, plus durations and advances), then
+`node scripts/dev/trans-extract.mjs` (the catalogue and
+`test/fixtures/anim/transitions-oracle.json`). PowerPoint runs
+sandboxed: it saves and opens only in folders it was granted, so the
+scripts work in `demo/render/anim-gen/` and move the files afterwards.
 
 The animation effect catalogue (`src/core/anim/catalogue.ts`) is
 generated, never edited: on macOS with Microsoft PowerPoint, a

@@ -33,6 +33,7 @@ Self-description: schema [op] | help
 Help:             'pptc <command> --help' or 'pptc help <command>' for any
                   command in detail; topics: 'pptc help ops' (the write API),
                   'pptc help anim' (animations, the effect catalogue),
+                  'pptc help transitions' (transitions, Morph, the catalogue),
                   'pptc help selectors' (slide addressing)
 Human console:    --plain on help, state, tpl list, tpl describe and
                   tpl validate prints readable text instead of the JSON envelope

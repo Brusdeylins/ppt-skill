@@ -20,8 +20,11 @@
 **  connector's ends on the sites it is glued to, and the names and texts
 **  as the ops left them; the animations of every slide (anim.add on the
 **  main sequence and on triggers, anim.set replace, anim.clear, el.rm of
-**  animated and triggering textboxes, slide copies, renames by path) read
-**  back by `state` as the model expects them. Runs on a copy of
+**  animated and triggering textboxes, slide copies, renames by path) and
+**  the transitions (the `transition` field set, replaced and removed;
+**  slide.morph copies with their changes, animations dropped, the Morph
+**  transition; copies keeping their source's) read back by `state` as
+**  the model expects them. Runs on a copy of
 **  the fixture serialized like PowerPoint does (CRLF after the XML
 **  declaration), and on the private corporate templates if present. A long run is configured by
 **  PPTC_FUZZ_ROUNDS (rounds per seed) and PPTC_FUZZ_SEEDS (comma-separated
@@ -87,7 +90,7 @@ const powerPointStyled = async (file: string): Promise<string> => {
      layout has a title placeholder (a fill can retitle it)  */
 interface Expected { title: string, notes: string, image: string | null, chart: string | null, ole: string | null, id: number | null,
     section: string | null, boxes: Record<string, string>, stack: string[], links: Record<string, string | null>, titled: boolean,
-    diagram: Diagram | null, anims: Anims }
+    diagram: Diagram | null, anims: Anims, transition: unknown }
 
 /**  the element an animation names in the fuzz model: a textbox by name,
      the picture, the chart, a diagram element by its role  */
@@ -102,7 +105,7 @@ interface Anims { main: { fx: string, target: AnimRef }[], triggers: { click: An
      ends that do not lie on their site  */
 interface Actual { title: string, notes: string | null, id: number, image: string | null, chart: string | null, ole: string | null, section: string | null,
     boxes: Record<string, string>, stack: string[], links: Record<string, string | null>, diagram: Diagram | null, glueOff: string[],
-    anims: string[] }
+    anims: string[], transition: unknown }
 
 /**  the name of an animation target as the fuzz compares it: generated
      suffixes cut, a path joined by "/", a paragraph as `#p<n>`  */
@@ -256,7 +259,7 @@ const actual = async (deck: string): Promise<Actual[]> => {
         const doc = parseXml(await (zip.file(s.part) as JSZip.JSZipObject).async("string"))
         out.push({ title: s.title ?? "", notes: s.notes, id: s.id, image, chart, ole, section: sectionOf.get(s.id) ?? null,
             boxes: boxesOf(s.shapes), stack: stackOf(s.shapes), links: linksOf(s.shapes, titles), diagram: diagramOf(s.shapes),
-            glueOff: glueOff(s.shapes, doc), anims: animsOf(s.animations) })
+            glueOff: glueOff(s.shapes, doc), anims: animsOf(s.animations), transition: s.transition ?? null })
     }
     return out
 }
@@ -348,6 +351,17 @@ const startSection = (model: Expected[], order: string[], idx: number, name: str
         order.splice(order.indexOf(from), 1)
 }
 
+/**  the transitions a round sets, each with the form state reads back  */
+const TRANSITIONS: readonly (readonly [ unknown, unknown ])[] = [
+    [ { type: "fade" }, { type: "fade", dir: "smoothly" } ],
+    [ { type: "push", dir: "left" }, { type: "push", dir: "left" } ],
+    [ { type: "morph", by: "word" }, { type: "morph", by: "word" } ],
+    [ { type: "wipe", duration: 2, advance: { after: 3 } }, { type: "wipe", dir: "left", duration: 2, advance: { after: 3 } } ],
+    [ { type: "vortex", dir: "top", advance: { click: false, after: 1.5 } }, { type: "vortex", dir: "top", advance: { click: false, after: 1.5 } } ],
+    [ "none", null ],
+    [ { type: "none", advance: { after: 4 } }, { type: "none", advance: { after: 4 } } ]
+]
+
 /**  the model reference of an address an anim.set step names  */
 const refFor = (refs: AnimRef[], address: (ref: AnimRef) => unknown, target: unknown): AnimRef =>
     refs.find((r) => JSON.stringify(address(r)) === JSON.stringify(target)) as AnimRef
@@ -375,8 +389,8 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
     let order: string[] = []
     for (let round = 0; round < rounds; round++) {
         /*  the diagram and animation rounds come three times as often  */
-        const draw = pick(28)
-        const kind = model.length < 2 ? 0 : draw >= 22 ? 20 : Math.min(draw, 19)
+        const draw = pick(32)
+        const kind = model.length < 2 ? 0 : draw >= 28 ? 21 + draw % 2 : draw >= 22 ? 20 : Math.min(draw, 19)
         const ops: unknown[] = []
         let oleFor: string | null = null
         let diagramFor: string | null = null
@@ -410,7 +424,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             oleFor = rnd() < 0.25 ? t : null
             model.splice(at, 0, { title: t, notes: `notes-${t}`, image: withImage ? t : null, chart: withChart ? `S-${t}` : null,
                 ole: oleFor === null ? null : `ole-${t}`, id: null, section: null, boxes, stack: [], links: {}, titled: true, diagram: null,
-                anims: { main: [], triggers: [] } })
+                anims: { main: [], triggers: [] }, transition: null })
 
             /*  the others keep their sections, the new slide starts its own  */
             if (section !== null) {
@@ -447,7 +461,8 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             ops.push({ op: "slide.copy", slide: `title:${src.title}`, ref: "c" },
                 { op: "slide.fill", slide: "$c", placeholders: { title: { text: t } } })
             model.splice(i + 1, 0, { ...src, title: t, id: null, section: null, boxes: { ...src.boxes }, stack: [ ...src.stack ],
-                links: { ...src.links }, diagram: structuredClone(src.diagram), anims: structuredClone(src.anims) })
+                links: { ...src.links }, diagram: structuredClone(src.diagram), anims: structuredClone(src.anims),
+                transition: structuredClone(src.transition) })
         }
         else if (kind === 4) {
             const target = model[pick(model.length)] as Expected
@@ -755,6 +770,43 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                 target.anims.main.push({ fx: one.fx, target: { box } })
             }
         }
+        else if (kind === 21) {
+            /*  a transition set, replaced or removed; state reads it back  */
+            const target = model[pick(model.length)] as Expected
+            const [ given, read ] = TRANSITIONS[pick(TRANSITIONS.length)] as (typeof TRANSITIONS)[number]
+            ops.push({ op: "slide.fill", slide: `title:${target.title}`, transition: given })
+            target.transition = read
+        }
+        else if (kind === 22 && model.some((m) => m.titled)) {
+            /*  slide.morph: a copy retitled, a box moved or added, its
+                animations dropped, the Morph transition set  */
+            const picked = pick(model.length)
+            const i = (model[picked] as Expected).titled ? picked : model.findIndex((m) => m.titled)
+            const src = model[i] as Expected
+            const t = title()
+            const box = Object.keys(src.boxes).find((b) => b.startsWith("Box")) ?? null
+            const boxes = { ...src.boxes }
+            const stack = [ ...src.stack ]
+            let change: Record<string, unknown>
+            if (box !== null) {
+                const x = String(7 + pick(4) / 4)
+                change = { op: "el.set", name: box, frame: { x: Number(x) } }
+                const [ text, , fill, alt, transparency ] = (boxes[box] as string).split("|")
+                boxes[box] = [ text, x, fill, alt, transparency ].join("|")
+            }
+            else {
+                change = { op: "el.add", elements: [ { type: "textbox", name: `Box${round}`, frame: { x: 8, y: 5, w: 2, h: 1 },
+                    text: `Box ${round}` } ] }
+                boxes[`Box${round}`] = `Box ${round}|8|||`
+                stack.push(`Box${round}`)
+            }
+            const by = [ "object", "word", "char" ][pick(3)] as string
+            ops.push({ op: "slide.morph", from: `title:${src.title}`, ref: "m", by, changes: [ change ] },
+                { op: "slide.fill", slide: "$m", placeholders: { title: { text: t } } })
+            model.splice(i + 1, 0, { ...src, title: t, id: null, section: null, boxes, stack, links: { ...src.links },
+                diagram: structuredClone(src.diagram), anims: { main: [], triggers: [] },
+                transition: { type: "morph", by, duration: 1 } })
+        }
         else if (kind === 13) {
             /*  text.replace in the notes of one slide  */
             const target = model[pick(model.length)] as Expected
@@ -787,7 +839,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
         }
         const want = model.map((m, i) => ({ title: m.title, notes: m.notes, image: m.image, chart: m.chart, ole: m.ole,
             id: m.id ?? (got[i] as Actual).id, section: m.section, boxes: m.boxes, stack: m.stack, links: m.links, diagram: m.diagram,
-            glueOff: [], anims: expectedAnims(m) }))
+            glueOff: [], anims: expectedAnims(m), transition: m.transition }))
         const where = `round ${round} (${JSON.stringify(ops).slice(0, 200)})`
         expect(got, where).toEqual(want)
         expect(await sectionNames(deck), where).toEqual(order)

@@ -480,6 +480,9 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             })
         } },
         timingRepaired: defects.some((d) => d.part === part && [ "refs", "anim-target", "shape-ids" ].includes(d.rule)),
+        /*  the transition an op sets, or one a repair of a dead
+            reference (a sound) may have changed  */
+        transition: entry.transition !== null || defects.some((d) => d.part === part && d.rule === "refs"),
         released,
         repaired: { before: sourceRepairs, after: repairs, released: partReleased }
     }))

@@ -5484,15 +5484,15 @@ var require_deflate = __commonJS({
       if (!strm) {
         return Z_STREAM_ERROR;
       }
-      var wrap = 1;
+      var wrap2 = 1;
       if (level === Z_DEFAULT_COMPRESSION) {
         level = 6;
       }
       if (windowBits < 0) {
-        wrap = 0;
+        wrap2 = 0;
         windowBits = -windowBits;
       } else if (windowBits > 15) {
-        wrap = 2;
+        wrap2 = 2;
         windowBits -= 16;
       }
       if (memLevel < 1 || memLevel > MAX_MEM_LEVEL || method !== Z_DEFLATED || windowBits < 8 || windowBits > 15 || level < 0 || level > 9 || strategy < 0 || strategy > Z_FIXED) {
@@ -5504,7 +5504,7 @@ var require_deflate = __commonJS({
       var s = new DeflateState();
       strm.state = s;
       s.strm = strm;
-      s.wrap = wrap;
+      s.wrap = wrap2;
       s.gzhead = null;
       s.w_bits = windowBits;
       s.w_size = 1 << s.w_bits;
@@ -5797,7 +5797,7 @@ var require_deflate = __commonJS({
       var dictLength = dictionary.length;
       var s;
       var str, n;
-      var wrap;
+      var wrap2;
       var avail;
       var next;
       var input2;
@@ -5806,16 +5806,16 @@ var require_deflate = __commonJS({
         return Z_STREAM_ERROR;
       }
       s = strm.state;
-      wrap = s.wrap;
-      if (wrap === 2 || wrap === 1 && s.status !== INIT_STATE || s.lookahead) {
+      wrap2 = s.wrap;
+      if (wrap2 === 2 || wrap2 === 1 && s.status !== INIT_STATE || s.lookahead) {
         return Z_STREAM_ERROR;
       }
-      if (wrap === 1) {
+      if (wrap2 === 1) {
         strm.adler = adler32(strm.adler, dictionary, dictLength, 0);
       }
       s.wrap = 0;
       if (dictLength >= s.w_size) {
-        if (wrap === 0) {
+        if (wrap2 === 0) {
           zero(s.head);
           s.strstart = 0;
           s.block_start = 0;
@@ -5855,7 +5855,7 @@ var require_deflate = __commonJS({
       strm.next_in = next;
       strm.input = input2;
       strm.avail_in = avail;
-      s.wrap = wrap;
+      s.wrap = wrap2;
       return Z_OK;
     }
     exports.deflateInit = deflateInit;
@@ -6875,17 +6875,17 @@ var require_inflate = __commonJS({
       return inflateResetKeep(strm);
     }
     function inflateReset2(strm, windowBits) {
-      var wrap;
+      var wrap2;
       var state;
       if (!strm || !strm.state) {
         return Z_STREAM_ERROR;
       }
       state = strm.state;
       if (windowBits < 0) {
-        wrap = 0;
+        wrap2 = 0;
         windowBits = -windowBits;
       } else {
-        wrap = (windowBits >> 4) + 1;
+        wrap2 = (windowBits >> 4) + 1;
         if (windowBits < 48) {
           windowBits &= 15;
         }
@@ -6896,7 +6896,7 @@ var require_inflate = __commonJS({
       if (state.window !== null && state.wbits !== windowBits) {
         state.window = null;
       }
-      state.wrap = wrap;
+      state.wrap = wrap2;
       state.wbits = windowBits;
       return inflateReset(strm);
     }
@@ -19190,19 +19190,274 @@ var CATALOGUE = {
   }
 };
 
+// src/core/anim/transition-catalogue.ts
+var TRANSITIONS = {
+  none: { default: "", dur: 0, options: { "": { effect: "", fallback: null } } },
+  airplane: { default: "left", dur: 2e3, options: {
+    "left": { effect: '<p15:prstTrans prst="airplane" invX="1"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p15:prstTrans prst="airplane"/>', fallback: "<p:fade/>" }
+  } },
+  blinds: { default: "vertical", dur: 1600, options: {
+    "horizontal": { effect: "<p:blinds/>", fallback: null },
+    "vertical": { effect: '<p:blinds dir="vert"/>', fallback: null }
+  } },
+  box: { default: "right", dur: 1250, options: {
+    "top": { effect: '<p14:prism dir="d" isInverted="1"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p14:prism isInverted="1"/>', fallback: "<p:fade/>" },
+    "left": { effect: '<p14:prism dir="r" isInverted="1"/>', fallback: "<p:fade/>" },
+    "bottom": { effect: '<p14:prism dir="u" isInverted="1"/>', fallback: "<p:fade/>" }
+  } },
+  checkerboard: { default: "horizontal", dur: 1500, options: {
+    "horizontal": { effect: "<p:checker/>", fallback: null },
+    "vertical": { effect: '<p:checker dir="vert"/>', fallback: null }
+  } },
+  clock: { default: "clockwise", dur: 2e3, options: {
+    "wedge": { effect: "<p:wedge/>", fallback: null },
+    "clockwise": { effect: '<p:wheel spokes="1"/>', fallback: null },
+    "counterclockwise": { effect: '<p14:wheelReverse spokes="1"/>', fallback: "<p:fade/>" }
+  } },
+  comb: { default: "horizontal", dur: 1e3, options: {
+    "horizontal": { effect: "<p:comb/>", fallback: null },
+    "vertical": { effect: '<p:comb dir="vert"/>', fallback: null }
+  } },
+  conveyor: { default: "right", dur: 2e3, options: {
+    "right": { effect: '<p14:conveyor dir="l"/>', fallback: "<p:fade/>" },
+    "left": { effect: '<p14:conveyor dir="r"/>', fallback: "<p:fade/>" }
+  } },
+  cover: { default: "right", dur: 1e3, options: {
+    "top": { effect: '<p:cover dir="d"/>', fallback: null },
+    "topRight": { effect: '<p:cover dir="ld"/>', fallback: null },
+    "bottomRight": { effect: '<p:cover dir="lu"/>', fallback: null },
+    "right": { effect: "<p:cover/>", fallback: null },
+    "topLeft": { effect: '<p:cover dir="rd"/>', fallback: null },
+    "bottomLeft": { effect: '<p:cover dir="ru"/>', fallback: null },
+    "left": { effect: '<p:cover dir="r"/>', fallback: null },
+    "bottom": { effect: '<p:cover dir="u"/>', fallback: null }
+  } },
+  crush: { default: "", dur: 2e3, options: {
+    "": { effect: '<p15:prstTrans prst="crush"/>', fallback: "<p:fade/>" }
+  } },
+  cube: { default: "right", dur: 1250, options: {
+    "top": { effect: '<p14:prism dir="d"/>', fallback: "<p:fade/>" },
+    "right": { effect: "<p14:prism/>", fallback: "<p:fade/>" },
+    "bottom": { effect: '<p14:prism dir="u"/>', fallback: "<p:fade/>" },
+    "left": { effect: '<p14:prism dir="r"/>', fallback: "<p:fade/>" }
+  } },
+  curtains: { default: "", dur: 2e3, options: {
+    "": { effect: '<p15:prstTrans prst="curtains"/>', fallback: "<p:fade/>" }
+  } },
+  cut: { default: "", dur: 0, options: {
+    "": { effect: "<p:cut/>", fallback: null },
+    "throughBlack": { effect: '<p:cut thruBlk="1"/>', fallback: null }
+  } },
+  dissolve: { default: "", dur: 1200, options: {
+    "": { effect: "<p:dissolve/>", fallback: null }
+  } },
+  doors: { default: "vertical", dur: 1400, options: {
+    "horizontal": { effect: "<p14:doors/>", fallback: "<p:fade/>" },
+    "vertical": { effect: '<p14:doors dir="vert"/>', fallback: "<p:fade/>" }
+  } },
+  drape: { default: "left", dur: 2e3, options: {
+    "left": { effect: '<p15:prstTrans prst="drape"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p15:prstTrans prst="drape" invX="1"/>', fallback: "<p:fade/>" }
+  } },
+  fade: { default: "smoothly", dur: 700, options: {
+    "throughBlack": { effect: '<p:fade thruBlk="1"/>', fallback: null },
+    "smoothly": { effect: "<p:fade/>", fallback: null }
+  } },
+  fallOver: { default: "left", dur: 2e3, options: {
+    "left": { effect: '<p15:prstTrans prst="fallOver"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p15:prstTrans prst="fallOver" invX="1"/>', fallback: "<p:fade/>" }
+  } },
+  ferrisWheel: { default: "right", dur: 2e3, options: {
+    "right": { effect: '<p14:ferris dir="l"/>', fallback: "<p:fade/>" },
+    "left": { effect: '<p14:ferris dir="r"/>', fallback: "<p:fade/>" }
+  } },
+  flash: { default: "", dur: 1e3, options: {
+    "": { effect: "<p14:flash/>", fallback: "<p:fade/>" }
+  } },
+  flip: { default: "right", dur: 1250, options: {
+    "left": { effect: '<p14:flip dir="r"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p14:flip dir="l"/>', fallback: "<p:fade/>" }
+  } },
+  flyThrough: { default: "in", dur: 1e3, options: {
+    "inWithBounce": { effect: '<p14:flythrough hasBounce="1"/>', fallback: "<p:fade/>" },
+    "in": { effect: "<p14:flythrough/>", fallback: "<p:fade/>" },
+    "outWithBounce": { effect: '<p14:flythrough dir="out" hasBounce="1"/>', fallback: "<p:fade/>" },
+    "out": { effect: '<p14:flythrough dir="out"/>', fallback: "<p:fade/>" }
+  } },
+  fracture: { default: "", dur: 2e3, options: {
+    "": { effect: '<p15:prstTrans prst="fracture"/>', fallback: "<p:fade/>" }
+  } },
+  gallery: { default: "right", dur: 1500, options: {
+    "right": { effect: '<p14:gallery dir="l"/>', fallback: "<p:fade/>" },
+    "left": { effect: '<p14:gallery dir="r"/>', fallback: "<p:fade/>" }
+  } },
+  glitter: { default: "diamondsLeft", dur: 2500, options: {
+    "diamondsTop": { effect: '<p14:glitter dir="u"/>', fallback: "<p:fade/>" },
+    "diamondsRight": { effect: '<p14:glitter dir="r"/>', fallback: "<p:fade/>" },
+    "diamondsLeft": { effect: "<p14:glitter/>", fallback: "<p:fade/>" },
+    "diamondsBottom": { effect: '<p14:glitter dir="d"/>', fallback: "<p:fade/>" },
+    "hexagonsTop": { effect: '<p14:glitter dir="u" pattern="hexagon"/>', fallback: "<p:fade/>" },
+    "hexagonsRight": { effect: '<p14:glitter dir="r" pattern="hexagon"/>', fallback: "<p:fade/>" },
+    "hexagonsLeft": { effect: '<p14:glitter pattern="hexagon"/>', fallback: "<p:fade/>" },
+    "hexagonsBottom": { effect: '<p14:glitter dir="d" pattern="hexagon"/>', fallback: "<p:fade/>" }
+  } },
+  honeycomb: { default: "", dur: 3e3, options: {
+    "": { effect: "<p14:honeycomb/>", fallback: "<p:fade/>" }
+  } },
+  morph: { default: "object", dur: 2e3, options: {
+    "object": { effect: '<p159:morph option="byObject"/>', fallback: "<p:fade/>" },
+    "word": { effect: '<p159:morph option="byWord"/>', fallback: "<p:fade/>" },
+    "char": { effect: '<p159:morph option="byChar"/>', fallback: "<p:fade/>" }
+  } },
+  orbit: { default: "right", dur: 2e3, options: {
+    "top": { effect: '<p14:prism dir="d" isContent="1" isInverted="1"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p14:prism isContent="1" isInverted="1"/>', fallback: "<p:fade/>" },
+    "left": { effect: '<p14:prism dir="r" isContent="1" isInverted="1"/>', fallback: "<p:fade/>" },
+    "bottom": { effect: '<p14:prism dir="u" isContent="1" isInverted="1"/>', fallback: "<p:fade/>" }
+  } },
+  origami: { default: "left", dur: 2e3, options: {
+    "left": { effect: '<p15:prstTrans prst="origami" invX="1"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p15:prstTrans prst="origami"/>', fallback: "<p:fade/>" }
+  } },
+  pageCurl: { default: "doubleLeft", dur: 1500, options: {
+    "doubleLeft": { effect: '<p15:prstTrans prst="pageCurlDouble"/>', fallback: "<p:fade/>" },
+    "doubleRight": { effect: '<p15:prstTrans prst="pageCurlDouble" invX="1"/>', fallback: "<p:fade/>" },
+    "singleLeft": { effect: '<p15:prstTrans prst="pageCurlSingle"/>', fallback: "<p:fade/>" },
+    "singleRight": { effect: '<p15:prstTrans prst="pageCurlSingle" invX="1"/>', fallback: "<p:fade/>" }
+  } },
+  pan: { default: "bottom", dur: 1e3, options: {
+    "top": { effect: '<p14:pan dir="d"/>', fallback: "<p:fade/>" },
+    "right": { effect: "<p14:pan/>", fallback: "<p:fade/>" },
+    "left": { effect: '<p14:pan dir="r"/>', fallback: "<p:fade/>" },
+    "bottom": { effect: '<p14:pan dir="u"/>', fallback: "<p:fade/>" }
+  } },
+  peelOff: { default: "left", dur: 1500, options: {
+    "left": { effect: '<p15:prstTrans prst="peelOff"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p15:prstTrans prst="peelOff" invX="1"/>', fallback: "<p:fade/>" }
+  } },
+  prestige: { default: "", dur: 2e3, options: {
+    "": { effect: '<p15:prstTrans prst="prestige"/>', fallback: "<p:fade/>" }
+  } },
+  push: { default: "bottom", dur: 1e3, options: {
+    "top": { effect: '<p:push dir="d"/>', fallback: null },
+    "right": { effect: "<p:push/>", fallback: null },
+    "left": { effect: '<p:push dir="r"/>', fallback: null },
+    "bottom": { effect: '<p:push dir="u"/>', fallback: null }
+  } },
+  randomBars: { default: "vertical", dur: 1e3, options: {
+    "horizontal": { effect: "<p:randomBar/>", fallback: null },
+    "vertical": { effect: '<p:randomBar dir="vert"/>', fallback: null }
+  } },
+  reveal: { default: "smoothlyLeft", dur: 2e3, options: {
+    "throughBlackLeft": { effect: '<p14:reveal thruBlk="1"/>', fallback: "<p:fade/>" },
+    "throughBlackRight": { effect: '<p14:reveal thruBlk="1" dir="r"/>', fallback: "<p:fade/>" },
+    "smoothlyLeft": { effect: "<p14:reveal/>", fallback: "<p:fade/>" },
+    "smoothlyRight": { effect: '<p14:reveal dir="r"/>', fallback: "<p:fade/>" }
+  } },
+  ripple: { default: "center", dur: 1400, options: {
+    "center": { effect: "<p14:ripple/>", fallback: "<p:fade/>" },
+    "topRight": { effect: '<p14:ripple dir="ld"/>', fallback: "<p:fade/>" },
+    "bottomRight": { effect: '<p14:ripple dir="lu"/>', fallback: "<p:fade/>" },
+    "topLeft": { effect: '<p14:ripple dir="rd"/>', fallback: "<p:fade/>" },
+    "bottomLeft": { effect: '<p14:ripple dir="ru"/>', fallback: "<p:fade/>" }
+  } },
+  rotate: { default: "right", dur: 2e3, options: {
+    "top": { effect: '<p14:prism dir="d" isContent="1"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p14:prism isContent="1"/>', fallback: "<p:fade/>" },
+    "left": { effect: '<p14:prism dir="r" isContent="1"/>', fallback: "<p:fade/>" },
+    "bottom": { effect: '<p14:prism dir="u" isContent="1"/>', fallback: "<p:fade/>" }
+  } },
+  shape: { default: "circle", dur: 2e3, options: {
+    "in": { effect: '<p:zoom dir="in"/>', fallback: null },
+    "out": { effect: "<p:zoom/>", fallback: null },
+    "circle": { effect: "<p:circle/>", fallback: null },
+    "diamond": { effect: "<p:diamond/>", fallback: null },
+    "plus": { effect: "<p:plus/>", fallback: null }
+  } },
+  shred: { default: "stripsIn", dur: 2e3, options: {
+    "particlesIn": { effect: '<p14:shred pattern="rectangle"/>', fallback: "<p:fade/>" },
+    "particlesOut": { effect: '<p14:shred pattern="rectangle" dir="out"/>', fallback: "<p:fade/>" },
+    "stripsIn": { effect: "<p14:shred/>", fallback: "<p:fade/>" },
+    "stripsOut": { effect: '<p14:shred dir="out"/>', fallback: "<p:fade/>" }
+  } },
+  split: { default: "verticalOut", dur: 1500, options: {
+    "horizontalIn": { effect: '<p:split dir="in"/>', fallback: null },
+    "horizontalOut": { effect: "<p:split/>", fallback: null },
+    "verticalIn": { effect: '<p:split orient="vert" dir="in"/>', fallback: null },
+    "verticalOut": { effect: '<p:split orient="vert"/>', fallback: null }
+  } },
+  strips: { default: "bottomRight", dur: 1e3, options: {
+    "topRight": { effect: '<p:strips dir="ld"/>', fallback: null },
+    "topLeft": { effect: '<p:strips dir="rd"/>', fallback: null },
+    "bottomRight": { effect: "<p:strips/>", fallback: null },
+    "bottomLeft": { effect: '<p:strips dir="ru"/>', fallback: null }
+  } },
+  switch: { default: "right", dur: 1250, options: {
+    "left": { effect: '<p14:switch dir="r"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p14:switch dir="l"/>', fallback: "<p:fade/>" }
+  } },
+  uncover: { default: "right", dur: 1e3, options: {
+    "top": { effect: '<p:pull dir="d"/>', fallback: null },
+    "topRight": { effect: '<p:pull dir="ld"/>', fallback: null },
+    "bottomRight": { effect: '<p:pull dir="lu"/>', fallback: null },
+    "right": { effect: "<p:pull/>", fallback: null },
+    "topLeft": { effect: '<p:pull dir="rd"/>', fallback: null },
+    "bottomLeft": { effect: '<p:pull dir="ru"/>', fallback: null },
+    "left": { effect: '<p:pull dir="r"/>', fallback: null },
+    "bottom": { effect: '<p:pull dir="u"/>', fallback: null }
+  } },
+  vortex: { default: "right", dur: 3e3, options: {
+    "top": { effect: '<p14:vortex dir="d"/>', fallback: "<p:fade/>" },
+    "right": { effect: "<p14:vortex/>", fallback: "<p:fade/>" },
+    "left": { effect: '<p14:vortex dir="r"/>', fallback: "<p:fade/>" },
+    "bottom": { effect: '<p14:vortex dir="u"/>', fallback: "<p:fade/>" }
+  } },
+  wheel: { default: "spokes4", dur: 2e3, options: {
+    "spokes2": { effect: '<p:wheel spokes="2"/>', fallback: null },
+    "spokes3": { effect: '<p:wheel spokes="3"/>', fallback: null },
+    "spokes4": { effect: "<p:wheel/>", fallback: null },
+    "spokes8": { effect: '<p:wheel spokes="8"/>', fallback: null }
+  } },
+  wind: { default: "left", dur: 2e3, options: {
+    "left": { effect: '<p15:prstTrans prst="wind" invX="1"/>', fallback: "<p:fade/>" },
+    "right": { effect: '<p15:prstTrans prst="wind"/>', fallback: "<p:fade/>" }
+  } },
+  window: { default: "vertical", dur: 1250, options: {
+    "horizontal": { effect: "<p14:window/>", fallback: "<p:fade/>" },
+    "vertical": { effect: '<p14:window dir="vert"/>', fallback: "<p:fade/>" }
+  } },
+  wipe: { default: "left", dur: 1e3, options: {
+    "top": { effect: '<p:wipe dir="d"/>', fallback: null },
+    "right": { effect: "<p:wipe/>", fallback: null },
+    "left": { effect: '<p:wipe dir="r"/>', fallback: null },
+    "bottom": { effect: '<p:wipe dir="u"/>', fallback: null }
+  } },
+  zoom: { default: "in", dur: 1e3, options: {
+    "zoomAndRotate": { effect: "<p:newsflash/>", fallback: null },
+    "in": { effect: '<p14:warp dir="in"/>', fallback: "<p:fade/>" },
+    "out": { effect: "<p14:warp/>", fallback: "<p:fade/>" }
+  } }
+};
+
 // src/cli/help.ts
+var wrap = (names) => {
+  const wrapped = [];
+  for (const e of names)
+    if (wrapped.length > 0 && `${wrapped.at(-1) ?? ""}, ${e}`.length <= 72)
+      wrapped[wrapped.length - 1] = `${wrapped.at(-1) ?? ""}, ${e}`;
+    else
+      wrapped.push(e);
+  return wrapped;
+};
 var animHelp = () => {
   const lines = Object.keys(CATALOGUE).map((type) => {
     const effects = Object.entries(CATALOGUE[type]).sort(([a], [b]) => a.localeCompare(b)).map(([name, entry]) => {
       const dirs = Object.keys(entry.options).filter((d) => d !== "");
       return dirs.length === 0 ? name : `${name}(${dirs.map((d) => d === entry.default ? `${d}*` : d).join("|")})`;
     });
-    const wrapped = [];
-    for (const e of effects)
-      if (wrapped.length > 0 && `${wrapped.at(-1) ?? ""}, ${e}`.length <= 72)
-        wrapped[wrapped.length - 1] = `${wrapped.at(-1) ?? ""}, ${e}`;
-      else
-        wrapped.push(e);
+    const wrapped = wrap(effects);
     return `${type}:
 ${wrapped.map((w, i) => `  ${w}${i < wrapped.length - 1 ? "," : ""}`).join("\n")}`;
   });
@@ -19261,6 +19516,61 @@ text: W_ANIM_STATIC), the slide readable without animation.
 
 ${lines.join("\n")}`;
 };
+var transitionHelp = () => {
+  const entries = Object.entries(TRANSITIONS).sort(([a], [b]) => a.localeCompare(b)).map(([name, entry]) => {
+    const dirs = Object.keys(entry.options).filter((d) => d !== "");
+    const dur = entry.dur > 0 ? ` ${entry.dur / 1e3}s` : "";
+    return dirs.length === 0 ? `${name}${dur}` : `${name}(${dirs.map((d) => d === entry.default ? `${d}*` : d).join("|")})${dur}`;
+  });
+  const wrapped = wrap(entries);
+  return `TRANSITIONS -- slide.add/slide.fill "transition", slide.morph
+
+How a slide enters in the slide show. pptc writes PowerPoint's own
+transition XML (generated by PowerPoint, the catalogue below).
+
+  { "op": "slide.fill", "slide": SEL, "transition": { "type": "fade" } }
+  { "op": "slide.fill", "slide": SEL, "transition": { "type": "push",
+    "dir": "left", "duration": 0.8, "advance": { "after": 5 } } }
+  { "op": "slide.fill", "slide": SEL, "transition": "none" }
+  { "op": "slide.morph", "from": SEL, "ref": "next", "by": "object",
+    "duration": 1, "changes": [
+    { "op": "el.set", "name": "Box", "frame": { "x": 8, "y": 4 } },
+    { "op": "el.rm", "name": "Hint" },
+    { "op": "el.add", "elements": [ <element> ] } ] }
+
+"transition" takes the place of the slide's transition; "none" removes
+it ({ "type": "none", "advance": { "after": 5 } }: no effect, advance
+after 5 s). "dir" is the option of PowerPoint's Effect Options -- for a
+moving transition the side the new slide comes from (push left = From
+Left); * marks the default. "by" (object|word|char) only for morph.
+"duration" in seconds (default: PowerPoint's menu, after the name);
+"advance": "click" (default true), "after" seconds. A sound the old
+transition plays stays. 'state' reads the transition back in this form
+(defaults left out; "sound": true; a transition the catalogue does not
+know reads "type": "unknown" with its "effect" element). A transition
+another program wrote stays byte for byte unless an op sets it.
+
+slide.morph: the copy of "from" goes right after it (its animations
+dropped), "changes" (el.add, el.set, el.rm without "slide") apply to it
+in order, it gets the Morph transition ("by" default object, "duration"
+default 1 s, "advance"); "ref" names it for later ops. PowerPoint
+morphs what the two slides share from the old state into the new.
+Pairing (Microsoft, 'Morph transition: Tips and tricks'): two elements
+of one type named alike with a leading "!!" always morph; a "!!" element
+never pairs with one without; charts cross-fade. Beyond that pptc
+reports its view of PowerPoint's undocumented matching: the same full
+name and type (a copy keeps its names), else the same type and text or
+picture. result.morph (also on --dry-run): per Morph slide the "pairs"
+(match "!!"|"name"|"content"), "fadeOut", "fadeIn". W_MORPH_UNMATCHED:
+an element meant to morph has no partner -- name both "!!name" with
+el.set rename (pptc never renames on its own; an el.add name with "!!"
+is written as given).
+
+Restraint: one consistent, subtle transition for a deck (or none);
+Morph for a change of state, timeline animations for build-up.
+
+${wrapped.map((w, i) => `  ${w}${i < wrapped.length - 1 ? "," : ""}`).join("\n")}`;
+};
 var HELP = {
   "state": `pptc state <deck> [--slide SEL] [--level summary|text|full] [--plain]
 
@@ -19307,7 +19617,10 @@ Options:
                    per paragraph bullet, spacing), which pass straight
                    back into slide.fill; the slide's animations
                    (animations: main, triggers [{ click, steps }]) as
-                   anim.set takes them ('pptc help anim'). Colors read as
+                   anim.set takes them ('pptc help anim'), and its
+                   transition (also on the text level; summary: its
+                   type) as the transition field takes it ('pptc help
+                   transitions'). Colors read as
                    RRGGBB, theme colors resolved. This is the COMPLETE
                    structure: enough
                    to recreate or edit a styled table, diagram or code
@@ -19390,7 +19703,13 @@ Options:
                     static picture -- print, PDF, no animations -- shows
                     it, not the text; keep the end picture complete:
                     move it off the text or let the text enter
-                    instead). Not escalated, as
+                    instead), W_MORPH_UNMATCHED (on a Morph slide an
+                    element meant to morph has no partner on the slide
+                    before it -- a "!!" name without its twin or twice,
+                    or a name the other slide leaves unmatched under
+                    another full name or type: it fades instead of
+                    morphing -- name both "!!name" with el.set rename).
+                    Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -19410,7 +19729,9 @@ Options:
                     from the template ('tpl inspect'), never from pptc
                     The result names the glued connectors routed anew
                     because an end moved (result.rerouted: per slide,
-                    also on --dry-run)
+                    also on --dry-run) and per Morph slide the pairing
+                    (result.morph: pairs, fadeOut, fadeIn; also on
+                    --dry-run)
   --rev R           optimistic lock: fail with exit 6 unless the deck
                     still has revision R (from 'pptc state')
   --out F           write the result to a new file, keep the input
@@ -19475,7 +19796,7 @@ of op names. Use this to discover every field an op accepts.
 
 Example:
   pptc schema el.add`,
-  "help": `pptc help [command|ops|anim|selectors] [--plain]
+  "help": `pptc help [command|ops|anim|transitions|selectors] [--plain]
 
 Detailed help for a command or topic. 'pptc <command> --help' is the
 shortcut and always prints plain text.`,
@@ -19548,7 +19869,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                                             // keeps its own, if any)
                  "background": { "color": "1F4E79" },
                  "hidden": true,            // optional: hide/show the slide
-                 "section": "Teil 2" }      // start a section at the slide
+                 "section": "Teil 2",       // start a section at the slide
+                 "transition": { "type": "fade" } }  // or "none" ('pptc
+                                            // help transitions')
   slide.fill   same fill payload, on an existing slide ("slide": SEL);
                "layout": 0 | "LayoutName" changes the slide's layout first
                (PowerPoint's Layout): placeholders matched by type and idx
@@ -19563,6 +19886,14 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   slide.rm     { "op": "slide.rm",   "slide": SEL }
   slide.move   { "op": "slide.move", "slide": SEL, "to": 2 }
   slide.copy   { "op": "slide.copy", "slide": SEL, "ref": "copy1" }
+  slide.morph  the next state of a slide for a Morph transition: copy
+               "from" right after it (animations dropped), apply the
+               changes to the copy, give it Morph ('pptc help transitions')
+               { "op": "slide.morph", "from": SEL, "ref": "next",
+                 "by": "object", "duration": 1, "advance": { "after": 3 },
+                 "changes": [ { "op": "el.set", "name": "Box",
+                   "frame": { "x": 8 } }, { "op": "el.rm", "name": "X" },
+                   { "op": "el.add", "elements": [ ... ] } ] }
   el.add       free elements: textbox | table | chart | shape | image |
                connector -- all positioned via "frame": {x,y,w,h} inches
                { "op": "el.add", "slide": SEL, "elements": [ ... ] }
@@ -19828,12 +20159,13 @@ Field-level reference: 'pptc schema <op>' is authoritative.
 Recommended agent flow: state -> build ops.json -> apply --dry-run
 --strict -> fix findings -> apply --rev <rev>.`,
   "anim": animHelp(),
+  "transitions": transitionHelp(),
   "selectors": `SLIDE SELECTORS -- how ops and commands address slides
 
   id:257        canonical OOXML sldId; stable across reorderings
   title:Agenda  exact slide title; must be unique in the deck
   $intro        doc-local ref created by an earlier op in the SAME
-                ops document (slide.add/slide.copy "ref")
+                ops document (slide.add/slide.copy/slide.morph "ref")
   index:2       zero-based position; escape hatch only -- positions
                 shift when users edit between turns
   2             bare digits = index:2
@@ -19897,6 +20229,7 @@ var VERSION = true ? "1.2.0" : "0.0.0-dev";
 import path8 from "node:path";
 
 // src/core/ops/registry.ts
+import { randomUUID } from "node:crypto";
 var KEY_SEP = "";
 var elementKey = (path11) => path11.join(KEY_SEP);
 var keyPath = (key) => key.split(KEY_SEP);
@@ -19942,6 +20275,9 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  the names el.set `rename` gave existing elements, by key: later
        ops address them by the new name  */
   renamed = /* @__PURE__ */ new Map();
+  /**  the transition an op sets (slide.add/slide.fill `transition`,
+       slide.morph), null: the slide keeps its own  */
+  transition = null;
   /**  the steps of one kind, in list order  */
   stepsOf(kind) {
     return this.steps.filter((s) => s.kind === kind);
@@ -20012,7 +20348,7 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  whether the slide's content changes (a text.replace alone may
        find nothing: the engine checks)  */
   get changes() {
-    return this.steps.some((s) => s.kind !== "replace");
+    return this.transition !== null || this.steps.some((s) => s.kind !== "replace");
   }
   /**
    *  A copy of the entry for another output slide (slide.copy): the
@@ -20025,11 +20361,20 @@ var SlidePlanEntry = class _SlidePlanEntry {
    */
   copy(virtualId) {
     const copy = new _SlidePlanEntry(this.source, virtualId, this.title, this.layoutIndex, this.hidden);
-    const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed });
+    for (const element of this.elements)
+      element.uid ??= randomUUID();
+    const work = structuredClone({
+      steps: this.steps,
+      relayout: this.relayout,
+      replaced: this.replaced,
+      renamed: this.renamed,
+      transition: this.transition
+    });
     copy.steps = work.steps;
     copy.relayout = work.relayout;
     copy.replaced = work.replaced;
     copy.renamed = work.renamed;
+    copy.transition = work.transition;
     copy.section = this.section;
     return copy;
   }
@@ -20401,6 +20746,58 @@ var EMU_PER_INCH = 914400;
 var emuToInch = (emu) => Math.round(emu / EMU_PER_INCH * 100) / 100;
 var inchToEmu = (inch) => Math.round(inch * EMU_PER_INCH);
 
+// src/core/anim/transitions.ts
+var transitionNames = () => Object.keys(TRANSITIONS).sort();
+var findTransition = (type, dir) => {
+  const entry = TRANSITIONS[type];
+  if (entry === void 0)
+    return `unknown transition '${type}' -- valid: ${transitionNames().join(", ")}`;
+  const options = Object.keys(entry.options);
+  const option = dir ?? entry.default;
+  const template = entry.options[option];
+  if (template === void 0)
+    return options.length === 1 && options[0] === "" ? `transition '${type}' takes no ${type === "morph" ? "'by'" : "'dir'"}` : `transition '${type}' has no ${type === "morph" ? "by" : "dir"} '${option}' -- valid: ${options.join(", ")}`;
+  return { type, dir: option, template };
+};
+var transitionDuration = (type) => TRANSITIONS[type]?.dur ?? 0;
+var byEffect = null;
+var transitionOfEffect = (effect) => {
+  if (byEffect === null) {
+    byEffect = /* @__PURE__ */ new Map();
+    for (const [type, entry] of Object.entries(TRANSITIONS))
+      for (const [dir, template] of Object.entries(entry.options))
+        byEffect.set(effectKey(template.effect), { type, dir, template });
+  }
+  return byEffect.get(effectKey(effect)) ?? null;
+};
+var effectKey = (effect) => {
+  const m = /^<([\w:]+)((?:\s+[\w:]+="[^"]*")*)\s*\/?>/.exec(effect);
+  if (m === null)
+    return effect;
+  const attrs = [...(m[2] ?? "").matchAll(/([\w:]+)="([^"]*)"/g)].filter((a) => !(a[1] ?? "").startsWith("xmlns")).map((a) => `${a[1] ?? ""}=${a[2] ?? ""}`).sort();
+  return [m[1], ...attrs].join(" ");
+};
+
+// src/core/ops/transition.ts
+var planTransition = (t) => {
+  if (t === "none")
+    return { kind: "none" };
+  if (t.type === "morph" && t.dir !== void 0)
+    throw new PptcError("E_SCHEMA", "transition 'morph' takes 'by' (object, word, char), not 'dir'");
+  if (t.type !== "morph" && t.by !== void 0)
+    throw new PptcError("E_SCHEMA", `transition '${t.type}' takes no 'by' (only 'morph' does)`);
+  const ref = findTransition(t.type, t.type === "morph" ? t.by ?? "object" : t.dir);
+  if (typeof ref === "string")
+    throw new PptcError("E_SCHEMA", ref);
+  if (t.type === "none" && t.duration !== void 0)
+    throw new PptcError("E_SCHEMA", "transition 'none' has no duration (it shows the slide at once)");
+  const click = t.advance?.click ?? true;
+  const after = t.advance?.after ?? null;
+  if (t.type === "none" && click && after === null)
+    return { kind: "none" };
+  return { kind: "set", type: t.type, dir: ref.dir, duration: t.duration ?? null, click, after };
+};
+
 // src/core/ops/sections.ts
 var DEFAULT_SECTION = "Default Section";
 var planSections = (ctx) => {
@@ -20729,6 +21126,8 @@ var planFill = (ctx, entry, fill, added = false) => {
     planBand(ctx, entry, "dt", fill.date);
   if (fill.section !== void 0)
     startSection(ctx, entry, fill.section, added);
+  if (fill.transition !== void 0)
+    entry.transition = planTransition(fill.transition);
 };
 
 // src/core/ops/slide-add.ts
@@ -23350,7 +23749,7 @@ function putProp(target, key, value) {
   else
     target[key] = value;
 }
-function mirrorShape(target, source, keys, wrap) {
+function mirrorShape(target, source, keys, wrap2) {
   const raw = sourceShape(source);
   for (const key of keys) {
     const desc = Object.getOwnPropertyDescriptor(raw, key);
@@ -23359,10 +23758,10 @@ function mirrorShape(target, source, keys, wrap) {
     if (desc.get) {
       deferProp(target, key, () => {
         const value = source._zod.def.shape[key];
-        return wrap ? wrap(value, key) : value;
+        return wrap2 ? wrap2(value, key) : value;
       });
     } else
-      putProp(target, key, wrap ? wrap(desc.value, key) : desc.value);
+      putProp(target, key, wrap2 ? wrap2(desc.value, key) : desc.value);
   }
 }
 function mirrorProps(target, source) {
@@ -42853,6 +43252,26 @@ var AnimStepSchema = external_exports.object({
   ).optional()
 }).strict();
 var AnimSequenceSchema = external_exports.union([external_exports.literal("main"), external_exports.object({ click: ElementAddressSchema }).strict()]);
+var TransitionAdvanceSchema = external_exports.object({
+  click: external_exports.boolean().optional(),
+  after: external_exports.number().min(0).max(86399).optional()
+}).strict();
+var TransitionSchema = external_exports.union([external_exports.literal("none"), external_exports.object({
+  /**  the transition, e.g. `fade`, `push`, `wipe`, `morph`; `none`: no
+       effect (an advance of its own only)  */
+  type: external_exports.string().min(1),
+  /**  the option of a transition that has some -- PowerPoint's Effect
+       Option: `left`, `top`, `horizontalIn`, `throughBlack`, ...;
+       default: PowerPoint's  */
+  dir: external_exports.string().min(1).optional(),
+  /**  Morph only: what morphs -- whole objects (default), words or
+       characters of matching text  */
+  by: external_exports.enum(["object", "word", "char"]).optional(),
+  /**  duration in seconds (default: the transition's own)  */
+  duration: external_exports.number().positive().max(59.99).optional(),
+  /**  how the slide show leaves the slide  */
+  advance: TransitionAdvanceSchema.optional()
+}).strict()]);
 
 // src/core/ops/el-set-chart.ts
 var checkChartData = (name, chart, data) => {
@@ -43372,6 +43791,156 @@ var textReplace = {
   }
 };
 
+// src/core/ops/morph.ts
+var SUFFIX = /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var kindOfShape = (shape) => {
+  switch (shape.type) {
+    case "placeholder":
+    case "textbox":
+    case "shape":
+      return "shape";
+    case "picture":
+      return "picture";
+    case "table":
+    case "chart":
+    case "group":
+    case "connector":
+      return shape.type;
+    default:
+      return "other";
+  }
+};
+var kindOfSpec = (spec) => spec.type === "textbox" || spec.type === "shape" ? "shape" : spec.type === "image" ? "picture" : spec.type;
+var contentOfSpec = (spec) => (spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0 ? richTextToPlain(spec.text).join("\n") : spec.type === "image" ? spec.path : "";
+var morphElements = (ctx, entry) => {
+  const out = [];
+  for (const found of allElements(entry, editableShapes(ctx, entry)).filter((f) => f.parent === null)) {
+    const key = found.key;
+    const fill = entry.fills.findLast((f) => f.phName === key);
+    if (entry.source.kind === "seed" && fill === void 0)
+      continue;
+    const edit = entry.edits.findLast((e) => e.name === key && (e.set.text !== void 0 || e.set.image !== void 0));
+    const text = edit?.set.text !== void 0 ? richTextToPlain(edit.set.text).join("\n") : fill?.text !== void 0 && !fill.append ? richTextToPlain(fill.text).join("\n") : found.shape.text ?? "";
+    const image = edit?.set.image ?? fill?.image ?? found.shape.image ?? null;
+    out.push({
+      full: found.name,
+      name: found.name.replace(SUFFIX, ""),
+      kind: kindOfShape(found.shape),
+      content: found.shape.type === "picture" || image !== null && fill?.image !== void 0 ? `@${image ?? ""}` : text
+    });
+  }
+  for (const element of entry.elements) {
+    const base = element.rename ?? element.name ?? element.spec.type;
+    const full = element.rename ?? (forced(element.name) ? element.name : element.uid === void 0 ? null : `${element.name !== null ? `${element.name}-` : ""}${element.uid}`);
+    const spec = element.spec;
+    out.push({ full, name: base, kind: kindOfSpec(spec), content: spec.type === "image" ? `@${contentOfSpec(spec)}` : contentOfSpec(spec) });
+  }
+  return out;
+};
+var forced = (name) => name !== null && name.startsWith("!!");
+var pairElements = (before, after) => {
+  const pairs = [];
+  const free = new Set(before);
+  const take = (match2, pick2) => {
+    for (const b of after) {
+      if (pairs.some(([, p2]) => p2 === b))
+        continue;
+      const a = [...free].find((x) => x.kind === b.kind && forced(x.full) === forced(b.full) && pick2(x, b));
+      if (a !== void 0) {
+        free.delete(a);
+        pairs.push([a, b, match2]);
+      }
+    }
+  };
+  take("!!", (a, b) => forced(b.full) && a.full === b.full);
+  take("name", (a, b) => !forced(b.full) && a.full !== null && a.full === b.full);
+  take("content", (a, b) => !forced(b.full) && a.content !== "" && a.content === b.content);
+  return { pairs, out: before.filter((a) => free.has(a)), in: after.filter((b) => !pairs.some(([, p2]) => p2 === b)) };
+};
+var planMorphs = (ctx) => {
+  const reports = [];
+  ctx.plan.entries.forEach((entry, index) => {
+    const transition = entry.transition;
+    if (transition === null || transition.kind !== "set" || transition.type !== "morph")
+      return;
+    const prev = ctx.plan.entries[index - 1];
+    const before = prev === void 0 ? [] : morphElements(ctx, prev);
+    const after = morphElements(ctx, entry);
+    const { pairs, out, in: fadeIn } = pairElements(before, after);
+    reports.push({
+      index,
+      id: entry.virtualId > 0 ? entry.virtualId : null,
+      by: transition.dir,
+      pairs: pairs.map(([a, b, match2]) => ({ from: a.name, to: b.name, match: match2, ...a.kind === "chart" && { crossfade: true } })),
+      fadeOut: out.map((a) => a.name),
+      fadeIn: fadeIn.map((b) => b.name)
+    });
+    if (prev === void 0)
+      return;
+    const slide = slideAddrOf(ctx, entry);
+    const warn = (element, message) => {
+      ctx.plan.warnings.push({ code: "W_MORPH_UNMATCHED", slide, element, message });
+    };
+    for (const [side, list] of [["previous", before], ["Morph", after]]) {
+      const names = list.filter((e) => forced(e.full)).map((e) => e.full);
+      for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i)))
+        warn(name, `the ${side} slide has two elements named '${name}': Morph pairs each '!!' name once -- give every pair a name of its own (el.set rename)`);
+    }
+    for (const e of [...out, ...fadeIn]) {
+      const mine = out.includes(e);
+      const other = mine ? fadeIn : out;
+      if (forced(e.full)) {
+        warn(e.name, `'${e.name}' is named for Morph but the ${mine ? "Morph" : "previous"} slide has no ${e.kind} of that name: it fades ${mine ? "out" : "in"} instead -- name its partner '${e.name}' too (el.set rename)`);
+        continue;
+      }
+      if (mine)
+        continue;
+      const twin = other.find((o) => o.name === e.name);
+      if (twin !== void 0)
+        warn(e.name, twin.kind !== e.kind ? `'${e.name}' is a ${e.kind} on this slide but a ${twin.kind} on the previous one: Morph pairs only elements of one type -- it fades in, the other out` : `'${e.name}' has no Morph partner: the previous slide's '${twin.name}' carries another full name (elements added separately get names of their own) -- it fades in, the other out; rename both to '!!${e.name}' (el.set rename) to morph them`);
+    }
+  });
+  return reports;
+};
+var COPY_REF = "_morph";
+var slideMorph = {
+  name: "slide.morph",
+  plan(ctx, op) {
+    const source = resolveEntry(ctx, op.from);
+    const copy = source.copy(ctx.nextVirtualId--);
+    ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
+    registerRef(ctx, op.ref, copy);
+    copy.steps = copy.steps.filter((s) => s.kind !== "anim");
+    fileStep(copy, { kind: "anim", anim: { action: "clear", seq: null, target: null } });
+    copy.transition = planTransition({
+      type: "morph",
+      by: op.by ?? "object",
+      duration: op.duration ?? 1,
+      ...op.advance !== void 0 && { advance: op.advance }
+    });
+    ctx.plan.refs.set(COPY_REF, copy);
+    try {
+      (op.changes ?? []).forEach((change, i) => {
+        const handler = CHANGE_HANDLERS.get(change.op);
+        try {
+          handler?.plan(ctx, { ...change, slide: `$${COPY_REF}` });
+        } catch (err) {
+          if (err instanceof PptcError)
+            throw new PptcError(err.code, `change ${i} (${change.op}): ${err.message}`, err.details);
+          throw err;
+        }
+      });
+    } finally {
+      ctx.plan.refs.delete(COPY_REF);
+    }
+  }
+};
+var CHANGE_HANDLERS = /* @__PURE__ */ new Map();
+var useChangeHandlers = (handlers) => {
+  for (const h of handlers)
+    CHANGE_HANDLERS.set(h.name, h);
+};
+
 // src/core/ops/planner.ts
 var HANDLERS = new Map(
   [
@@ -43380,6 +43949,7 @@ var HANDLERS = new Map(
     slideRm,
     slideMove,
     slideCopy,
+    slideMorph,
     elAdd,
     elSet,
     elRm,
@@ -43393,6 +43963,7 @@ var HANDLERS = new Map(
     animClear
   ].map((h) => [h.name, h])
 );
+useChangeHandlers([elAdd, elSet, elRm]);
 var slideLinks = (value, out = /* @__PURE__ */ new Set()) => {
   if (Array.isArray(value))
     for (const v of value)
@@ -43425,7 +43996,7 @@ var planOps = (doc, deck, deckLayouts, template, minFontPt, grid) => {
     );
   const entries = deck.slides.map((slide) => newPlanEntry({ kind: "self", part: slide.part }, slide.id, slide.title, slide.layoutIndex, slide.hidden));
   const ctx = {
-    plan: { entries, props: null, customProps: null, warnings: [], refs: /* @__PURE__ */ new Map(), sections: null, links: /* @__PURE__ */ new Map() },
+    plan: { entries, props: null, customProps: null, warnings: [], refs: /* @__PURE__ */ new Map(), sections: null, links: /* @__PURE__ */ new Map(), morphs: [] },
     deck,
     deckLayouts,
     template,
@@ -43452,6 +44023,7 @@ var planOps = (doc, deck, deckLayouts, template, minFontPt, grid) => {
     }
   });
   resolveLinks(ctx, doc);
+  ctx.plan.morphs = planMorphs(ctx);
   return ctx.plan;
 };
 
@@ -43498,7 +44070,11 @@ var fillProps = {
   /**  start a PowerPoint section of this name at the slide (created if
        missing): it runs up to the next section start, so a slide inside
        a section splits it  */
-  section: SectionNameSchema.optional()
+  section: SectionNameSchema.optional(),
+  /**  the slide's transition (how it enters in the slide show):
+       `{type, dir?, by?, duration?, advance?: {click?, after?}}` in place
+       of the one it has, `"none"` removes it; omitted leaves it as it is  */
+  transition: TransitionSchema.optional()
 };
 var SlideAddSchema = external_exports.object({
   op: external_exports.literal("slide.add"),
@@ -43534,15 +44110,21 @@ var SlideCopySchema = external_exports.object({
   slide: SlideSelectorSchema,
   ref: external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).optional()
 }).strict();
+var elAddFields = {
+  elements: external_exports.array(ElementSchema).min(1)
+};
 var ElAddSchema = external_exports.object({
   op: external_exports.literal("el.add"),
   slide: SlideSelectorSchema,
-  elements: external_exports.array(ElementSchema).min(1)
+  ...elAddFields
 }).strict();
+var elRmFields = {
+  name: ElementAddressSchema
+};
 var ElRmSchema = external_exports.object({
   op: external_exports.literal("el.rm"),
   slide: SlideSelectorSchema,
-  name: ElementAddressSchema
+  ...elRmFields
 }).strict();
 var RowCellSchema = external_exports.union([RichTextSchema, external_exports.number(), external_exports.boolean()]);
 var EL_SET_FIELDS = [
@@ -43570,9 +44152,7 @@ var EL_SET_FIELDS = [
   "rename"
 ];
 var CELL_FIELDS = ["text", "fill", "color", "bold", "align"];
-var ElSetSchema = external_exports.object({
-  op: external_exports.literal("el.set"),
-  slide: SlideSelectorSchema,
+var elSetFields = {
   name: ElementAddressSchema,
   /**  new text (placeholders, textboxes, shapes); keeps the first
        paragraph's and run's format where the new text sets none  */
@@ -43666,10 +44246,13 @@ var ElSetSchema = external_exports.object({
        shows it): later ops address it by this name; a name another
        element of the slide (or of the group) is addressed by fails  */
   rename: XmlStringSchema.min(1).max(255).optional()
-}).strict().refine(
-  (op) => EL_SET_FIELDS.some((f) => op[f] !== void 0),
-  `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`
-);
+};
+var EL_SET_NEEDS = `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`;
+var ElSetSchema = external_exports.object({
+  op: external_exports.literal("el.set"),
+  slide: SlideSelectorSchema,
+  ...elSetFields
+}).strict().refine((op) => EL_SET_FIELDS.some((f) => op[f] !== void 0), EL_SET_NEEDS);
 var ReplaceStringSchema = XmlStringSchema.refine(
   (v) => !/[\r\n]/.test(v),
   "text.replace works within a paragraph -- no line break (\\n, \\r)"
@@ -43734,12 +44317,34 @@ var AnimClearSchema = external_exports.object({
   on: AnimSequenceSchema.optional(),
   target: ElementAddressSchema.optional()
 }).strict();
+var MorphChangeSchema = external_exports.discriminatedUnion("op", [
+  external_exports.object({ op: external_exports.literal("el.add"), ...elAddFields }).strict(),
+  external_exports.object({ op: external_exports.literal("el.set"), ...elSetFields }).strict().refine((op) => EL_SET_FIELDS.some((f) => op[f] !== void 0), EL_SET_NEEDS),
+  external_exports.object({ op: external_exports.literal("el.rm"), ...elRmFields }).strict()
+]);
+var SlideMorphSchema = external_exports.object({
+  op: external_exports.literal("slide.morph"),
+  /**  the slide whose state the copy starts from  */
+  from: SlideSelectorSchema,
+  /**  document-local name of the copy for later ops (`$ref`)  */
+  ref: external_exports.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).optional(),
+  /**  el.add / el.set / el.rm payloads (without `slide`) applied to the
+       copy in order  */
+  changes: external_exports.array(MorphChangeSchema).optional(),
+  /**  what morphs: whole objects (default), words or characters  */
+  by: external_exports.enum(["object", "word", "char"]).optional(),
+  /**  duration of the Morph in seconds (default 1)  */
+  duration: external_exports.number().positive().max(59.99).optional(),
+  /**  how the slide show leaves the copy (default: on click)  */
+  advance: TransitionAdvanceSchema.optional()
+}).strict();
 var OpSchema = external_exports.discriminatedUnion("op", [
   SlideAddSchema,
   SlideFillSchema,
   SlideRmSchema,
   SlideMoveSchema,
   SlideCopySchema,
+  SlideMorphSchema,
   ElAddSchema,
   ElRmSchema,
   ElSetSchema,
@@ -43763,6 +44368,7 @@ var OP_NAMES = [
   "slide.rm",
   "slide.move",
   "slide.copy",
+  "slide.morph",
   "el.add",
   "el.rm",
   "el.set",
@@ -45140,6 +45746,121 @@ var slideAnimations = (slide, addressOf) => {
   };
 };
 
+// src/engine/transition.ts
+var NS_MC = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+var NS_EXT = {
+  p14: "http://schemas.microsoft.com/office/powerpoint/2010/main",
+  p15: "http://schemas.microsoft.com/office/powerpoint/2012/main",
+  p159: "http://schemas.microsoft.com/office/powerpoint/2015/09/main"
+};
+var SPEEDS = { 500: "fast", 750: "med", 1e3: "slow" };
+var isTransitionContent = (el) => el.nodeName === "mc:AlternateContent" && childrenOf(el).some((branch) => childrenOf(branch, ["p:transition"]).length > 0);
+var transitionNode = (slide) => {
+  const root = slide.documentElement;
+  return root === null ? null : childrenOf(root).find((el) => el.nodeName === "p:transition" || isTransitionContent(el)) ?? null;
+};
+var activeTransition = (node2) => node2.nodeName === "p:transition" ? node2 : childOf(childOf(node2, ["mc:Choice"]), ["p:transition"]);
+var effectOf = (t) => childrenOf(t).find((el) => el.nodeName !== "p:sndAc" && el.nodeName !== "p:extLst") ?? null;
+var bare = (el) => el === null ? "" : serializeElement(el).replace(/ xmlns:\w+="[^"]*"/g, "");
+var transitionXml = (spec) => {
+  const dur = spec.dur === null || spec.dur <= 0 ? null : Math.round(spec.dur);
+  const spd = dur === null || dur <= 500 ? "" : ` spd="${dur <= 750 ? "med" : "slow"}"`;
+  const p14dur = dur !== null && SPEEDS[dur] === void 0;
+  const adv = `${spec.click ? "" : ' advClick="0"'}${spec.after === null ? "" : ` advTm="${Math.round(spec.after)}"`}`;
+  const prefix = /^<(\w+):/.exec(spec.effect)?.[1] ?? "p";
+  const requires = prefix !== "p" ? prefix : p14dur ? "p14" : "";
+  const transition = (attrs, effect) => `<p:transition${attrs}${effect === "" ? "/>" : `>${effect}</p:transition>`}`;
+  if (requires === "") {
+    const attrs = `${spd}${adv}`;
+    return attrs === "" && spec.effect === "" ? "" : transition(attrs, spec.effect);
+  }
+  const dured = p14dur ? `${requires === "p14" ? "" : ` xmlns:p14="${NS_EXT.p14 ?? ""}"`} p14:dur="${dur ?? 0}"` : "";
+  return `<mc:AlternateContent xmlns:mc="${NS_MC}"><mc:Choice xmlns:${requires}="${NS_EXT[requires] ?? ""}" Requires="${requires}">${transition(`${spd}${dured}${adv}`, spec.effect)}</mc:Choice><mc:Fallback>${transition(`${spd}${adv}`, spec.fallback ?? spec.effect)}</mc:Fallback></mc:AlternateContent>`;
+};
+var readTransitionSpec = (node2) => {
+  const t = activeTransition(node2);
+  if (t === null)
+    return null;
+  const effect = effectOf(t);
+  const fallback = node2.nodeName === "p:transition" ? null : effectOf(childOf(childOf(node2, ["mc:Fallback"]), ["p:transition"]));
+  const dur = t.getAttributeNS(NS_EXT.p14 ?? "", "dur");
+  const spd = t.getAttribute("spd");
+  const advTm = t.getAttribute("advTm");
+  const advClick = t.getAttribute("advClick");
+  return {
+    effect: bare(effect),
+    fallback: fallback === null || bare(fallback) === bare(effect) ? null : bare(fallback),
+    dur: dur !== null && dur !== "" && /^\d+$/.test(dur) ? Number(dur) : spd === "slow" ? 1e3 : spd === "med" ? 750 : 500,
+    click: advClick !== "0" && advClick !== "false",
+    after: advTm !== null && /^\d+$/.test(advTm) ? Number(advTm) : null,
+    element: effect?.nodeName ?? "",
+    sound: childrenOf(t, ["p:sndAc"]).length > 0
+  };
+};
+var readTransition = (slide) => {
+  const node2 = transitionNode(slide);
+  const spec = node2 === null ? null : readTransitionSpec(node2);
+  if (spec === null)
+    return null;
+  const ref = transitionOfEffect(spec.effect);
+  const type = spec.effect === "" ? "none" : ref?.type ?? "unknown";
+  const advance = { ...!spec.click && { click: false }, ...spec.after !== null && { after: spec.after / 1e3 } };
+  const own2 = type === "none" || type === "unknown" ? null : transitionDuration(type);
+  return {
+    type,
+    ...ref !== null && ref.dir !== "" && (type === "morph" ? { by: ref.dir } : { dir: ref.dir }),
+    ...type !== "none" && spec.dur !== null && spec.dur !== own2 && { duration: spec.dur / 1e3 },
+    ...Object.keys(advance).length > 0 && { advance },
+    ...spec.sound && { sound: true },
+    ...type === "unknown" && { effect: spec.element }
+  };
+};
+var plannedSpec = (planned) => {
+  if (planned.kind === "none")
+    return { effect: "", fallback: null, dur: null, click: true, after: null };
+  const ref = findTransition(planned.type, planned.dir);
+  if (typeof ref === "string")
+    throw new PptcError("E_ENGINE", ref);
+  const dur = planned.type === "none" ? null : planned.duration !== null ? Math.round(planned.duration * 1e3) : transitionDuration(planned.type);
+  return {
+    effect: ref.template.effect,
+    fallback: ref.template.fallback,
+    dur,
+    click: planned.click,
+    after: planned.after === null ? null : Math.round(planned.after * 1e3)
+  };
+};
+var writeTransition = (slide, planned) => {
+  const root = slide.documentElement;
+  if (root === null)
+    return;
+  const old = transitionNode(slide);
+  const sound = old === null ? [] : childrenOf(activeTransition(old), ["p:sndAc"]);
+  let xml = transitionXml(plannedSpec(planned));
+  if (xml === "" && sound.length > 0)
+    xml = "<p:transition/>";
+  let node2 = null;
+  if (xml !== "") {
+    const holder = parseXml(`<x xmlns:p="${NS_P}" xmlns:a="${NS_A}" xmlns:r="${NS_R}">${xml}</x>`).documentElement;
+    node2 = slide.importNode(childrenOf(holder)[0], true);
+    const targets = node2.nodeName === "p:transition" ? [node2] : childrenOf(node2).flatMap((branch) => childrenOf(branch, ["p:transition"]));
+    for (const t of targets)
+      for (const snd of sound)
+        t.appendChild(snd.cloneNode(true));
+  }
+  if (old !== null) {
+    if (node2 !== null)
+      root.replaceChild(node2, old);
+    else
+      root.removeChild(old);
+    return;
+  }
+  if (node2 === null)
+    return;
+  const after = childOf(root, ["p:clrMapOvr"]) ?? childOf(root, ["p:cSld"]);
+  root.insertBefore(node2, after?.nextSibling ?? null);
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -45973,6 +46694,7 @@ var readDeckState = async (archive) => {
     const show = doc.documentElement?.getAttribute("show");
     const hidden = show === "0" || show === "false";
     const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null);
+    const transition = readTransition(doc);
     slides.push({
       id,
       index,
@@ -45985,7 +46707,8 @@ var readDeckState = async (archive) => {
       part,
       section: sectionOf.get(id) ?? null,
       slots,
-      ...animations !== null && { animations }
+      ...animations !== null && { animations },
+      ...transition !== null && { transition }
     });
   }
   const customProps = {};
@@ -46278,6 +47001,21 @@ var changedTiming = (before, after, timing) => {
       }
   return [...new Set(findings)];
 };
+var transitionPrint = (xml) => {
+  if (!xml.includes("transition>") && !xml.includes("<p:transition"))
+    return "";
+  try {
+    const node2 = transitionNode(parseXml(xml));
+    return node2 === null ? "" : serializeElement(node2);
+  } catch {
+    return null;
+  }
+};
+var changedTransition = (before, after) => {
+  const was = transitionPrint(before);
+  const now = transitionPrint(after);
+  return was !== null && now !== null && was !== now;
+};
 var slideParts = async (zip) => {
   const pres = await canonText(zip, "ppt/presentation.xml");
   return pres === null ? [] : slideList(zip, parseXml(pres), await readRels(zip, "ppt/presentation.xml")).map((s) => s.part ?? "");
@@ -46317,6 +47055,8 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
       blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`);
     for (const finding2 of exp.timingRepaired === true ? [] : changedTiming(sourceXml, outXml, exp.timing))
       blocked.push(`slide ${exp.label}: ${finding2}`);
+    if (exp.transition !== true && changedTransition(sourceXml, outXml))
+      blocked.push(`slide ${exp.label}: the slide transition would change although no op set it`);
     if (exp.assets === "any")
       continue;
     const image = (hash2) => `image:${hash2}[]`;
@@ -46943,6 +47683,38 @@ var timingRules = (deck) => {
   }
   return findings;
 };
+var transitionRules = (deck) => {
+  const findings = [];
+  for (const part of slideNames(deck)) {
+    const root = deck.docs.get(part)?.documentElement ?? null;
+    if (root === null)
+      continue;
+    const ignorable = root.getAttributeNS(NS_MC, "Ignorable") ?? "";
+    for (const prefix of ignorable.split(/\s+/).filter((p2) => p2 !== ""))
+      if (root.lookupNamespaceURI(prefix) === null)
+        findings.push(finding("mc-ignorable", part, `mc:Ignorable names the undeclared prefix '${prefix}'`));
+    const kids2 = childrenOf(root);
+    const held = kids2.filter((el) => el.nodeName === "p:transition" || isTransitionContent(el));
+    if (held.length > 1)
+      findings.push(finding("transition-twice", part, `${held.length} slide transitions`));
+    const node2 = held[0];
+    if (node2 === void 0)
+      continue;
+    const at = kids2.indexOf(node2);
+    if (kids2.slice(at + 1).some((el) => ["p:cSld", "p:clrMapOvr"].includes(el.nodeName)) || kids2.slice(0, at).some((el) => ["p:timing", "p:extLst"].includes(el.nodeName)))
+      findings.push(finding("transition-place", part, "the slide transition is out of the schema order (cSld, clrMapOvr, transition, timing, extLst)"));
+    if (node2.nodeName === "p:transition")
+      continue;
+    for (const branch of childrenOf(node2)) {
+      if (childrenOf(branch, ["p:transition"]).length !== 1)
+        findings.push(finding("transition-branch", part, `the ${branch.nodeName} of the slide transition holds ${childrenOf(branch, ["p:transition"]).length} transitions`));
+      for (const prefix of (branch.getAttribute("Requires") ?? "").split(/\s+/).filter((p2) => p2 !== ""))
+        if (branch.lookupNamespaceURI(prefix) === null)
+          findings.push(finding("transition-requires", part, `the slide transition requires the undeclared prefix '${prefix}'`));
+    }
+  }
+  return findings;
+};
 var findDefects = async (zip, before) => {
   if (zip.file("[Content_Types].xml") === null)
     return [finding("ct-missing", "[Content_Types].xml", "part missing (not a flat OPC package)")];
@@ -46955,7 +47727,8 @@ var findDefects = async (zip, before) => {
     ...await appRules(deck),
     ...notesRules(deck),
     ...orphanRules(deck),
-    ...timingRules(deck)
+    ...timingRules(deck),
+    ...transitionRules(deck)
   );
   if (before !== void 0)
     for (const n of Object.keys(before.files).filter((f) => f.startsWith("ppt/media/") && !f.endsWith("/"))) {
@@ -47428,7 +48201,7 @@ var uniquifyShapeIds = (slide) => {
   }
   return changed;
 };
-var repairRels = (pkg, part, doc, rels, unused = /* @__PURE__ */ new Set(), forced = /* @__PURE__ */ new Set()) => {
+var repairRels = (pkg, part, doc, rels, unused = /* @__PURE__ */ new Set(), forced2 = /* @__PURE__ */ new Set()) => {
   const root = doc?.documentElement ?? null;
   const referenced = new Set(root === null ? [] : relRefs(root).map((ref) => ref.attr.value));
   const seen = /* @__PURE__ */ new Set();
@@ -47436,7 +48209,7 @@ var repairRels = (pkg, part, doc, rels, unused = /* @__PURE__ */ new Set(), forc
   for (const rel of pkg.targets(part, rels)) {
     const { el, id, target } = rel;
     const dead = target !== null && !pkg.has(target);
-    const stale = (forced.has(id) || unused.has(id) && !relIs(rel, RELS.implicit)) && !referenced.has(id);
+    const stale = (forced2.has(id) || unused.has(id) && !relIs(rel, RELS.implicit)) && !referenced.has(id);
     if (seen.has(id) || dead || stale) {
       el.parentNode?.removeChild(el);
       dropped.push(id);
@@ -50951,7 +51724,7 @@ var editSlide = async (pkg, work) => {
     { images: relaid.images, removed: pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && relaid.refs.has(t.id)).map((t) => t.target) },
     ...pass.bands
   ];
-  const { unused, forced, gone } = pass;
+  const { unused, forced: forced2, gone } = pass;
   const animated = [...pass.cleared, ...gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid))];
   const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value));
   const animReleased = [...new Set(animated)].filter((id) => !still.has(id));
@@ -50973,8 +51746,10 @@ var editSlide = async (pkg, work) => {
     enter(slide, shape);
   wireHyperlinks(pkg, part, slide, rels, work.links);
   setSlideVisibility(slide, entry.hidden);
+  if (entry.transition !== null)
+    writeTransition(slide, entry.transition);
   dropLinksToRemoved(pkg, part, slide, rels, work.removed);
-  const dropped = repairRels(pkg, part, slide, rels, unused, forced).filter((id) => !unused.has(id) && !forced.has(id));
+  const dropped = repairRels(pkg, part, slide, rels, unused, forced2).filter((id) => !unused.has(id) && !forced2.has(id));
   const repaired = repairContent(pkg, part, slide, rels);
   for (const { node: node2, shape } of pass.animRefs)
     if (shape.parentNode !== null)
@@ -56332,7 +57107,7 @@ var PptxGenJS = class {
 };
 
 // src/engine/inplace/transplant.ts
-import { randomUUID } from "node:crypto";
+import { randomUUID as randomUUID2 } from "node:crypto";
 var unwrapDefault = (mod) => {
   let candidate = mod;
   while (typeof candidate !== "function" && candidate !== null && typeof candidate === "object" && "default" in candidate)
@@ -56393,7 +57168,7 @@ var generateElements = async (entries, lang, palettes = /* @__PURE__ */ new Map(
     const slide = gen.addSlide();
     colors.usePalette(palettes.get(entry) ?? {});
     const names = entry.elements.map((planned) => {
-      const name = `${planned.name !== null ? `${planned.name}-` : ""}${randomUUID()}`;
+      const name = `${planned.name !== null ? `${planned.name}-` : ""}${planned.uid ?? randomUUID2()}`;
       addElement(named(slide, name), gen, planned.spec, lang, colors);
       return name;
     });
@@ -56437,6 +57212,8 @@ var generateElements = async (entries, lang, palettes = /* @__PURE__ */ new Map(
         }
         firstElement(shape, "p:cNvPr")?.setAttribute("id", String(nextId()));
         const planned = entry.elements[info.names.indexOf(name)];
+        if (planned.name?.startsWith("!!") === true)
+          firstElement(shape, "p:cNvPr")?.setAttribute("name", planned.name);
         finishShape(shape, planned.spec);
         shapes.set(planned, shape);
       }
@@ -56760,6 +57537,9 @@ var expectations = (states) => states.map(({
     })
   } },
   timingRepaired: defects.some((d) => d.part === part && ["refs", "anim-target", "shape-ids"].includes(d.rule)),
+  /*  the transition an op sets, or one a repair of a dead
+      reference (a sound) may have changed  */
+  transition: entry.transition !== null || defects.some((d) => d.part === part && d.rule === "refs"),
   released,
   repaired: { before: sourceRepairs, after: repairs, released: partReleased }
 }));
@@ -57080,7 +57860,8 @@ var executeOps = async (deckFile, rawDoc, opts) => {
         slideCount: plan.entries.length,
         dryRun: true,
         slides: {},
-        ...moved2.length > 0 && { rerouted: moved2 }
+        ...moved2.length > 0 && { rerouted: moved2 },
+        ...plan.morphs.length > 0 && { morph: plan.morphs }
       },
       warnings: plan.warnings
     };
@@ -57116,6 +57897,7 @@ var executeOps = async (deckFile, rawDoc, opts) => {
     };
   });
   const moved = rerouted((index) => finalState.slides[index]?.id ?? null);
+  const morph = plan.morphs.map((m) => ({ ...m, id: finalState.slides[m.index]?.id ?? null }));
   return {
     file: finalState.file,
     rev: { before: deck.rev, after: finalState.rev },
@@ -57125,7 +57907,8 @@ var executeOps = async (deckFile, rawDoc, opts) => {
       dryRun: false,
       slides,
       ...replacements.length > 0 && { replacements },
-      ...moved.length > 0 && { rerouted: moved }
+      ...moved.length > 0 && { rerouted: moved },
+      ...morph.length > 0 && { morph }
     },
     warnings: [...plan.warnings, ...session.warnings]
   };
@@ -57230,7 +58013,13 @@ var renderSlide = (slide, level) => {
     ...slide.hidden && { hidden: true }
   };
   if (level === "summary")
-    return { ...base, shapes: slide.shapes.length, hasNotes: slide.notes !== null };
+    return {
+      ...base,
+      shapes: slide.shapes.length,
+      hasNotes: slide.notes !== null,
+      ...slide.transition !== void 0 && { transition: slide.transition.type }
+    };
+  const transition = slide.transition !== void 0 ? { transition: slide.transition } : {};
   const section = slide.section !== null ? { section: slide.section } : {};
   if (level === "text")
     return {
@@ -57243,9 +58032,17 @@ var renderSlide = (slide, level) => {
         ...s.text !== null && { text: s.text },
         ...s.table !== void 0 && { table: s.table }
       })),
-      notes: slide.notes
+      notes: slide.notes,
+      ...transition
     };
-  return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...slide.animations !== void 0 && { animations: slide.animations } };
+  return {
+    ...base,
+    ...section,
+    shapes: slide.shapes,
+    notes: slide.notes,
+    ...slide.animations !== void 0 && { animations: slide.animations },
+    ...transition
+  };
 };
 var tableStyles = (deck) => {
   const defined = deck.tableStyles ?? [];
@@ -57626,6 +58423,7 @@ Self-description: schema [op] | help
 Help:             'pptc <command> --help' or 'pptc help <command>' for any
                   command in detail; topics: 'pptc help ops' (the write API),
                   'pptc help anim' (animations, the effect catalogue),
+                  'pptc help transitions' (transitions, Morph, the catalogue),
                   'pptc help selectors' (slide addressing)
 Human console:    --plain on help, state, tpl list, tpl describe and
                   tpl validate prints readable text instead of the JSON envelope

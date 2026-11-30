@@ -20,6 +20,7 @@ import { finding, notesOwner, partDefects, type Finding } from "./defects.js"
 import { ASSET_PART, bytesOf, findPart, partText, relTargets, relsOwner, slideList, type Rel } from "./parts.js"
 import { childrenOf, decodeXml, elements, parseXml } from "./xml.js"
 import { isEffectPar, timingOf } from "./timing.js"
+import { NS_MC, isTransitionContent } from "./transition.js"
 
 /**  the element children of an element, by name  */
 const childNames = (el: Element): string[] => {
@@ -220,6 +221,47 @@ const timingRules = (deck: Deck): Finding[] => {
     return findings
 }
 
+/**  a slide's transition is well-formed: at most one, where the schema
+     puts it (after the colour mapping, before the timing and the
+     extensions); one held by an `mc:AlternateContent` has a transition
+     in each branch and declares the prefixes its choice requires; the
+     prefixes the slide lets a reader ignore (`mc:Ignorable`) are declared  */
+const transitionRules = (deck: Deck): Finding[] => {
+    const findings: Finding[] = []
+    for (const part of slideNames(deck)) {
+        const root = deck.docs.get(part)?.documentElement ?? null
+        if (root === null)
+            continue
+        const ignorable = root.getAttributeNS(NS_MC, "Ignorable") ?? ""
+        for (const prefix of ignorable.split(/\s+/).filter((p) => p !== ""))
+            if (root.lookupNamespaceURI(prefix) === null)
+                findings.push(finding("mc-ignorable", part, `mc:Ignorable names the undeclared prefix '${prefix}'`))
+        const kids = childrenOf(root)
+        const held = kids.filter((el) => el.nodeName === "p:transition" || isTransitionContent(el))
+        if (held.length > 1)
+            findings.push(finding("transition-twice", part, `${held.length} slide transitions`))
+        const node = held[0]
+        if (node === undefined)
+            continue
+        const at = kids.indexOf(node)
+        if (kids.slice(at + 1).some((el) => [ "p:cSld", "p:clrMapOvr" ].includes(el.nodeName))
+            || kids.slice(0, at).some((el) => [ "p:timing", "p:extLst" ].includes(el.nodeName)))
+            findings.push(finding("transition-place", part, "the slide transition is out of the schema order "
+                + "(cSld, clrMapOvr, transition, timing, extLst)"))
+        if (node.nodeName === "p:transition")
+            continue
+        for (const branch of childrenOf(node)) {
+            if (childrenOf(branch, [ "p:transition" ]).length !== 1)
+                findings.push(finding("transition-branch", part, `the ${branch.nodeName} of the slide transition holds `
+                    + `${childrenOf(branch, [ "p:transition" ]).length} transitions`))
+            for (const prefix of (branch.getAttribute("Requires") ?? "").split(/\s+/).filter((p) => p !== ""))
+                if (branch.lookupNamespaceURI(prefix) === null)
+                    findings.push(finding("transition-requires", part, `the slide transition requires the undeclared prefix '${prefix}'`))
+        }
+    }
+    return findings
+}
+
 /**
  *  The repair triggers of an opened archive, structured.
  *
@@ -235,7 +277,7 @@ export const findDefects = async (zip: JSZip, before?: JSZip): Promise<Finding[]
     const findings: Finding[] = []
     const deck = await parseDeck(zip, findings)
     findings.push(...partRules(deck), ...contentTypeRules(deck), ...slideListRules(deck),
-        ...await appRules(deck), ...notesRules(deck), ...orphanRules(deck), ...timingRules(deck))
+        ...await appRules(deck), ...notesRules(deck), ...orphanRules(deck), ...timingRules(deck), ...transitionRules(deck))
 
     /*  with the pre-apply archive: a media file kept under its name must keep
         its bytes, or another slide silently shows the new image  */

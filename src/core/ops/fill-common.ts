@@ -15,6 +15,8 @@ import { lintFontSize, lintPlaceholderText, richTextSizes, richTextToPlain } fro
 import { isFooterKind, seedPlaceholderName, type BandType, type Layout, type Placeholder, type PlaceholderKind,
     type ShapeInfo } from "../model.js"
 import type { PlaceholderFill } from "../../schema/ops.js"
+import type { Transition } from "../../schema/payloads.js"
+import { planTransition } from "./transition.js"
 import { dropEdits, fileBand, fileStep, selectableEntries, slideAddrOf, stepTarget, supersedeText, type PlanContext,
     type SlidePlanEntry, type SlideStep } from "./registry.js"
 import { startSection } from "./sections.js"
@@ -111,6 +113,7 @@ export interface FillProps {
     slideNumber?: boolean | undefined
     date?: boolean | undefined
     section?: string | undefined
+    transition?: Transition | undefined
 }
 
 /**
@@ -357,4 +360,6 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
         planBand(ctx, entry, "dt", fill.date)
     if (fill.section !== undefined)
         startSection(ctx, entry, fill.section, added)
+    if (fill.transition !== undefined)
+        entry.transition = planTransition(fill.transition)
 }

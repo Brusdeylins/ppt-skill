@@ -21,6 +21,7 @@ import { createHash } from "node:crypto"
 import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
 import { childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
 import { isEffectPar, sequences, timingOf } from "./timing.js"
+import { transitionNode } from "./transition.js"
 
 /**  what the plan allows to change on one output slide  */
 export interface SlideExpect {
@@ -69,6 +70,12 @@ export interface SlideExpect {
          relationship, a dead animation target, a duplicate shape id) may
          have changed its animations -- they are not compared then  */
     timingRepaired?: boolean
+    /**  whether an op sets the slide's transition (slide.add/slide.fill
+         `transition`, slide.morph) or a repair of a dead reference may
+         change it (a sound); otherwise its transition -- the
+         `p:transition` or the `mc:AlternateContent` holding it -- keeps
+         its XML  */
+    transition?: boolean
     /**  relationship ids of the source slide whose content a named repair
          removed (W_REPAIRED) -- left out of its fingerprint  */
     released?: string[]
@@ -373,6 +380,35 @@ export const changedTiming = (before: string, after: string, timing: SlideExpect
     return [ ...new Set(findings) ]
 }
 
+/**  the transition of a slide's XML as text ("" for none, null when the
+     XML does not parse)  */
+const transitionPrint = (xml: string): string | null => {
+    if (!xml.includes("transition>") && !xml.includes("<p:transition"))
+        return ""
+    try {
+        const node = transitionNode(parseXml(xml))
+        return node === null ? "" : serializeElement(node)
+    }
+    catch {
+        return null
+    }
+}
+
+/**
+ *  Whether a slide's transition changed: the `p:transition` -- or the
+ *  `mc:AlternateContent` holding it -- of the source slide and of the
+ *  output slide differ.
+ *
+ *  @param before - the source slide's XML
+ *  @param after - the output slide's XML
+ *  @returns true when the transition changed
+ */
+export const changedTransition = (before: string, after: string): boolean => {
+    const was = transitionPrint(before)
+    const now = transitionPrint(after)
+    return was !== null && now !== null && was !== now
+}
+
 /**  slide part paths in presentation order  */
 const slideParts = async (zip: JSZip): Promise<string[]> => {
     const pres = await canonText(zip, "ppt/presentation.xml")
@@ -440,6 +476,8 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
             blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`)
         for (const finding of exp.timingRepaired === true ? [] : changedTiming(sourceXml, outXml, exp.timing))
             blocked.push(`slide ${exp.label}: ${finding}`)
+        if (exp.transition !== true && changedTransition(sourceXml, outXml))
+            blocked.push(`slide ${exp.label}: the slide transition would change although no op set it`)
         if (exp.assets === "any")
             continue
 

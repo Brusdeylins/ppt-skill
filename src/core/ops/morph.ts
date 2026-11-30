@@ -1,0 +1,275 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  core/ops/morph: the Morph transition -- the sugar op slide.morph (copy a
+**  slide, apply the changes to the copy, give it the Morph transition) and
+**  the pairing report of every slide the document gives a Morph: which
+**  elements PowerPoint morphs from the previous slide, which fade out and
+**  which fade in. The pairing follows what Microsoft documents ("Morph
+**  transition: Tips and tricks", support.microsoft.com): two elements of
+**  the same type named alike with a leading `!!` always morph, a `!!`
+**  element never pairs with one without; charts cross-fade. Beyond that
+**  the report labels PowerPoint's undocumented matching as a heuristic:
+**  the same name and type (a duplicated slide keeps its names), else the
+**  same type and the same text or picture. W_MORPH_UNMATCHED flags an
+**  element that looks meant to morph but has no partner.
+*/
+
+import { PptcError } from "../../infra/errors.js"
+import type { MorphChange, SlideMorphOp } from "../../schema/ops.js"
+import type { ElementSpec } from "../../schema/payloads.js"
+import { richTextToPlain, type LintWarning } from "../lint.js"
+import type { ShapeInfo } from "../model.js"
+import { allElements, editableShapes } from "./address.js"
+import { resolveEntry } from "./fill-common.js"
+import { fileStep, registerRef, slideAddrOf, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
+import { planTransition } from "./transition.js"
+
+/**  the kinds of elements Morph pairs among themselves  */
+type MorphKind = "shape" | "connector" | "picture" | "table" | "chart" | "group" | "other"
+
+/**  one element of a slide as the document leaves it, as the pairing
+     sees it  */
+interface MorphElement {
+    /**  its full shape name, null when it is generated later with a
+         suffix of its own (it pairs by name with nothing)  */
+    full: string | null
+    /**  its name as ops address it (without a generated suffix)  */
+    name: string
+    kind: MorphKind
+    /**  its text, or its picture; "" when none  */
+    content: string
+}
+
+/**  how an element pair matches: `!!` (forced by name), `name` (the same
+     name and type), `content` (the same type and text or picture)  */
+export type MorphMatch = "!!" | "name" | "content"
+
+/**  the pairing of one slide with a Morph transition  */
+export interface MorphReport {
+    /**  the slide: its position in the output and its sldId (null for a
+         slide the apply creates)  */
+    index: number
+    id: number | null
+    /**  what morphs  */
+    by: string
+    /**  the element pairs, by the names ops address them; a chart pair
+         cross-fades  */
+    pairs: { from: string, to: string, match: MorphMatch, crossfade?: true }[]
+    /**  elements of the previous slide without a partner: they fade out  */
+    fadeOut: string[]
+    /**  elements of the slide without a partner: they fade in  */
+    fadeIn: string[]
+}
+
+/**  the generated suffix of a shape name  */
+const SUFFIX = /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/**  the Morph kind of a shape as read  */
+const kindOfShape = (shape: ShapeInfo): MorphKind => {
+    switch (shape.type) {
+        case "placeholder":
+        case "textbox":
+        case "shape": return "shape"
+        case "picture": return "picture"
+        case "table":
+        case "chart":
+        case "group":
+        case "connector": return shape.type
+        default: return "other"
+    }
+}
+
+/**  the Morph kind of a planned element  */
+const kindOfSpec = (spec: ElementSpec): MorphKind =>
+    spec.type === "textbox" || spec.type === "shape" ? "shape" : spec.type === "image" ? "picture" : spec.type
+
+/**  the content of a planned element: its text or picture  */
+const contentOfSpec = (spec: ElementSpec): string =>
+    (spec.type === "textbox" || spec.type === "shape") && spec.text !== undefined ? richTextToPlain(spec.text).join("\n")
+        : spec.type === "image" ? spec.path : ""
+
+/**
+ *  The top-level elements of a slide as the document leaves it: its
+ *  existing ones (the removed left out, renames, text and pictures an
+ *  op set; a new slide's placeholders only when filled), then the
+ *  elements planned on it.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @returns the elements in stacking order
+ */
+const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] => {
+    const out: MorphElement[] = []
+    for (const found of allElements(entry, editableShapes(ctx, entry)).filter((f) => f.parent === null)) {
+        const key = found.key
+        const fill = entry.fills.findLast((f) => f.phName === key)
+        if (entry.source.kind === "seed" && fill === undefined)
+            continue
+        const edit = entry.edits.findLast((e) => e.name === key && (e.set.text !== undefined || e.set.image !== undefined))
+        const text = edit?.set.text !== undefined ? richTextToPlain(edit.set.text).join("\n")
+            : fill?.text !== undefined && !fill.append ? richTextToPlain(fill.text).join("\n") : found.shape.text ?? ""
+        const image = edit?.set.image ?? fill?.image ?? found.shape.image ?? null
+        out.push({ full: found.name, name: found.name.replace(SUFFIX, ""), kind: kindOfShape(found.shape),
+            content: found.shape.type === "picture" || image !== null && fill?.image !== undefined ? `@${image ?? ""}` : text })
+    }
+    for (const element of entry.elements) {
+        const base = element.rename ?? element.name ?? element.spec.type
+        const full = element.rename ?? (forced(element.name) ? element.name
+            : element.uid === undefined ? null : `${element.name !== null ? `${element.name}-` : ""}${element.uid}`)
+        const spec = element.spec
+        out.push({ full, name: base, kind: kindOfSpec(spec), content: spec.type === "image" ? `@${contentOfSpec(spec)}` : contentOfSpec(spec) })
+    }
+    return out
+}
+
+/**  whether a name forces a pair  */
+const forced = (name: string | null): boolean => name !== null && name.startsWith("!!")
+
+/**
+ *  Pair the elements of two consecutive slides as Morph does: `!!` names
+ *  first, then the same name and type, then the same type and content.
+ *
+ *  @param before - the previous slide's elements
+ *  @param after - the Morph slide's elements
+ *  @returns the pairs and the elements left without a partner
+ */
+const pairElements = (before: MorphElement[], after: MorphElement[]): { pairs: [ MorphElement, MorphElement, MorphMatch ][],
+    out: MorphElement[], in: MorphElement[] } => {
+    const pairs: [ MorphElement, MorphElement, MorphMatch ][] = []
+    const free = new Set(before)
+    const take = (match: MorphMatch, pick: (a: MorphElement, b: MorphElement) => boolean): void => {
+        for (const b of after) {
+            if (pairs.some(([ , p ]) => p === b))
+                continue
+            const a = [ ...free ].find((x) => x.kind === b.kind && forced(x.full) === forced(b.full) && pick(x, b))
+            if (a !== undefined) {
+                free.delete(a)
+                pairs.push([ a, b, match ])
+            }
+        }
+    }
+    take("!!", (a, b) => forced(b.full) && a.full === b.full)
+    take("name", (a, b) => !forced(b.full) && a.full !== null && a.full === b.full)
+    take("content", (a, b) => !forced(b.full) && a.content !== "" && a.content === b.content)
+    return { pairs, out: before.filter((a) => free.has(a)), in: after.filter((b) => !pairs.some(([ , p ]) => p === b)) }
+}
+
+/**
+ *  The pairing of every slide the document gives a Morph transition with
+ *  the slide before it (in the final order), and the W_MORPH_UNMATCHED
+ *  findings: a `!!` element without a partner of its name and type, a
+ *  `!!` name twice on a slide, an element without a partner while the
+ *  other slide leaves one of its name (as ops address it) without one --
+ *  separately added elements get names of their own, or their types
+ *  differ.
+ *
+ *  @param ctx - the plan context after the whole document
+ *  @returns the reports in slide order
+ */
+export const planMorphs = (ctx: PlanContext): MorphReport[] => {
+    const reports: MorphReport[] = []
+    ctx.plan.entries.forEach((entry, index) => {
+        const transition = entry.transition
+        if (transition === null || transition.kind !== "set" || transition.type !== "morph")
+            return
+        const prev = ctx.plan.entries[index - 1]
+        const before = prev === undefined ? [] : morphElements(ctx, prev)
+        const after = morphElements(ctx, entry)
+        const { pairs, out, in: fadeIn } = pairElements(before, after)
+        reports.push({ index, id: entry.virtualId > 0 ? entry.virtualId : null, by: transition.dir,
+            pairs: pairs.map(([ a, b, match ]) => ({ from: a.name, to: b.name, match, ...a.kind === "chart" && { crossfade: true as const } })),
+            fadeOut: out.map((a) => a.name), fadeIn: fadeIn.map((b) => b.name) })
+        if (prev === undefined)
+            return
+        const slide = slideAddrOf(ctx, entry)
+        const warn = (element: string, message: string): void => {
+            ctx.plan.warnings.push({ code: "W_MORPH_UNMATCHED", slide, element, message } satisfies LintWarning)
+        }
+        for (const [ side, list ] of [ [ "previous", before ], [ "Morph", after ] ] as const) {
+            const names = list.filter((e) => forced(e.full)).map((e) => e.full as string)
+            for (const name of new Set(names.filter((n, i) => names.indexOf(n) !== i)))
+                warn(name, `the ${side} slide has two elements named '${name}': Morph pairs each '!!' name once -- give every pair a name `
+                    + "of its own (el.set rename)")
+        }
+        for (const e of [ ...out, ...fadeIn ]) {
+            const mine = out.includes(e)
+            const other = mine ? fadeIn : out
+            if (forced(e.full)) {
+                warn(e.name, `'${e.name}' is named for Morph but the ${mine ? "Morph" : "previous"} slide has no ${e.kind} of that name: `
+                    + `it fades ${mine ? "out" : "in"} instead -- name its partner '${e.name}' too (el.set rename)`)
+                continue
+            }
+            if (mine)
+                continue
+            const twin = other.find((o) => o.name === e.name)
+            if (twin !== undefined)
+                warn(e.name, twin.kind !== e.kind
+                    ? `'${e.name}' is a ${e.kind} on this slide but a ${twin.kind} on the previous one: Morph pairs only elements of one type `
+                        + "-- it fades in, the other out"
+                    : `'${e.name}' has no Morph partner: the previous slide's '${twin.name}' carries another full name (elements added `
+                        + `separately get names of their own) -- it fades in, the other out; rename both to '!!${e.name}' (el.set rename) `
+                        + "to morph them")
+        }
+    })
+    return reports
+}
+
+/**  the name of the temporary ref a slide.morph's changes address the
+     copy by (refs of the document start with a letter)  */
+const COPY_REF = "_morph"
+
+/**  op handler: slide.morph -- copy a slide right after it (its
+     animations dropped), apply the changes to the copy in order, give
+     the copy the Morph transition  */
+export const slideMorph: OpHandler<SlideMorphOp> = {
+    name: "slide.morph",
+    plan(ctx, op): void {
+        const source = resolveEntry(ctx, op.from)
+        const copy = source.copy(ctx.nextVirtualId--)
+        ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy)
+        registerRef(ctx, op.ref, copy)
+
+        /*  the copy drops its timeline: the planned effects and the ones
+            the source slide has  */
+        copy.steps = copy.steps.filter((s) => s.kind !== "anim")
+        fileStep(copy, { kind: "anim", anim: { action: "clear", seq: null, target: null } })
+        copy.transition = planTransition({ type: "morph", by: op.by ?? "object", duration: op.duration ?? 1,
+            ...op.advance !== undefined && { advance: op.advance } })
+
+        /*  the changes, each planned as its op on the copy  */
+        ctx.plan.refs.set(COPY_REF, copy)
+        try {
+            (op.changes ?? []).forEach((change: MorphChange, i) => {
+                const handler = CHANGE_HANDLERS.get(change.op)
+                try {
+                    handler?.plan(ctx, { ...change, slide: `$${COPY_REF}` } as never)
+                }
+                catch (err) {
+                    if (err instanceof PptcError)
+                        throw new PptcError(err.code, `change ${i} (${change.op}): ${err.message}`, err.details)
+                    throw err
+                }
+            })
+        }
+        finally {
+            ctx.plan.refs.delete(COPY_REF)
+        }
+    }
+}
+
+/**  the handlers of the changes slide.morph takes (el.add, el.set,
+     el.rm), set by the planner (they live in modules importing this one)  */
+const CHANGE_HANDLERS = new Map<string, OpHandler>()
+
+/**
+ *  Register the handlers slide.morph plans its changes with.
+ *
+ *  @param handlers - el.add, el.set and el.rm
+ */
+export const useChangeHandlers = (handlers: OpHandler[]): void => {
+    for (const h of handlers)
+        CHANGE_HANDLERS.set(h.name, h)
+}

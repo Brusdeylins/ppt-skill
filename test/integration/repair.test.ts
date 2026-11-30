@@ -546,8 +546,8 @@ describe("input defects beyond repair and repair granularity", () => {
                 + "<a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\">"
                 + "<dgm:relIds xmlns:dgm=\"http://schemas.openxmlformats.org/drawingml/2006/diagram\" r:dm=\"rIdOk\" r:lo=\"rIdGone1\" r:qs=\"rIdOk\" r:cs=\"rIdOk\"/>"
                 + "</a:graphicData></a:graphic></p:graphicFrame>")
-            zip.file(slide, (await text(zip, slide)).replace("</p:cSld>",
-                "</p:cSld><p:transition><p:fade/><p:sndAc><p:stSnd><p:snd r:embed=\"rIdGone2\" name=\"x.wav\"/></p:stSnd></p:sndAc></p:transition>"))
+            zip.file(slide, (await text(zip, slide)).replace("</p:clrMapOvr>",
+                "</p:clrMapOvr><p:transition><p:fade/><p:sndAc><p:stSnd><p:snd r:embed=\"rIdGone2\" name=\"x.wav\"/></p:stSnd></p:sndAc></p:transition>"))
         })
         const res = await apply(deck, [ { op: "meta.props", set: { title: "x" } } ])
         expect(repaired(res).join(" ")).toContain("a transition sound")

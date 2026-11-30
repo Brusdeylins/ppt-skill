@@ -19,6 +19,7 @@ import { IMAGE_TYPES } from "../engine/parts.js"
 import { parseJson, requireFile, resolvePayload } from "../infra/fs.js"
 import { parse, type Parsed } from "../infra/args.js"
 import { DEFAULT_MIN_FONT_PT, guideGrid, type LintWarning } from "../core/lint.js"
+import type { MorphReport } from "../core/ops/morph.js"
 
 /**  options controlling one ops execution  */
 export interface ExecuteOptions {
@@ -67,6 +68,10 @@ export interface ExecuteResult {
              moved (el.set frame), per output slide by name (also on
              --dry-run)  */
         rerouted?: Rerouted[]
+        /**  per slide the document gives a Morph transition: the
+             elements it morphs from the previous slide, those that fade
+             out and those that fade in (also on --dry-run)  */
+        morph?: MorphReport[]
     }
     warnings: LintWarning[]
 }
@@ -184,7 +189,7 @@ export const executeOps = async (
             file: deck.file,
             rev: { before: deck.rev, after: null },
             result: { applied: doc.ops.length, slideCount: plan.entries.length, dryRun: true, slides: {},
-                ...(moved.length > 0 && { rerouted: moved }) },
+                ...(moved.length > 0 && { rerouted: moved }), ...(plan.morphs.length > 0 && { morph: plan.morphs }) },
             warnings: plan.warnings
         }
     }
@@ -224,11 +229,13 @@ export const executeOps = async (
         }
     })
     const moved = rerouted((index) => finalState.slides[index]?.id ?? null)
+    const morph = plan.morphs.map((m) => ({ ...m, id: finalState.slides[m.index]?.id ?? null }))
     return {
         file: finalState.file,
         rev: { before: deck.rev, after: finalState.rev },
         result: { applied: doc.ops.length, slideCount: session.slideCount, dryRun: false, slides,
-            ...(replacements.length > 0 && { replacements }), ...(moved.length > 0 && { rerouted: moved }) },
+            ...(replacements.length > 0 && { replacements }), ...(moved.length > 0 && { rerouted: moved }),
+            ...(morph.length > 0 && { morph }) },
         warnings: [ ...plan.warnings, ...session.warnings ]
     }
 }

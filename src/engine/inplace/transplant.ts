@@ -117,7 +117,9 @@ const finishSource = async (source: Package, entries: SlidePlanEntry[],
 /**
  *  Render the planned elements of all entries with PptxGenJS. Each element
  *  is named `<name>-<uuid>` (or `<uuid>` when unnamed), so el.set/el.rm keep
- *  addressing it by its name prefix.
+ *  addressing it by its name prefix; the copy of a planned slide shares
+ *  its elements' uuids (`PlannedElement.uid`), a name with Morph's `!!`
+ *  stays as given (Morph pairs `!!` names exactly).
  *
  *  @param entries - the plan entries of the apply
  *  @param lang - the language of text that states none (the deck language)
@@ -137,7 +139,7 @@ export const generateElements = async (entries: SlidePlanEntry[], lang: string,
         const slide = gen.addSlide()
         colors.usePalette(palettes.get(entry) ?? {})
         const names = entry.elements.map((planned) => {
-            const name = `${planned.name !== null ? `${planned.name}-` : ""}${randomUUID()}`
+            const name = `${planned.name !== null ? `${planned.name}-` : ""}${planned.uid ?? randomUUID()}`
             addElement(named(slide, name), gen, planned.spec, lang, colors)
             return name
         })
@@ -186,6 +188,8 @@ export const generateElements = async (entries: SlidePlanEntry[], lang: string,
                 }
                 firstElement(shape, "p:cNvPr")?.setAttribute("id", String(nextId()))
                 const planned = entry.elements[info.names.indexOf(name)] as PlannedElement
+                if (planned.name?.startsWith("!!") === true)
+                    firstElement(shape, "p:cNvPr")?.setAttribute("name", planned.name)
                 finishShape(shape, planned.spec)
                 shapes.set(planned, shape)
             }

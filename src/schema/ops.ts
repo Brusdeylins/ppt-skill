@@ -12,7 +12,7 @@
 import { z } from "zod"
 import { AnimSequenceSchema, AnimStepSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, DashSchema, ElementAddressSchema,
     ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextStringSchema,
-    TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
+    TransitionAdvanceSchema, TransitionSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
 
 /**
  *  Slide selector grammar:
@@ -73,7 +73,11 @@ const fillProps = {
     /**  start a PowerPoint section of this name at the slide (created if
          missing): it runs up to the next section start, so a slide inside
          a section splits it  */
-    section: SectionNameSchema.optional()
+    section: SectionNameSchema.optional(),
+    /**  the slide's transition (how it enters in the slide show):
+         `{type, dir?, by?, duration?, advance?: {click?, after?}}` in place
+         of the one it has, `"none"` removes it; omitted leaves it as it is  */
+    transition: TransitionSchema.optional()
 }
 
 /**  Op: add a new slide based on a template layout.  */
@@ -121,19 +125,29 @@ export const SlideCopySchema = z.object({
     ref: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).optional()
 }).strict()
 
+/**  the fields of el.add besides its slide  */
+const elAddFields = {
+    elements: z.array(ElementSchema).min(1)
+}
+
 /**  Op: add free elements (table, chart, textbox, shape, image, connector).  */
 export const ElAddSchema = z.object({
     op: z.literal("el.add"),
     slide: SlideSelectorSchema,
-    elements: z.array(ElementSchema).min(1)
+    ...elAddFields
 }).strict()
+
+/**  the fields of el.rm besides its slide  */
+const elRmFields = {
+    name: ElementAddressSchema
+}
 
 /**  Op: remove a named element from a slide (a group's child by its
      path).  */
 export const ElRmSchema = z.object({
     op: z.literal("el.rm"),
     slide: SlideSelectorSchema,
-    name: ElementAddressSchema
+    ...elRmFields
 }).strict()
 
 /**  A table cell value of `el.set` rows: rich text or a plain value.  */
@@ -147,13 +161,8 @@ const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "bord
 /**  the fields of an el.set cell that change something  */
 const CELL_FIELDS = [ "text", "fill", "color", "bold", "align" ] as const
 
-/**  Op: change a named element on a slide in place (a group's child by
-     its path) -- its text, frame, style, alt text, picture, table
-     cells/rows, chart data, stacking order or name; each field is checked
-     against the element's type.  */
-export const ElSetSchema = z.object({
-    op: z.literal("el.set"),
-    slide: SlideSelectorSchema,
+/**  the fields of el.set besides its slide  */
+const elSetFields = {
     name: ElementAddressSchema,
     /**  new text (placeholders, textboxes, shapes); keeps the first
          paragraph's and run's format where the new text sets none  */
@@ -245,8 +254,20 @@ export const ElSetSchema = z.object({
          shows it): later ops address it by this name; a name another
          element of the slide (or of the group) is addressed by fails  */
     rename: XmlStringSchema.min(1).max(255).optional()
-}).strict().refine((op) => EL_SET_FIELDS.some((f) => op[f] !== undefined),
-    `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`)
+}
+
+/**  an el.set needs a field that changes something  */
+const EL_SET_NEEDS = `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`
+
+/**  Op: change a named element on a slide in place (a group's child by
+     its path) -- its text, frame, style, alt text, picture, table
+     cells/rows, chart data, stacking order or name; each field is checked
+     against the element's type.  */
+export const ElSetSchema = z.object({
+    op: z.literal("el.set"),
+    slide: SlideSelectorSchema,
+    ...elSetFields
+}).strict().refine((op) => EL_SET_FIELDS.some((f) => op[f] !== undefined), EL_SET_NEEDS)
 
 /**  a text.replace string: within one paragraph, so no line break  */
 const ReplaceStringSchema = XmlStringSchema.refine((v) => !/[\r\n]/.test(v),
@@ -338,10 +359,41 @@ export const AnimClearSchema = z.object({
     target: ElementAddressSchema.optional()
 }).strict()
 
+/**  One change of slide.morph on the copy: an el.add, el.set or el.rm
+     without its slide.  */
+export const MorphChangeSchema = z.discriminatedUnion("op", [
+    z.object({ op: z.literal("el.add"), ...elAddFields }).strict(),
+    z.object({ op: z.literal("el.set"), ...elSetFields }).strict()
+        .refine((op) => EL_SET_FIELDS.some((f) => op[f] !== undefined), EL_SET_NEEDS),
+    z.object({ op: z.literal("el.rm"), ...elRmFields }).strict()
+])
+
+/**  Op: the next state of a slide for a Morph transition -- the slide
+     copied (inserted right after it, without its animations), the
+     changes applied to the copy in order, the copy given the Morph
+     transition: PowerPoint morphs every element the two slides share
+     (same name; `!!name` forces a pair) from the old state into the new.  */
+export const SlideMorphSchema = z.object({
+    op: z.literal("slide.morph"),
+    /**  the slide whose state the copy starts from  */
+    from: SlideSelectorSchema,
+    /**  document-local name of the copy for later ops (`$ref`)  */
+    ref: z.string().regex(/^[A-Za-z][A-Za-z0-9_-]*$/).optional(),
+    /**  el.add / el.set / el.rm payloads (without `slide`) applied to the
+         copy in order  */
+    changes: z.array(MorphChangeSchema).optional(),
+    /**  what morphs: whole objects (default), words or characters  */
+    by: z.enum([ "object", "word", "char" ]).optional(),
+    /**  duration of the Morph in seconds (default 1)  */
+    duration: z.number().positive().max(59.99).optional(),
+    /**  how the slide show leaves the copy (default: on click)  */
+    advance: TransitionAdvanceSchema.optional()
+}).strict()
+
 /**  Any single op, discriminated by the `op` field.  */
 export const OpSchema = z.discriminatedUnion("op", [
     SlideAddSchema, SlideFillSchema, SlideRmSchema, SlideMoveSchema,
-    SlideCopySchema, ElAddSchema, ElRmSchema, ElSetSchema,
+    SlideCopySchema, SlideMorphSchema, ElAddSchema, ElRmSchema, ElSetSchema,
     ImgPromptsSchema, MetaPropsSchema, TextReplaceSchema, SectionRenameSchema, SectionRmSchema,
     AnimAddSchema, AnimSetSchema, AnimClearSchema
 ])
@@ -366,10 +418,12 @@ export type SectionRmOp = z.infer<typeof SectionRmSchema>
 export type AnimAddOp = z.infer<typeof AnimAddSchema>
 export type AnimSetOp = z.infer<typeof AnimSetSchema>
 export type AnimClearOp = z.infer<typeof AnimClearSchema>
+export type SlideMorphOp = z.infer<typeof SlideMorphSchema>
+export type MorphChange = z.infer<typeof MorphChangeSchema>
 
 /**  All op names, used by `pptc schema` for enumeration.  */
 export const OP_NAMES = [
-    "slide.add", "slide.fill", "slide.rm", "slide.move", "slide.copy",
+    "slide.add", "slide.fill", "slide.rm", "slide.move", "slide.copy", "slide.morph",
     "el.add", "el.rm", "el.set", "img.prompts", "meta.props", "text.replace",
     "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear"
 ] as const

@@ -1572,3 +1572,670 @@ exports[`golden 1.3 features > matches on an empty deck from the fixture 1`] = `
   },
 ]
 `;
+
+exports[`golden 1.3 features > sets transitions and morphs on an empty deck from the fixture 1`] = `
+[
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kachel-*|shape||{"x":1,"y":1,"w":3,"h":2}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins zwei drei|null",
+          "Punkt-*|shape||{"x":10,"y":1,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 257,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+    ],
+    "morph": null,
+    "ops": [
+      {
+        "layout": "DEFAULT",
+        "op": "slide.add",
+        "ref": "a",
+        "transition": {
+          "type": "fade",
+        },
+      },
+      {
+        "elements": [
+          {
+            "fill": "accent1",
+            "frame": {
+              "h": 2,
+              "w": 3,
+              "x": 1,
+              "y": 1,
+            },
+            "name": "Kachel",
+            "shape": "roundRect",
+            "text": "Kachel",
+            "type": "shape",
+          },
+          {
+            "frame": {
+              "h": 1,
+              "w": 8,
+              "x": 1,
+              "y": 4,
+            },
+            "name": "Satz",
+            "text": "eins zwei drei",
+            "type": "textbox",
+          },
+          {
+            "fill": "accent2",
+            "frame": {
+              "h": 1,
+              "w": 1,
+              "x": 10,
+              "y": 1,
+            },
+            "name": "Punkt",
+            "shape": "ellipse",
+            "type": "shape",
+          },
+        ],
+        "op": "el.add",
+        "slide": "$a",
+      },
+      {
+        "effect": "fade",
+        "op": "anim.add",
+        "slide": "$a",
+        "target": "Punkt",
+        "type": "entrance",
+      },
+      {
+        "layout": "DEFAULT",
+        "op": "slide.add",
+        "transition": {
+          "advance": {
+            "after": 3,
+          },
+          "dir": "left",
+          "duration": 0.8,
+          "type": "push",
+        },
+      },
+    ],
+    "slides": [
+      {
+        "animations": {
+          "main": [
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Punkt-*",
+              "type": "entrance",
+            },
+          ],
+          "triggers": [],
+        },
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "Kachel-*",
+          "Satz-*",
+          "Punkt-*",
+        ],
+        "state": {
+          "dir": "smoothly",
+          "type": "fade",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="med" p14:dur="700"><p:fade/></p:transition></mc:Choice><mc:Fallback><p:transition spd="med"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+        ],
+        "state": {
+          "advance": {
+            "after": 3,
+          },
+          "dir": "left",
+          "duration": 0.8,
+          "type": "push",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="slow" p14:dur="800" advTm="3000"><p:push dir="r"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow" advTm="3000"><p:push dir="r"/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+    ],
+    "warnings": [],
+  },
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kachel-*|shape||{"x":1,"y":1,"w":3,"h":2}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins zwei drei|null",
+          "Punkt-*|shape||{"x":10,"y":1,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 258,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kachel-*|shape||{"x":8,"y":3,"w":4,"h":3}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins drei zwei|null",
+          "!!Stern|shape||{"x":1,"y":5.5,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 259,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "!!Kachel|shape||{"x":8,"y":3,"w":4,"h":3}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins drei zwei|null",
+          "!!Stern|shape||{"x":1,"y":5.5,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 257,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+    ],
+    "morph": [
+      {
+        "by": "word",
+        "fadeIn": [
+          "!!Stern",
+        ],
+        "fadeOut": [
+          "Punkt",
+        ],
+        "id": 258,
+        "index": 1,
+        "pairs": [
+          {
+            "from": "Date Placeholder 1",
+            "match": "name",
+            "to": "Date Placeholder 1",
+          },
+          {
+            "from": "Footer Placeholder 2",
+            "match": "name",
+            "to": "Footer Placeholder 2",
+          },
+          {
+            "from": "Slide Number Placeholder 3",
+            "match": "name",
+            "to": "Slide Number Placeholder 3",
+          },
+          {
+            "from": "Kachel",
+            "match": "name",
+            "to": "Kachel",
+          },
+          {
+            "from": "Satz",
+            "match": "name",
+            "to": "Satz",
+          },
+        ],
+      },
+      {
+        "by": "object",
+        "fadeIn": [
+          "!!Kachel",
+        ],
+        "fadeOut": [
+          "Kachel",
+        ],
+        "id": 259,
+        "index": 2,
+        "pairs": [
+          {
+            "from": "!!Stern",
+            "match": "!!",
+            "to": "!!Stern",
+          },
+          {
+            "from": "Date Placeholder 1",
+            "match": "name",
+            "to": "Date Placeholder 1",
+          },
+          {
+            "from": "Footer Placeholder 2",
+            "match": "name",
+            "to": "Footer Placeholder 2",
+          },
+          {
+            "from": "Slide Number Placeholder 3",
+            "match": "name",
+            "to": "Slide Number Placeholder 3",
+          },
+          {
+            "from": "Satz",
+            "match": "name",
+            "to": "Satz",
+          },
+        ],
+      },
+    ],
+    "ops": [
+      {
+        "by": "word",
+        "changes": [
+          {
+            "fill": "accent3",
+            "frame": {
+              "h": 3,
+              "w": 4,
+              "x": 8,
+              "y": 3,
+            },
+            "name": "Kachel",
+            "op": "el.set",
+          },
+          {
+            "name": "Satz",
+            "op": "el.set",
+            "text": "eins drei zwei",
+          },
+          {
+            "name": "Punkt",
+            "op": "el.rm",
+          },
+          {
+            "elements": [
+              {
+                "frame": {
+                  "h": 1,
+                  "w": 1,
+                  "x": 1,
+                  "y": 5.5,
+                },
+                "name": "!!Stern",
+                "shape": "star5",
+                "type": "shape",
+              },
+            ],
+            "op": "el.add",
+          },
+        ],
+        "from": "0",
+        "op": "slide.morph",
+        "ref": "m",
+      },
+      {
+        "advance": {
+          "after": 1,
+          "click": false,
+        },
+        "changes": [
+          {
+            "name": "Kachel",
+            "op": "el.set",
+            "rename": "!!Kachel",
+          },
+        ],
+        "duration": 2,
+        "from": "$m",
+        "op": "slide.morph",
+      },
+    ],
+    "slides": [
+      {
+        "animations": {
+          "main": [
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Punkt-*",
+              "type": "entrance",
+            },
+          ],
+          "triggers": [],
+        },
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "Kachel-*",
+          "Satz-*",
+          "Punkt-*",
+        ],
+        "state": {
+          "dir": "smoothly",
+          "type": "fade",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="med" p14:dur="700"><p:fade/></p:transition></mc:Choice><mc:Fallback><p:transition spd="med"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "Kachel-*",
+          "Satz-*",
+          "!!Stern",
+        ],
+        "state": {
+          "by": "word",
+          "duration": 1,
+          "type": "morph",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159"><p:transition spd="slow"><p159:morph option="byWord"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "!!Kachel",
+          "Satz-*",
+          "!!Stern",
+        ],
+        "state": {
+          "advance": {
+            "after": 1,
+            "click": false,
+          },
+          "by": "object",
+          "type": "morph",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159"><p:transition spd="slow" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" p14:dur="2000" advClick="0" advTm="1000"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow" advClick="0" advTm="1000"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+        ],
+        "state": {
+          "advance": {
+            "after": 3,
+          },
+          "dir": "left",
+          "duration": 0.8,
+          "type": "push",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="slow" p14:dur="800" advTm="3000"><p:push dir="r"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow" advTm="3000"><p:push dir="r"/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+    ],
+    "warnings": [
+      "W_ELEMENT_OVERLAP",
+      "W_MORPH_UNMATCHED",
+      "W_MORPH_UNMATCHED",
+    ],
+  },
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kachel-*|shape||{"x":1,"y":1,"w":3,"h":2}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins zwei drei|null",
+          "Punkt-*|shape||{"x":10,"y":1,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 258,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kachel-*|shape||{"x":8,"y":3,"w":4,"h":3}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins drei zwei|null",
+          "!!Stern|shape||{"x":1,"y":5.5,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 260,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kachel-*|shape||{"x":8,"y":3,"w":4,"h":3}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins drei zwei|null",
+          "!!Stern|shape||{"x":1,"y":5.5,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 259,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "!!Kachel|shape||{"x":8,"y":3,"w":4,"h":3}|Kachel|null",
+          "Satz-*|shape||{"x":1,"y":4,"w":8,"h":1}|eins drei zwei|null",
+          "!!Stern|shape||{"x":1,"y":5.5,"w":1,"h":1}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 257,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+    ],
+    "morph": null,
+    "ops": [
+      {
+        "op": "slide.fill",
+        "slide": "0",
+        "transition": {
+          "dir": "top",
+          "type": "vortex",
+        },
+      },
+      {
+        "op": "slide.fill",
+        "slide": "3",
+        "transition": "none",
+      },
+      {
+        "op": "slide.copy",
+        "slide": "1",
+      },
+      {
+        "op": "slide.fill",
+        "slide": "2",
+        "transition": {
+          "advance": {
+            "after": 5,
+          },
+          "type": "none",
+        },
+      },
+    ],
+    "slides": [
+      {
+        "animations": {
+          "main": [
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Punkt-*",
+              "type": "entrance",
+            },
+          ],
+          "triggers": [],
+        },
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "Kachel-*",
+          "Satz-*",
+          "Punkt-*",
+        ],
+        "state": {
+          "dir": "top",
+          "type": "vortex",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" Requires="p14"><p:transition spd="slow" p14:dur="3000"><p14:vortex dir="d"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "Kachel-*",
+          "Satz-*",
+          "!!Stern",
+        ],
+        "state": {
+          "by": "word",
+          "duration": 1,
+          "type": "morph",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159"><p:transition spd="slow"><p159:morph option="byWord"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "Kachel-*",
+          "Satz-*",
+          "!!Stern",
+        ],
+        "state": {
+          "advance": {
+            "after": 5,
+          },
+          "type": "none",
+        },
+        "transition": "<p:transition advTm="5000"/>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+          "!!Kachel",
+          "Satz-*",
+          "!!Stern",
+        ],
+        "state": {
+          "advance": {
+            "after": 1,
+            "click": false,
+          },
+          "by": "object",
+          "type": "morph",
+        },
+        "transition": "<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:p159="http://schemas.microsoft.com/office/powerpoint/2015/09/main" Requires="p159"><p:transition spd="slow" xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" p14:dur="2000" advClick="0" advTm="1000"><p159:morph option="byObject"/></p:transition></mc:Choice><mc:Fallback><p:transition spd="slow" advClick="0" advTm="1000"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>",
+      },
+      {
+        "animations": null,
+        "names": [
+          "Date Placeholder 1",
+          "Footer Placeholder 2",
+          "Slide Number Placeholder 3",
+        ],
+        "state": null,
+        "transition": "",
+      },
+    ],
+    "warnings": [],
+  },
+]
+`;

@@ -16,7 +16,10 @@
 **  connectors the apply reports rerouted. Phase 2: animations of every
 **  type and target on the same diagram, appended to, cleared, replaced,
 **  removed with their elements and copied, pinned by the timings written
-**  and the flat lists `state` reads back.
+**  and the flat lists `state` reads back. Phase 3: transitions set,
+**  replaced, removed and copied, slide.morph series (changes, `!!`
+**  names, the animations dropped), pinned by the transitions written,
+**  the form `state` reads back and the pairing reports.
 */
 
 import { describe, expect, it } from "vitest"
@@ -194,6 +197,57 @@ describe("golden 1.3 features", () => {
                 slides.push({ timing: /<p:timing>.*<\/p:timing>/s.exec(xml)?.[0] ?? null, animations: slide.animations ?? null })
             }
             prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+
+    it("sets transitions and morphs on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-transitions.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [
+                { op: "slide.add", layout: "DEFAULT", ref: "a", transition: { type: "fade" } },
+                { op: "el.add", slide: "$a", elements: [
+                    { type: "shape", name: "Kachel", shape: "roundRect", frame: { x: 1, y: 1, w: 3, h: 2 }, text: "Kachel", fill: "accent1" },
+                    { type: "textbox", name: "Satz", frame: { x: 1, y: 4, w: 8, h: 1 }, text: "eins zwei drei" },
+                    { type: "shape", name: "Punkt", shape: "ellipse", frame: { x: 10, y: 1, w: 1, h: 1 }, fill: "accent2" }
+                ] },
+                { op: "anim.add", slide: "$a", target: "Punkt", type: "entrance", effect: "fade" },
+                { op: "slide.add", layout: "DEFAULT", transition: { type: "push", dir: "left", duration: 0.8, advance: { after: 3 } } }
+            ] },
+            { ops: [
+                { op: "slide.morph", from: "0", ref: "m", by: "word", changes: [
+                    { op: "el.set", name: "Kachel", frame: { x: 8, y: 3, w: 4, h: 3 }, fill: "accent3" },
+                    { op: "el.set", name: "Satz", text: "eins drei zwei" },
+                    { op: "el.rm", name: "Punkt" },
+                    { op: "el.add", elements: [ { type: "shape", name: "!!Stern", shape: "star5", frame: { x: 1, y: 5.5, w: 1, h: 1 } } ] }
+                ] },
+                { op: "slide.morph", from: "$m", duration: 2, advance: { click: false, after: 1 }, changes: [
+                    { op: "el.set", name: "Kachel", rename: "!!Kachel" } ] }
+            ] },
+            { ops: [
+                { op: "slide.fill", slide: "0", transition: { type: "vortex", dir: "top" } },
+                { op: "slide.fill", slide: "3", transition: "none" },
+                { op: "slide.copy", slide: "1" },
+                { op: "slide.fill", slide: "2", transition: { type: "none", advance: { after: 5 } } }
+            ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides) {
+                const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
+                slides.push({ transition: /<\/p:clrMapOvr>(.*?)(?:<p:timing>|<p:extLst>|<\/p:sld>)/s.exec(xml)?.[1] ?? null,
+                    state: slide.transition ?? null, animations: slide.animations ?? null, names: slide.shapes.map((sh) => maskName(sh.name)) })
+            }
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), morph: result.result.morph ?? null, slides,
+                fingerprint: await fingerprint(deck) })
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
             .toMatchSnapshot()
