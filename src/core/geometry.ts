@@ -221,6 +221,14 @@ const RECT: SiteSet = {
     sides: { top: 0, left: 1, bottom: 2, right: 3 }
 }
 
+/**  the same four sites in the reverse order of a few presets: right,
+     bottom, left, top  */
+const RECT_REV: SiteSet = {
+    sites: [ { x: 1, y: 0.5, side: "right" }, { x: 0.5, y: 1, side: "bottom" }, { x: 0, y: 0.5, side: "left" },
+        { x: 0.5, y: 0, side: "top" } ],
+    sides: { right: 0, bottom: 1, left: 2, top: 3 }
+}
+
 /**  the inset of an ellipse's diagonal sites (the 45-degree points)  */
 const IL = (1 - Math.SQRT1_2) / 2
 
@@ -250,7 +258,7 @@ const DOCUMENT: SiteSet = {
 
 /**  the preset geometries pptc glues connectors to, with their sites  */
 const SITE_SETS: Record<string, SiteSet> = {
-    rect: RECT, roundRect: RECT, round1Rect: RECT, round2SameRect: RECT, snip1Rect: RECT, diamond: RECT, plus: RECT,
+    rect: RECT, roundRect: RECT, round1Rect: RECT, round2SameRect: RECT_REV, snip1Rect: RECT_REV, diamond: RECT, plus: RECT,
     flowChartProcess: RECT, flowChartAlternateProcess: RECT, flowChartDecision: RECT, flowChartTerminator: RECT,
     flowChartPredefinedProcess: RECT, flowChartDocument: DOCUMENT,
     ellipse: ELLIPSE, flowChartConnector: ELLIPSE,

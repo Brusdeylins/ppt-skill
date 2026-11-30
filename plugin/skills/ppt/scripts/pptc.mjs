@@ -17899,6 +17899,15 @@ var RECT = {
   ],
   sides: { top: 0, left: 1, bottom: 2, right: 3 }
 };
+var RECT_REV = {
+  sites: [
+    { x: 1, y: 0.5, side: "right" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: 0.5, y: 0, side: "top" }
+  ],
+  sides: { right: 0, bottom: 1, left: 2, top: 3 }
+};
 var IL = (1 - Math.SQRT1_2) / 2;
 var ELLIPSE = {
   sites: [
@@ -17937,8 +17946,8 @@ var SITE_SETS = {
   rect: RECT,
   roundRect: RECT,
   round1Rect: RECT,
-  round2SameRect: RECT,
-  snip1Rect: RECT,
+  round2SameRect: RECT_REV,
+  snip1Rect: RECT_REV,
   diamond: RECT,
   plus: RECT,
   flowChartProcess: RECT,
