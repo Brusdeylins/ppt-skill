@@ -698,6 +698,34 @@ export const AnimStepSchema = z.object({
      (`{click: "Button"}`, a trigger).  */
 export const AnimSequenceSchema = z.union([ z.literal("main"), z.object({ click: ElementAddressSchema }).strict() ])
 
+/**  How the slide show leaves a slide: on a click (default true) and/or
+     after a time in seconds.  */
+export const TransitionAdvanceSchema = z.object({
+    click: z.boolean().optional(),
+    after: z.number().min(0).max(86399).optional()
+}).strict()
+
+/**  A slide's transition (how it enters in the slide show): `type` and
+     `dir` from the transition catalogue (`pptc help transitions`, the
+     skill's references/transitions.md), `by` for Morph; `"none"` removes
+     the transition (no effect, advance on click).  */
+export const TransitionSchema = z.union([ z.literal("none"), z.object({
+    /**  the transition, e.g. `fade`, `push`, `wipe`, `morph`; `none`: no
+         effect (an advance of its own only)  */
+    type: z.string().min(1),
+    /**  the option of a transition that has some -- PowerPoint's Effect
+         Option: `left`, `top`, `horizontalIn`, `throughBlack`, ...;
+         default: PowerPoint's  */
+    dir: z.string().min(1).optional(),
+    /**  Morph only: what morphs -- whole objects (default), words or
+         characters of matching text  */
+    by: z.enum([ "object", "word", "char" ]).optional(),
+    /**  duration in seconds (default: the transition's own)  */
+    duration: z.number().positive().max(59.99).optional(),
+    /**  how the slide show leaves the slide  */
+    advance: TransitionAdvanceSchema.optional()
+}).strict() ])
+
 /**  Inferred payload types (single source of truth: the schemas above).  */
 export type RichText = z.infer<typeof RichTextSchema>
 export type Paragraph = z.infer<typeof ParagraphSchema>
@@ -719,3 +747,4 @@ export type AnimTarget = z.infer<typeof AnimTargetSchema>
 export type AnimType = z.infer<typeof AnimTypeSchema>
 export type AnimStep = z.infer<typeof AnimStepSchema>
 export type AnimSequence = z.infer<typeof AnimSequenceSchema>
+export type Transition = z.infer<typeof TransitionSchema>

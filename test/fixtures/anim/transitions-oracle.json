@@ -1,0 +1,718 @@
+[
+ {
+  "name": "gen-00.pptx#1 airplane left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"airplane\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#2 airplane right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"airplane\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#3 appear",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cut/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cut/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#4 blinds horizontal",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:blinds/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:blinds/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#5 blinds vertical",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:blinds dir=\"vert\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:blinds dir=\"vert\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#6 box down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"d\" isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#7 box in",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:zoom dir=\"in\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:zoom dir=\"in\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#8 box left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#9 box out",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:zoom/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:zoom/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#10 box right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"r\" isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#11 box up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"u\" isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#12 checkerboard across",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:checker/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:checker/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#13 checkerboard down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:checker dir=\"vert\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:checker dir=\"vert\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#14 circle",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:circle/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:circle/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#20 crush",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"crush\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#21 comb horizontal",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:comb/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:comb/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#22 comb vertical",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:comb dir=\"vert\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:comb dir=\"vert\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#23 conveyor left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:conveyor dir=\"l\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#24 conveyor right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:conveyor dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#25 cover down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"d\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#26 cover left down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover dir=\"ld\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"ld\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#27 cover left up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover dir=\"lu\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"lu\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#28 cover left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#29 cover right down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover dir=\"rd\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"rd\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#30 cover right up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover dir=\"ru\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"ru\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#31 cover right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"r\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#32 cover up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cover dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"u\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#37 cube down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#38 cube left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#39 cube right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#40 cube up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#41 curtains",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"curtains\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#42 cut black",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cut thruBlk=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cut thruBlk=\"1\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#43 cut",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:cut/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cut/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#44 diamond",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:diamond/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:diamond/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#45 dissolve",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:dissolve/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:dissolve/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#46 doors horizontal",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:doors/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#47 doors vertical",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:doors dir=\"vert\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#48 drape left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"drape\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#49 drape right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"drape\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#50 fade black",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:fade thruBlk=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade thruBlk=\"1\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#59 fade smoothly",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:fade/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-00.pptx#60 fade",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:fade/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#1 fall over left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"fallOver\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#2 fall over right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"fallOver\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#3 ferris wheel left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:ferris dir=\"l\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#4 ferris wheel right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:ferris dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#8 flashbulb",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flash/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#9 flip down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flip dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#10 flip left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flip dir=\"l\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#11 flip right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flip dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#12 flip up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flip dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#21 fly through in bounce",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flythrough hasBounce=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#22 fly through in",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flythrough/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#23 fly through out bounce",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flythrough dir=\"out\" hasBounce=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#24 fly through out",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:flythrough dir=\"out\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#25 fracture",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"fracture\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#26 gallery left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:gallery dir=\"l\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#27 gallery right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:gallery dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#28 glitter diamond down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#29 glitter diamond left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#30 glitter diamond right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#31 glitter diamond up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#32 glitter hexagon down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter dir=\"u\" pattern=\"hexagon\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#33 glitter hexagon left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter dir=\"r\" pattern=\"hexagon\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#34 glitter hexagon right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter pattern=\"hexagon\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#35 glitter hexagon up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:glitter dir=\"d\" pattern=\"hexagon\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#36 honeycomb",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:honeycomb/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#37 morph by object",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p159:morph option=\"byObject\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#38 morph by word",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p159:morph option=\"byWord\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#39 morph by char",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p159:morph option=\"byChar\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#40 news flash",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:newsflash/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:newsflash/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#41 none",
+  "transition": ""
+ },
+ {
+  "name": "gen-01.pptx#42 orbit down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"d\" isContent=\"1\" isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#43 orbit left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism isContent=\"1\" isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#44 orbit right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"r\" isContent=\"1\" isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#45 orbit up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"u\" isContent=\"1\" isInverted=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#46 origami left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"origami\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#47 origami right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"origami\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#48 page curl double left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"pageCurlDouble\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#49 page curl double right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"pageCurlDouble\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#50 page curl single left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"pageCurlSingle\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#51 page curl single right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"pageCurlSingle\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#52 pan down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:pan dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#53 pan left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:pan/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#54 pan right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:pan dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#55 pan up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:pan dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-01.pptx#60 peel off left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"peelOff\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#1 peel off right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"peelOff\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#2 plus",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:plus/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:plus/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#3 prestige",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"prestige\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#4 push down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:push dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:push dir=\"d\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#5 push left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:push/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:push/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#6 push right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:push dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:push dir=\"r\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#7 push up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:push dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:push dir=\"u\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#8 random bars horizontal",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:randomBar/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:randomBar/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#9 random bars vertical",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:randomBar dir=\"vert\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:randomBar dir=\"vert\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#10 reveal black left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:reveal thruBlk=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#11 reveal black right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:reveal thruBlk=\"1\" dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#12 reveal smooth left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:reveal/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#13 reveal smooth right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:reveal dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#14 ripple center",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:ripple/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#15 ripple left down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:ripple dir=\"ld\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#16 ripple left up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:ripple dir=\"lu\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#17 ripple right down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:ripple dir=\"rd\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#18 ripple right up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:ripple dir=\"ru\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#19 rotate down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"d\" isContent=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#20 rotate left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism isContent=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#21 rotate right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"r\" isContent=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#22 rotate up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:prism dir=\"u\" isContent=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#23 shred rectangle in",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:shred pattern=\"rectangle\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#24 shred rectangle out",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:shred pattern=\"rectangle\" dir=\"out\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#25 shred strips in",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:shred/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#26 shred strips out",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:shred dir=\"out\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#27 spinner",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:newsflash/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:newsflash/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#29 split horizontal in",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:split dir=\"in\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:split dir=\"in\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#30 split horizontal out",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:split/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:split/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#31 split vertical in",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:split orient=\"vert\" dir=\"in\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:split orient=\"vert\" dir=\"in\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#32 split vertical out",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:split orient=\"vert\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:split orient=\"vert\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#38 strips down left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips dir=\"ld\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips dir=\"ld\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#39 strips down right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips dir=\"rd\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips dir=\"rd\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#40 strips left down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips dir=\"ld\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips dir=\"ld\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#41 strips left up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#42 strips right down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips dir=\"rd\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips dir=\"rd\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#43 strips right up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips dir=\"ru\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips dir=\"ru\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#44 strips up left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#45 strips up right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:strips dir=\"ru\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:strips dir=\"ru\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#46 switch down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:switch dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#47 switch left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:switch dir=\"l\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#48 switch right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:switch dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#49 switch up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:switch dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#51 uncover down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull dir=\"d\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#52 uncover left down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull dir=\"ld\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull dir=\"ld\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#53 uncover left up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull dir=\"lu\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull dir=\"lu\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#54 uncover left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#55 uncover right down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull dir=\"rd\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull dir=\"rd\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#56 uncover right up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull dir=\"ru\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull dir=\"ru\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#57 uncover right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull dir=\"r\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#58 uncover up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:pull dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:pull dir=\"u\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#59 vortex down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:vortex dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-02.pptx#60 vortex left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:vortex/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#1 vortex right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:vortex dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#2 vortex up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:vortex dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#3 warp in",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:warp dir=\"in\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#4 warp out",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:warp/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#5 wedge",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wedge/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wedge/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#6 wheel 1 spoke",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wheel spokes=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wheel spokes=\"1\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#7 wheel 2 spokes",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wheel spokes=\"2\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wheel spokes=\"2\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#8 wheel 3 spokes",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wheel spokes=\"3\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wheel spokes=\"3\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#9 wheel 4 spokes",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wheel/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wheel/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#10 wheel 8 spokes",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wheel spokes=\"8\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wheel spokes=\"8\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#11 wheel reverse 1 spoke",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:wheelReverse spokes=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#12 wind left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"wind\" invX=\"1\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#13 wind right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\"><p15:prstTrans prst=\"wind\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#14 window horizontal",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:window/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#15 window vertical",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p14:window dir=\"vert\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#16 wipe down",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wipe dir=\"d\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wipe dir=\"d\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#17 wipe left",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wipe/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wipe/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#18 wipe right",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wipe dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wipe dir=\"r\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#19 wipe up",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:wipe dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:wipe dir=\"u\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#26 fade {\"duration\":2}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\"><p:fade/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#27 push left {\"duration\":0.5}",
+  "transition": "<p:transition><p:push/></p:transition>"
+ },
+ {
+  "name": "gen-03.pptx#28 vortex left {\"duration\":3.25}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"3250\"><p14:vortex/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#29 morph by object {\"duration\":1.5}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"1500\"><p159:morph option=\"byObject\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#30 morph by word {\"duration\":1}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition spd=\"slow\"><p159:morph option=\"byWord\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#31 fade {\"after\":3}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\" advTm=\"3000\"><p:fade/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\" advTm=\"3000\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#32 wipe up {\"after\":2.5,\"click\":false}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\" advClick=\"0\" advTm=\"2500\"><p:wipe dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\" advClick=\"0\" advTm=\"2500\"><p:wipe dir=\"u\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#33 cut {\"after\":0,\"click\":false}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\" advClick=\"0\" advTm=\"0\"><p:cut/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\" advClick=\"0\" advTm=\"0\"><p:cut/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#34 none {\"after\":5}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\" advTm=\"5000\"/></mc:Choice><mc:Fallback><p:transition spd=\"slow\" advTm=\"5000\"/></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#35 none {\"click\":false}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"2000\" advClick=\"0\"/></mc:Choice><mc:Fallback><p:transition spd=\"slow\" advClick=\"0\"/></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#36 ripple center {\"duration\":1.25,\"after\":4}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"1250\" advTm=\"4000\"><p14:ripple/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\" advTm=\"4000\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#37 morph by char {\"duration\":2,\"after\":1.5}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition spd=\"slow\" xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" p14:dur=\"2000\" advTm=\"1500\"><p159:morph option=\"byChar\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\" advTm=\"1500\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#38 page curl double left {\"duration\":0.75}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\" Requires=\"p15\"><p:transition spd=\"med\"><p15:prstTrans prst=\"pageCurlDouble\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"med\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#39 fade black {\"duration\":1}",
+  "transition": "<p:transition spd=\"slow\"><p:fade thruBlk=\"1\"/></p:transition>"
+ },
+ {
+  "name": "gen-03.pptx#40 wipe left {\"duration\":0.25}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition p14:dur=\"250\"><p:wipe/></p:transition></mc:Choice><mc:Fallback><p:transition><p:wipe/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#41 push up {\"duration\":0.6}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"med\" p14:dur=\"600\"><p:push dir=\"u\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"med\"><p:push dir=\"u\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#42 cover right {\"duration\":0.9}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition spd=\"slow\" p14:dur=\"900\"><p:cover dir=\"r\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"slow\"><p:cover dir=\"r\"/></p:transition></mc:Fallback></mc:AlternateContent>"
+ },
+ {
+  "name": "gen-03.pptx#43 dissolve {\"duration\":0.5,\"after\":2,\"click\":false}",
+  "transition": "<p:transition advClick=\"0\" advTm=\"2000\"><p:dissolve/></p:transition>"
+ },
+ {
+  "name": "gen-03.pptx#44 morph by object {\"duration\":0.75}",
+  "transition": "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\" Requires=\"p159\"><p:transition spd=\"med\"><p159:morph option=\"byObject\"/></p:transition></mc:Choice><mc:Fallback><p:transition spd=\"med\"><p:fade/></p:transition></mc:Fallback></mc:AlternateContent>"
+ }
+]

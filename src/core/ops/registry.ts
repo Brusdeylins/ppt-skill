@@ -61,6 +61,14 @@ export interface PlannedElement {
     rename?: string
 }
 
+/**  a slide's transition as an op sets it: `none` removes it; `set`
+     writes the catalogue's transition (type, option) with its duration
+     in seconds (null: the transition's own) and its advance (on click,
+     after seconds -- null: no time)  */
+export type PlannedTransition =
+    | { kind: "none" }
+    | { kind: "set", type: string, dir: string, duration: number | null, click: boolean, after: number | null }
+
 /**  an element an animation names: an existing one by its key
      (`elementKey`), or one planned in the document  */
 export type AnimElement = string | PlannedElement

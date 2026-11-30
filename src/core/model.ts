@@ -384,6 +384,28 @@ export interface SlideInfo {
     slots?: SlideSlot[]
     /**  the slide's animations, absent when it has none  */
     animations?: SlideAnimations
+    /**  the slide's transition, absent when it has none  */
+    transition?: TransitionInfo
+}
+
+/**  A slide's transition (read model), in the form slide.fill
+     `transition` takes it (fields at their default left out). A
+     transition the catalogue does not know carries `type: "unknown"` and
+     its effect element (`effect`, e.g. `p14:prism`).  */
+export interface TransitionInfo {
+    type: string
+    dir?: string
+    /**  Morph: what morphs  */
+    by?: "object" | "word" | "char"
+    /**  seconds, when not the transition's own  */
+    duration?: number
+    /**  the advance when not on click only: `click: false`, `after`
+         seconds  */
+    advance?: { click?: false, after?: number }
+    /**  the transition plays a sound (pptc keeps it, sets none)  */
+    sound?: true
+    /**  the effect element of a transition the catalogue does not know  */
+    effect?: string
 }
 
 /**  One effect of a slide's animations (read model), in the form
