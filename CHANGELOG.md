@@ -55,6 +55,9 @@
   an element of the same document gets exactly that name. A name another
   element beside it (on the slide, or in its group) is addressed by fails
   with `E_ADDR_AMBIGUOUS`. pptc never renames an element on its own.
+- **CI on three platforms.** A GitHub Actions workflow runs lint, the
+  test suite and a smoke apply of the built bundle on Linux, Windows and
+  macOS.
 - **One step list per slide (internal).** The work on a slide is no
   longer applied kind by kind (layout change, text.replace, removals,
   fills, edits, background, footer band, notes, elements, stacking

@@ -1,0 +1,38 @@
+#
+#   pptc -- Deterministic PowerPoint CLI for LLM Agents
+#   Copyright (c) 2026 Matthias Brusdeylins
+#   Licensed under MIT license <https://spdx.org/licenses/MIT>
+#
+#   CI: lint, the test suite and a smoke apply of the built bundle on
+#   Linux, Windows and macOS -- the skill and pptc must run on all three.
+#   The private templates and the demo deck are not in the repository:
+#   their tests skip.
+#
+
+name: CI
+
+on:
+    push:
+        branches: [ main ]
+    pull_request:
+    workflow_dispatch:
+
+jobs:
+    test:
+        name: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ ubuntu-latest, windows-latest, macos-latest ]
+        runs-on: ${{ matrix.os }}
+        steps:
+            -   uses: actions/checkout@v4
+            -   uses: actions/setup-node@v4
+                with:
+                    node-version: 20
+                    cache: npm
+            -   run: npm ci
+            -   run: npm run lint
+            -   run: npm test
+            -   name: smoke apply through the built bundle
+                run: node scripts/ci-smoke.mjs
