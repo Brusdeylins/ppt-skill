@@ -17,6 +17,7 @@ import type { Document, Element } from "@xmldom/xmldom"
 import { ANIMATION_TARGETS, deadAnimationTargets, shapeIdsOf } from "../defects.js"
 import { PartAllocator, RELS, relIs } from "../parts.js"
 import { NS_A, childrenOf, elements, firstElement, inFallback, relRefs } from "../xml.js"
+import { sequences, timingOf, type SequenceRef } from "../timing.js"
 import type { Package } from "./package.js"
 
 /**  the elements a shape tree is made of: the smallest unit a dead
@@ -199,6 +200,36 @@ export const dropAnimations = (slide: Document, dead: (spid: string) => boolean)
             refs.push(...relRefs(el).map((ref) => ref.attr.value))
     }
     return refs
+}
+
+/**
+ *  Remove animation effects of a slide (anim.clear, anim.set replace):
+ *  those of one sequence or of all, of one shape or of all -- a whole
+ *  interactive sequence goes with its trigger; media nodes stay. The
+ *  groups and sequences left empty go, the build entries no effect keeps,
+ *  the timing when nothing is left of it; every other node keeps its
+ *  bytes.
+ *
+ *  @param slide - the slide DOM (edited in place)
+ *  @param seq - the sequence, null for all of them
+ *  @param spid - the shape id of the effects' target, null for all
+ *  @returns the relationship ids the removed effects referenced (a sound)
+ */
+export const clearAnimations = (slide: Document, seq: SequenceRef | null, spid: string | null): string[] => {
+    const timing = timingOf(slide)
+    if (timing === null)
+        return []
+    const units: Element[] = []
+    for (const s of sequences(timing)) {
+        if (seq !== null && (seq.kind === "main" ? s.trigger !== null : s.trigger !== seq.spid))
+            continue
+        if (spid === null && s.trigger !== null)
+            units.push(s.seq)
+        else
+            units.push(...elements(s.cTn, "p:par").filter((par) => isEffect(par)
+                && (spid === null || elements(par, "p:spTgt").some((t) => t.getAttribute("spid") === spid))))
+    }
+    return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value))
 }
 
 /**  what a dead reference takes down -- the first rule that applies

@@ -226,8 +226,8 @@ export const ensureTiming = (slide: Document): Element => {
 }
 
 /**  the sequences of a timing: the main one and the interactive ones,
-     each with its time node and trigger shape  */
-const sequences = (timing: Element): { seq: Element, cTn: Element, trigger: string | null }[] =>
+     each with its time node and trigger shape (null: the main one)  */
+export const sequences = (timing: Element): { seq: Element, cTn: Element, trigger: string | null }[] =>
     childrenOf(rootList(timing), [ "p:seq" ]).flatMap((seq) => {
         const cTn = cTnOf(seq)
         const type = cTn?.getAttribute("nodeType")

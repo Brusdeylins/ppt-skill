@@ -13,7 +13,7 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp, Op } from "../../schema/ops.js"
-import type { ConnectorSide, ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
+import type { AnimType, ConnectorSide, ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
 import type { BandType, DeckState, Frame, Layout, ShapeInfo, SlideSlot, TemplateInfo } from "../model.js"
 import type { GuideGrid, LintWarning, SlideAddr } from "../lint.js"
 import type { SelectableSlide } from "../selector.js"
@@ -60,6 +60,52 @@ export interface PlannedElement {
          suffix)  */
     rename?: string
 }
+
+/**  an element an animation names: an existing one by its key
+     (`elementKey`), or one planned in the document  */
+export type AnimElement = string | PlannedElement
+
+/**  the part of an element an animation step animates  */
+export type AnimPart = { paragraph: number | [ number, number ] | "each" } | { series: number } | { category: number }
+
+/**  one effect an animation op plans (an anim.add, a step of anim.set):
+     its target resolved, its effect checked against the catalogue  */
+export interface PlannedAnimStep {
+    /**  the element and, for an existing one, its shape id before the
+         apply (absent on a new slide)  */
+    target: AnimElement
+    id?: number
+    /**  the element's address as messages show it  */
+    label: string
+    /**  the part of it, null for the whole element  */
+    part: AnimPart | null
+    type: AnimType
+    effect: string
+    /**  the option, "" for an effect without one  */
+    dir: string
+    start: "click" | "with" | "after"
+    /**  seconds; duration null: the effect's own  */
+    delay: number
+    duration: number | null
+    repeat: number | "indefinite" | null
+    rewind: boolean
+    autoReverse: boolean
+    color: string | null
+    amount: number | null
+    path: string | null
+}
+
+/**  the sequence an animation op works on: the main one, or the
+     interactive one a click on an element starts  */
+export type PlannedAnimSeq = { kind: "main" } | { kind: "trigger", el: AnimElement, id?: number, label: string }
+
+/**  one animation change of a slide, in op order: effects appended to a
+     sequence (anim.add, anim.set), or effects removed -- a sequence's
+     (all sequences' when `seq` is null), an element's (all when `target`
+     is null)  */
+export type PlannedAnim =
+    | { action: "add", seq: PlannedAnimSeq, steps: PlannedAnimStep[] }
+    | { action: "clear", seq: PlannedAnimSeq | null, target: AnimElement | null, id?: number }
 
 /**  the separator of the names in the key of a group's child: no shape
      name holds it (XML cannot store it)  */
@@ -184,6 +230,8 @@ export type SlideStep =
          existing one by key, with its name and shape id before the
          apply, or one planned in the document  */
     | { kind: "route", target: string | PlannedElement, name: string, id: number | null }
+    /**  an animation change (anim.add, anim.set, anim.clear)  */
+    | { kind: "anim", anim: PlannedAnim }
 
 /**  a step of one kind  */
 export type StepOf<K extends SlideStep["kind"]> = Extract<SlideStep, { kind: K }>
@@ -349,6 +397,11 @@ export class SlidePlanEntry {
     /**  the names of the connectors routed anew, each once  */
     get rerouted(): string[] {
         return [ ...new Set(this.stepsOf("route").map((s) => s.name)) ]
+    }
+
+    /**  the animation changes, in op order  */
+    get anims(): PlannedAnim[] {
+        return this.stepsOf("anim").map((s) => s.anim)
     }
 
     /**  text.replace ops on the slide's existing content, in op order  */

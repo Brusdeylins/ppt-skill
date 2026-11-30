@@ -18,6 +18,7 @@ import { BAND_TYPES, dropEdits, dropSteps, fileStep, slideAddrOf, type BandType,
 import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEntry } from "./fill-common.js"
 import { addressPath, addressText, candidates, nameMatches } from "./address.js"
 import { planGlue, planUnglue } from "./connectors.js"
+import { dropAnimsOf, removedBy } from "./anim.js"
 
 export { existingShapes }
 import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
@@ -333,6 +334,65 @@ export const coveringOverlaps = (ctx: PlanContext, entry: SlidePlanEntry, target
     return warnings
 }
 
+/**  whether a placeholder shows no text after the steps planned so far
+     (its last fill or el.set text, else its text as read): an empty one
+     shows nothing in the slide show  */
+const emptyPlaceholder = (entry: SlidePlanEntry, sh: ShapeInfo): boolean => {
+    const set = entry.steps.findLast((s) => (s.kind === "fill" && s.fill.phName === sh.name && s.fill.text !== undefined)
+        || (s.kind === "edit" && s.edit.name === sh.name && s.edit.set.text !== undefined))
+    const text = set?.kind === "fill" ? set.fill.text : set?.kind === "edit" ? set.edit.set.text : undefined
+    return text !== undefined ? blank(text) : (sh.text ?? "").trim() === ""
+}
+
+/**
+ *  The text-bearing elements lying under an element after the steps
+ *  planned so far -- below it in the stacking order and overlapping its
+ *  frame: text placeholders (a footer-band copy too), textboxes and
+ *  autoshapes with text, tables, charts and groups; prompt boxes, lines
+ *  and connectors, pictures and plain panels show none.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param target - the element: a top-level shape's full name or a
+ *                  planned element
+ *  @param frame - its planned frame
+ *  @returns the names of the elements whose text it covers
+ */
+export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: string | PlannedElement, frame: Frame): string[] => {
+    const order = plannedStack(ctx, entry)
+    const at = order.indexOf(target)
+    const shapes = existingShapes(ctx, entry)
+    const layout = entryLayout(ctx, entry)
+    const covered: string[] = []
+    for (const below of at < 0 ? [] : order.slice(0, at)) {
+        let name: string
+        let box: Frame | null
+        if (typeof below === "string") {
+            const sh = shapes.find((s) => s.name === below)
+            if (sh === undefined || [ "picture", "connector", "other" ].includes(sh.type) || sh.placeholderKind === "picture"
+                || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || (sh.type === "placeholder" && emptyPlaceholder(entry, sh)))
+                continue
+            const inherited = sh.placeholderIdx === null ? null
+                : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null
+            name = entry.renamed.get(below) ?? below
+            box = plannedFrame(entry, below, sh.frame ?? inherited)
+        }
+        else if ("band" in below) {
+            name = below.name
+            box = below.frame
+        }
+        else {
+            if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
+                continue
+            name = below.name ?? below.spec.type
+            box = specFrame(below.spec)
+        }
+        if (box !== null && lintElementOverlap("", frame, [ { name, frame: box } ], { id: null, index: 0, title: null }) !== null)
+            covered.push(name)
+    }
+    return covered
+}
+
 /**  op handler: el.add  */
 export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
     name: "el.add",
@@ -404,6 +464,8 @@ export const elRm: OpHandler<Extract<Op, { op: "el.rm" }>> = {
             throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- `
                 + `remove the group itself (el.rm '${parent.name}')`)
         planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry))
+        /*  the effects of what goes, and the sequences it triggers  */
+        dropAnimsOf(entry, removedBy(matches.map((f) => f.key), cancel))
         dropSteps(entry, (s) => (s.kind === "add" && cancel.includes(s.element))
             || ((s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target)))
         for (const found of matches) {

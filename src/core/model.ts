@@ -8,6 +8,8 @@
 **  engine types ever appear above this layer.
 */
 
+import type { AnimTarget, ElementAddress } from "../schema/payloads.js"
+
 /**  Geometry of a box on a slide, in inches (origin: top-left of the slide).  */
 export interface Frame {
     /**  distance from the left slide edge  */
@@ -380,6 +382,40 @@ export interface SlideInfo {
     /**  the top-level placeholders in document order (graphic frames
          included), for a layout change; not part of the `state` output  */
     slots?: SlideSlot[]
+    /**  the slide's animations, absent when it has none  */
+    animations?: SlideAnimations
+}
+
+/**  One effect of a slide's animations (read model), in the form
+     anim.set takes it (fields at their default left out). An effect the
+     catalogue does not know carries `effect: "unknown"` and its preset;
+     `type` is then the preset class as written when it is none of the
+     four types.  */
+export interface AnimStepInfo {
+    target: AnimTarget
+    type: string
+    effect: string
+    dir?: string
+    start: "click" | "with" | "after"
+    /**  seconds (an effect with a duration of its own)  */
+    duration?: number
+    delay?: number
+    repeat?: number | "indefinite"
+    rewind?: true
+    autoReverse?: true
+    color?: string
+    amount?: number
+    path?: string
+    /**  the preset of an effect the catalogue does not know  */
+    preset?: { class: string, id: number, subtype: number }
+}
+
+/**  The animations of a slide (read model): the main sequence and the
+     interactive sequences, each started by a click on its trigger
+     element, as anim.set takes them.  */
+export interface SlideAnimations {
+    main: AnimStepInfo[]
+    triggers: { click: ElementAddress, steps: AnimStepInfo[] }[]
 }
 
 /**  One PowerPoint section of a deck (read model): `p14:section` in the

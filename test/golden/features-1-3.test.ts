@@ -13,7 +13,10 @@
 **  every connector (preset, transform, adjustment, glue by element name),
 **  of every group (transform with child space), the dashes and names,
 **  the frames `state` reports for the groups' children, and the
-**  connectors the apply reports rerouted.
+**  connectors the apply reports rerouted. Phase 2: animations of every
+**  type and target on the same diagram, appended to, cleared, replaced,
+**  removed with their elements and copied, pinned by the timings written
+**  and the flat lists `state` reads back.
 */
 
 import { describe, expect, it } from "vitest"
@@ -132,6 +135,66 @@ describe("golden 1.3 features", () => {
                 slides, fingerprint: await fingerprint(deck) })
         }
         /*  generated names carry a fresh UUID per run  */
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+
+    /*  phase 2: animations -- effects of every type on new elements, a
+        paragraph build, a chart series, a trigger, a group's child; then
+        appended to that timeline, one element's effects cleared, a
+        sequence replaced, an animated element and a trigger removed, the
+        slide copied. Each apply records the slide timings as written and
+        the flat lists `state` reads back  */
+    it("animates on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-anim.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "DEFAULT", ref: "d" } ], craft: true },
+            { ops: [
+                { op: "el.add", slide: "0", elements: [
+                    { type: "shape", name: "Eins", shape: "roundRect", frame: { x: 9, y: 1, w: 2, h: 1 }, text: "Eins" },
+                    { type: "textbox", name: "Liste", frame: { x: 9, y: 2.5, w: 3, h: 1.5 }, text: "erstens\nzweitens\ndrittens" },
+                    { type: "shape", name: "Knopf", shape: "ellipse", frame: { x: 11.5, y: 5.5, w: 1, h: 1 }, text: "Los" },
+                    { type: "chart", name: "Balken", frame: { x: 8.5, y: 4.2, w: 2.8, h: 2 }, data: { type: "column", categories: [ "a", "b" ],
+                        series: [ { name: "x", values: [ 1, 2 ] }, { name: "y", values: [ 2, 1 ] } ] } }
+                ] },
+                { op: "anim.set", slide: "0", mode: "append", steps: [
+                    { target: "Eins", type: "entrance", effect: "fly", dir: "left" },
+                    { target: { el: "Liste", paragraph: "each" }, type: "entrance", effect: "wipe", dir: "left", start: "after" },
+                    { target: [ "Gruppe", "Kind A" ], type: "emphasis", effect: "growShrink", amount: 110, start: "with", delay: 0.25 },
+                    { target: { el: "Balken", series: 1 }, type: "entrance", effect: "fade", duration: 1 },
+                    { target: "Kreis", type: "path", effect: "lineRight", path: "M 0 0 L 0.1 0 E", repeat: 2, autoReverse: true },
+                    { target: "Pfeil", type: "exit", effect: "fade", rewind: true }
+                ] },
+                { op: "anim.add", slide: "0", on: { click: "Knopf" }, target: "Box", type: "emphasis", effect: "changeFillColor",
+                    color: "accent2" }
+            ] },
+            { ops: [
+                { op: "anim.add", slide: "0", target: "Box", type: "emphasis", effect: "spin", start: "with" },
+                { op: "anim.clear", slide: "0", target: "Kreis" }
+            ] },
+            { ops: [ { op: "anim.set", slide: "0", mode: "replace", on: { click: "Knopf" }, steps: [
+                { target: "Eins", type: "exit", effect: "zoom", dir: "out" } ] } ] },
+            { ops: [ { op: "el.rm", slide: "0", name: "Eins" }, { op: "slide.copy", slide: "0" },
+                { op: "anim.add", slide: "1", target: "Liste", type: "exit", effect: "fade" } ] },
+            { ops: [ { op: "el.rm", slide: "1", name: "Knopf" } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            if (step.craft === true)
+                await craftDiagram(deck, 0)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides) {
+                const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
+                slides.push({ timing: /<p:timing>.*<\/p:timing>/s.exec(xml)?.[0] ?? null, animations: slide.animations ?? null })
+            }
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
+        }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
             .toMatchSnapshot()
     }, 120000)

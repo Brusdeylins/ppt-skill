@@ -24,6 +24,7 @@ import { childChain, shapeChildren, slideBoxOf, xfrmOf } from "./xfrm.js"
 import { routeOf, sideOfSite, type Chain } from "../core/geometry.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
 import { tableStyleName, type DeckTableStyle } from "../core/table-styles.js"
+import { slideAnimations } from "./anim-state.js"
 import type {
     BandSlot, ChartInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
@@ -1045,8 +1046,10 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
             "Hide Slide". Absent (or "1") means visible.  */
         const show = doc.documentElement?.getAttribute("show")
         const hidden = show === "0" || show === "false"
+        /*  the animations, their targets by element address  */
+        const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null)
         slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, hidden, part, section: sectionOf.get(id) ?? null,
-            slots })
+            slots, ...animations !== null && { animations } })
     }
 
     /*  custom document properties: the deck's self-describing memory  */

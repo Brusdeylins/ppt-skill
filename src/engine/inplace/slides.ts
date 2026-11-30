@@ -17,8 +17,10 @@ import path from "node:path"
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import { inchToEmu, type Frame } from "../../core/model.js"
-import { BAND_TYPES, elementKey, keyPath, type BandType, type PlannedElement, type PlannedReplace, type SlidePlanEntry,
-    type SlideStep, type StepOf } from "../../core/ops/registry.js"
+import { BAND_TYPES, elementKey, keyPath, type AnimElement, type BandType, type PlannedAnimSeq, type PlannedAnimStep, type PlannedElement,
+    type PlannedReplace, type SlidePlanEntry, type SlideStep, type StepOf } from "../../core/ops/registry.js"
+import { findEffect } from "../../core/anim/effects.js"
+import { appendEffects, type EffectSpec, type SequenceRef } from "../timing.js"
 import type { SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
 import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.js"
@@ -26,9 +28,9 @@ import { fitImage, imageSize, type Box, type ImageFit, type ImageSize } from "..
 import { slideFromLayout } from "../seed.js"
 import { digestBytes } from "../guard.js"
 import { HLINK_ATTR, placeholderListStyle, setBodyText, setShapeText, type ListStyle } from "../text.js"
-import { NS_A, NS_P, NS_R, colorElement, elements, firstElement, parseXml, relRefs, xmlEscape } from "../xml.js"
+import { NS_A, NS_P, NS_R, childrenOf, colorElement, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
 import type { Package } from "./package.js"
-import { dropAnimations, removeShape, repairContent, repairRels, type Repair } from "./repair.js"
+import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, type Repair } from "./repair.js"
 import type { Generated } from "./transplant.js"
 import { applyEdit, replaceExisting, replaceNotes, type ImageSwap } from "./edits.js"
 import { applyRelayout } from "./relayout.js"
@@ -645,6 +647,12 @@ interface Pass {
     /**  the elements an el.set renamed, by their key (later steps
          address them by it)  */
     renamed: Map<string, Element>
+    /**  the timing elements an animation step wrote with a shape's id:
+         they follow the shape when a repair renumbers it  */
+    animRefs: { node: Element, shape: Element }[]
+    /**  relationship ids the effects an animation step removed referenced
+         (a sound): they go unless still referenced  */
+    cleared: string[]
 }
 
 /**  the error of an addressed shape the slide lacks  */
@@ -903,7 +911,69 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         const shape = typeof step.target === "string" ? shapeNamed(pass, step.target) : pass.placed?.get(step.target) ?? null
         if (shape !== null && shape.parentNode !== null && shape.nodeName === "p:cxnSp")
             routeGlued(pass.slide, shape, await inheritedOf(pass))
+    },
+
+    /*  an animation change: effects removed (their sounds may go) or
+        appended to a sequence, each with its target's shape id as it is
+        now -- the elements naming an id follow a shape renumbered later  */
+    anim: async (pass, { anim }) => {
+        const shapeOf = (el: AnimElement, what: string): Element => {
+            const shape = typeof el === "string" ? shapeNamed(pass, el) : pass.placed?.get(el) ?? null
+            if (shape === null || shape.parentNode === null)
+                throw missing(pass, what)
+            return shape
+        }
+        const seqOf = (seq: PlannedAnimSeq): SequenceRef => seq.kind === "main" ? seq
+            : { kind: "trigger", spid: idOfShape(shapeOf(seq.el, `trigger element '${seq.label}'`)) }
+        if (anim.action === "clear") {
+            const spid = anim.target === null ? null : idOfShape(shapeOf(anim.target, "element to clear the animations of"))
+            pass.cleared.push(...clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid))
+            return
+        }
+        const seq = seqOf(anim.seq)
+        const trigger = anim.seq.kind === "trigger" ? shapeOf(anim.seq.el, "trigger element") : null
+        for (const step of anim.steps) {
+            const shape = shapeOf(step.target, `element '${step.label}' to animate`)
+            const spid = idOfShape(shape)
+            /*  one step at a time: each written id belongs to its step's
+                shape, or to the trigger (a new sequence's condition)  */
+            for (const node of appendEffects(pass.slide, seq, effectSpecs(pass, step, shape, spid).map((spec) => ({ spec, group: 1 }))))
+                pass.animRefs.push({ node, shape: trigger !== null && node.parentNode?.parentNode?.nodeName === "p:cond" ? trigger : shape })
+        }
     }
+}
+
+/**  the shape id of a shape  */
+const idOfShape = (shape: Element): string => firstElement(shape, "p:cNvPr")?.getAttribute("id") ?? ""
+
+/**  the effects of one planned animation step on its shape: one, or one
+     per paragraph with text (`each`: the first at the step's start, the
+     others on click)  */
+const effectSpecs = (pass: Pass, step: PlannedAnimStep, shape: Element, spid: string): EffectSpec[] => {
+    const ref = findEffect(step.type, step.effect, step.dir === "" ? undefined : step.dir)
+    if (typeof ref === "string")
+        throw new PptcError("E_ENGINE", ref)
+    const base: EffectSpec = {
+        ref, target: { spid, part: null }, start: step.start, delay: Math.round(step.delay * 1000),
+        duration: step.duration === null ? null : Math.round(step.duration * 1000),
+        repeat: step.repeat === null ? null : step.repeat === "indefinite" ? "indefinite" : String(Math.round(step.repeat * 1000)),
+        autoRev: step.autoReverse, rewind: step.rewind, color: step.color, amount: step.amount, path: step.path, grpId: null, build: null
+    }
+    const part = step.part
+    if (part === null)
+        return [ base ]
+    if ("series" in part)
+        return [ { ...base, target: { spid, part: { kind: "chart", series: part.series, category: -4, step: "series" } } } ]
+    if ("category" in part)
+        return [ { ...base, target: { spid, part: { kind: "chart", series: -4, category: part.category, step: "category" } } } ]
+    if (part.paragraph !== "each") {
+        const [ st, end ] = typeof part.paragraph === "number" ? [ part.paragraph, part.paragraph ] : part.paragraph
+        return [ { ...base, target: { spid, part: { kind: "para", st, end } } } ]
+    }
+    const paras = childrenOf(firstElement(shape, "p:txBody"), [ "a:p" ]).flatMap((para, i) => paragraphText(para).trim() === "" ? [] : [ i ])
+    if (paras.length === 0)
+        throw missing(pass, `text in '${step.label}' to animate by paragraph`)
+    return paras.map((i, n) => ({ ...base, start: n === 0 ? step.start : "click", target: { spid, part: { kind: "para", st: i, end: i } } }))
 }
 
 /**  the frames the slide's placeholders without one of their own
@@ -948,7 +1018,8 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         pkg, work, part, slide, rels, unused: new Set(), forced: new Set(), gone: new Set(),
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
         swaps: [], charts: [], relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
-        notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map()
+        notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
+        cleared: []
     }
     for (const step of entry.steps)
         await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)
@@ -961,9 +1032,10 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     ...pass.bands ]
 
     /*  exactly the animations of the removed shapes go; a sound only they
-        used goes with its relationship (legitimately gone content)  */
+        (or the effects an animation step removed) used goes with its
+        relationship (legitimately gone content)  */
     const { unused, forced, gone } = pass
-    const animated = gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid))
+    const animated = [ ...pass.cleared, ...gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid)) ]
     const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value))
     const animReleased = [ ...new Set(animated) ].filter((id) => !still.has(id))
     animReleased.forEach((id) => unused.add(id))
@@ -992,6 +1064,10 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     dropLinksToRemoved(pkg, part, slide, rels, work.removed)
     const dropped = repairRels(pkg, part, slide, rels, unused, forced).filter((id) => !unused.has(id) && !forced.has(id))
     const repaired = repairContent(pkg, part, slide, rels)
+    /*  the animations written: their shapes' ids as the repairs left them  */
+    for (const { node, shape } of pass.animRefs)
+        if (shape.parentNode !== null)
+            node.setAttribute("spid", idOfShape(shape))
     if (dropped.length > 0)
         repaired.actions.unshift(`dropped relationships ${dropped.join(",")}`)
     pkg.write(part, slide)

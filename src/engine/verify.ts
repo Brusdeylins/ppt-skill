@@ -9,7 +9,8 @@
 **  machine -- a structurally fine but repair-prompting file is never written.
 **  The triggers of single parts come from engine/defects, the rule set the
 **  engine repairs its input by; the package-level rules (slide list, content
-**  types, notes ownership, app properties, orphans) live here.
+**  types, notes ownership, app properties, orphans, the consistency of a
+**  slide's animations) live here.
 */
 
 import JSZip from "jszip"
@@ -17,7 +18,8 @@ import { readFileSync } from "node:fs"
 import type { Document, Element } from "@xmldom/xmldom"
 import { finding, notesOwner, partDefects, type Finding } from "./defects.js"
 import { ASSET_PART, bytesOf, findPart, partText, relTargets, relsOwner, slideList, type Rel } from "./parts.js"
-import { decodeXml, elements, parseXml } from "./xml.js"
+import { childrenOf, decodeXml, elements, parseXml } from "./xml.js"
+import { isEffectPar, timingOf } from "./timing.js"
 
 /**  the element children of an element, by name  */
 const childNames = (el: Element): string[] => {
@@ -194,6 +196,30 @@ const orphanRules = (deck: Deck): Finding[] => {
         .map((n) => finding("orphan", n, "orphan asset (not referenced from any part)"))
 }
 
+/**  a slide's animations hang together: every time node id once, every
+     build entry with an effect of its shape and build group  */
+const timingRules = (deck: Deck): Finding[] => {
+    const findings: Finding[] = []
+    for (const part of slideNames(deck)) {
+        const doc = deck.docs.get(part)
+        const timing = doc === undefined ? null : timingOf(doc)
+        if (timing === null)
+            continue
+        const ids = elements(timing, "p:cTn").map((c) => c.getAttribute("id") ?? "")
+        for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
+            findings.push(finding("timing-ids", part, `animation time node id ${id} is used twice`))
+        const groups = new Set(elements(timing, "p:par").filter(isEffectPar).flatMap((par) => {
+            const grp = childrenOf(par, [ "p:cTn" ])[0]?.getAttribute("grpId") ?? null
+            return grp === null ? [] : elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`)
+        }))
+        for (const bld of childrenOf(elements(timing, "p:bldLst")[0] ?? null))
+            if (!groups.has(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`))
+                findings.push(finding("timing-build", part,
+                    `build entry of shape id ${bld.getAttribute("spid") ?? ""} (group ${bld.getAttribute("grpId") ?? ""}) has no effect`))
+    }
+    return findings
+}
+
 /**
  *  The repair triggers of an opened archive, structured.
  *
@@ -209,7 +235,7 @@ export const findDefects = async (zip: JSZip, before?: JSZip): Promise<Finding[]
     const findings: Finding[] = []
     const deck = await parseDeck(zip, findings)
     findings.push(...partRules(deck), ...contentTypeRules(deck), ...slideListRules(deck),
-        ...await appRules(deck), ...notesRules(deck), ...orphanRules(deck))
+        ...await appRules(deck), ...notesRules(deck), ...orphanRules(deck), ...timingRules(deck))
 
     /*  with the pre-apply archive: a media file kept under its name must keep
         its bytes, or another slide silently shows the new image  */

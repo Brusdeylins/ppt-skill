@@ -20,6 +20,7 @@ import { seedPlaceholderName, type Frame, type Layout, type Placeholder, type Pl
     type SlideSlot } from "../model.js"
 import { blank, overlapObstacles } from "./elements.js"
 import { entryLayout } from "./fill-common.js"
+import { dropAnimsOf, removedBy } from "./anim.js"
 import { dropEdits, dropSteps, fileStep, slideAddrOf, type PlanContext, type PlannedRelayout, type RelayoutAction,
     type RelayoutPlan, type SlidePlanEntry } from "./registry.js"
 
@@ -113,7 +114,8 @@ const shapeOf = (shapes: ShapeInfo[], slot: SlideSlot): ShapeInfo | undefined =>
      a layout change moved to another idx the name of that idx -- one at a
      time while it is free, so no two shapes share a name -- and every
      name the plan already holds (fills, edits, stacking moves, removals,
-     text.replace) follows: the engine changes the layout first  */
+     text.replace, animations) follows: the engine changes the layout
+     first  */
 const renameSeeded = (entry: SlidePlanEntry, actions: RelayoutAction[]): void => {
     const plan = entry.relayout as RelayoutPlan
     const names = new Set(plan.shapes.map((sh) => sh.name))
@@ -163,6 +165,18 @@ const renameSeeded = (entry: SlidePlanEntry, actions: RelayoutAction[]): void =>
                 for (const cell of step.replace.skipCells)
                     cell.name = to(cell.name)
                 break
+            case "anim": {
+                const anim = step.anim
+                if (anim.seq !== null && anim.seq.kind === "trigger" && typeof anim.seq.el === "string")
+                    anim.seq.el = to(anim.seq.el)
+                if (anim.action === "clear" && typeof anim.target === "string")
+                    anim.target = to(anim.target)
+                if (anim.action === "add")
+                    for (const st of anim.steps)
+                        if (typeof st.target === "string")
+                            st.target = to(st.target)
+                break
+            }
             default:
                 break
         }
@@ -237,6 +251,7 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
                 plan.shapes.splice(plan.shapes.indexOf(shape), 1)
             dropEdits(entry, slot.name)
             dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name)
+            dropAnimsOf(entry, removedBy([ slot.name ], []))
             continue
         }
         let frame: RelayoutAction["frame"] = null

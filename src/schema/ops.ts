@@ -10,9 +10,9 @@
 */
 
 import { z } from "zod"
-import { CellAlignSchema, ChartDataPatchSchema, ColorSchema, DashSchema, ElementAddressSchema, ElementSchema, FramePatchSchema,
-    HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextStringSchema, TransparencySchema, XmlStringSchema,
-    ZOrderSchema } from "./payloads.js"
+import { AnimSequenceSchema, AnimStepSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, DashSchema, ElementAddressSchema,
+    ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextStringSchema,
+    TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
 
 /**
  *  Slide selector grammar:
@@ -309,11 +309,41 @@ export const MetaPropsSchema = z.object({
     }).strict()
 }).strict()
 
+/**  Op: append one effect to a slide's animation sequence (the main
+     sequence, or the one a click on an element starts) -- effects come in
+     op order, as the Animation Pane lists them; an existing timeline
+     keeps every effect it has.  */
+export const AnimAddSchema = AnimStepSchema.extend({
+    op: z.literal("anim.add"),
+    slide: SlideSelectorSchema,
+    on: AnimSequenceSchema.optional()
+}).strict()
+
+/**  Op: a slide's animation sequence as one list of effects: appended to
+     it (`append`), or in place of every effect it has (`replace`).  */
+export const AnimSetSchema = z.object({
+    op: z.literal("anim.set"),
+    slide: SlideSelectorSchema,
+    on: AnimSequenceSchema.optional(),
+    mode: z.enum([ "append", "replace" ]),
+    steps: z.array(AnimStepSchema)
+}).strict().refine((op) => op.mode === "replace" || op.steps.length > 0, "anim.set append needs at least one step")
+
+/**  Op: remove animation effects of a slide -- all of them, those of one
+     sequence (`on`), those of one element (`target`), or both.  */
+export const AnimClearSchema = z.object({
+    op: z.literal("anim.clear"),
+    slide: SlideSelectorSchema,
+    on: AnimSequenceSchema.optional(),
+    target: ElementAddressSchema.optional()
+}).strict()
+
 /**  Any single op, discriminated by the `op` field.  */
 export const OpSchema = z.discriminatedUnion("op", [
     SlideAddSchema, SlideFillSchema, SlideRmSchema, SlideMoveSchema,
     SlideCopySchema, ElAddSchema, ElRmSchema, ElSetSchema,
-    ImgPromptsSchema, MetaPropsSchema, TextReplaceSchema, SectionRenameSchema, SectionRmSchema
+    ImgPromptsSchema, MetaPropsSchema, TextReplaceSchema, SectionRenameSchema, SectionRmSchema,
+    AnimAddSchema, AnimSetSchema, AnimClearSchema
 ])
 
 /**  The ops document: optional revision lock plus the ordered op list.  */
@@ -333,10 +363,13 @@ export type ElSetOp = z.infer<typeof ElSetSchema>
 export type TextReplaceOp = z.infer<typeof TextReplaceSchema>
 export type SectionRenameOp = z.infer<typeof SectionRenameSchema>
 export type SectionRmOp = z.infer<typeof SectionRmSchema>
+export type AnimAddOp = z.infer<typeof AnimAddSchema>
+export type AnimSetOp = z.infer<typeof AnimSetSchema>
+export type AnimClearOp = z.infer<typeof AnimClearSchema>
 
 /**  All op names, used by `pptc schema` for enumeration.  */
 export const OP_NAMES = [
     "slide.add", "slide.fill", "slide.rm", "slide.move", "slide.copy",
     "el.add", "el.rm", "el.set", "img.prompts", "meta.props", "text.replace",
-    "section.rename", "section.rm"
+    "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear"
 ] as const

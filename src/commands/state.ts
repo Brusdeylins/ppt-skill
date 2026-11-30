@@ -5,7 +5,8 @@
 **
 **  commands/state: the read plane for decks. One command, three zoom levels:
 **  summary (deck overview), text (all text content), full (complete shape
-**  model with geometry and ids). Always includes the rev token.
+**  model with geometry, ids and the animations). Always includes the rev
+**  token.
 */
 
 import { PptcError } from "../infra/errors.js"
@@ -51,7 +52,7 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
                 })),
             notes: slide.notes
         }
-    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes }
+    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...slide.animations !== undefined && { animations: slide.animations } }
 }
 
 /**  the deck's table styles (full level): the default style of new

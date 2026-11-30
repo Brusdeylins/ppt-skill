@@ -26,6 +26,7 @@ export interface LintWarning {
     /**  stable warning code  */
     code: "W_TEXT_OVERFLOW" | "W_ELEMENT_OVERLAP" | "W_FONT_TOO_SMALL" | "W_REPAIRED" | "W_INPUT_DEFECT"
         | "W_REPLACE_SKIPPED" | "W_OFF_GUIDE" | "W_OFF_SLIDE" | "W_CHART_WORKBOOK" | "W_CONNECTOR_UNGLUED" | "W_CONNECTOR_UNROUTED"
+        | "W_ANIM_STATIC"
     /**  slide address the finding refers to  */
     slide: SlideAddr
     /**  placeholder idx the finding refers to (overflow, font-too-small)  */
@@ -34,9 +35,10 @@ export interface LintWarning {
     estimatedLines?: number
     /**  estimated line capacity of the box (overflow)  */
     maxLines?: number
-    /**  name of the added element (overlap, font-too-small)  */
+    /**  name of the added element (overlap, font-too-small), of the
+         element an exit effect hides (anim-static)  */
     element?: string
-    /**  name of the covered shape or placeholder (overlap)  */
+    /**  name of the covered shape or placeholder (overlap, anim-static)  */
     covers?: string
     /**  kind of content the engine dropped from a slide no op touched,
          e.g. "image" or "image inside diagramData" (content lost)  */

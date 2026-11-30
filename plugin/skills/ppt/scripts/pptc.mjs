@@ -328,22 +328,22 @@ var require_BufferList = __commonJS({
       };
       BufferList.prototype.join = function join(s) {
         if (this.length === 0) return "";
-        var p = this.head;
-        var ret = "" + p.data;
-        while (p = p.next) {
-          ret += s + p.data;
+        var p2 = this.head;
+        var ret = "" + p2.data;
+        while (p2 = p2.next) {
+          ret += s + p2.data;
         }
         return ret;
       };
       BufferList.prototype.concat = function concat(n) {
         if (this.length === 0) return Buffer2.alloc(0);
         var ret = Buffer2.allocUnsafe(n >>> 0);
-        var p = this.head;
+        var p2 = this.head;
         var i = 0;
-        while (p) {
-          copyBuffer(p.data, ret, i);
-          i += p.data.length;
-          p = p.next;
+        while (p2) {
+          copyBuffer(p2.data, ret, i);
+          i += p2.data.length;
+          p2 = p2.next;
         }
         return ret;
       };
@@ -1092,7 +1092,7 @@ var require_string_decoder = __commonJS({
       }
       return 0;
     }
-    function utf8CheckExtraBytes(self2, buf, p) {
+    function utf8CheckExtraBytes(self2, buf, p2) {
       if ((buf[0] & 192) !== 128) {
         self2.lastNeed = 0;
         return "\uFFFD";
@@ -1111,14 +1111,14 @@ var require_string_decoder = __commonJS({
       }
     }
     function utf8FillLast(buf) {
-      var p = this.lastTotal - this.lastNeed;
-      var r = utf8CheckExtraBytes(this, buf, p);
+      var p2 = this.lastTotal - this.lastNeed;
+      var r = utf8CheckExtraBytes(this, buf, p2);
       if (r !== void 0) return r;
       if (this.lastNeed <= buf.length) {
-        buf.copy(this.lastChar, p, 0, this.lastNeed);
+        buf.copy(this.lastChar, p2, 0, this.lastNeed);
         return this.lastChar.toString(this.encoding, 0, this.lastTotal);
       }
-      buf.copy(this.lastChar, p, 0, buf.length);
+      buf.copy(this.lastChar, p2, 0, buf.length);
       this.lastNeed -= buf.length;
     }
     function utf8Text(buf, i) {
@@ -1798,12 +1798,12 @@ var require_stream_readable = __commonJS({
       return ret;
     }
     function copyFromBufferString(n, list) {
-      var p = list.head;
+      var p2 = list.head;
       var c = 1;
-      var ret = p.data;
+      var ret = p2.data;
       n -= ret.length;
-      while (p = p.next) {
-        var str = p.data;
+      while (p2 = p2.next) {
+        var str = p2.data;
         var nb = n > str.length ? str.length : n;
         if (nb === str.length) ret += str;
         else ret += str.slice(0, n);
@@ -1811,11 +1811,11 @@ var require_stream_readable = __commonJS({
         if (n === 0) {
           if (nb === str.length) {
             ++c;
-            if (p.next) list.head = p.next;
+            if (p2.next) list.head = p2.next;
             else list.head = list.tail = null;
           } else {
-            list.head = p;
-            p.data = str.slice(nb);
+            list.head = p2;
+            p2.data = str.slice(nb);
           }
           break;
         }
@@ -1826,23 +1826,23 @@ var require_stream_readable = __commonJS({
     }
     function copyFromBuffer(n, list) {
       var ret = Buffer2.allocUnsafe(n);
-      var p = list.head;
+      var p2 = list.head;
       var c = 1;
-      p.data.copy(ret);
-      n -= p.data.length;
-      while (p = p.next) {
-        var buf = p.data;
+      p2.data.copy(ret);
+      n -= p2.data.length;
+      while (p2 = p2.next) {
+        var buf = p2.data;
         var nb = n > buf.length ? buf.length : n;
         buf.copy(ret, ret.length - n, 0, nb);
         n -= nb;
         if (n === 0) {
           if (nb === buf.length) {
             ++c;
-            if (p.next) list.head = p.next;
+            if (p2.next) list.head = p2.next;
             else list.head = list.tail = null;
           } else {
-            list.head = p;
-            p.data = buf.slice(nb);
+            list.head = p2;
+            p2.data = buf.slice(nb);
           }
           break;
         }
@@ -2300,19 +2300,19 @@ var require_lib2 = __commonJS({
       if (typeof callback !== "function") {
         return this;
       }
-      var p = this.constructor;
+      var p2 = this.constructor;
       return this.then(resolve2, reject2);
       function resolve2(value) {
         function yes() {
           return value;
         }
-        return p.resolve(callback()).then(yes);
+        return p2.resolve(callback()).then(yes);
       }
       function reject2(reason) {
         function no() {
           throw reason;
         }
-        return p.resolve(callback()).then(no);
+        return p2.resolve(callback()).then(no);
       }
     };
     Promise2.prototype.catch = function(onRejected) {
@@ -4029,9 +4029,9 @@ var require_common = __commonJS({
         if (typeof source !== "object") {
           throw new TypeError(source + "must be non-object");
         }
-        for (var p in source) {
-          if (_has(source, p)) {
-            obj[p] = source[p];
+        for (var p2 in source) {
+          if (_has(source, p2)) {
+            obj[p2] = source[p2];
           }
         }
       }
@@ -4985,7 +4985,7 @@ var require_deflate = __commonJS({
     }
     function fill_window(s) {
       var _w_size = s.w_size;
-      var p, n, m, more, str;
+      var p2, n, m, more, str;
       do {
         more = s.window_size - s.lookahead - s.strstart;
         if (s.strstart >= _w_size + (_w_size - MIN_LOOKAHEAD)) {
@@ -4994,16 +4994,16 @@ var require_deflate = __commonJS({
           s.strstart -= _w_size;
           s.block_start -= _w_size;
           n = s.hash_size;
-          p = n;
+          p2 = n;
           do {
-            m = s.head[--p];
-            s.head[p] = m >= _w_size ? m - _w_size : 0;
+            m = s.head[--p2];
+            s.head[p2] = m >= _w_size ? m - _w_size : 0;
           } while (--n);
           n = _w_size;
-          p = n;
+          p2 = n;
           do {
-            m = s.prev[--p];
-            s.prev[p] = m >= _w_size ? m - _w_size : 0;
+            m = s.prev[--p2];
+            s.prev[p2] = m >= _w_size ? m - _w_size : 0;
           } while (--n);
           more += _w_size;
         }
@@ -8716,15 +8716,15 @@ var require_object = __commonJS({
     var utils = require_utils();
     var GenericWorker = require_GenericWorker();
     var StreamHelper = require_StreamHelper();
-    var defaults = require_defaults();
+    var defaults2 = require_defaults();
     var CompressedObject = require_compressedObject();
     var ZipObject = require_zipObject();
     var generate = require_generate();
     var nodejsUtils = require_nodejsUtils();
     var NodejsStreamInputAdapter = require_NodejsStreamInputAdapter();
-    var fileAdd = function(name, data, originalOptions) {
+    var fileAdd2 = function(name, data, originalOptions) {
       var dataType = utils.getTypeOf(data), parent;
-      var o = utils.extend(originalOptions || {}, defaults);
+      var o = utils.extend(originalOptions || {}, defaults2);
       o.date = o.date || /* @__PURE__ */ new Date();
       if (o.compression !== null) {
         o.compression = o.compression.toUpperCase();
@@ -8781,10 +8781,10 @@ var require_object = __commonJS({
       return path11;
     };
     var folderAdd = function(name, createFolders) {
-      createFolders = typeof createFolders !== "undefined" ? createFolders : defaults.createFolders;
+      createFolders = typeof createFolders !== "undefined" ? createFolders : defaults2.createFolders;
       name = forceTrailingSlash(name);
       if (!this.files[name]) {
-        fileAdd.call(this, name, null, {
+        fileAdd2.call(this, name, null, {
           dir: true,
           createFolders
         });
@@ -8859,7 +8859,7 @@ var require_object = __commonJS({
           }
         } else {
           name = this.root + name;
-          fileAdd.call(this, name, data, o);
+          fileAdd2.call(this, name, data, o);
         }
         return this;
       },
@@ -10433,9 +10433,9 @@ var require_dom = __commonJS({
       return [namespace, prefix, localName];
     }
     function copy(src, dest) {
-      for (var p in src) {
-        if (hasOwn(src, p)) {
-          dest[p] = src[p];
+      for (var p2 in src) {
+        if (hasOwn(src, p2)) {
+          dest[p2] = src[p2];
         }
       }
     }
@@ -15243,13 +15243,13 @@ var require_sax = __commonJS({
       var lineEnd = 0;
       var linePattern = /\r\n?|\n|$/g;
       var locator = domBuilder.locator;
-      function position(p, m) {
-        while (p >= lineEnd && (m = linePattern.exec(source))) {
+      function position(p2, m) {
+        while (p2 >= lineEnd && (m = linePattern.exec(source))) {
           lineStart = lineEnd;
           lineEnd = m.index + m[0].length;
           locator.lineNumber++;
         }
-        locator.columnNumber = p - lineStart + 1;
+        locator.columnNumber = p2 - lineStart + 1;
       }
       var parseStack = [{ currentNSMap: defaultNSMapCopy }];
       var unclosedTags = [];
@@ -15417,17 +15417,17 @@ var require_sax = __commonJS({
       }
       var attrName;
       var value;
-      var p = ++start;
+      var p2 = ++start;
       var s = S_TAG;
       while (true) {
-        var c = source.charAt(p);
+        var c = source.charAt(p2);
         if (s === S_TAG && c === "<") {
-          throw new Error("unexpected < in tag name: " + source.slice(start, p));
+          throw new Error("unexpected < in tag name: " + source.slice(start, p2));
         }
         switch (c) {
           case "=":
             if (s === S_ATTR) {
-              attrName = source.slice(start, p);
+              attrName = source.slice(start, p2);
               s = S_EQ;
             } else if (s === S_ATTR_SPACE) {
               s = S_EQ;
@@ -15440,22 +15440,22 @@ var require_sax = __commonJS({
             if (s === S_EQ || s === S_ATTR) {
               if (s === S_ATTR) {
                 errorHandler.warning('attribute value must after "="');
-                attrName = source.slice(start, p);
+                attrName = source.slice(start, p2);
               }
-              start = p + 1;
-              p = source.indexOf(c, start);
-              if (p > 0) {
-                value = source.slice(start, p);
+              start = p2 + 1;
+              p2 = source.indexOf(c, start);
+              if (p2 > 0) {
+                value = source.slice(start, p2);
                 addAttribute(attrName, value, start - 1);
                 s = S_ATTR_END;
               } else {
                 throw new Error("attribute value no end '" + c + "' match");
               }
             } else if (s == S_ATTR_NOQUOT_VALUE) {
-              value = source.slice(start, p);
+              value = source.slice(start, p2);
               addAttribute(attrName, value, start);
               errorHandler.warning('attribute "' + attrName + '" missed start quot(' + c + ")!!");
-              start = p + 1;
+              start = p2 + 1;
               s = S_ATTR_END;
             } else {
               throw new Error('attribute value must after "="');
@@ -15464,7 +15464,7 @@ var require_sax = __commonJS({
           case "/":
             switch (s) {
               case S_TAG:
-                el.setTagName(source.slice(start, p));
+                el.setTagName(source.slice(start, p2));
               case S_ATTR_END:
               case S_TAG_SPACE:
               case S_TAG_CLOSE:
@@ -15484,13 +15484,13 @@ var require_sax = __commonJS({
           case "":
             errorHandler.error("unexpected end of input");
             if (s == S_TAG) {
-              el.setTagName(source.slice(start, p));
+              el.setTagName(source.slice(start, p2));
             }
-            return p;
+            return p2;
           case ">":
             switch (s) {
               case S_TAG:
-                el.setTagName(source.slice(start, p));
+                el.setTagName(source.slice(start, p2));
               case S_ATTR_END:
               case S_TAG_SPACE:
               case S_TAG_CLOSE:
@@ -15499,7 +15499,7 @@ var require_sax = __commonJS({
               case S_ATTR_NOQUOT_VALUE:
               //Compatible state
               case S_ATTR:
-                value = source.slice(start, p);
+                value = source.slice(start, p2);
                 if (value.slice(-1) === "/") {
                   el.closed = true;
                   value = value.slice(0, -1);
@@ -15523,7 +15523,7 @@ var require_sax = __commonJS({
                   return errorHandler.fatalError(`AttValue: ' or " expected`);
                 }
             }
-            return p;
+            return p2;
           /*xml space '\x20' | #x9 | #xD | #xA; */
           case "\x80":
             c = " ";
@@ -15531,15 +15531,15 @@ var require_sax = __commonJS({
             if (c <= " ") {
               switch (s) {
                 case S_TAG:
-                  el.setTagName(source.slice(start, p));
+                  el.setTagName(source.slice(start, p2));
                   s = S_TAG_SPACE;
                   break;
                 case S_ATTR:
-                  attrName = source.slice(start, p);
+                  attrName = source.slice(start, p2);
                   s = S_ATTR_SPACE;
                   break;
                 case S_ATTR_NOQUOT_VALUE:
-                  var value = source.slice(start, p);
+                  var value = source.slice(start, p2);
                   errorHandler.warning('attribute "' + value + '" missed quot(")!!');
                   addAttribute(attrName, value, start);
                 case S_ATTR_END:
@@ -15556,25 +15556,25 @@ var require_sax = __commonJS({
                     errorHandler.warning('attribute "' + attrName + '" missed value!! "' + attrName + '" instead2!!');
                   }
                   addAttribute(attrName, attrName, start);
-                  start = p;
+                  start = p2;
                   s = S_ATTR;
                   break;
                 case S_ATTR_END:
                   errorHandler.warning('attribute space is required"' + attrName + '"!!');
                 case S_TAG_SPACE:
                   s = S_ATTR;
-                  start = p;
+                  start = p2;
                   break;
                 case S_EQ:
                   s = S_ATTR_NOQUOT_VALUE;
-                  start = p;
+                  start = p2;
                   break;
                 case S_TAG_CLOSE:
                   throw new Error("elements closed character '/' and '>' must be connected to");
               }
             }
         }
-        p++;
+        p2++;
       }
     }
     function appendElement(el, domBuilder, currentNSMap) {
@@ -15725,78 +15725,78 @@ var require_sax = __commonJS({
         substringStartsWithCaseInsensitive
       };
     }
-    function parseDoctypeInternalSubset(p, errorHandler) {
-      function parsePI(p2, errorHandler2) {
-        var match2 = g.PI.exec(p2.substringFromIndex());
+    function parseDoctypeInternalSubset(p2, errorHandler) {
+      function parsePI(p3, errorHandler2) {
+        var match2 = g.PI.exec(p3.substringFromIndex());
         if (!match2) {
-          return errorHandler2.fatalError("processing instruction is not well-formed at position " + p2.getIndex());
+          return errorHandler2.fatalError("processing instruction is not well-formed at position " + p3.getIndex());
         }
         if (match2[1].toLowerCase() === "xml") {
           return errorHandler2.fatalError(
-            "xml declaration is only allowed at the start of the document, but found at position " + p2.getIndex()
+            "xml declaration is only allowed at the start of the document, but found at position " + p3.getIndex()
           );
         }
-        p2.skip(match2[0].length);
+        p3.skip(match2[0].length);
         return match2[0];
       }
-      var source = p.getSource();
-      if (p.char() === "[") {
-        p.skip(1);
-        var intSubsetStart = p.getIndex();
-        while (p.getIndex() < source.length) {
-          p.skipBlanks();
-          if (p.char() === "]") {
-            var internalSubset = source.substring(intSubsetStart, p.getIndex());
-            p.skip(1);
+      var source = p2.getSource();
+      if (p2.char() === "[") {
+        p2.skip(1);
+        var intSubsetStart = p2.getIndex();
+        while (p2.getIndex() < source.length) {
+          p2.skipBlanks();
+          if (p2.char() === "]") {
+            var internalSubset = source.substring(intSubsetStart, p2.getIndex());
+            p2.skip(1);
             return internalSubset;
           }
           var current = null;
-          if (p.char() === "<" && p.char(1) === "!") {
-            switch (p.char(2)) {
+          if (p2.char() === "<" && p2.char(1) === "!") {
+            switch (p2.char(2)) {
               case "E":
-                if (p.char(3) === "L") {
-                  current = p.getMatch(g.elementdecl);
-                } else if (p.char(3) === "N") {
-                  current = p.getMatch(g.EntityDecl);
+                if (p2.char(3) === "L") {
+                  current = p2.getMatch(g.elementdecl);
+                } else if (p2.char(3) === "N") {
+                  current = p2.getMatch(g.EntityDecl);
                 }
                 break;
               case "A":
-                current = p.getMatch(g.AttlistDecl);
+                current = p2.getMatch(g.AttlistDecl);
                 break;
               case "N":
-                current = p.getMatch(g.NotationDecl);
+                current = p2.getMatch(g.NotationDecl);
                 break;
               case "-":
-                current = p.getMatch(g.Comment);
+                current = p2.getMatch(g.Comment);
                 break;
             }
-          } else if (p.char() === "<" && p.char(1) === "?") {
-            current = parsePI(p, errorHandler);
-          } else if (p.char() === "%") {
-            current = p.getMatch(g.PEReference);
+          } else if (p2.char() === "<" && p2.char(1) === "?") {
+            current = parsePI(p2, errorHandler);
+          } else if (p2.char() === "%") {
+            current = p2.getMatch(g.PEReference);
           } else {
             return errorHandler.fatalError("Error detected in Markup declaration");
           }
           if (!current) {
-            return errorHandler.fatalError("Error in internal subset at position " + p.getIndex());
+            return errorHandler.fatalError("Error in internal subset at position " + p2.getIndex());
           }
         }
         return errorHandler.fatalError("doctype internal subset is not well-formed, missing ]");
       }
     }
     function parseDoctypeCommentOrCData(source, start, domBuilder, errorHandler, isHTML) {
-      var p = parseUtils(source, start);
-      switch (isHTML ? p.char(2).toUpperCase() : p.char(2)) {
+      var p2 = parseUtils(source, start);
+      switch (isHTML ? p2.char(2).toUpperCase() : p2.char(2)) {
         case "-":
-          var comment = p.getMatch(g.Comment);
+          var comment = p2.getMatch(g.Comment);
           if (comment) {
             domBuilder.comment(comment, g.COMMENT_START.length, comment.length - g.COMMENT_START.length - g.COMMENT_END.length);
-            return p.getIndex();
+            return p2.getIndex();
           } else {
-            return errorHandler.fatalError("comment is not well-formed at position " + p.getIndex());
+            return errorHandler.fatalError("comment is not well-formed at position " + p2.getIndex());
           }
         case "[":
-          var cdata = p.getMatch(g.CDSect);
+          var cdata = p2.getMatch(g.CDSect);
           if (cdata) {
             if (!isHTML && !domBuilder.currentElement) {
               return errorHandler.fatalError("CDATA outside of element");
@@ -15804,20 +15804,20 @@ var require_sax = __commonJS({
             domBuilder.startCDATA();
             domBuilder.characters(cdata, g.CDATA_START.length, cdata.length - g.CDATA_START.length - g.CDATA_END.length);
             domBuilder.endCDATA();
-            return p.getIndex();
+            return p2.getIndex();
           } else {
             return errorHandler.fatalError("Invalid CDATA starting at position " + start);
           }
         case "D": {
           if (domBuilder.doc && domBuilder.doc.documentElement) {
-            return errorHandler.fatalError("Doctype not allowed inside or after documentElement at position " + p.getIndex());
+            return errorHandler.fatalError("Doctype not allowed inside or after documentElement at position " + p2.getIndex());
           }
-          if (isHTML ? !p.substringStartsWithCaseInsensitive(g.DOCTYPE_DECL_START) : !p.substringStartsWith(g.DOCTYPE_DECL_START)) {
-            return errorHandler.fatalError("Expected " + g.DOCTYPE_DECL_START + " at position " + p.getIndex());
+          if (isHTML ? !p2.substringStartsWithCaseInsensitive(g.DOCTYPE_DECL_START) : !p2.substringStartsWith(g.DOCTYPE_DECL_START)) {
+            return errorHandler.fatalError("Expected " + g.DOCTYPE_DECL_START + " at position " + p2.getIndex());
           }
-          p.skip(g.DOCTYPE_DECL_START.length);
-          if (p.skipBlanks() < 1) {
-            return errorHandler.fatalError("Expected whitespace after " + g.DOCTYPE_DECL_START + " at position " + p.getIndex());
+          p2.skip(g.DOCTYPE_DECL_START.length);
+          if (p2.skipBlanks() < 1) {
+            return errorHandler.fatalError("Expected whitespace after " + g.DOCTYPE_DECL_START + " at position " + p2.getIndex());
           }
           var doctype = {
             name: void 0,
@@ -15825,17 +15825,17 @@ var require_sax = __commonJS({
             systemId: void 0,
             internalSubset: void 0
           };
-          doctype.name = p.getMatch(g.Name);
+          doctype.name = p2.getMatch(g.Name);
           if (!doctype.name)
-            return errorHandler.fatalError("doctype name missing or contains unexpected characters at position " + p.getIndex());
+            return errorHandler.fatalError("doctype name missing or contains unexpected characters at position " + p2.getIndex());
           if (isHTML && doctype.name.toLowerCase() !== "html") {
-            errorHandler.warning("Unexpected DOCTYPE in HTML document at position " + p.getIndex());
+            errorHandler.warning("Unexpected DOCTYPE in HTML document at position " + p2.getIndex());
           }
-          p.skipBlanks();
-          if (p.substringStartsWith(g.PUBLIC) || p.substringStartsWith(g.SYSTEM)) {
-            var match2 = g.ExternalID_match.exec(p.substringFromIndex());
+          p2.skipBlanks();
+          if (p2.substringStartsWith(g.PUBLIC) || p2.substringStartsWith(g.SYSTEM)) {
+            var match2 = g.ExternalID_match.exec(p2.substringFromIndex());
             if (!match2) {
-              return errorHandler.fatalError("doctype external id is not well-formed at position " + p.getIndex());
+              return errorHandler.fatalError("doctype external id is not well-formed at position " + p2.getIndex());
             }
             if (match2.groups.SystemLiteralOnly !== void 0) {
               doctype.systemId = match2.groups.SystemLiteralOnly;
@@ -15843,34 +15843,34 @@ var require_sax = __commonJS({
               doctype.systemId = match2.groups.SystemLiteral;
               doctype.publicId = match2.groups.PubidLiteral;
             }
-            p.skip(match2[0].length);
-          } else if (isHTML && p.substringStartsWithCaseInsensitive(g.SYSTEM)) {
-            p.skip(g.SYSTEM.length);
-            if (p.skipBlanks() < 1) {
-              return errorHandler.fatalError("Expected whitespace after " + g.SYSTEM + " at position " + p.getIndex());
+            p2.skip(match2[0].length);
+          } else if (isHTML && p2.substringStartsWithCaseInsensitive(g.SYSTEM)) {
+            p2.skip(g.SYSTEM.length);
+            if (p2.skipBlanks() < 1) {
+              return errorHandler.fatalError("Expected whitespace after " + g.SYSTEM + " at position " + p2.getIndex());
             }
-            doctype.systemId = p.getMatch(g.ABOUT_LEGACY_COMPAT_SystemLiteral);
+            doctype.systemId = p2.getMatch(g.ABOUT_LEGACY_COMPAT_SystemLiteral);
             if (!doctype.systemId) {
               return errorHandler.fatalError(
-                "Expected " + g.ABOUT_LEGACY_COMPAT + " in single or double quotes after " + g.SYSTEM + " at position " + p.getIndex()
+                "Expected " + g.ABOUT_LEGACY_COMPAT + " in single or double quotes after " + g.SYSTEM + " at position " + p2.getIndex()
               );
             }
           }
           if (isHTML && doctype.systemId && !g.ABOUT_LEGACY_COMPAT_SystemLiteral.test(doctype.systemId)) {
-            errorHandler.warning("Unexpected doctype.systemId in HTML document at position " + p.getIndex());
+            errorHandler.warning("Unexpected doctype.systemId in HTML document at position " + p2.getIndex());
           }
           if (!isHTML) {
-            p.skipBlanks();
-            doctype.internalSubset = parseDoctypeInternalSubset(p, errorHandler);
+            p2.skipBlanks();
+            doctype.internalSubset = parseDoctypeInternalSubset(p2, errorHandler);
           }
-          p.skipBlanks();
-          if (p.char() !== ">") {
-            return errorHandler.fatalError("doctype not terminated with > at position " + p.getIndex());
+          p2.skipBlanks();
+          if (p2.char() !== ">") {
+            return errorHandler.fatalError("doctype not terminated with > at position " + p2.getIndex());
           }
-          p.skip(1);
+          p2.skip(1);
           domBuilder.startDTD(doctype.name, doctype.publicId, doctype.systemId, doctype.internalSubset);
           domBuilder.endDTD();
-          return p.getIndex();
+          return p2.getIndex();
         }
         default:
           return errorHandler.fatalError('Not well-formed XML starting with "<!" at position ' + start);
@@ -16256,7 +16256,3011 @@ var require_lib4 = __commonJS({
   }
 });
 
+// src/core/anim/catalogue.ts
+var TOKENS = [["@T", '<p:tgtEl><p:spTgt spid="0"/></p:tgtEl>'], ["@V", "<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst>"], ["@C", '<p:cTn id="0"'], ["@B", "<p:cBhvr>"], ["@b", "</p:cBhvr>"], ["@A", '<p:anim calcmode="lin" valueType="num">'], ["@S", '<p:strVal val="'], ["@L", '<p:stCondLst><p:cond delay="']];
+var CATALOGUE = {
+  entrance: {
+    appear: { default: "", options: {
+      "": {
+        id: 1,
+        sub: 0,
+        dur: 1,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    arcUp: { default: "", options: {
+      "": {
+        id: 52,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animScale>@B@C dur="1000" decel="50000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@b<p:from x="250000" y="250000"/><p:to x="100000" y="100000"/></p:animScale><p:animMotion origin="layout" path="M -0.46736 0.92887  C -0.37517 0.88508  -0.02552 0.75279  0.0908 0.66613  C  0.20747 0.57948  0.21649 0.50394  0.23177 0.40825  C 0.24705 0.31256  0.22118 0.15964   0.18264 0.09152  C 0.1441 0.02341  0.03802 0.0  0.0 0.0  " pathEditMode="relative" ptsTypes="">@B@C dur="1000" decel="50000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    ascend: { default: "", options: {
+      "": {
+        id: 42,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+.1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    blinds: { default: "horizontal", options: {
+      "horizontal": {
+        id: 3,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="blinds(horizontal)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "vertical": {
+        id: 3,
+        sub: 5,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="blinds(vertical)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    boomerang: { default: "", options: {
+      "": {
+        id: 25,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" decel="50000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="-90"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" decel="50000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w*.05"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" accel="50000" fill="hold">@L500"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w*.05"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" decel="50000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x+.4"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" decel="50000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-.2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y+.1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" accel="50000" fill="hold">@L500"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+.1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="1000" decel="50000">@L0"/></p:stCondLst></p:cTn>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    bounce: { default: "", options: {
+      "": {
+        id: 26,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(down)">@B@C dur="580">@L0"/></p:stCondLst></p:cTn>@T@b</p:animEffect>@A@B@C dur="1822" tmFilter="0,0; 0.14,0.36; 0.43,0.73; 0.71,0.91; 1.0,1.0">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-0.25"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="664" tmFilter="0.0,0.0; 0.25,0.07; 0.50,0.2; 0.75,0.467; 1.0,1.0">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_y-sin(pi*$)/3"><p:val><p:fltVal val="0.5"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="664" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">@L664"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_y-sin(pi*$)/9"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="332" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">@L1324"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_y-sin(pi*$)/27"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="164" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">@L1656"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_y-sin(pi*$)/81"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim><p:animScale>@B@C dur="26">@L650"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="60000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L676"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale><p:animScale>@B@C dur="26">@L1312"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="80000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L1338"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale><p:animScale>@B@C dur="26">@L1642"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="90000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L1668"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale><p:animScale>@B@C dur="26">@L1808"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="95000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L1834"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale></p:childTnLst>'
+      }
+    } },
+    box: { default: "in", options: {
+      "in": {
+        id: 4,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="box(in)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "out": {
+        id: 4,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="box(out)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    centerRevolve: { default: "", options: {
+      "": {
+        id: 43,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="100"/>@T@b</p:animEffect>@A@B@C dur="400" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="400" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+0.31"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y+0.31"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="600" decel="50000" fill="hold">@L400"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="5000"><p:val>@S#ppt_x+0.0242"/></p:val></p:tav><p:tav tm="10000"><p:val>@S#ppt_x+0.0479"/></p:val></p:tav><p:tav tm="15000"><p:val>@S#ppt_x+0.0704"/></p:val></p:tav><p:tav tm="20000"><p:val>@S#ppt_x+0.0911"/></p:val></p:tav><p:tav tm="25000"><p:val>@S#ppt_x+0.1096"/></p:val></p:tav><p:tav tm="30000"><p:val>@S#ppt_x+0.1254"/></p:val></p:tav><p:tav tm="35000"><p:val>@S#ppt_x+0.1381"/></p:val></p:tav><p:tav tm="40000"><p:val>@S#ppt_x+0.1474"/></p:val></p:tav><p:tav tm="45000"><p:val>@S#ppt_x+0.1531"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_x+0.1550"/></p:val></p:tav><p:tav tm="55000"><p:val>@S#ppt_x+0.1531"/></p:val></p:tav><p:tav tm="60000"><p:val>@S#ppt_x+0.1474"/></p:val></p:tav><p:tav tm="65000"><p:val>@S#ppt_x+0.1381"/></p:val></p:tav><p:tav tm="70000"><p:val>@S#ppt_x+0.1254"/></p:val></p:tav><p:tav tm="75000"><p:val>@S#ppt_x+0.1096"/></p:val></p:tav><p:tav tm="80000"><p:val>@S#ppt_x+0.0911"/></p:val></p:tav><p:tav tm="85000"><p:val>@S#ppt_x+0.0704"/></p:val></p:tav><p:tav tm="90000"><p:val>@S#ppt_x+0.0479"/></p:val></p:tav><p:tav tm="95000"><p:val>@S#ppt_x+0.0242"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="600" decel="50000" fill="hold">@L400"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+0.31"/></p:val></p:tav><p:tav tm="5000"><p:val>@S#ppt_y+0.308"/></p:val></p:tav><p:tav tm="10000"><p:val>@S#ppt_y+0.3024"/></p:val></p:tav><p:tav tm="15000"><p:val>@S#ppt_y+0.2931"/></p:val></p:tav><p:tav tm="20000"><p:val>@S#ppt_y+0.2804"/></p:val></p:tav><p:tav tm="25000"><p:val>@S#ppt_y+0.2646"/></p:val></p:tav><p:tav tm="30000"><p:val>@S#ppt_y+0.2461"/></p:val></p:tav><p:tav tm="35000"><p:val>@S#ppt_y+0.2253"/></p:val></p:tav><p:tav tm="40000"><p:val>@S#ppt_y+0.2029"/></p:val></p:tav><p:tav tm="45000"><p:val>@S#ppt_y+0.1792"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_y+0.155"/></p:val></p:tav><p:tav tm="55000"><p:val>@S#ppt_y+0.1307"/></p:val></p:tav><p:tav tm="60000"><p:val>@S#ppt_y+0.1071"/></p:val></p:tav><p:tav tm="65000"><p:val>@S#ppt_y+0.0846"/></p:val></p:tav><p:tav tm="70000"><p:val>@S#ppt_y+0.0639"/></p:val></p:tav><p:tav tm="75000"><p:val>@S#ppt_y+0.0454"/></p:val></p:tav><p:tav tm="80000"><p:val>@S#ppt_y+0.0296"/></p:val></p:tav><p:tav tm="85000"><p:val>@S#ppt_y+0.0169"/></p:val></p:tav><p:tav tm="90000"><p:val>@S#ppt_y+0.0076"/></p:val></p:tav><p:tav tm="95000"><p:val>@S#ppt_y+0.0019"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    checkerboard: { default: "horizontal", options: {
+      "horizontal": {
+        id: 5,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="checkerboard(across)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "vertical": {
+        id: 5,
+        sub: 5,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="checkerboard(down)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    circle: { default: "in", options: {
+      "in": {
+        id: 6,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="circle(in)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "out": {
+        id: 6,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="circle(out)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    colorReveal: { default: "", options: {
+      "": {
+        id: 27,
+        sub: 0,
+        dur: 80,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="50000"/></p:iterate><p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:anim calcmode="discrete" valueType="clr"><p:cBhvr override="childStyle">@C dur="80"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:val></p:tav><p:tav tm="50000"><p:val><p:clrVal><a:schemeClr val="hlink"/></p:clrVal></p:val></p:tav></p:tavLst></p:anim><p:anim calcmode="discrete" valueType="clr">@B@C dur="80"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:val></p:tav><p:tav tm="50000"><p:val><p:clrVal><a:schemeClr val="hlink"/></p:clrVal></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="80"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    crawl: { default: "bottom", options: {
+      "top": {
+        id: 7,
+        sub: 1,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "right": {
+        id: 7,
+        sub: 2,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "bottom": {
+        id: 7,
+        sub: 4,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "left": {
+        id: 7,
+        sub: 8,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "topLeft": {
+        id: 7,
+        sub: 9,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "topRight": {
+        id: 7,
+        sub: 3,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "bottomRight": {
+        id: 7,
+        sub: 6,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "bottomLeft": {
+        id: 7,
+        sub: 12,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    credits: { default: "", options: {
+      "": {
+        id: 28,
+        sub: 0,
+        dur: 15e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="15000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="15000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y-1"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    descend: { default: "", options: {
+      "": {
+        id: 47,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-.1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    diamond: { default: "in", options: {
+      "in": {
+        id: 8,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="diamond(in)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "out": {
+        id: 8,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="diamond(out)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    dissolve: { default: "", options: {
+      "": {
+        id: 9,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="dissolve">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    easeIn: { default: "", options: {
+      "": {
+        id: 29,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-.2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="wipe(right)" prLst="gradientSize: 0.1">@B@C dur="1000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    expand: { default: "", options: {
+      "": {
+        id: 55,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w*0.70"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    fade: { default: "", options: {
+      "": {
+        id: 10,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    fadedSwivel: { default: "", options: {
+      "": {
+        id: 45,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="2000"/>@T@b</p:animEffect>@A@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_w*sin(2.5*pi*$)"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    fadeZoom: { default: "in", options: {
+      "in": {
+        id: 53,
+        sub: 16,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "inCenter": {
+        id: 53,
+        sub: 528,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="500"/>@T@b</p:animEffect>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0.5"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0.5"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    flashOnce: { default: "", options: {
+      "": {
+        id: 11,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1000">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    flip: { default: "", options: {
+      "": {
+        id: 56,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:anim by="(-#ppt_w*2)" calcmode="lin" valueType="num"><p:cBhvr rctx="PPT">@C dur="500" autoRev="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b</p:anim><p:anim by="(#ppt_w*0.50)" calcmode="lin" valueType="num">@B@C dur="500" decel="50000" autoRev="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:anim from="(-#ppt_h/2)" to="(#ppt_y)" calcmode="lin" valueType="num">@B@C dur="1000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:anim><p:animRot by="21600000">@B@C dur="1000" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot></p:childTnLst>'
+      }
+    } },
+    float: { default: "", options: {
+      "": {
+        id: 30,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="800" decel="100000"/>@T@b</p:animEffect>@A@B@C dur="800" decel="100000" fill="hold"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="-90"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="800" decel="100000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x+0.4"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x-0.05"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="800" decel="100000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-0.4"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y+0.1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="200" accel="100000" fill="hold">@L800"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-0.05"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="200" accel="100000" fill="hold">@L800"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+0.1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    fly: { default: "bottom", options: {
+      "top": {
+        id: 2,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "right": {
+        id: 2,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "bottom": {
+        id: 2,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "left": {
+        id: 2,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "topLeft": {
+        id: 2,
+        sub: 9,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "topRight": {
+        id: 2,
+        sub: 3,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "bottomRight": {
+        id: 2,
+        sub: 6,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "bottomLeft": {
+        id: 2,
+        sub: 12,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S0-#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    fold: { default: "", options: {
+      "": {
+        id: 58,
+        sub: 0,
+        dur: 500,
+        attrs: { "accel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w*2.5"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h*0.01"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h+1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    glide: { default: "", options: {
+      "": {
+        id: 54,
+        sub: 0,
+        dur: 500,
+        attrs: { "accel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w*0.05"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-.2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    growAndTurn: { default: "", options: {
+      "": {
+        id: 31,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="90"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    lightSpeed: { default: "", options: {
+      "": {
+        id: 34,
+        sub: 0,
+        dur: 800,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:anim from="(-#ppt_w/2)" to="(#ppt_x)" calcmode="lin" valueType="num">@B@C dur="600" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:anim from="0" to="-1.0" calcmode="lin" valueType="num">@B@C dur="200" decel="50000" autoRev="1" fill="hold">@L600"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>xshear</p:attrName></p:attrNameLst>@b</p:anim><p:animScale>@B@C dur="200" decel="100000" autoRev="1" fill="hold">@L600"/></p:stCondLst></p:cTn>@T@b<p:from x="100000" y="100000"/><p:to x="80000" y="100000"/></p:animScale><p:anim by="(#ppt_h/3+#ppt_w*0.1)" calcmode="lin" valueType="num"><p:cBhvr additive="sum">@C dur="200" decel="100000" autoRev="1" fill="hold">@L600"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim></p:childTnLst>'
+      }
+    } },
+    peek: { default: "bottom", options: {
+      "top": {
+        id: 12,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-#ppt_h*1.125000"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="wipe(down)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "right": {
+        id: 12,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x+#ppt_w*1.125000"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="wipe(left)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "bottom": {
+        id: 12,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+#ppt_h*1.125000"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="wipe(up)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "left": {
+        id: 12,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-#ppt_w*1.125000"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="wipe(right)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    pinwheel: { default: "", options: {
+      "": {
+        id: 35,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="2000"/>@T@b</p:animEffect>@A@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="720"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    plus: { default: "in", options: {
+      "in": {
+        id: 13,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="plus(in)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "out": {
+        id: 13,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="plus(out)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    randomBars: { default: "horizontal", options: {
+      "horizontal": {
+        id: 14,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="randombar(horizontal)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "vertical": {
+        id: 14,
+        sub: 5,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="randombar(vertical)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    riseUp: { default: "", options: {
+      "": {
+        id: 37,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="900" decel="100000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y-.03"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="100" accel="100000" fill="hold">@L900"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-.03"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    sling: { default: "", options: {
+      "": {
+        id: 48,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "accel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="90"/></p:val></p:tav><p:tav tm="80000"><p:val><p:fltVal val="90"/></p:val></p:tav><p:tav tm="80000"><p:val><p:fltVal val="90"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="-1"/></p:val></p:tav><p:tav tm="50000"><p:val><p:fltVal val="0.95"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    spinner: { default: "", options: {
+      "": {
+        id: 49,
+        sub: 0,
+        dur: 500,
+        attrs: { "decel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="360"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    spiral: { default: "", options: {
+      "": {
+        id: 15,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_x+(cos(-2*pi*(1-$))*-#ppt_x-sin(-2*pi*(1-$))*(1-#ppt_y))*(1-$)"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_y+(sin(-2*pi*(1-$))*-#ppt_x+cos(-2*pi*(1-$))*(1-#ppt_y))*(1-$)"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    split: { default: "verticalIn", options: {
+      "horizontalIn": {
+        id: 16,
+        sub: 26,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="barn(inHorizontal)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "horizontalOut": {
+        id: 16,
+        sub: 42,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="barn(outHorizontal)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "verticalIn": {
+        id: 16,
+        sub: 21,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="barn(inVertical)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "verticalOut": {
+        id: 16,
+        sub: 37,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="barn(outVertical)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    stretch: { default: "horizontal", options: {
+      "top": {
+        id: 17,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "right": {
+        id: 17,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x+#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "bottom": {
+        id: 17,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y+#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "left": {
+        id: 17,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-#ppt_w/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "horizontal": {
+        id: 17,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    stretchy: { default: "", options: {
+      "": {
+        id: 50,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "decel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w+.3"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    strips: { default: "bottomLeft", options: {
+      "topLeft": {
+        id: 18,
+        sub: 9,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="strips(upLeft)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "topRight": {
+        id: 18,
+        sub: 3,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="strips(upRight)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "bottomRight": {
+        id: 18,
+        sub: 6,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="strips(downRight)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "bottomLeft": {
+        id: 18,
+        sub: 12,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="strips(downLeft)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    swish: { default: "", options: {
+      "": {
+        id: 38,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "accel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="50000"/></p:iterate><p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:set>@B@C dur="455" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:to>@S-45.0"/></p:to></p:set>@A@B@C dur="455" fill="hold">@L455"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="-45"/></p:val></p:tav><p:tav tm="69900"><p:val><p:fltVal val="45"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="455" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y-(0.354*#ppt_w-0.172*#ppt_h)"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="156" decel="50000" autoRev="1" fill="hold">@L455"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-(0.354*#ppt_w-0.172*#ppt_h)"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y-(0.354*#ppt_w-0.172*#ppt_h)-#ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="136" fill="hold">@L864"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y-(0.354*#ppt_w-0.172*#ppt_h)"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    swivel: { default: "horizontal", options: {
+      "horizontal": {
+        id: 19,
+        sub: 10,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_w*sin(2.5*pi*$)"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "vertical": {
+        id: 19,
+        sub: 5,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="5000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0" fmla="#ppt_h*sin(2.5*pi*$)"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="1"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    thinLine: { default: "", options: {
+      "": {
+        id: 39,
+        sub: 0,
+        dur: 500,
+        attrs: { "accel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h/20"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_h/20"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w+.3"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_w+.3"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-.3"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    unfold: { default: "", options: {
+      "": {
+        id: 40,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x-.1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    wedge: { default: "", options: {
+      "": {
+        id: 20,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="wedge">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    wheel: { default: "", options: {
+      "": {
+        id: 21,
+        sub: 1,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="wheel(1)">@B@C dur="2000"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    whip: { default: "", options: {
+      "": {
+        id: 41,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_x+.1"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_h/10"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_h+.01"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_w/10"/></p:val></p:tav><p:tav tm="50000"><p:val>@S#ppt_w+.01"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="in" filter="fade">@B@C dur="500" tmFilter="0,0; .5, 1; 1, 1"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    wipe: { default: "bottom", options: {
+      "top": {
+        id: 22,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(up)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "right": {
+        id: 22,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(right)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "bottom": {
+        id: 22,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(down)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      },
+      "left": {
+        id: 22,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(left)">@B@C dur="500"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    zip: { default: "", options: {
+      "": {
+        id: 51,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set><p:animEffect transition="in" filter="fade">@B@C dur="770" decel="100000"/>@T@b</p:animEffect><p:animScale>@B@C dur="770" decel="100000"/>@T@b<p:from x="10000" y="10000"/><p:to x="200000" y="450000"/></p:animScale><p:animScale>@B@C dur="1230" accel="100000" fill="hold">@L770"/></p:stCondLst></p:cTn>@T@b<p:from x="200000" y="450000"/><p:to x="100000" y="100000"/></p:animScale><p:set>@B@C dur="770" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:to>@S(0.5)"/></p:to></p:set><p:anim from="(0.5)" to="(#ppt_x)" calcmode="lin" valueType="num">@B@C dur="1230" accel="100000" fill="hold">@L770"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:set>@B@C dur="770" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:to>@S(#ppt_y+0.4)"/></p:to></p:set><p:anim from="(#ppt_y+0.4)" to="(#ppt_y)" calcmode="lin" valueType="num">@B@C dur="1230" accel="100000" fill="hold">@L770"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:anim></p:childTnLst>'
+      }
+    } },
+    zoom: { default: "in", options: {
+      "in": {
+        id: 23,
+        sub: 16,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "out": {
+        id: 23,
+        sub: 32,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S4*#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S4*#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "inSlightly": {
+        id: 23,
+        sub: 272,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S2/3*#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S2/3*#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "inCenter": {
+        id: 23,
+        sub: 528,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0.5"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0.5"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "outSlightly": {
+        id: 23,
+        sub: 288,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S4/3*#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S4/3*#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      },
+      "outBottom": {
+        id: 23,
+        sub: 36,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Svisible"/></p:to></p:set>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S(6*min(max(#ppt_w*#ppt_h,.3),1)-7.4)/-.7*#ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S(6*min(max(#ppt_w*#ppt_h,.3),1)-7.4)/-.7*#ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0.5"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S1+(6*min(max(#ppt_w*#ppt_h,.3),1)-7.4)/-.7*#ppt_h/2"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } }
+  },
+  emphasis: {
+    blast: { default: "", options: {
+      "": {
+        id: 14,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle">@C dur="1900" fill="hold">@L100"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:animClr clrSpc="rgb" dir="cw">@B@C dur="1900" fill="hold">@L100"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>fillColor</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set>@B@C dur="1900" fill="hold">@L100"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set><p:set>@B@C dur="1900" fill="hold">@L100"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set><p:animScale>@B@C dur="200" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@b<p:from x="100000" y="100000"/><p:to x="100000" y="5000"/></p:animScale><p:animScale>@B@C dur="200" fill="hold">@L200"/></p:stCondLst></p:cTn>@T@b<p:from x="100000" y="5000"/><p:to x="120000" y="150000"/></p:animScale><p:animScale>@B@C dur="600" fill="hold">@L1400"/></p:stCondLst></p:cTn>@T@b<p:to x="120000" y="150000"/></p:animScale></p:childTnLst>'
+      }
+    } },
+    boldFlash: { default: "", options: {
+      "": {
+        id: 10,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: "",
+        body: '<p:childTnLst><p:anim calcmode="discrete" valueType="str"><p:cBhvr override="childStyle">@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>style.fontWeight</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Snormal"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sbold"/></p:val></p:tav><p:tav tm="60000"><p:val>@Snormal"/></p:val></p:tav><p:tav tm="100000"><p:val>@Snormal"/></p:val></p:tav></p:tavLst></p:anim></p:childTnLst>'
+      }
+    } },
+    boldReveal: { default: "", options: {
+      "": {
+        id: 15,
+        sub: 0,
+        dur: 0,
+        attrs: {},
+        grp: true,
+        bld: "",
+        body: '<p:iterate type="lt"><p:tmAbs val="25"/></p:iterate><p:childTnLst><p:set><p:cBhvr override="childStyle">@C dur="indefinite"/>@T<p:attrNameLst><p:attrName>style.fontWeight</p:attrName></p:attrNameLst>@b<p:to>@Sbold"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    brushOnColor: { default: "", options: {
+      "": {
+        id: 16,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="4000"/></p:iterate><p:childTnLst><p:set><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:to></p:set><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:to><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:to></p:set><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    brushOnUnderline: { default: "", options: {
+      "": {
+        id: 18,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: "",
+        body: '<p:iterate type="lt"><p:tmPct val="4000"/></p:iterate><p:childTnLst><p:set><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.textDecorationUnderline</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    changeFillColor: { default: "", options: {
+      "": {
+        id: 1,
+        sub: 2,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: false,
+        bld: null,
+        body: '<p:childTnLst><p:animClr clrSpc="rgb" dir="cw">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set>@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set><p:set>@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    changeFont: { default: "", options: {
+      "": {
+        id: 2,
+        sub: 0,
+        dur: 0,
+        attrs: {},
+        grp: true,
+        bld: "",
+        body: '<p:childTnLst><p:set><p:cBhvr override="childStyle">@C dur="indefinite"/>@T<p:attrNameLst><p:attrName>style.fontFamily</p:attrName></p:attrNameLst>@b<p:to>@STimes New Roman"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    changeFontColor: { default: "", options: {
+      "": {
+        id: 3,
+        sub: 2,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: "",
+        body: '<p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle">@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr></p:childTnLst>'
+      }
+    } },
+    changeFontSize: { default: "", options: {
+      "": {
+        id: 4,
+        sub: 2,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: "",
+        body: '<p:childTnLst><p:anim to="1.5" calcmode="lin" valueType="num"><p:cBhvr override="childStyle">@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>style.fontSize</p:attrName></p:attrNameLst>@b</p:anim></p:childTnLst>'
+      }
+    } },
+    changeFontStyle: { default: "", options: {
+      "": {
+        id: 5,
+        sub: 1,
+        dur: 0,
+        attrs: {},
+        grp: true,
+        bld: "",
+        body: '<p:childTnLst><p:set><p:cBhvr override="childStyle">@C dur="indefinite"/>@T<p:attrNameLst><p:attrName>style.fontStyle</p:attrName></p:attrNameLst>@b<p:to>@Snormal"/></p:to></p:set><p:set><p:cBhvr override="childStyle">@C dur="indefinite"/>@T<p:attrNameLst><p:attrName>style.fontWeight</p:attrName></p:attrNameLst>@b<p:to>@Sbold"/></p:to></p:set><p:set><p:cBhvr override="childStyle">@C dur="indefinite"/>@T<p:attrNameLst><p:attrName>style.textDecorationUnderline</p:attrName></p:attrNameLst>@b<p:to>@Sfalse"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    changeLineColor: { default: "", options: {
+      "": {
+        id: 7,
+        sub: 2,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: false,
+        bld: null,
+        body: '<p:childTnLst><p:animClr clrSpc="rgb" dir="cw">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.color</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set>@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.on</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    colorBlend: { default: "", options: {
+      "": {
+        id: 19,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:animClr clrSpc="rgb" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    colorWave: { default: "", options: {
+      "": {
+        id: 20,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:set><p:cBhvr override="childStyle">@C dur="500" autoRev="1" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:to></p:set><p:set>@B@C dur="500" autoRev="1" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:to><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:to></p:set><p:set>@B@C dur="500" autoRev="1" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    complementaryColor: { default: "", options: {
+      "": {
+        id: 21,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="hsl" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="7200000" s="0" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="7200000" s="0" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="7200000" s="0" l="0"/></p:by></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    complementaryColor2: { default: "", options: {
+      "": {
+        id: 22,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="hsl" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="-7200000" s="0" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="-7200000" s="0" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="-7200000" s="0" l="0"/></p:by></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    contrastingColor: { default: "", options: {
+      "": {
+        id: 23,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="hsl" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="10842353" s="0" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="10842353" s="0" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="10842353" s="0" l="0"/></p:by></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    darken: { default: "", options: {
+      "": {
+        id: 24,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="hsl" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="-12549" l="-25098"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="-12549" l="-25098"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="-12549" l="-25098"/></p:by></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    desaturate: { default: "", options: {
+      "": {
+        id: 25,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="hsl" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="-70588" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="-70588" l="0"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="-70588" l="0"/></p:by></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    flashBulb: { default: "", options: {
+      "": {
+        id: 26,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/>@T@b</p:animEffect><p:animScale>@B@C dur="250" autoRev="1" fill="hold"/>@T@b<p:by x="105000" y="105000"/></p:animScale></p:childTnLst>'
+      }
+    } },
+    flicker: { default: "", options: {
+      "": {
+        id: 27,
+        sub: 0,
+        dur: 250,
+        attrs: { "fill": "remove" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle">@C dur="250" autoRev="1" fill="remove"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="bg1"/></p:to></p:animClr><p:animClr clrSpc="rgb" dir="cw">@B@C dur="250" autoRev="1" fill="remove"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="bg1"/></p:to></p:animClr><p:set>@B@C dur="250" autoRev="1" fill="remove"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set><p:set>@B@C dur="250" autoRev="1" fill="remove"/>@T<p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    growShrink: { default: "", options: {
+      "": {
+        id: 6,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animScale>@B@C dur="2000" fill="hold"/>@T@b<p:by x="150000" y="150000"/></p:animScale></p:childTnLst>'
+      }
+    } },
+    growWithColor: { default: "", options: {
+      "": {
+        id: 28,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: "",
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:animClr clrSpc="rgb" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set><p:anim to="1.5" calcmode="lin" valueType="num"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.fontSize</p:attrName></p:attrNameLst>@b</p:anim></p:childTnLst>'
+      }
+    } },
+    lighten: { default: "", options: {
+      "": {
+        id: 30,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="hsl" dir="cw"><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="12549" l="25098"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="12549" l="25098"/></p:by></p:animClr><p:animClr clrSpc="hsl" dir="cw">@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>stroke.color</p:attrName></p:attrNameLst>@b<p:by><p:hsl h="0" s="12549" l="25098"/></p:by></p:animClr><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    shimmer: { default: "", options: {
+      "": {
+        id: 36,
+        sub: 0,
+        dur: 250,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:animScale>@B@C dur="250" autoRev="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@b<p:to x="80000" y="100000"/></p:animScale><p:anim by="(#ppt_w*0.10)" calcmode="lin" valueType="num">@B@C dur="250" autoRev="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:anim by="(-#ppt_w*0.10)" calcmode="lin" valueType="num">@B@C dur="250" autoRev="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:anim><p:animRot by="-480000">@B@C dur="250" autoRev="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot></p:childTnLst>'
+      }
+    } },
+    spin: { default: "", options: {
+      "": {
+        id: 8,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animRot by="21600000">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot></p:childTnLst>'
+      }
+    } },
+    styleEmphasis: { default: "", options: {
+      "": {
+        id: 31,
+        sub: 0,
+        dur: 500,
+        attrs: {},
+        grp: true,
+        bld: "",
+        body: '<p:childTnLst><p:set><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:to></p:set><p:set><p:cBhvr override="childStyle">@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.fontStyle</p:attrName></p:attrNameLst>@b<p:to>@Sitalic"/></p:to></p:set><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.fontWeight</p:attrName></p:attrNameLst>@b<p:to>@Sbold"/></p:to></p:set><p:set>@B@C dur="500" fill="hold"/>@T<p:attrNameLst><p:attrName>style.textDecorationUnderline</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    teeter: { default: "", options: {
+      "": {
+        id: 32,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animRot by="120000">@B@C dur="100" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:animRot by="-240000">@B@C dur="200" fill="hold">@L200"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:animRot by="240000">@B@C dur="200" fill="hold">@L400"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:animRot by="-240000">@B@C dur="200" fill="hold">@L600"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:animRot by="120000">@B@C dur="200" fill="hold">@L800"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot></p:childTnLst>'
+      }
+    } },
+    transparency: { default: "", options: {
+      "": {
+        id: 9,
+        sub: 0,
+        dur: 0,
+        attrs: {},
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="indefinite"/>@T<p:attrNameLst><p:attrName>style.opacity</p:attrName></p:attrNameLst>@b<p:to>@S0.5"/></p:to></p:set><p:animEffect filter="image" prLst="opacity: 0.5"><p:cBhvr rctx="IE">@C dur="indefinite"/>@T@b</p:animEffect></p:childTnLst>'
+      }
+    } },
+    verticalGrow: { default: "", options: {
+      "": {
+        id: 33,
+        sub: 0,
+        dur: 3e3,
+        attrs: { "fill": "remove" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr override="childStyle">@C dur="1500" accel="50000" autoRev="1" fill="hold" tmFilter="0, 0; .33333, 1; 1, 1">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:animClr clrSpc="rgb" dir="cw">@B@C dur="1500" accel="50000" autoRev="1" fill="hold" tmFilter="0, 0; .33333, 1; 1, 1">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set>@B@C dur="3000" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set><p:set>@B@C dur="3000" fill="hold"/>@T<p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst>@b<p:to>@Strue"/></p:to></p:set><p:animScale>@B@C dur="1500" accel="50000" autoRev="1" fill="hold" tmFilter="0, 0; .33333, 1; 1, 1">@L0"/></p:stCondLst></p:cTn>@T@b<p:from x="100000" y="100000"/><p:to x="100000" y="140000"/></p:animScale></p:childTnLst>'
+      }
+    } },
+    wave: { default: "", options: {
+      "": {
+        id: 34,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:animMotion origin="layout" path="M 0.0 0.0 L 0.0 -0.07213" pathEditMode="relative" ptsTypes="">@B@C dur="250" accel="50000" decel="50000" autoRev="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion><p:animRot by="1500000">@B@C dur="125" fill="hold">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:animRot by="-1500000">@B@C dur="125" fill="hold">@L125"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:animRot by="-1500000">@B@C dur="125" fill="hold">@L250"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:animRot by="1500000">@B@C dur="125" fill="hold">@L375"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot></p:childTnLst>'
+      }
+    } }
+  },
+  exit: {
+    appear: { default: "", options: {
+      "": {
+        id: 1,
+        sub: 0,
+        dur: 1,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:set>@B@C dur="1" fill="hold">@L0"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    arcUp: { default: "", options: {
+      "": {
+        id: 52,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animScale>@B@C dur="1000" accel="50000">@L0"/></p:stCondLst></p:cTn>@T@b<p:from x="100000" y="100000"/><p:to x="250000" y="250000"/></p:animScale><p:animMotion origin="layout" path="M 0.0000 0.0000 C 0.03802 0.0 0.1441 0.02341 0.1826 0.0915 C 0.22118 0.15964 0.24705 0.31256 0.2318 0.4083 C 0.21649 0.50394 0.20747 0.57948 0.0908 0.6661 C -0.02552 0.75279 -0.37517 0.88508 -0.4674 0.9289" pathEditMode="relative" ptsTypes="">@B@C dur="1000" accel="50000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    ascend: { default: "", options: {
+      "": {
+        id: 42,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+.1"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    blinds: { default: "horizontal", options: {
+      "horizontal": {
+        id: 3,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="blinds(horizontal)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "vertical": {
+        id: 3,
+        sub: 5,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="blinds(vertical)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    boomerang: { default: "", options: {
+      "": {
+        id: 25,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="1000" accel="50000">@L0"/></p:stCondLst></p:cTn>@T@b</p:animEffect>@A@B@C dur="500" accel="50000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+.1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" decel="50000">@L500"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y-.1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" accel="50000">@L500"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x+.4"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" accel="50000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w*.05"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" decel="50000">@L500"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w/.05"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500" accel="50000">@L500"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="-90"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    bounce: { default: "", options: {
+      "": {
+        id: 26,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="wipe(down)">@B@C dur="180" accel="50000">@L1820"/></p:stCondLst></p:cTn>@T@b</p:animEffect>@A@B@C dur="1822" tmFilter="0,0; 0.14,0.31; 0.43,0.73; 0.71,0.91; 1.0,1.0">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x+0.25"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="178">@L1822"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="664" tmFilter="0.0,0.0;0.25,0.07;0.50,0.2;0.75,0.467;1.0,1.0">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="5000"><p:val>@Sppt_y+0.026"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_y+0.052"/></p:val></p:tav><p:tav tm="15000"><p:val>@Sppt_y+0.078"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_y+0.103"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_y+0.151"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_y+0.196"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_y+0.236"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_y+0.270"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_y+0.297"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_y+0.317"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_y+0.329"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+0.333"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="664" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">@L664"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_y-0.034"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_y-0.065"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_y-0.090"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_y-0.106"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_y-0.111"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_y-0.106"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_y-0.090"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_y-0.065"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_y-0.034"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="332" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">@L1324"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_y-0.011"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_y-0.022"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_y-0.030"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_y-0.035"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_y-0.037"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_y-0.035"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_y-0.030"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_y-0.022"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_y-0.011"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="164" tmFilter="0, 0; 0.125,0.2665; 0.25,0.4; 0.375,0.465; 0.5,0.5;  0.625,0.535; 0.75,0.6; 0.875,0.7335; 1,1">@L1656"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_y-0.004"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_y-0.007"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_y-0.010"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_y-0.012"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_y-0.0123"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_y-0.012"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_y-0.010"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_y-0.007"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_y-0.004"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="180" accel="50000">@L1820"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:animScale>@B@C dur="26">@L620"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="60000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L646"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale><p:animScale>@B@C dur="26">@L1312"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="80000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L1338"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale><p:animScale>@B@C dur="26">@L1642"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="90000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L1668"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale><p:animScale>@B@C dur="26">@L1808"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="95000"/></p:animScale><p:animScale>@B@C dur="166" decel="50000">@L1834"/></p:stCondLst></p:cTn>@T@b<p:to x="100000" y="100000"/></p:animScale><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    box: { default: "in", options: {
+      "in": {
+        id: 4,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="box(in)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "out": {
+        id: 4,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="box(out)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    centerRevolve: { default: "", options: {
+      "": {
+        id: 43,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="600" decel="50000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="5000"><p:val>@Sppt_x+0.0242"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_x+0.0479"/></p:val></p:tav><p:tav tm="15000"><p:val>@Sppt_x+0.0704"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_x+0.0911"/></p:val></p:tav><p:tav tm="25000"><p:val>@Sppt_x+0.1096"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_x+0.1254"/></p:val></p:tav><p:tav tm="35000"><p:val>@Sppt_x+0.1381"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_x+0.1474"/></p:val></p:tav><p:tav tm="45000"><p:val>@Sppt_x+0.1531"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_x+0.155"/></p:val></p:tav><p:tav tm="55000"><p:val>@Sppt_x+0.1531"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_x+0.1474"/></p:val></p:tav><p:tav tm="65000"><p:val>@Sppt_x+0.1381"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_x+0.1254"/></p:val></p:tav><p:tav tm="75000"><p:val>@Sppt_x+0.1096"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_x+0.0911"/></p:val></p:tav><p:tav tm="85000"><p:val>@Sppt_x+0.0704"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_x+0.0479"/></p:val></p:tav><p:tav tm="95000"><p:val>@Sppt_x+0.0242"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="400">@L600"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="600" decel="50000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="5000"><p:val>@Sppt_y+0.0019"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_y+0.0076"/></p:val></p:tav><p:tav tm="15000"><p:val>@Sppt_y+0.0169"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_y+0.0296"/></p:val></p:tav><p:tav tm="25000"><p:val>@Sppt_y+0.0454"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_y+0.0639"/></p:val></p:tav><p:tav tm="35000"><p:val>@Sppt_y+0.0846"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_y+0.1071"/></p:val></p:tav><p:tav tm="45000"><p:val>@Sppt_y+0.1307"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_y+0.155"/></p:val></p:tav><p:tav tm="55000"><p:val>@Sppt_y+0.1792"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_y+0.2029"/></p:val></p:tav><p:tav tm="65000"><p:val>@Sppt_y+0.2253"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_y+0.2461"/></p:val></p:tav><p:tav tm="75000"><p:val>@Sppt_y+0.2646"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_y+0.2804"/></p:val></p:tav><p:tav tm="85000"><p:val>@Sppt_y+0.2931"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_y+0.3024"/></p:val></p:tav><p:tav tm="95000"><p:val>@Sppt_y+0.308"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+0.31"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="400">@L600"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="100">@L900"/></p:stCondLst></p:cTn>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    checkerboard: { default: "horizontal", options: {
+      "horizontal": {
+        id: 5,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="checkerboard(across)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "vertical": {
+        id: 5,
+        sub: 5,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="checkerboard(down)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    circle: { default: "in", options: {
+      "in": {
+        id: 6,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="circle(in)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "out": {
+        id: 6,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="circle(out)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    colorReveal: { default: "", options: {
+      "": {
+        id: 27,
+        sub: 0,
+        dur: 80,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="50000"/></p:iterate><p:childTnLst><p:anim calcmode="discrete" valueType="clr"><p:cBhvr override="childStyle">@C dur="80"/>@T<p:attrNameLst><p:attrName>style.color</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:clrVal><a:schemeClr val="hlink"/></p:clrVal></p:val></p:tav><p:tav tm="50000"><p:val><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:val></p:tav></p:tavLst></p:anim><p:anim calcmode="discrete" valueType="clr">@B@C dur="80"/>@T<p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:clrVal><a:schemeClr val="hlink"/></p:clrVal></p:val></p:tav><p:tav tm="50000"><p:val><p:clrVal><a:schemeClr val="accent2"/></p:clrVal></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="80"/>@T<p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst>@b<p:to>@Ssolid"/></p:to></p:set><p:set>@B@C dur="1" fill="hold">@L79"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    crawl: { default: "bottom", options: {
+      "top": {
+        id: 7,
+        sub: 1,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "right": {
+        id: 7,
+        sub: 2,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottom": {
+        id: 7,
+        sub: 4,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "left": {
+        id: 7,
+        sub: 8,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "topLeft": {
+        id: 7,
+        sub: 9,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "topRight": {
+        id: 7,
+        sub: 3,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottomRight": {
+        id: 7,
+        sub: 6,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottomLeft": {
+        id: 7,
+        sub: 12,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    credits: { default: "", options: {
+      "": {
+        id: 28,
+        sub: 0,
+        dur: 15e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="15000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="15000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y-1"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+1"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L14999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    descend: { default: "", options: {
+      "": {
+        id: 47,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y-.1"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    diamond: { default: "in", options: {
+      "in": {
+        id: 8,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="diamond(in)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "out": {
+        id: 8,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="diamond(out)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    dissolve: { default: "", options: {
+      "": {
+        id: 9,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="dissolve">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    easeIn: { default: "", options: {
+      "": {
+        id: 29,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x-.2"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    expand: { default: "", options: {
+      "": {
+        id: 55,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w*0.70"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    fade: { default: "", options: {
+      "": {
+        id: 10,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    fadedSwivel: { default: "", options: {
+      "": {
+        id: 45,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="2000"/>@T@b</p:animEffect>@A@B@C dur="2000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="5000"><p:val>@S0.92*ppt_w"/></p:val></p:tav><p:tav tm="10000"><p:val>@S0.71*ppt_w"/></p:val></p:tav><p:tav tm="15000"><p:val>@S0.38*ppt_w"/></p:val></p:tav><p:tav tm="20000"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="25000"><p:val>@S-0.38*ppt_w"/></p:val></p:tav><p:tav tm="30000"><p:val>@S-0.71*ppt_w"/></p:val></p:tav><p:tav tm="35000"><p:val>@S-0.92*ppt_w"/></p:val></p:tav><p:tav tm="40000"><p:val>@S-ppt_w"/></p:val></p:tav><p:tav tm="45000"><p:val>@S-0.92*ppt_w"/></p:val></p:tav><p:tav tm="50000"><p:val>@S-0.71*ppt_w"/></p:val></p:tav><p:tav tm="55000"><p:val>@S-0.38*ppt_w"/></p:val></p:tav><p:tav tm="60000"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="65000"><p:val>@S0.38*ppt_w"/></p:val></p:tav><p:tav tm="70000"><p:val>@S0.71*ppt_w"/></p:val></p:tav><p:tav tm="75000"><p:val>@S0.92*ppt_w"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="85000"><p:val>@S0.92*ppt_w"/></p:val></p:tav><p:tav tm="90000"><p:val>@S0.71*ppt_w"/></p:val></p:tav><p:tav tm="95000"><p:val>@S0.38*ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="2000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    fadeZoom: { default: "in", options: {
+      "in": {
+        id: 53,
+        sub: 32,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    flashOnce: { default: "", options: {
+      "": {
+        id: 11,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:anim calcmode="discrete" valueType="str">@B@C dur="1000"/>@T@V@b<p:tavLst><p:tav tm="0"><p:val>@Shidden"/></p:val></p:tav><p:tav tm="50000"><p:val>@Svisible"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    flip: { default: "", options: {
+      "": {
+        id: 56,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:anim from="(ppt_w)" to="(-ppt_w*2)" calcmode="lin" valueType="num"><p:cBhvr rctx="PPT">@C dur="500" autoRev="1">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b</p:anim><p:anim by="(ppt_w*0.50)" calcmode="lin" valueType="num">@B@C dur="500" decel="50000" autoRev="1">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:anim from="(ppt_y)" to="(1+ppt_h/2)" calcmode="lin" valueType="num">@B@C dur="1000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:anim><p:animRot by="21600000">@B@C dur="1000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>r</p:attrName></p:attrNameLst>@b</p:animRot><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    float: { default: "", options: {
+      "": {
+        id: 30,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="800" accel="100000">@L200"/></p:stCondLst></p:cTn>@T@b</p:animEffect>@A@B@C dur="800" accel="100000">@L200"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="-90"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="200" decel="100000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x-0.05"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="200" decel="100000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+0.1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="800" accel="100000">@L200"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x+0.4+0.05"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="800" accel="100000">@L200"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y-0.4-0.1"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    fly: { default: "bottom", options: {
+      "top": {
+        id: 2,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "right": {
+        id: 2,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottom": {
+        id: 2,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "left": {
+        id: 2,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "topLeft": {
+        id: 2,
+        sub: 9,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "topRight": {
+        id: 2,
+        sub: 3,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottomRight": {
+        id: 2,
+        sub: 6,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottomLeft": {
+        id: 2,
+        sub: 12,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S0-ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S1+ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    fold: { default: "", options: {
+      "": {
+        id: 58,
+        sub: 0,
+        dur: 500,
+        attrs: { "decel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w*2.5"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h*0.01"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h+1"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    glide: { default: "", options: {
+      "": {
+        id: 54,
+        sub: 0,
+        dur: 500,
+        attrs: { "decel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w*0.05"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x-.2"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    growAndTurn: { default: "", options: {
+      "": {
+        id: 31,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="90"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    lightSpeed: { default: "", options: {
+      "": {
+        id: 34,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:anim from="(ppt_x)" to="(ppt_x+1)" calcmode="lin" valueType="num">@B@C dur="1000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:anim from="0" to="-1.0" calcmode="lin" valueType="num">@B@C dur="200" accel="50000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>xshear</p:attrName></p:attrNameLst>@b</p:anim><p:set>@B@C dur="800">@L200"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>xshear</p:attrName></p:attrNameLst>@b<p:to>@S-1.0"/></p:to></p:set><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    peek: { default: "bottom", options: {
+      "top": {
+        id: 12,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y-#ppt_h*1.125000"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="wipe(up)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "right": {
+        id: 12,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x+#ppt_w*1.125000"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="wipe(right)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottom": {
+        id: 12,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_y+#ppt_h*1.125000"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="wipe(down)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "left": {
+        id: 12,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A<p:cBhvr additive="base">@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@S#ppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@S#ppt_x-#ppt_w*1.125000"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="wipe(left)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    pinwheel: { default: "", options: {
+      "": {
+        id: 35,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="2000"/>@T@b</p:animEffect>@A@B@C dur="2000"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="720"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="2000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="2000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    plus: { default: "in", options: {
+      "in": {
+        id: 13,
+        sub: 16,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="plus(in)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "out": {
+        id: 13,
+        sub: 32,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="plus(out)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    randomBars: { default: "horizontal", options: {
+      "horizontal": {
+        id: 14,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="randombar(horizontal)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "vertical": {
+        id: 14,
+        sub: 5,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="randombar(vertical)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    riseUp: { default: "", options: {
+      "": {
+        id: 37,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="100" decel="100000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y-.03"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="900" accel="100000">@L100"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+1"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    sling: { default: "", options: {
+      "": {
+        id: 48,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="20000"><p:val><p:fltVal val="90"/></p:val></p:tav><p:tav tm="20000"><p:val><p:fltVal val="90"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="90"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="50000"><p:val><p:fltVal val="0.95"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="-1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    spinner: { default: "", options: {
+      "": {
+        id: 49,
+        sub: 0,
+        dur: 500,
+        attrs: { "accel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="360"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    spiral: { default: "", options: {
+      "": {
+        id: 15,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="5000"><p:val>@Sppt_x+-0.0500*(ppt_x*0.9511+(1-ppt_y)*0.3090)"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_x+-0.1000*(ppt_x*0.8090+(1-ppt_y)*0.5878)"/></p:val></p:tav><p:tav tm="15000"><p:val>@Sppt_x+-0.1500*(ppt_x*0.5878+(1-ppt_y)*0.8090)"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_x+-0.2000*(ppt_x*0.3090+(1-ppt_y)*0.9511)"/></p:val></p:tav><p:tav tm="25000"><p:val>@Sppt_x+-0.2500*(ppt_x*-0.0000+(1-ppt_y)*1.0000)"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_x+-0.3000*(ppt_x*-0.3090+(1-ppt_y)*0.9511)"/></p:val></p:tav><p:tav tm="35000"><p:val>@Sppt_x+-0.3500*(ppt_x*-0.5878+(1-ppt_y)*0.8090)"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_x+-0.4000*(ppt_x*-0.8090+(1-ppt_y)*0.5878)"/></p:val></p:tav><p:tav tm="45000"><p:val>@Sppt_x+-0.4500*(ppt_x*-0.9511+(1-ppt_y)*0.3090)"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_x+-0.5000*(ppt_x*-1.0000+(1-ppt_y)*-0.0000)"/></p:val></p:tav><p:tav tm="55000"><p:val>@Sppt_x+-0.5500*(ppt_x*-0.9511+(1-ppt_y)*-0.3090)"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_x+-0.6000*(ppt_x*-0.8090+(1-ppt_y)*-0.5878)"/></p:val></p:tav><p:tav tm="65000"><p:val>@Sppt_x+-0.6500*(ppt_x*-0.5878+(1-ppt_y)*-0.8090)"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_x+-0.7000*(ppt_x*-0.3090+(1-ppt_y)*-0.9511)"/></p:val></p:tav><p:tav tm="75000"><p:val>@Sppt_x+-0.7500*(ppt_x*0.0000+(1-ppt_y)*-1.0000)"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_x+-0.8000*(ppt_x*0.3090+(1-ppt_y)*-0.9511)"/></p:val></p:tav><p:tav tm="85000"><p:val>@Sppt_x+-0.8500*(ppt_x*0.5878+(1-ppt_y)*-0.8090)"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_x+-0.9000*(ppt_x*0.8090+(1-ppt_y)*-0.5878)"/></p:val></p:tav><p:tav tm="95000"><p:val>@Sppt_x+-0.9500*(ppt_x*0.9511+(1-ppt_y)*-0.3090)"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x+-1.0000*(ppt_x*1.0000+(1-ppt_y)*0.0000)"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="5000"><p:val>@Sppt_y+-0.0500*(ppt_x*0.3090-(1-ppt_y)*0.9511)"/></p:val></p:tav><p:tav tm="10000"><p:val>@Sppt_y+-0.1000*(ppt_x*0.5878-(1-ppt_y)*0.8090)"/></p:val></p:tav><p:tav tm="15000"><p:val>@Sppt_y+-0.1500*(ppt_x*0.8090-(1-ppt_y)*0.5878)"/></p:val></p:tav><p:tav tm="20000"><p:val>@Sppt_y+-0.2000*(ppt_x*0.9511-(1-ppt_y)*0.3090)"/></p:val></p:tav><p:tav tm="25000"><p:val>@Sppt_y+-0.2500*(ppt_x*1.0000-(1-ppt_y)*-0.0000)"/></p:val></p:tav><p:tav tm="30000"><p:val>@Sppt_y+-0.3000*(ppt_x*0.9511-(1-ppt_y)*-0.3090)"/></p:val></p:tav><p:tav tm="35000"><p:val>@Sppt_y+-0.3500*(ppt_x*0.8090-(1-ppt_y)*-0.5878)"/></p:val></p:tav><p:tav tm="40000"><p:val>@Sppt_y+-0.4000*(ppt_x*0.5878-(1-ppt_y)*-0.8090)"/></p:val></p:tav><p:tav tm="45000"><p:val>@Sppt_y+-0.4500*(ppt_x*0.3090-(1-ppt_y)*-0.9511)"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_y+-0.5000*(ppt_x*-0.0000-(1-ppt_y)*-1.0000)"/></p:val></p:tav><p:tav tm="55000"><p:val>@Sppt_y+-0.5500*(ppt_x*-0.3090-(1-ppt_y)*-0.9511)"/></p:val></p:tav><p:tav tm="60000"><p:val>@Sppt_y+-0.6000*(ppt_x*-0.5878-(1-ppt_y)*-0.8090)"/></p:val></p:tav><p:tav tm="65000"><p:val>@Sppt_y+-0.6500*(ppt_x*-0.8090-(1-ppt_y)*-0.5878)"/></p:val></p:tav><p:tav tm="70000"><p:val>@Sppt_y+-0.7000*(ppt_x*-0.9511-(1-ppt_y)*-0.3090)"/></p:val></p:tav><p:tav tm="75000"><p:val>@Sppt_y+-0.7500*(ppt_x*-1.0000-(1-ppt_y)*0.0000)"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_y+-0.8000*(ppt_x*-0.9511-(1-ppt_y)*0.3090)"/></p:val></p:tav><p:tav tm="85000"><p:val>@Sppt_y+-0.8500*(ppt_x*-0.8090-(1-ppt_y)*0.5878)"/></p:val></p:tav><p:tav tm="90000"><p:val>@Sppt_y+-0.9000*(ppt_x*-0.5878-(1-ppt_y)*0.8090)"/></p:val></p:tav><p:tav tm="95000"><p:val>@Sppt_y+-0.9500*(ppt_x*-0.3090-(1-ppt_y)*0.9511)"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+-1.0000*(ppt_x*0.0000-(1-ppt_y)*1.0000)"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    split: { default: "verticalIn", options: {
+      "horizontalIn": {
+        id: 16,
+        sub: 26,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="barn(inHorizontal)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "horizontalOut": {
+        id: 16,
+        sub: 42,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="barn(outHorizontal)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "verticalIn": {
+        id: 16,
+        sub: 21,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="barn(inVertical)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "verticalOut": {
+        id: 16,
+        sub: 37,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="barn(outVertical)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    stretch: { default: "horizontal", options: {
+      "top": {
+        id: 17,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y-ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "right": {
+        id: 17,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x+ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottom": {
+        id: 17,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+ppt_h/2"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "left": {
+        id: 17,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x-ppt_w/2"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "horizontal": {
+        id: 17,
+        sub: 10,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    stretchy: { default: "", options: {
+      "": {
+        id: 50,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "accel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w+.3"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    strips: { default: "bottomLeft", options: {
+      "topLeft": {
+        id: 18,
+        sub: 9,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="strips(upLeft)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "topRight": {
+        id: 18,
+        sub: 3,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="strips(upRight)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottomRight": {
+        id: 18,
+        sub: 6,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="strips(downRight)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottomLeft": {
+        id: 18,
+        sub: 12,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="strips(downLeft)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    swish: { default: "", options: {
+      "": {
+        id: 38,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "accel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="50000"/></p:iterate><p:childTnLst>@A@B@C dur="1000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>style.rotation</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="45"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000">@L0"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y+1"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    swivel: { default: "horizontal", options: {
+      "horizontal": {
+        id: 19,
+        sub: 10,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="5000"><p:val>@S0.92*ppt_w"/></p:val></p:tav><p:tav tm="10000"><p:val>@S0.71*ppt_w"/></p:val></p:tav><p:tav tm="15000"><p:val>@S0.38*ppt_w"/></p:val></p:tav><p:tav tm="20000"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="25000"><p:val>@S-0.38*ppt_w"/></p:val></p:tav><p:tav tm="30000"><p:val>@S-0.71*ppt_w"/></p:val></p:tav><p:tav tm="35000"><p:val>@S-0.92*ppt_w"/></p:val></p:tav><p:tav tm="40000"><p:val>@S-ppt_w"/></p:val></p:tav><p:tav tm="45000"><p:val>@S-0.92*ppt_w"/></p:val></p:tav><p:tav tm="50000"><p:val>@S-0.71*ppt_w"/></p:val></p:tav><p:tav tm="55000"><p:val>@S-0.38*ppt_w"/></p:val></p:tav><p:tav tm="60000"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="65000"><p:val>@S0.38*ppt_w"/></p:val></p:tav><p:tav tm="70000"><p:val>@S0.71*ppt_w"/></p:val></p:tav><p:tav tm="75000"><p:val>@S0.92*ppt_w"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="85000"><p:val>@S0.92*ppt_w"/></p:val></p:tav><p:tav tm="90000"><p:val>@S0.71*ppt_w"/></p:val></p:tav><p:tav tm="95000"><p:val>@S0.38*ppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "vertical": {
+        id: 19,
+        sub: 5,
+        dur: 5e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="5000"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="5000"><p:val>@S0.92*ppt_h"/></p:val></p:tav><p:tav tm="10000"><p:val>@S0.71*ppt_h"/></p:val></p:tav><p:tav tm="15000"><p:val>@S0.38*ppt_h"/></p:val></p:tav><p:tav tm="20000"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="25000"><p:val>@S-0.38*ppt_h"/></p:val></p:tav><p:tav tm="30000"><p:val>@S-0.71*ppt_h"/></p:val></p:tav><p:tav tm="35000"><p:val>@S-0.92*ppt_h"/></p:val></p:tav><p:tav tm="40000"><p:val>@S-ppt_h"/></p:val></p:tav><p:tav tm="45000"><p:val>@S-0.92*ppt_h"/></p:val></p:tav><p:tav tm="50000"><p:val>@S-0.71*ppt_h"/></p:val></p:tav><p:tav tm="55000"><p:val>@S-0.38*ppt_h"/></p:val></p:tav><p:tav tm="60000"><p:val><p:fltVal val="0"/></p:val></p:tav><p:tav tm="65000"><p:val>@S0.38*ppt_h"/></p:val></p:tav><p:tav tm="70000"><p:val>@S0.71*ppt_h"/></p:val></p:tav><p:tav tm="75000"><p:val>@S0.92*ppt_h"/></p:val></p:tav><p:tav tm="80000"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="85000"><p:val>@S0.92*ppt_h"/></p:val></p:tav><p:tav tm="90000"><p:val>@S0.71*ppt_h"/></p:val></p:tav><p:tav tm="95000"><p:val>@S0.38*ppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L4999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    thinLine: { default: "", options: {
+      "": {
+        id: 39,
+        sub: 0,
+        dur: 500,
+        attrs: { "decel": "100000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_h/20"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h/20"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_w+.3"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w+.3"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x-.3"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    unfold: { default: "", options: {
+      "": {
+        id: 40,
+        sub: 0,
+        dur: 1e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="1000"/>@T@b</p:animEffect>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x-.1"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="1000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    wedge: { default: "", options: {
+      "": {
+        id: 20,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="wedge">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    wheel: { default: "", options: {
+      "": {
+        id: 21,
+        sub: 1,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="wheel(1)">@B@C dur="2000"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    whip: { default: "", options: {
+      "": {
+        id: 41,
+        sub: 0,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:iterate type="lt"><p:tmPct val="10000"/></p:iterate><p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_x"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_x+.1"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_x"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_y"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_y"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_h+.01"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_h/10"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="50000"><p:val>@Sppt_w+.01"/></p:val></p:tav><p:tav tm="100000"><p:val>@Sppt_w/10"/></p:val></p:tav></p:tavLst></p:anim><p:animEffect transition="out" filter="fade">@B@C dur="500" tmFilter="0,0; .5, 0; 1, 1"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    wipe: { default: "bottom", options: {
+      "top": {
+        id: 22,
+        sub: 1,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="wipe(up)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "right": {
+        id: 22,
+        sub: 2,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="wipe(right)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "bottom": {
+        id: 22,
+        sub: 4,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="wipe(down)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "left": {
+        id: 22,
+        sub: 8,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="wipe(left)">@B@C dur="500"/>@T@b</p:animEffect><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    zip: { default: "", options: {
+      "": {
+        id: 51,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animEffect transition="out" filter="fade">@B@C dur="770" accel="100000">@L1230"/></p:stCondLst></p:cTn>@T@b</p:animEffect><p:animScale>@B@C dur="770" accel="100000">@L1230"/></p:stCondLst></p:cTn>@T@b<p:from x="200000" y="450000"/><p:to x="10000" y="10000"/></p:animScale><p:animScale>@B@C dur="1230" decel="100000"/>@T@b<p:from x="100000" y="100000"/><p:to x="200000" y="450000"/></p:animScale><p:anim from="(ppt_x)" to="(0.5)" calcmode="lin" valueType="num">@B@C dur="1230" decel="100000"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:anim from="(0.5)" to="(0.5)" calcmode="lin" valueType="num">@B@C dur="770">@L1230"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName></p:attrNameLst>@b</p:anim><p:anim from="(ppt_y)" to="(ppt_y+0.4)" calcmode="lin" valueType="num">@B@C dur="1230" decel="100000"/>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:anim><p:anim from="(ppt_y)" to="(ppt_y)" calcmode="lin" valueType="num">@B@C dur="770">@L1230"/></p:stCondLst></p:cTn>@T<p:attrNameLst><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:anim><p:set>@B@C dur="1" fill="hold">@L1999"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } },
+    zoom: { default: "in", options: {
+      "in": {
+        id: 23,
+        sub: 16,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S4*ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S4*ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "out": {
+        id: 23,
+        sub: 32,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val><p:fltVal val="0"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "inSlightly": {
+        id: 23,
+        sub: 272,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S4/3*ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S4/3*ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      },
+      "outSlightly": {
+        id: 23,
+        sub: 288,
+        dur: 500,
+        attrs: { "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_w</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_w"/></p:val></p:tav><p:tav tm="100000"><p:val>@S2/3*ppt_w"/></p:val></p:tav></p:tavLst></p:anim>@A@B@C dur="500"/>@T<p:attrNameLst><p:attrName>ppt_h</p:attrName></p:attrNameLst>@b<p:tavLst><p:tav tm="0"><p:val>@Sppt_h"/></p:val></p:tav><p:tav tm="100000"><p:val>@S2/3*ppt_h"/></p:val></p:tav></p:tavLst></p:anim><p:set>@B@C dur="1" fill="hold">@L499"/></p:stCondLst></p:cTn>@T@V@b<p:to>@Shidden"/></p:to></p:set></p:childTnLst>'
+      }
+    } }
+  },
+  path: {
+    arcDown: { default: "", options: {
+      "": {
+        id: 37,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.067 0.04 C 0.081 0.049 0.102 0.054 0.124 0.054 C 0.149 0.054 0.169 0.049 0.183 0.04 L 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    arcLeft: { default: "", options: {
+      "": {
+        id: 51,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L -0.04 0.067 C -0.049 0.081 -0.054 0.102 -0.054 0.124 C -0.054 0.149 -0.049 0.169 -0.04 0.183 L 0 0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    arcRight: { default: "", options: {
+      "": {
+        id: 58,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.04 0.067 C 0.049 0.081 0.054 0.102 0.054 0.124 C 0.054 0.149 0.049 0.169 0.04 0.183 L 0 0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    arcUp: { default: "", options: {
+      "": {
+        id: 44,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.067 -0.04 C 0.081 -0.049 0.102 -0.054 0.124 -0.054 C 0.149 -0.054 0.169 -0.049 0.183 -0.04 L 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    bean: { default: "", options: {
+      "": {
+        id: 31,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.002 -0.003 0.012 -0.034 0.037 -0.032 C 0.075 -0.029 0.09 -0.007 0.125 -0.029 C 0.147 -0.042 0.173 -0.075 0.192 -0.074 C 0.235 -0.073 0.244 -0.039 0.244 -0.008 C 0.245 0.036 0.189 0.073 0.121 0.077 C 0.052 0.08 -0.005 0.033 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    bounceLeft: { default: "", options: {
+      "": {
+        id: 41,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 c -0.004 -0.008 -0.018 -0.016 -0.023 -0.016 c -0.031 0 -0.063 0.125 -0.063 0.25 c 0 -0.063 -0.016 -0.125 -0.031 -0.125 c -0.016 0 -0.031 0.063 -0.031 0.125 c 0 -0.031 -0.008 -0.063 -0.016 -0.063 c -0.008 0 -0.016 0.031 -0.016 0.063 c 0 -0.016 -0.004 -0.031 -0.008 -0.031 c -0.004 0 -0.008 0.016 -0.008 0.031 c 0 -0.008 -0.002 -0.016 -0.004 -0.016 c -0.001 0 -0.004 0.008 -0.004 0.016 c 0 -0.004 -0.001 -0.008 -0.002 -0.008 c 0 -0.001 -0.002 0.004 -0.002 0.008 c 0 -0.002 0 -0.004 -0.001 -0.004 c 0 0.001 -0.001 0.002 -0.001 0.004 c 0 -0.001 0 -0.002 0 -0.003 c -0.001 0 -0.001 0.001 -0.001 0.002 c -0.001 0 -0.001 -0.001 -0.001 -0.002 c -0.001 0 -0.001 0.001 -0.001 0.002 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    bounceRight: { default: "", options: {
+      "": {
+        id: 54,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 c 0.004 -0.008 0.018 -0.016 0.023 -0.016 c 0.031 0 0.063 0.125 0.063 0.25 c 0 -0.063 0.016 -0.125 0.031 -0.125 c 0.016 0 0.031 0.063 0.031 0.125 c 0 -0.031 0.008 -0.063 0.016 -0.063 c 0.008 0 0.016 0.031 0.016 0.063 c 0 -0.016 0.004 -0.031 0.008 -0.031 c 0.004 0 0.008 0.016 0.008 0.031 c 0 -0.008 0.002 -0.016 0.004 -0.016 c 0.001 0 0.004 0.008 0.004 0.016 c 0 -0.004 0.001 -0.008 0.002 -0.008 c 0 0.001 0.002 0.004 0.002 0.008 c 0 -0.002 0 -0.004 0.001 -0.004 c 0 0.001 0.001 0.002 0.001 0.004 c 0 -0.001 0 -0.002 0 -0.003 c 0.001 0 0.001 0.001 0.001 0.002 c 0.001 0 0.001 -0.001 0.001 -0.002 c 0.001 0 0.001 0.001 0.001 0.002 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    buzzsaw: { default: "", options: {
+      "": {
+        id: 25,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C -0.022 -0.017 -0.033 -0.046 -0.027 -0.075 C -0.024 -0.085 -0.02 -0.095 -0.014 -0.103 C -0.01 -0.08 0.004 -0.059 0.025 -0.046 C 0.025 -0.074 0.041 -0.101 0.068 -0.113 C 0.077 -0.118 0.087 -0.12 0.097 -0.121 C 0.082 -0.104 0.074 -0.08 0.077 -0.055 C 0.099 -0.073 0.13 -0.077 0.157 -0.064 C 0.166 -0.06 0.175 -0.053 0.181 -0.046 C 0.158 -0.048 0.134 -0.039 0.117 -0.021 C 0.144 -0.015 0.167 0.006 0.174 0.035 C 0.176 0.045 0.176 0.055 0.174 0.065 C 0.161 0.046 0.139 0.033 0.115 0.031 C 0.127 0.056 0.124 0.087 0.106 0.11 C 0.099 0.118 0.091 0.125 0.082 0.129 C 0.089 0.107 0.085 0.082 0.072 0.062 C 0.06 0.087 0.034 0.104 0.004 0.104 C -0.007 0.104 -0.017 0.102 -0.026 0.098 C -0.004 0.09 0.013 0.071 0.021 0.048 C -0.007 0.054 -0.036 0.045 -0.055 0.022 C -0.062 0.013 -0.066 0.004 -0.069 -0.006 C -0.049 0.007 -0.023 0.009 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    circle: { default: "", options: {
+      "": {
+        id: 1,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.069 0 0.125 0.056 0.125 0.125 C 0.125 0.194 0.069 0.25 0 0.25 C -0.069 0.25 -0.125 0.194 -0.125 0.125 C -0.125 0.056 -0.069 0 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    crescentMoon: { default: "", options: {
+      "": {
+        id: 6,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C -0.014 -0.005 -0.029 -0.009 -0.044 -0.009 C -0.114 -0.009 -0.169 0.048 -0.169 0.117 C -0.169 0.185 -0.114 0.241 -0.044 0.241 C -0.029 0.241 -0.014 0.238 0 0.233 C -0.047 0.215 -0.08 0.17 -0.08 0.117 C -0.08 0.063 -0.047 0.018 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    curvedSquare: { default: "", options: {
+      "": {
+        id: 20,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0 -0.032 0.026 -0.058 0.058 -0.058 L 0.192 -0.058 C 0.224 -0.058 0.25 -0.032 0.25 0 L 0.25 0.132 C 0.25 0.164 0.224 0.191 0.192 0.191 L 0.058 0.191 C 0.026 0.191 0 0.164 0 0.132 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    curvedX: { default: "", options: {
+      "": {
+        id: 21,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.006 0.006 0.011 0.011 0.015 0.017 C 0.02 0.011 0.024 0.006 0.03 0 C 0.065 -0.035 0.107 -0.05 0.124 -0.034 C 0.14 -0.017 0.125 0.025 0.09 0.06 C 0.084 0.065 0.079 0.07 0.073 0.075 C 0.079 0.079 0.084 0.084 0.09 0.09 C 0.125 0.125 0.14 0.167 0.124 0.183 C 0.107 0.2 0.065 0.185 0.03 0.15 C 0.024 0.144 0.02 0.139 0.015 0.133 C 0.011 0.139 0.006 0.144 0 0.15 C -0.035 0.185 -0.077 0.2 -0.094 0.183 C -0.11 0.167 -0.095 0.125 -0.06 0.09 C -0.054 0.084 -0.049 0.079 -0.043 0.075 C -0.049 0.07 -0.054 0.065 -0.06 0.06 C -0.095 0.025 -0.11 -0.017 -0.094 -0.034 C -0.077 -0.05 -0.035 -0.035 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    curvyLeft: { default: "", options: {
+      "": {
+        id: 48,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.008 0.008 0.017 0.016 0.021 0.026 C 0.025 0.037 0.027 0.05 0.029 0.063 C 0.031 0.076 0.029 0.087 0.027 0.099 C 0.025 0.11 0.022 0.122 0.015 0.132 C 0.009 0.142 -0.001 0.15 -0.012 0.156 C -0.022 0.162 -0.034 0.166 -0.046 0.168 C -0.058 0.17 -0.07 0.17 -0.081 0.168 C -0.093 0.166 -0.104 0.161 -0.113 0.153 C -0.122 0.146 -0.13 0.137 -0.134 0.126 C -0.139 0.116 -0.141 0.102 -0.141 0.091 C -0.142 0.08 -0.141 0.067 -0.136 0.056 C -0.131 0.046 -0.122 0.038 -0.11 0.034 C -0.098 0.031 -0.086 0.035 -0.078 0.042 C -0.071 0.049 -0.066 0.06 -0.065 0.073 C -0.065 0.086 -0.066 0.098 -0.071 0.108 C -0.076 0.118 -0.075 0.12 -0.095 0.133 C -0.113 0.147 -0.131 0.143 -0.142 0.144 C -0.153 0.144 -0.162 0.14 -0.173 0.136 C -0.185 0.131 -0.195 0.122 -0.202 0.114 C -0.209 0.106 -0.212 0.096 -0.216 0.08 C -0.219 0.064 -0.219 0.056 -0.219 0.044 C -0.219 0.032 -0.219 0.02 -0.219 0.008 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    curvyRight: { default: "", options: {
+      "": {
+        id: 61,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C -0.008 0.008 -0.017 0.016 -0.021 0.026 C -0.025 0.037 -0.027 0.05 -0.029 0.063 C -0.031 0.076 -0.029 0.087 -0.027 0.099 C -0.025 0.11 -0.022 0.122 -0.015 0.132 C -0.009 0.142 0.001 0.15 0.012 0.156 C 0.022 0.162 0.034 0.166 0.046 0.168 C 0.058 0.17 0.07 0.17 0.081 0.168 C 0.093 0.166 0.104 0.161 0.113 0.153 C 0.122 0.146 0.13 0.137 0.134 0.126 C 0.139 0.116 0.141 0.102 0.141 0.091 C 0.142 0.08 0.141 0.067 0.136 0.056 C 0.131 0.046 0.122 0.038 0.11 0.034 C 0.098 0.031 0.086 0.035 0.078 0.042 C 0.071 0.049 0.066 0.06 0.065 0.073 C 0.065 0.086 0.066 0.098 0.071 0.108 C 0.076 0.118 0.075 0.12 0.095 0.133 C 0.113 0.147 0.131 0.143 0.142 0.144 C 0.153 0.144 0.162 0.14 0.173 0.136 C 0.185 0.131 0.195 0.122 0.202 0.114 C 0.209 0.106 0.212 0.096 0.216 0.08 C 0.219 0.064 0.219 0.056 0.219 0.044 C 0.219 0.032 0.219 0.02 0.219 0.008 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    curvyStar: { default: "", options: {
+      "": {
+        id: 23,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.072 0.058 0.1 0.152 0.077 0.238 C -0.015 0.233 -0.093 0.173 -0.125 0.091 C -0.047 0.04 0.051 0.043 0.125 0.091 C 0.092 0.178 0.011 0.233 -0.077 0.238 C -0.101 0.148 -0.068 0.056 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    decayingWave: { default: "", options: {
+      "": {
+        id: 60,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.002 0.053 0.007 0.127 0.025 0.126 C 0.051 0.126 0.053 -0.122 0.084 -0.123 C 0.112 -0.123 0.097 0.094 0.124 0.093 C 0.152 0.093 0.137 -0.064 0.167 -0.064 C 0.194 -0.064 0.179 0.042 0.203 0.042 C 0.226 0.042 0.214 -0.039 0.235 -0.039 C 0.247 -0.039 0.248 -0.017 0.249 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    diagonalDownRight: { default: "", options: {
+      "": {
+        id: 49,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.25 0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    diagonalUpRight: { default: "", options: {
+      "": {
+        id: 56,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.25 -0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    diamond: { default: "", options: {
+      "": {
+        id: 3,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.125 -0.084 L 0.25 0 L 0.125 0.084 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    equalTriangle: { default: "", options: {
+      "": {
+        id: 13,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.125 0.216 L -0.125 0.216 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    figure8Four: { default: "", options: {
+      "": {
+        id: 28,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.017 0 0.031 0.014 0.031 0.031 C 0.031 0.049 0.017 0.063 0 0.063 C -0.017 0.063 -0.031 0.077 -0.031 0.094 C -0.031 0.111 -0.017 0.125 0 0.125 C 0.017 0.125 0.031 0.139 0.031 0.156 C 0.031 0.173 0.017 0.187 0 0.187 C -0.017 0.187 -0.031 0.201 -0.031 0.219 C -0.031 0.236 -0.017 0.25 0 0.25 C 0.017 0.25 0.031 0.236 0.031 0.219 C 0.031 0.201 0.017 0.187 0 0.187 C -0.017 0.187 -0.031 0.173 -0.031 0.156 C -0.031 0.139 -0.017 0.125 0 0.125 C 0.017 0.125 0.031 0.111 0.031 0.094 C 0.031 0.077 0.017 0.063 0 0.063 C -0.017 0.063 -0.031 0.049 -0.031 0.031 C -0.031 0.014 -0.017 0 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    football: { default: "", options: {
+      "": {
+        id: 12,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.03 -0.038 0.075 -0.062 0.125 -0.062 C 0.175 -0.062 0.22 -0.038 0.25 0 C 0.22 0.038 0.175 0.062 0.125 0.062 C 0.075 0.062 0.03 0.038 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    funnel: { default: "", options: {
+      "": {
+        id: 52,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C -0.001 0.025 0.06 0.047 0.137 0.048 C 0.198 0.05 0.248 0.038 0.249 0.023 C 0.249 0.008 0.2 -0.006 0.138 -0.007 C 0.107 -0.007 0.079 -0.005 0.059 0 C 0.03 0.007 0.013 0.018 0.013 0.031 C 0.013 0.038 0.018 0.045 0.027 0.051 C 0.048 0.064 0.089 0.073 0.136 0.074 C 0.191 0.076 0.236 0.065 0.236 0.052 C 0.237 0.038 0.192 0.026 0.137 0.024 C 0.109 0.024 0.084 0.026 0.065 0.03 C 0.04 0.037 0.024 0.048 0.024 0.059 C 0.024 0.065 0.029 0.071 0.037 0.077 C 0.056 0.088 0.092 0.097 0.135 0.098 C 0.185 0.099 0.225 0.089 0.225 0.077 C 0.226 0.065 0.186 0.054 0.136 0.053 C 0.111 0.052 0.088 0.054 0.071 0.058 C 0.048 0.064 0.035 0.073 0.035 0.084 C 0.035 0.089 0.039 0.095 0.046 0.1 C 0.063 0.11 0.096 0.118 0.134 0.119 C 0.179 0.119 0.215 0.111 0.215 0.1 C 0.215 0.089 0.18 0.079 0.135 0.078 C 0.113 0.078 0.092 0.08 0.077 0.083 C 0.056 0.088 0.044 0.097 0.043 0.106 C 0.043 0.111 0.048 0.116 0.054 0.12 C 0.069 0.13 0.099 0.137 0.133 0.137 C 0.173 0.138 0.206 0.131 0.206 0.121 C 0.207 0.111 0.174 0.102 0.134 0.101 C 0.114 0.101 0.095 0.102 0.082 0.106 C 0.063 0.11 0.052 0.118 0.052 0.126 C 0.052 0.131 0.055 0.135 0.061 0.139 C 0.075 0.148 0.101 0.154 0.132 0.155 C 0.169 0.155 0.198 0.149 0.198 0.14 C 0.199 0.131 0.17 0.123 0.133 0.122 C 0.115 0.122 0.099 0.123 0.087 0.126 C 0.07 0.13 0.06 0.137 0.06 0.145 C 0.06 0.149 0.063 0.152 0.068 0.156 C 0.08 0.164 0.104 0.169 0.132 0.17 C 0.165 0.171 0.191 0.165 0.191 0.156 C 0.191 0.149 0.166 0.141 0.133 0.141 C 0.116 0.14 0.101 0.142 0.09 0.144 C 0.075 0.148 0.066 0.154 0.066 0.161 C 0.066 0.165 0.069 0.168 0.074 0.171 C 0.085 0.178 0.107 0.183 0.131 0.184 C 0.161 0.185 0.185 0.179 0.185 0.172 C 0.185 0.164 0.161 0.158 0.132 0.157 C 0.118 0.157 0.104 0.158 0.094 0.161 C 0.08 0.164 0.072 0.169 0.072 0.176 C 0.072 0.179 0.075 0.182 0.079 0.185 C 0.089 0.191 0.108 0.196 0.131 0.196 C 0.157 0.197 0.179 0.192 0.179 0.185 C 0.179 0.179 0.158 0.173 0.131 0.173 C 0.119 0.172 0.106 0.173 0.097 0.175 C 0.085 0.179 0.078 0.184 0.078 0.189 C 0.078 0.192 0.08 0.195 0.084 0.197 C 0.093 0.203 0.11 0.207 0.131 0.208 C 0.155 0.208 0.174 0.203 0.174 0.198 C 0.174 0.192 0.155 0.186 0.131 0.186 C 0.119 0.186 0.108 0.187 0.101 0.189 C 0.089 0.191 0.083 0.196 0.083 0.201 C 0.083 0.203 0.085 0.206 0.088 0.208 C 0.096 0.214 0.112 0.217 0.13 0.218 C 0.152 0.218 0.169 0.214 0.169 0.209 C 0.169 0.203 0.152 0.199 0.131 0.198 C 0.12 0.198 0.11 0.199 0.103 0.201 C 0.093 0.203 0.087 0.207 0.087 0.212 C 0.087 0.214 0.089 0.216 0.092 0.218 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    heart: { default: "", options: {
+      "": {
+        id: 9,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.012 -0.018 0.033 -0.044 0.058 -0.044 C 0.095 -0.044 0.125 -0.017 0.125 0.017 C 0.125 0.028 0.122 0.038 0.116 0.047 C 0.117 0.047 0 0.182 0 0.183 C 0 0.182 -0.117 0.047 -0.116 0.047 C -0.122 0.038 -0.125 0.028 -0.125 0.017 C -0.125 -0.017 -0.095 -0.044 -0.057 -0.044 C -0.033 -0.044 -0.012 -0.018 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    heartbeat: { default: "", options: {
+      "": {
+        id: 45,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.017 0 C 0.025 0 0.034 -0.014 0.042 -0.016 C 0.048 -0.016 0.059 -0.003 0.064 -0.003 C 0.071 -0.003 0.078 -0.007 0.091 -0.007 L 0.1 -0.162 L 0.11 0.025 L 0.122 0 L 0.132 -0.007 L 0.156 -0.001 C 0.167 -0.004 0.176 -0.017 0.187 -0.022 C 0.191 -0.023 0.2 -0.024 0.206 -0.022 C 0.212 -0.02 0.217 -0.006 0.219 -0.005 C 0.222 -0.001 0.229 -0.005 0.233 -0.003 L 0.239 0 L 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    hexagon: { default: "", options: {
+      "": {
+        id: 4,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.125 0 L 0.188 0.109 L 0.125 0.217 L 0 0.217 L -0.063 0.109 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    horizontalFigure8: { default: "", options: {
+      "": {
+        id: 26,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0 0.033 0.027 0.06 0.06 0.06 C 0.099 0.06 0.113 0.03 0.119 0.012 L 0.125 -0.012 C 0.131 -0.03 0.146 -0.06 0.19 -0.06 C 0.218 -0.06 0.25 -0.033 0.25 0 C 0.25 0.033 0.218 0.06 0.19 0.06 C 0.146 0.06 0.131 0.03 0.125 0.012 L 0.119 -0.012 C 0.113 -0.03 0.099 -0.06 0.06 -0.06 C 0.027 -0.06 0 -0.033 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    invertedSquare: { default: "", options: {
+      "": {
+        id: 34,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.004 -0.004 0.01 -0.006 0.015 -0.006 C 0.022 -0.006 0.029 -0.003 0.033 0.002 C 0.05 0.022 0.063 0.066 0.063 0.118 C 0.063 0.118 0.063 0.119 0.063 0.119 C 0.063 0.119 0.063 0.12 0.063 0.12 C 0.063 0.172 0.05 0.217 0.033 0.237 C 0.029 0.241 0.022 0.244 0.015 0.244 C 0.01 0.244 0.004 0.242 0 0.238 C -0.004 0.234 -0.006 0.229 -0.006 0.223 C -0.006 0.216 -0.003 0.21 0.002 0.206 C 0.022 0.188 0.066 0.175 0.118 0.175 C 0.118 0.175 0.119 0.175 0.119 0.175 C 0.119 0.175 0.12 0.175 0.12 0.175 C 0.172 0.175 0.217 0.188 0.237 0.206 C 0.241 0.21 0.244 0.216 0.244 0.223 C 0.244 0.229 0.242 0.234 0.238 0.238 C 0.234 0.242 0.229 0.244 0.223 0.244 C 0.216 0.244 0.21 0.241 0.206 0.237 C 0.188 0.217 0.175 0.172 0.175 0.12 C 0.175 0.12 0.175 0.119 0.175 0.119 C 0.175 0.119 0.175 0.118 0.175 0.118 C 0.175 0.066 0.188 0.022 0.206 0.001 C 0.21 -0.003 0.216 -0.006 0.223 -0.006 C 0.229 -0.006 0.234 -0.004 0.238 0 C 0.242 0.004 0.244 0.01 0.244 0.015 C 0.244 0.022 0.241 0.028 0.237 0.033 C 0.217 0.05 0.172 0.063 0.12 0.063 C 0.12 0.063 0.12 0.063 0.119 0.063 C 0.119 0.063 0.118 0.063 0.118 0.063 C 0.066 0.063 0.022 0.05 0.002 0.033 C -0.003 0.028 -0.006 0.022 -0.006 0.015 C -0.006 0.01 -0.004 0.004 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    invertedTriangle: { default: "", options: {
+      "": {
+        id: 33,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.015 0.024 0.037 0.049 0.055 0.059 C 0.082 0.075 0.108 0.081 0.113 0.073 C 0.117 0.065 0.099 0.045 0.072 0.029 C 0.054 0.019 0.021 0.012 -0.008 0.011 C -0.036 0.012 -0.07 0.019 -0.088 0.029 C -0.115 0.045 -0.133 0.065 -0.128 0.073 C -0.123 0.081 -0.097 0.075 -0.071 0.059 C -0.053 0.049 -0.03 0.024 -0.016 0 C -0.001 -0.025 0.009 -0.058 0.009 -0.079 C 0.009 -0.111 0.002 -0.136 -0.008 -0.136 C -0.017 -0.136 -0.025 -0.111 -0.025 -0.079 C -0.025 -0.058 -0.014 -0.025 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    lineDown: { default: "", options: {
+      "": {
+        id: 42,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0 0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    lineLeft: { default: "", options: {
+      "": {
+        id: 35,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L -0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    lineRight: { default: "", options: {
+      "": {
+        id: 63,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    lineUp: { default: "", options: {
+      "": {
+        id: 64,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0 -0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    loopDeLoop: { default: "", options: {
+      "": {
+        id: 24,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.023 0.001 0.042 0.009 0.052 0.021 L 0.075 0.049 C 0.08 0.055 0.088 0.058 0.098 0.058 C 0.112 0.058 0.124 0.05 0.125 0.038 C 0.124 0.028 0.112 0.019 0.098 0.019 C 0.088 0.019 0.08 0.023 0.075 0.028 L 0.052 0.056 C 0.042 0.068 0.023 0.076 0 0.077 C -0.023 0.076 -0.042 0.068 -0.052 0.056 L -0.075 0.028 C -0.08 0.023 -0.088 0.019 -0.098 0.019 C -0.112 0.019 -0.124 0.028 -0.125 0.038 C -0.124 0.05 -0.112 0.058 -0.098 0.058 C -0.088 0.058 -0.08 0.055 -0.075 0.049 L -0.052 0.021 C -0.042 0.009 -0.023 0.001 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    neutron: { default: "", options: {
+      "": {
+        id: 29,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.007 -0.01 0.014 -0.021 0.021 -0.035 C 0.04 -0.075 0.045 -0.114 0.031 -0.12 C 0.017 -0.127 -0.01 -0.099 -0.029 -0.059 C -0.039 -0.038 -0.045 -0.018 -0.047 -0.003 C -0.05 0.009 -0.051 0.021 -0.051 0.035 C -0.051 0.08 -0.038 0.117 -0.023 0.117 C -0.008 0.117 0.005 0.08 0.005 0.035 C 0.005 0.014 0.002 -0.006 -0.003 -0.02 C -0.005 -0.032 -0.01 -0.045 -0.016 -0.058 C -0.036 -0.099 -0.063 -0.127 -0.077 -0.12 C -0.091 -0.113 -0.086 -0.075 -0.066 -0.034 C -0.058 -0.015 -0.047 0.001 -0.036 0.012 C -0.028 0.022 -0.019 0.031 -0.007 0.04 C 0.029 0.069 0.065 0.082 0.075 0.07 C 0.084 0.058 0.064 0.025 0.028 -0.003 C 0.013 -0.015 -0.003 -0.024 -0.016 -0.03 C -0.028 -0.036 -0.043 -0.041 -0.059 -0.044 C -0.103 -0.054 -0.141 -0.051 -0.144 -0.035 C -0.148 -0.02 -0.115 0 -0.071 0.01 C -0.051 0.014 -0.032 0.016 -0.017 0.015 C -0.004 0.015 0.01 0.013 0.025 0.01 C 0.069 0 0.102 -0.021 0.098 -0.036 C 0.095 -0.051 0.057 -0.055 0.013 -0.045 C -0.008 -0.04 -0.027 -0.033 -0.04 -0.025 C -0.051 -0.019 -0.062 -0.012 -0.074 -0.003 C -0.109 0.026 -0.13 0.058 -0.12 0.07 C -0.111 0.082 -0.074 0.069 -0.039 0.041 C -0.022 0.027 -0.008 0.013 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    octagon: { default: "", options: {
+      "": {
+        id: 10,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.073 -0.073 L 0.177 -0.073 L 0.25 0 L 0.25 0.104 L 0.177 0.177 L 0.073 0.177 L 0 0.104 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    parallelogram: { default: "", options: {
+      "": {
+        id: 14,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.178 0 L 0.25 0.121 L 0.072 0.121 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    peanut: { default: "", options: {
+      "": {
+        id: 27,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.038 0 0.069 0.031 0.069 0.069 C 0.069 0.094 0.056 0.116 0.037 0.129 C 0.037 0.129 0.036 0.129 0.036 0.129 C 0.029 0.134 0.025 0.142 0.025 0.151 C 0.025 0.159 0.029 0.166 0.034 0.171 C 0.042 0.179 0.047 0.191 0.047 0.203 C 0.047 0.229 0.026 0.25 0 0.25 C -0.026 0.25 -0.047 0.229 -0.047 0.203 C -0.047 0.191 -0.042 0.179 -0.034 0.171 C -0.029 0.166 -0.026 0.159 -0.026 0.151 C -0.026 0.142 -0.03 0.134 -0.036 0.129 C -0.036 0.129 -0.037 0.129 -0.037 0.129 C -0.057 0.116 -0.07 0.094 -0.07 0.069 C -0.07 0.031 -0.039 0 0 0 C 0 0 0 0 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    pentagon: { default: "", options: {
+      "": {
+        id: 15,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.125 0.091 L 0.077 0.238 L -0.077 0.238 L -0.125 0.091 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    plus: { default: "", options: {
+      "": {
+        id: 32,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C -0.118 -0.118 0.132 -0.118 0.011 0 C 0.132 -0.118 0.132 0.132 0.011 0.011 C 0.132 0.132 -0.118 0.132 0 0.011 C -0.118 0.132 -0.118 -0.118 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    pointyStar: { default: "", options: {
+      "": {
+        id: 19,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.069 0 0.124 -0.056 0.124 -0.125 C 0.124 -0.056 0.179 -0.001 0.248 -0.001 C 0.179 -0.001 0.125 0.056 0.125 0.125 C 0.125 0.056 0.069 0 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    rightTriangle: { default: "", options: {
+      "": {
+        id: 2,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0 -0.147 L 0.25 0 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    sCurve1: { default: "", options: {
+      "": {
+        id: 59,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0 -0.035 0.028 -0.062 0.062 -0.062 C 0.097 -0.062 0.125 -0.035 0.125 0 C 0.125 0.035 0.153 0.062 0.188 0.062 C 0.222 0.062 0.25 0.035 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    sCurve2: { default: "", options: {
+      "": {
+        id: 39,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0 0.035 0.028 0.062 0.062 0.062 C 0.097 0.062 0.125 0.035 0.125 0 C 0.125 -0.035 0.153 -0.062 0.188 -0.062 C 0.222 -0.062 0.25 -0.035 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    sineWave: { default: "", options: {
+      "": {
+        id: 40,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.003 -0.019 0.007 -0.037 0.015 -0.037 C 0.024 -0.037 0.027 -0.019 0.03 0 C 0.034 0.021 0.037 0.042 0.047 0.042 C 0.056 0.042 0.059 0.021 0.063 0 C 0.065 -0.019 0.069 -0.037 0.078 -0.037 C 0.086 -0.037 0.09 -0.019 0.093 0 C 0.096 0.021 0.1 0.042 0.109 0.042 C 0.118 0.042 0.125 0 0.125 0 C 0.128 -0.019 0.131 -0.037 0.14 -0.037 C 0.149 -0.037 0.152 -0.019 0.155 0 C 0.159 0.021 0.162 0.042 0.172 0.042 C 0.181 0.042 0.184 0.021 0.187 0 C 0.191 -0.019 0.194 -0.037 0.203 -0.037 C 0.211 -0.037 0.215 -0.019 0.218 0 C 0.221 0.021 0.225 0.042 0.234 0.042 C 0.243 0.042 0.246 0.021 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    spiralLeft: { default: "", options: {
+      "": {
+        id: 55,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.004 -0.067 -0.046 -0.125 -0.113 -0.129 C -0.177 -0.134 -0.237 -0.089 -0.241 -0.024 C -0.246 0.036 -0.204 0.092 -0.144 0.096 C -0.089 0.099 -0.037 0.062 -0.033 0.006 C -0.029 -0.045 -0.064 -0.093 -0.115 -0.097 C -0.162 -0.1 -0.206 -0.069 -0.209 -0.022 C -0.212 0.02 -0.184 0.061 -0.142 0.063 C -0.104 0.066 -0.068 0.042 -0.065 0.004 C -0.063 -0.03 -0.084 -0.063 -0.117 -0.065 C -0.146 -0.067 -0.175 -0.049 -0.177 -0.02 C -0.179 0.005 -0.164 0.029 -0.14 0.031 C -0.12 0.033 -0.099 0.022 -0.098 0.002 C -0.096 -0.014 -0.104 -0.031 -0.119 -0.033 C -0.131 -0.033 -0.143 -0.029 -0.145 -0.018 C -0.146 -0.011 -0.144 -0.004 -0.138 -0.001 C -0.135 0 -0.133 0 -0.13 -0.001 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    spiralRight: { default: "", options: {
+      "": {
+        id: 46,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C -0.004 -0.067 0.046 -0.125 0.113 -0.129 C 0.177 -0.134 0.237 -0.089 0.241 -0.024 C 0.246 0.036 0.204 0.092 0.144 0.096 C 0.089 0.099 0.037 0.062 0.033 0.006 C 0.029 -0.045 0.064 -0.093 0.115 -0.097 C 0.162 -0.1 0.206 -0.069 0.209 -0.022 C 0.212 0.02 0.184 0.061 0.142 0.063 C 0.104 0.066 0.068 0.042 0.065 0.004 C 0.063 -0.03 0.084 -0.063 0.117 -0.065 C 0.146 -0.067 0.175 -0.049 0.177 -0.02 C 0.179 0.005 0.164 0.029 0.14 0.031 C 0.12 0.033 0.099 0.022 0.098 0.002 C 0.096 -0.014 0.104 -0.031 0.119 -0.033 C 0.131 -0.033 0.143 -0.029 0.145 -0.018 C 0.146 -0.011 0.144 -0.004 0.138 -0.001 C 0.135 0 0.133 0 0.13 -0.001 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    spring: { default: "", options: {
+      "": {
+        id: 53,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C -0.066 0.006 -0.115 0.021 -0.115 0.033 C -0.115 0.044 -0.067 0.052 -0.003 0.052 C 0.061 0.052 0.115 0.044 0.115 0.033 C 0.115 0.021 0.059 0.018 -0.005 0.026 C -0.068 0.035 -0.115 0.05 -0.115 0.061 C -0.115 0.072 -0.066 0.081 -0.003 0.081 C 0.061 0.081 0.115 0.072 0.115 0.061 C 0.115 0.05 0.059 0.047 -0.004 0.055 C -0.068 0.063 -0.115 0.078 -0.115 0.089 C -0.115 0.101 -0.066 0.11 -0.002 0.11 C 0.061 0.11 0.115 0.101 0.115 0.089 C 0.115 0.079 0.059 0.076 -0.004 0.083 C -0.067 0.091 -0.115 0.107 -0.115 0.118 C -0.115 0.129 -0.065 0.138 -0.002 0.138 C 0.063 0.138 0.115 0.129 0.115 0.118 C 0.115 0.107 0.06 0.104 -0.003 0.112 C -0.066 0.12 -0.115 0.135 -0.115 0.146 C -0.115 0.158 -0.065 0.166 -0.001 0.166 C 0.063 0.166 0.115 0.157 0.115 0.146 C 0.115 0.135 0.06 0.132 -0.003 0.14 C -0.066 0.148 -0.115 0.164 -0.115 0.174 C -0.115 0.185 -0.064 0.194 -0.001 0.194 C 0.063 0.194 0.115 0.185 0.115 0.174 C 0.115 0.164 0.061 0.161 -0.003 0.168 C -0.066 0.176 -0.115 0.192 -0.115 0.203 C -0.115 0.213 -0.064 0.223 0 0.223 C 0.064 0.223 0.115 0.214 0.115 0.203 C 0.115 0.192 0.061 0.189 -0.002 0.197 C -0.065 0.205 -0.116 0.22 -0.115 0.231 C -0.114 0.242 -0.064 0.25 0 0.25 C 0.064 0.25 0.115 0.241 0.115 0.23 C 0.115 0.22 0.063 0.217 0 0.226 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    square: { default: "", options: {
+      "": {
+        id: 7,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.25 0 L 0.25 0.25 L 0 0.25 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    stairsDown: { default: "", options: {
+      "": {
+        id: 62,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 l 0.036 0 l 0 0.036 l 0.036 0 l 0 0.036 l 0.036 0 l 0 0.036 l 0.036 0 l 0 0.036 l 0.036 0 l 0 0.036 l 0.036 0 l 0 0.036 l 0.036 0 l 0 0.036 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    star4: { default: "", options: {
+      "": {
+        id: 16,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.091 -0.034 L 0.125 -0.125 L 0.158 -0.034 L 0.249 0 L 0.158 0.034 L 0.125 0.125 L 0.091 0.034 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    star5: { default: "", options: {
+      "": {
+        id: 5,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.029 0.091 L 0.125 0.091 L 0.048 0.147 L 0.077 0.238 L 0 0.182 L -0.077 0.238 L -0.048 0.147 L -0.125 0.091 L -0.029 0.091 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    star6: { default: "", options: {
+      "": {
+        id: 11,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.036 0.062 L 0.108 0.062 L 0.072 0.125 L 0.108 0.187 L 0.036 0.187 L 0 0.25 L -0.036 0.187 L -0.108 0.187 L -0.072 0.125 L -0.108 0.062 L -0.036 0.062 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    star8: { default: "", options: {
+      "": {
+        id: 17,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.052 0 L 0.089 -0.037 L 0.125 0 L 0.177 0 L 0.177 0.052 L 0.213 0.089 L 0.177 0.125 L 0.177 0.177 L 0.125 0.177 L 0.089 0.213 L 0.052 0.177 L 0 0.177 L 0 0.125 L -0.037 0.089 L 0 0.052 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    swoosh: { default: "", options: {
+      "": {
+        id: 30,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0 0 0.017 -0.065 0.017 -0.065 C 0.034 -0.118 0.061 -0.139 0.1 -0.139 C 0.12 -0.139 0.138 -0.131 0.152 -0.118 C 0.162 -0.109 0.174 -0.104 0.187 -0.104 C 0.212 -0.104 0.233 -0.122 0.241 -0.148 C 0.241 -0.148 0.25 -0.179 0.25 -0.179 C 0.25 -0.179 0.232 -0.113 0.232 -0.113 C 0.215 -0.061 0.188 -0.04 0.15 -0.04 C 0.13 -0.04 0.111 -0.048 0.096 -0.062 C 0.087 -0.07 0.075 -0.075 0.063 -0.075 C 0.038 -0.075 0.017 -0.057 0.009 -0.031 C 0.009 -0.031 0 0 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    teardrop: { default: "", options: {
+      "": {
+        id: 18,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.001 0.034 0.011 0.065 0.028 0.085 C 0.028 0.086 0.055 0.113 0.055 0.112 C 0.07 0.127 0.079 0.148 0.079 0.17 C 0.079 0.214 0.044 0.249 0 0.25 C -0.044 0.249 -0.079 0.214 -0.079 0.17 C -0.079 0.148 -0.07 0.127 -0.055 0.112 C -0.055 0.113 -0.028 0.086 -0.028 0.085 C -0.011 0.065 -0.001 0.034 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    trapezoid: { default: "", options: {
+      "": {
+        id: 8,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.167 0 L 0.21 0.167 L -0.04 0.167 L 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    turnDown: { default: "", options: {
+      "": {
+        id: 50,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.125 0 C 0.181 0 0.25 0.069 0.25 0.125 L 0.25 0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    turnRight: { default: "", options: {
+      "": {
+        id: 36,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0 0.125 C 0 0.181 0.069 0.25 0.125 0.25 L 0.25 0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    turnUp: { default: "", options: {
+      "": {
+        id: 43,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.125 0 C 0.181 0 0.25 -0.069 0.25 -0.125 L 0.25 -0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    turnUpRight: { default: "", options: {
+      "": {
+        id: 57,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0 -0.125 C 0 -0.181 0.069 -0.25 0.125 -0.25 L 0.25 -0.25 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    verticalFigure8: { default: "", options: {
+      "": {
+        id: 22,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.033 0 0.06 0.027 0.06 0.06 C 0.06 0.099 0.03 0.113 0.012 0.119 L -0.012 0.125 C -0.03 0.131 -0.06 0.146 -0.06 0.19 C -0.06 0.218 -0.033 0.25 0 0.25 C 0.033 0.25 0.06 0.218 0.06 0.19 C 0.06 0.146 0.03 0.131 0.012 0.125 L -0.012 0.119 C -0.03 0.113 -0.06 0.099 -0.06 0.06 C -0.06 0.027 -0.033 0 0 0 Z" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    wave: { default: "", options: {
+      "": {
+        id: 47,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 C 0.002 0.063 0.009 0.108 0.016 0.108 C 0.023 0.108 0.029 0.063 0.031 0 C 0.034 0.063 0.04 0.108 0.047 0.108 C 0.054 0.108 0.06 0.063 0.062 0 C 0.065 0.063 0.071 0.108 0.078 0.108 C 0.085 0.108 0.092 0.063 0.094 0 C 0.096 0.063 0.102 0.108 0.11 0.108 C 0.116 0.108 0.123 0.063 0.125 0 C 0.127 0.063 0.134 0.108 0.141 0.108 C 0.148 0.108 0.154 0.063 0.156 0 C 0.159 0.063 0.165 0.108 0.172 0.108 C 0.179 0.108 0.185 0.063 0.188 0 C 0.19 0.063 0.196 0.108 0.203 0.108 C 0.21 0.108 0.217 0.063 0.219 0 C 0.221 0.063 0.227 0.108 0.235 0.108 C 0.242 0.108 0.248 0.063 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } },
+    zigzag: { default: "", options: {
+      "": {
+        id: 38,
+        sub: 0,
+        dur: 2e3,
+        attrs: { "accel": "50000", "decel": "50000", "fill": "hold" },
+        grp: true,
+        bld: 'animBg="1"',
+        body: '<p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.016 0.099 L 0.031 0 L 0.047 0.099 L 0.063 0 L 0.078 0.099 L 0.094 0 L 0.109 0.099 L 0.125 0 L 0.141 0.099 L 0.156 0 L 0.172 0.099 L 0.187 0 L 0.203 0.099 L 0.219 0 L 0.234 0.099 L 0.25 0 E" pathEditMode="relative" ptsTypes="">@B@C dur="2000" fill="hold"/>@T<p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst>@b</p:animMotion></p:childTnLst>'
+      }
+    } }
+  }
+};
+
 // src/cli/help.ts
+var animHelp = () => {
+  const lines = Object.keys(CATALOGUE).map((type) => {
+    const effects = Object.entries(CATALOGUE[type]).sort(([a], [b]) => a.localeCompare(b)).map(([name, entry]) => {
+      const dirs = Object.keys(entry.options).filter((d) => d !== "");
+      return dirs.length === 0 ? name : `${name}(${dirs.map((d) => d === entry.default ? `${d}*` : d).join("|")})`;
+    });
+    const wrapped = [];
+    for (const e of effects)
+      if (wrapped.length > 0 && `${wrapped.at(-1) ?? ""}, ${e}`.length <= 72)
+        wrapped[wrapped.length - 1] = `${wrapped.at(-1) ?? ""}, ${e}`;
+      else
+        wrapped.push(e);
+    return `${type}:
+${wrapped.map((w, i) => `  ${w}${i < wrapped.length - 1 ? "," : ""}`).join("\n")}`;
+  });
+  return `ANIMATIONS -- anim.add, anim.set, anim.clear
+
+A slide's animation is a list of effects in the order they play (the
+Animation Pane): "start" click (default) waits for a click, "with"
+plays with the previous effect, "after" after it. The main sequence
+plays on the slide; a trigger sequence ("on": { "click": "Button" })
+plays when the element is clicked. pptc writes PowerPoint's own effect
+XML (generated by PowerPoint, the catalogue below), with the target,
+times and parameters filled in.
+
+  { "op": "anim.add", "slide": SEL, "target": "Chart",
+    "type": "entrance", "effect": "wipe", "dir": "bottom" }
+  { "op": "anim.set", "slide": SEL, "mode": "replace", "steps": [
+    { "target": "Title", "type": "entrance", "effect": "fade" },
+    { "target": { "el": "Body", "paragraph": "each" },
+      "type": "entrance", "effect": "fly", "dir": "left", "start": "after" },
+    { "target": { "el": "Chart", "series": 1 }, "type": "entrance",
+      "effect": "wipe", "dir": "bottom" },
+    { "target": "Badge", "type": "emphasis", "effect": "growShrink",
+      "amount": 120, "start": "with", "delay": 0.5 } ] }
+  { "op": "anim.add", "slide": SEL, "on": { "click": "Info" },
+    "target": "Details", "type": "entrance", "effect": "fade" }
+  { "op": "anim.clear", "slide": SEL, "target": "Badge" }
+
+Targets: an element's name or a group child's path; parts: "paragraph"
+(n, [first, last], or "each": one effect per paragraph with text -- the
+first at the step's start, the others on click), a chart's "series" or
+"category" (n). "dir" is the side an effect comes from or goes to (fly,
+wipe, peek, crawl, stretch: top, right, bottom, left; strips and fly
+also topLeft, topRight, bottomRight, bottomLeft), in/out (box, circle,
+diamond, plus, zoom), horizontal/vertical (blinds, checkerboard,
+randomBars, swivel), horizontalIn/... (split); * marks the default.
+"duration"/"delay" in seconds (an effect of one instant -- appear -- or
+one held to the slide's end has no duration); "repeat" a count or
+"indefinite"; "rewind" returns to the state before; "autoReverse" plays
+back; "color" the target colour of changeFillColor, changeLineColor,
+changeFontColor; "amount" growShrink (size %), spin (degrees),
+transparency (%); "path" a motion path of its own (PowerPoint's syntax
+relative to the slide size, from the element's position:
+"M 0 0 L 0.25 0 E" moves a quarter slide width right).
+
+Existing timelines: every effect another program (or an earlier apply)
+wrote keeps its XML; pptc's effects follow ("with"/"after" join the last
+click). "replace" and anim.clear remove effects only as named; el.rm
+removes the element's effects (and the sequence it triggers); a
+slide.copy keeps them. 'state --level full' reads { main, triggers:
+[{ click, steps }] } -- the form anim.set takes; an effect the catalogue
+does not know reads "effect": "unknown" with its preset.
+
+Restraint: animate only what explains -- one idea per click, the end
+picture complete (an element an exit effect hides must not lie over
+text: W_ANIM_STATIC), the slide readable without animation.
+
+${lines.join("\n")}`;
+};
 var HELP = {
   "state": `pptc state <deck> [--slide SEL] [--level summary|text|full] [--plain]
 
@@ -16301,8 +19305,11 @@ Options:
                    paragraphs/runs (per-run font, size, bold, italic,
                    strike, super-/subscript, color, highlight, hyperlink;
                    per paragraph bullet, spacing), which pass straight
-                   back into slide.fill. Colors read as RRGGBB, theme
-                   colors resolved. This is the COMPLETE structure: enough
+                   back into slide.fill; the slide's animations
+                   (animations: main, triggers [{ click, steps }]) as
+                   anim.set takes them ('pptc help anim'). Colors read as
+                   RRGGBB, theme colors resolved. This is the COMPLETE
+                   structure: enough
                    to recreate or edit a styled table, diagram or code
                    block, so there is never a need to unzip the .pptx and
                    read raw XML.
@@ -16378,7 +19385,12 @@ Options:
                     W_CONNECTOR_UNROUTED (an end of a glued connector
                     moved, but it is glued to a geometry whose
                     connection sites pptc does not know: it keeps its
-                    place -- tell the user). Not escalated, as
+                    place -- tell the user), W_ANIM_STATIC (an
+                    element an exit effect hides lies over text: the
+                    static picture -- print, PDF, no animations -- shows
+                    it, not the text; keep the end picture complete:
+                    move it off the text or let the text enter
+                    instead). Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -16463,7 +19475,7 @@ of op names. Use this to discover every field an op accepts.
 
 Example:
   pptc schema el.add`,
-  "help": `pptc help [command|ops|selectors] [--plain]
+  "help": `pptc help [command|ops|anim|selectors] [--plain]
 
 Detailed help for a command or topic. 'pptc <command> --help' is the
 shortcut and always prints plain text.`,
@@ -16739,6 +19751,37 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   section.rename { "op": "section.rename", "from": "Teil 2", "to": "Ergebnis" }
   section.rm   { "op": "section.rm", "name": "Teil 2" } -- the slides stay
                and join the previous section (the next one for the first)
+  anim.add     append ONE animation effect to a slide's sequence -- the
+               main one, or the one a click on an element starts (a
+               trigger: "on": { "click": "Button" }); effects play in op
+               order (the Animation Pane's order)
+               { "op": "anim.add", "slide": SEL, "on": "main",
+                 "target": "Box1", "type": "entrance", "effect": "fly",
+                 "dir": "left", "start": "click", "duration": 0.5,
+                 "delay": 0 }
+  anim.set     a sequence's effects as one list: "mode": "append" adds
+               them, "replace" takes the place of every effect it has
+               { "op": "anim.set", "slide": SEL, "mode": "append",
+                 "steps": [ <step>, ... ] }
+  anim.clear   remove effects: all of a slide, of one sequence ("on"), of
+               one element ("target"), or both
+               { "op": "anim.clear", "slide": SEL, "target": "Box1" }
+               A step: target (a name, a group child's path, { "el",
+               "paragraph": n | [first, last] | "each" }, { "el",
+               "series": n } or { "el", "category": n } of a chart),
+               type (entrance|emphasis|exit|path), effect and dir from
+               the catalogue ('pptc help anim'), start (click|with|after),
+               duration and delay in seconds, repeat (number or
+               "indefinite"), rewind, autoReverse, color (colour
+               effects), amount (growShrink %, spin degrees, transparency
+               %), path (a motion path of its own). Unknown effects,
+               options and targets fail at plan time (E_SCHEMA names the
+               valid values; E_ADDR_NOTFOUND). An existing timeline
+               keeps every effect it has; pptc's effects follow it
+               ("with"/"after" join its last click). el.rm takes an
+               element's effects and the sequence it triggers along;
+               'state --level full' reads the timeline back as
+               { main, triggers: [{ click, steps }] } -- the same form
 
 Sections: the fill field "section" starts a section at the slide (created
 if missing); it runs up to the next section start, so a slide inside a
@@ -16784,6 +19827,7 @@ Field-level reference: 'pptc schema <op>' is authoritative.
 
 Recommended agent flow: state -> build ops.json -> apply --dry-run
 --strict -> fix findings -> apply --rev <rev>.`,
+  "anim": animHelp(),
   "selectors": `SLIDE SELECTORS -- how ops and commands address slides
 
   id:257        canonical OOXML sldId; stable across reorderings
@@ -16930,6 +19974,10 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  the names of the connectors routed anew, each once  */
   get rerouted() {
     return [...new Set(this.stepsOf("route").map((s) => s.name))];
+  }
+  /**  the animation changes, in op order  */
+  get anims() {
+    return this.stepsOf("anim").map((s) => s.anim);
   }
   /**  text.replace ops on the slide's existing content, in op order  */
   get replaces() {
@@ -17174,8 +20222,8 @@ var estimateCapacity = (frame, fontSizePt) => {
 };
 var estimateUsedLines = (paragraphs, capacity) => {
   let lines = 0;
-  for (const p of paragraphs)
-    lines += Math.max(1, Math.ceil(p.length / capacity.charsPerLine));
+  for (const p2 of paragraphs)
+    lines += Math.max(1, Math.ceil(p2.length / capacity.charsPerLine));
   return lines;
 };
 
@@ -17289,18 +20337,18 @@ var lintElementOverlap = (name, frame, obstacles, slide) => {
 var richTextToPlain = (text) => {
   if (typeof text === "string")
     return text.split("\n");
-  return text.map((p) => p.text ?? (p.runs ?? []).map((r) => r.text).join(""));
+  return text.map((p2) => p2.text ?? (p2.runs ?? []).map((r) => r.text).join(""));
 };
 var richTextSizes = (text) => {
   if (typeof text === "string")
     return [];
   const sizes = [];
-  for (const p of text) {
-    if (p.runs === void 0) {
-      if (p.size !== void 0)
-        sizes.push(p.size);
+  for (const p2 of text) {
+    if (p2.runs === void 0) {
+      if (p2.size !== void 0)
+        sizes.push(p2.size);
     } else
-      for (const r of p.runs)
+      for (const r of p2.runs)
         if (r.size !== void 0)
           sizes.push(r.size);
   }
@@ -17312,7 +20360,7 @@ var lintPlaceholderText = (text, ph, slide) => {
   const capacity = ph.capacity;
   const base = capacity.fontSizePt;
   const plain = richTextToPlain(text);
-  const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p) => p.runs === void 0 || p.runs.length === 0 ? p.size ?? base : Math.max(...p.runs.map((r) => r.size ?? base)));
+  const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p2) => p2.runs === void 0 || p2.runs.length === 0 ? p2.size ?? base : Math.max(...p2.runs.map((r) => r.size ?? base)));
   const used = Math.ceil(plain.reduce((sum, para, i) => {
     const scale = (sizes[i] ?? base) / base;
     const lines = para.split("\v");
@@ -17485,12 +20533,12 @@ var entryLayout = (ctx, entry) => {
 var resolvePlaceholderKey = (layout, key) => {
   const all2 = layout.placeholders;
   const byIdx = (idx) => {
-    const ph = all2.find((p) => p.idx === idx);
+    const ph = all2.find((p2) => p2.idx === idx);
     if (ph === void 0)
       throw new PptcError(
         "E_ADDR_NOTFOUND",
         `layout '${layout.name}' has no placeholder idx ${idx}`,
-        { available: all2.map((p) => ({ idx: p.idx, kind: p.kind, name: p.name })) }
+        { available: all2.map((p2) => ({ idx: p2.idx, kind: p2.kind, name: p2.name })) }
       );
     return ph;
   };
@@ -17500,26 +20548,26 @@ var resolvePlaceholderKey = (layout, key) => {
   if (m !== null)
     return byIdx(Number(m[2]));
   if (key === "title") {
-    const ph = all2.find((p) => p.kind === "title");
+    const ph = all2.find((p2) => p2.kind === "title");
     if (ph === void 0)
       throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no title placeholder`);
     return ph;
   }
   if (key === "subtitle") {
-    const ph = all2.find((p) => p.kind === "subtitle") ?? all2.find((p) => p.kind === "body" && p.frame !== null && p.frame.h < 0.8);
+    const ph = all2.find((p2) => p2.kind === "subtitle") ?? all2.find((p2) => p2.kind === "body" && p2.frame !== null && p2.frame.h < 0.8);
     if (ph === void 0)
       throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no subtitle placeholder`);
     return ph;
   }
   const kind = key === "image" ? "picture" : "body";
-  const matches = all2.filter((p) => p.kind === kind);
+  const matches = all2.filter((p2) => p2.kind === kind);
   if (matches.length === 0)
     throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no ${key} placeholder`);
   if (matches.length > 1)
     throw new PptcError(
       "E_ADDR_AMBIGUOUS",
       `layout '${layout.name}' has ${matches.length} ${key} placeholders, use '${key}:N'`,
-      { candidates: matches.map((p) => p.idx) }
+      { candidates: matches.map((p2) => p2.idx) }
     );
   return matches[0];
 };
@@ -17827,30 +20875,30 @@ var turn = (v, deg) => {
   return { x: v.x * cos - v.y * sin, y: v.x * sin + v.y * cos };
 };
 var centerOf = (xf) => ({ x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 });
-var orient = (xf, p) => {
+var orient = (xf, p2) => {
   const c = centerOf(xf);
-  const v = turn({ x: (p.x - c.x) * (xf.flipH ? -1 : 1), y: (p.y - c.y) * (xf.flipV ? -1 : 1) }, xf.rot);
+  const v = turn({ x: (p2.x - c.x) * (xf.flipH ? -1 : 1), y: (p2.y - c.y) * (xf.flipV ? -1 : 1) }, xf.rot);
   return { x: c.x + v.x, y: c.y + v.y };
 };
-var unorient = (xf, p) => {
+var unorient = (xf, p2) => {
   const c = centerOf(xf);
-  const v = turn({ x: p.x - c.x, y: p.y - c.y }, -xf.rot);
+  const v = turn({ x: p2.x - c.x, y: p2.y - c.y }, -xf.rot);
   return { x: c.x + v.x * (xf.flipH ? -1 : 1), y: c.y + v.y * (xf.flipV ? -1 : 1) };
 };
 var scaleOf = (g) => ({
   x: g.ch !== void 0 && g.ch.w !== 0 && g.w !== 0 ? g.w / g.ch.w : 1,
   y: g.ch !== void 0 && g.ch.h !== 0 && g.h !== 0 ? g.h / g.ch.h : 1
 });
-var localToParent = (xf, p) => orient(xf, { x: xf.x + p.x, y: xf.y + p.y });
-var childToParent = (g, p) => {
+var localToParent = (xf, p2) => orient(xf, { x: xf.x + p2.x, y: xf.y + p2.y });
+var childToParent = (g, p2) => {
   const s = scaleOf(g);
   const ch = g.ch ?? g;
-  return orient(g, { x: g.x + (p.x - ch.x) * s.x, y: g.y + (p.y - ch.y) * s.y });
+  return orient(g, { x: g.x + (p2.x - ch.x) * s.x, y: g.y + (p2.y - ch.y) * s.y });
 };
-var parentToChild = (g, p) => {
+var parentToChild = (g, p2) => {
   const s = scaleOf(g);
   const ch = g.ch ?? g;
-  const q = unorient(g, p);
+  const q = unorient(g, p2);
   return { x: ch.x + (q.x - g.x) / s.x, y: ch.y + (q.y - g.y) / s.y };
 };
 var unit = (d) => {
@@ -17867,8 +20915,8 @@ var dirToChild = (g, d) => {
   const v = turn(d, -g.rot);
   return unit({ x: v.x * (g.flipH ? -1 : 1) / s.x, y: v.y * (g.flipV ? -1 : 1) / s.y });
 };
-var toSlide = (chain, p) => chain.reduceRight((q, g) => childToParent(g, q), p);
-var fromSlide = (chain, p) => chain.reduce((q, g) => parentToChild(g, q), p);
+var toSlide = (chain, p2) => chain.reduceRight((q, g) => childToParent(g, q), p2);
+var fromSlide = (chain, p2) => chain.reduce((q, g) => parentToChild(g, q), p2);
 var dirToSlide = (chain, d) => chain.reduceRight((v, g) => dirToParent(g, v), unit(d));
 var dirFromSlide = (chain, d) => chain.reduce((v, g) => dirToChild(g, v), unit(d));
 var slideFrame = (chain, xf) => {
@@ -18111,6 +21159,240 @@ var planUnglue = (ctx, entry, removed, slide) => {
       message: `connector${unglued.length === 1 ? "" : "s"} ${unglued.map((n) => `'${n}'`).join(", ")} glued to the removed element keep their place, unglued at that end -- remove or re-route them (el.rm + el.add)`
     });
 };
+
+// src/core/anim/effects.ts
+var PRESET_CLASS = { entrance: "entr", emphasis: "emph", exit: "exit", path: "path" };
+var effectNames = (type) => Object.keys(CATALOGUE[type]).sort();
+var findEffect = (type, effect, dir) => {
+  const entry = CATALOGUE[type][effect];
+  if (entry === void 0) {
+    const other = Object.keys(CATALOGUE).filter((t) => t !== type && CATALOGUE[t][effect] !== void 0);
+    return `unknown ${type} effect '${effect}'${other.length > 0 ? ` (it is a ${other.join("/")} effect)` : ""} -- valid: ${effectNames(type).join(", ")}`;
+  }
+  const options = Object.keys(entry.options);
+  const option = dir ?? entry.default;
+  const template = entry.options[option];
+  if (template === void 0)
+    return options.length === 1 && options[0] === "" ? `${type} effect '${effect}' takes no 'dir'` : `${type} effect '${effect}' has no dir '${option}' -- valid: ${options.join(", ")}`;
+  return { type, effect, dir: option, template };
+};
+var byPreset = null;
+var effectOfPreset = (cls, id, sub) => {
+  if (byPreset === null) {
+    byPreset = /* @__PURE__ */ new Map();
+    for (const type of Object.keys(CATALOGUE))
+      for (const [effect, entry] of Object.entries(CATALOGUE[type]))
+        for (const [dir, template] of Object.entries(entry.options))
+          byPreset.set(`${PRESET_CLASS[type]}|${template.id}|${template.sub}`, { type, effect, dir, template });
+  }
+  return byPreset.get(`${cls}|${id}|${sub}`) ?? null;
+};
+var templateBody = (template) => TOKENS.reduce((acc, [token, text]) => acc.split(token).join(text), template.body);
+var AMOUNTS = {
+  "emphasis growShrink": "scale",
+  "emphasis spin": "rotate",
+  "emphasis transparency": "opacity"
+};
+var effectParams = (ref) => {
+  const body = templateBody(ref.template);
+  return {
+    color: (body.match(/<p:animClr [^>]*>(?:(?!<\/p:animClr>).)*<p:to>/g) ?? []).length === 1,
+    amount: AMOUNTS[`${ref.type} ${ref.effect}`] ?? null,
+    path: ref.type === "path",
+    duration: ref.template.dur > 1
+  };
+};
+
+// src/core/ops/anim.ts
+var resolveAnim = (ctx, entry, address) => {
+  const hit = resolveElement(entry, editableShapes(ctx, entry), address);
+  return hit.kind === "planned" ? { el: hit.element, found: null, label: hit.element.name ?? hit.element.spec.type } : { el: hit.found.key, found: hit.found, label: hit.found.label };
+};
+var idOf = (found) => found !== null && found.shape.id > 0 ? { id: found.shape.id } : {};
+var sequenceOf = (ctx, entry, on3) => {
+  if (on3 === void 0 || on3 === "main")
+    return { kind: "main" };
+  const trigger = resolveAnim(ctx, entry, on3.click);
+  return { kind: "trigger", el: trigger.el, ...idOf(trigger.found), label: trigger.label };
+};
+var paragraphsOf = (entry, target) => {
+  if (typeof target.el !== "string") {
+    const spec = target.el.spec;
+    return (spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0 ? richTextToPlain(spec.text) : null;
+  }
+  const key = target.el;
+  const edit = entry.edits.findLast((e) => e.name === key && e.set.text !== void 0);
+  if (edit?.set.text !== void 0)
+    return richTextToPlain(edit.set.text);
+  const fill = entry.fills.findLast((f) => f.phName === key && f.text !== void 0 && !f.append);
+  if (fill?.text !== void 0)
+    return richTextToPlain(fill.text);
+  const text = target.found?.shape.text ?? null;
+  return text === null ? null : text.split("\n");
+};
+var chartOf = (entry, target) => {
+  if (typeof target.el !== "string") {
+    const spec = target.el.spec;
+    if (spec.type !== "chart")
+      return null;
+    const data2 = spec.data;
+    return { series: data2.series?.length ?? 0, categories: data2.categories?.length ?? null };
+  }
+  const chart = target.found?.shape.chart;
+  if (target.found?.shape.type !== "chart")
+    return null;
+  const key = target.el;
+  const data = entry.edits.findLast((e) => e.name === key && e.set.data !== void 0)?.set.data;
+  return {
+    series: data?.series?.length ?? chart?.series.length ?? 0,
+    categories: data?.categories?.length ?? chart?.categories?.length ?? null
+  };
+};
+var partOf = (entry, target, address) => {
+  if (typeof address === "string" || Array.isArray(address))
+    return null;
+  if ("paragraph" in address) {
+    const paras = paragraphsOf(entry, target);
+    const kind = typeof target.el === "string" ? target.found?.shape.type : target.el.spec.type;
+    if (kind !== void 0 && !["placeholder", "textbox", "shape"].includes(kind))
+      throw new PptcError("E_SCHEMA", `'${target.label}' is a ${kind}: only text animates by paragraph`);
+    const last = address.paragraph === "each" ? null : typeof address.paragraph === "number" ? address.paragraph : address.paragraph[1];
+    if (paras !== null && last !== null && last >= paras.length)
+      throw new PptcError("E_SCHEMA", `'${target.label}' has ${paras.length} paragraph(s) -- paragraph ${last} does not exist`);
+    if (paras !== null && address.paragraph === "each" && paras.every((t) => t.trim() === ""))
+      throw new PptcError("E_SCHEMA", `'${target.label}' has no text to animate by paragraph`);
+    return { paragraph: address.paragraph };
+  }
+  const chart = chartOf(entry, target);
+  if (chart === null)
+    throw new PptcError("E_SCHEMA", `'${target.label}' is no chart: only a chart animates by series or category`);
+  if ("series" in address) {
+    if (address.series >= chart.series)
+      throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.series} series -- series ${address.series} does not exist`);
+    return { series: address.series };
+  }
+  if (chart.categories !== null && address.category >= chart.categories)
+    throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.categories} categories -- category ${address.category} does not exist`);
+  return { category: address.category };
+};
+var elementOf = (target) => typeof target === "string" || Array.isArray(target) ? target : target.el;
+var planStep = (ctx, entry, step, at) => {
+  const where = at === null ? "" : `step ${at}: `;
+  try {
+    const ref = findEffect(step.type, step.effect, step.dir);
+    if (typeof ref === "string")
+      throw new PptcError("E_SCHEMA", ref);
+    const params = effectParams(ref);
+    if (step.color !== void 0 && !params.color)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'color' (changeFillColor, changeLineColor and changeFontColor do)`);
+    if (step.amount !== void 0 && params.amount === null)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' (growShrink, spin and transparency do)`);
+    if (step.amount !== void 0 && params.amount === "opacity" && step.amount > 100)
+      throw new PptcError("E_SCHEMA", "the amount of transparency is a percentage (0-100)");
+    if (step.path !== void 0 && !params.path)
+      throw new PptcError("E_SCHEMA", "only a motion path (type 'path') takes a 'path'");
+    if (step.duration !== void 0 && !params.duration)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' has no duration of its own`);
+    const target = resolveAnim(ctx, entry, elementOf(step.target));
+    const part = partOf(entry, target, step.target);
+    return {
+      target: target.el,
+      ...idOf(target.found),
+      label: target.label,
+      part,
+      type: step.type,
+      effect: step.effect,
+      dir: ref.dir,
+      start: step.start ?? "click",
+      delay: step.delay ?? 0,
+      duration: step.duration ?? null,
+      repeat: step.repeat ?? null,
+      rewind: step.rewind ?? false,
+      autoReverse: step.autoReverse ?? false,
+      color: step.color ?? null,
+      amount: step.amount ?? null,
+      path: step.path ?? null
+    };
+  } catch (err) {
+    if (err instanceof PptcError && where !== "")
+      throw new PptcError(err.code, `${where}${err.message}`, err.details);
+    throw err;
+  }
+};
+var frameOf = (ctx, entry, step) => {
+  if (typeof step.target !== "string")
+    return specFrame(step.target.spec);
+  const key = step.target;
+  const shape = editableShapes(ctx, entry).find((sh) => sh.name === key);
+  const inherited = shape?.placeholderIdx === null || shape === void 0 ? null : entryLayout(ctx, entry)?.placeholders.find((ph) => ph.idx === shape.placeholderIdx)?.frame ?? null;
+  return shape === void 0 ? null : plannedFrame(entry, key, shape.frame ?? inherited);
+};
+var lintStatic = (ctx, entry, step) => {
+  if (step.type !== "exit" || step.part !== null || typeof step.target === "string" && step.target.includes(""))
+    return null;
+  const frame = frameOf(ctx, entry, step);
+  const covered2 = frame === null ? [] : coveredText(ctx, entry, step.target, frame);
+  if (covered2.length === 0)
+    return null;
+  return {
+    code: "W_ANIM_STATIC",
+    slide: slideAddrOf(ctx, entry),
+    element: step.label,
+    covers: covered2[0],
+    message: `'${step.label}' leaves by an exit effect but lies over the text of '${covered2.join("', '")}': the static picture (print, PDF, no animations) shows it, not the text -- keep the end picture complete (move it off the text, or let the text enter instead)`
+  };
+};
+var fileAdd = (ctx, entry, seq, steps) => {
+  for (const step of steps) {
+    const warning = lintStatic(ctx, entry, step);
+    if (warning !== null)
+      ctx.plan.warnings.push(warning);
+  }
+  fileStep(entry, { kind: "anim", anim: { action: "add", seq, steps } });
+};
+var animAdd = {
+  name: "anim.add",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const step = Object.fromEntries(Object.entries(op).filter(([k]) => k !== "op" && k !== "slide" && k !== "on"));
+    fileAdd(ctx, entry, sequenceOf(ctx, entry, op.on), [planStep(ctx, entry, step, null)]);
+  }
+};
+var animSet = {
+  name: "anim.set",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const seq = sequenceOf(ctx, entry, op.on);
+    const steps = op.steps.map((step, i) => planStep(ctx, entry, step, i));
+    if (op.mode === "replace")
+      fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } });
+    if (steps.length > 0)
+      fileAdd(ctx, entry, seq, steps);
+  }
+};
+var animClear = {
+  name: "anim.clear",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const seq = op.on === void 0 ? null : sequenceOf(ctx, entry, op.on);
+    const target = op.target === void 0 ? null : resolveAnim(ctx, entry, op.target);
+    fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: target?.el ?? null, ...idOf(target?.found ?? null) } });
+  }
+};
+var dropAnimsOf = (entry, gone) => {
+  entry.steps = entry.steps.flatMap((s) => {
+    if (s.kind !== "anim")
+      return [s];
+    const anim = s.anim;
+    if (anim.seq !== null && anim.seq.kind === "trigger" && gone(anim.seq.el))
+      return [];
+    if (anim.action === "clear")
+      return anim.target !== null && gone(anim.target) ? [] : [s];
+    const steps = anim.steps.filter((st) => !gone(st.target));
+    return steps.length === 0 ? [] : [{ ...s, anim: { ...anim, steps } }];
+  });
+};
+var removedBy = (keys, planned) => (el) => typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el);
 
 // src/core/describe/position.ts
 var horizontalBand = (frame, slideW) => {
@@ -18547,6 +21829,41 @@ var coveringOverlaps = (ctx, entry, target, name, frame, slide) => {
   }
   return warnings;
 };
+var emptyPlaceholder = (entry, sh) => {
+  const set2 = entry.steps.findLast((s) => s.kind === "fill" && s.fill.phName === sh.name && s.fill.text !== void 0 || s.kind === "edit" && s.edit.name === sh.name && s.edit.set.text !== void 0);
+  const text = set2?.kind === "fill" ? set2.fill.text : set2?.kind === "edit" ? set2.edit.set.text : void 0;
+  return text !== void 0 ? blank(text) : (sh.text ?? "").trim() === "";
+};
+var coveredText = (ctx, entry, target, frame) => {
+  const order = plannedStack(ctx, entry);
+  const at = order.indexOf(target);
+  const shapes = existingShapes(ctx, entry);
+  const layout = entryLayout(ctx, entry);
+  const covered2 = [];
+  for (const below of at < 0 ? [] : order.slice(0, at)) {
+    let name;
+    let box;
+    if (typeof below === "string") {
+      const sh = shapes.find((s) => s.name === below);
+      if (sh === void 0 || ["picture", "connector", "other"].includes(sh.type) || sh.placeholderKind === "picture" || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || sh.type === "placeholder" && emptyPlaceholder(entry, sh))
+        continue;
+      const inherited = sh.placeholderIdx === null ? null : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null;
+      name = entry.renamed.get(below) ?? below;
+      box = plannedFrame(entry, below, sh.frame ?? inherited);
+    } else if ("band" in below) {
+      name = below.name;
+      box = below.frame;
+    } else {
+      if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
+        continue;
+      name = below.name ?? below.spec.type;
+      box = specFrame(below.spec);
+    }
+    if (box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null)
+      covered2.push(name);
+  }
+  return covered2;
+};
 var elAdd = {
   name: "el.add",
   plan(ctx, op) {
@@ -18598,6 +21915,7 @@ var elRm = {
     if (parent !== null && matches.length === list.length && matches.length > 0)
       throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- remove the group itself (el.rm '${parent.name}')`);
     planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry));
+    dropAnimsOf(entry, removedBy(matches.map((f) => f.key), cancel));
     dropSteps(entry, (s) => s.kind === "add" && cancel.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target));
     for (const found of matches) {
       const band = parent === null ? bandTag(entry, found.shape) : void 0;
@@ -18618,7 +21936,7 @@ var imgPrompts = {
         "E_ADDR_NOTFOUND",
         "cannot place prompt boxes: the slide's layout is unknown"
       );
-    const pics = layout.placeholders.filter((p) => p.kind === "picture" && p.frame !== null);
+    const pics = layout.placeholders.filter((p2) => p2.kind === "picture" && p2.frame !== null);
     if (pics.length === 0)
       throw new PptcError(
         "E_ADDR_NOTFOUND",
@@ -18770,6 +22088,19 @@ var renameSeeded = (entry, actions) => {
         for (const cell of step.replace.skipCells)
           cell.name = to(cell.name);
         break;
+      case "anim": {
+        const anim = step.anim;
+        if (anim.seq !== null && anim.seq.kind === "trigger" && typeof anim.seq.el === "string")
+          anim.seq.el = to(anim.seq.el);
+        if (anim.action === "clear" && typeof anim.target === "string")
+          anim.target = to(anim.target);
+        if (anim.action === "add") {
+          for (const st of anim.steps)
+            if (typeof st.target === "string")
+              st.target = to(st.target);
+        }
+        break;
+      }
       default:
         break;
     }
@@ -18792,9 +22123,9 @@ var planRelayout = (ctx, entry, layoutIndex) => {
     return;
   const before = entryLayout(ctx, entry);
   const after = ctx.deckLayouts[layoutIndex];
-  const targets = ctx.deck.layoutSlots?.[layoutIndex] ?? after.placeholders.map((p) => ({
-    idx: p.idx,
-    type: p.kind === "title" ? "title" : p.kind === "subtitle" ? "subTitle" : p.kind === "picture" ? "pic" : "obj"
+  const targets = ctx.deck.layoutSlots?.[layoutIndex] ?? after.placeholders.map((p2) => ({
+    idx: p2.idx,
+    type: p2.kind === "title" ? "title" : p2.kind === "subtitle" ? "subTitle" : p2.kind === "picture" ? "pic" : "obj"
   }));
   entry.relayout ??= startPlan(ctx, entry.source.part);
   const plan = entry.relayout;
@@ -18817,7 +22148,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
   const lints = [];
   for (const slot of plan.slots) {
     const shape = shapeOf(plan.shapes, slot);
-    const oldPh = before?.placeholders.find((p) => p.idx === slot.idx);
+    const oldPh = before?.placeholders.find((p2) => p2.idx === slot.idx);
     const target = matched.get(slot);
     if (gone(slot)) {
       actions.push({ name: slot.name, action: "keep", type: slot.type, idx: slot.idx, frame: null });
@@ -18830,11 +22161,12 @@ var planRelayout = (ctx, entry, layoutIndex) => {
         plan.shapes.splice(plan.shapes.indexOf(shape), 1);
       dropEdits(entry, slot.name);
       dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name);
+      dropAnimsOf(entry, removedBy([slot.name], []));
       continue;
     }
     let frame = null;
     let action;
-    const newPh = target === void 0 ? void 0 : after.placeholders.find((p) => p.idx === target.idx);
+    const newPh = target === void 0 ? void 0 : after.placeholders.find((p2) => p2.idx === target.idx);
     if (target !== void 0) {
       const own2 = shape?.frame ?? null;
       const follows = own2 === null || oldPh?.frame != null && sameFrame(own2, oldPh.frame) && shape?.rotation === void 0;
@@ -18892,7 +22224,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
   const create2 = [];
   const taken = new Set(matched.values());
   for (const target of targets.filter((t) => !BANDS.includes(t.type) && !taken.has(t))) {
-    const newPh = after.placeholders.find((p) => p.idx === target.idx);
+    const newPh = after.placeholders.find((p2) => p2.idx === target.idx);
     let name = seedPlaceholderName(target.idx);
     for (let n = 2; plan.shapes.some((sh) => sh.name === name); n++)
       name = `${seedPlaceholderName(target.idx)}.${n}`;
@@ -23006,7 +26338,7 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
   defineLazyInternal(inst, "pattern", (zod) => {
     if (zod.def.options.every((o) => o._zod.pattern)) {
       const patterns = zod.def.options.map((o) => o._zod.pattern);
-      return new RegExp(`^(${patterns.map((p) => cleanRegex(p.source)).join("|")})$`);
+      return new RegExp(`^(${patterns.map((p2) => cleanRegex(p2.source)).join("|")})$`);
     }
     return void 0;
   });
@@ -25450,7 +28782,7 @@ var error7 = () => {
         const expected = TypeDictionary[issue2.expected] ?? issue2.expected;
         const receivedType = parsedType(issue2.input);
         const received = TypeDictionary[receivedType] ?? receivedType;
-        const postfix = ["\u0627", "\u0648", "\u06C6", "\u0648\u0648", "\u06D5", "\u06CC", "\u06CE"].some((p) => received.endsWith(p)) ? "\u06CC\u06D5" : "\u06D5";
+        const postfix = ["\u0627", "\u0648", "\u06C6", "\u0648\u0648", "\u06D5", "\u06CC", "\u06CE"].some((p2) => received.endsWith(p2)) ? "\u06CC\u06D5" : "\u06D5";
         const isEnglish = /^[a-zA-Z]+$/.test(received);
         if (receivedType === "null" || receivedType === "undefined")
           return `\u062F\u0627\u0648\u0627\u06A9\u0631\u0627\u0648\u06D5`;
@@ -28591,8 +31923,8 @@ function ko_default() {
 var capitalizeFirstCharacter = (text) => {
   return text.charAt(0).toUpperCase() + text.slice(1);
 };
-function getUnitTypeFromNumber(number4) {
-  const abs = Math.abs(number4);
+function getUnitTypeFromNumber(number5) {
+  const abs = Math.abs(number5);
   const last = abs % 10;
   const last2 = abs % 100;
   if (last2 >= 11 && last2 <= 19 || last === 0)
@@ -32161,9 +35493,9 @@ var $ZodRegistry = class {
     return this;
   }
   get(schema) {
-    const p = schema._zod.parent;
-    if (p) {
-      const pm = { ...this.get(p) ?? {} };
+    const p2 = schema._zod.parent;
+    if (p2) {
+      const pm = { ...this.get(p2) ?? {} };
       delete pm.id;
       const f = { ...pm, ...this._map.get(schema) };
       return Object.keys(f).length ? f : void 0;
@@ -35480,7 +38812,7 @@ var exactPatterns = /* @__PURE__ */ new Map([
   [base64Charset, base64],
   [base64urlCharset, base64url]
 ]);
-var exactPattern = (p) => exactPatterns.get(p) ?? p;
+var exactPattern = (p2) => exactPatterns.get(p2) ?? p2;
 var stringProcessor = (schema, ctx, _json, _params) => {
   const json2 = _json;
   json2.type = "string";
@@ -38526,7 +41858,7 @@ function convertBaseSchema(schema, ctx) {
         }
         if (schema.additionalProperties === false) {
           const propertyKeys = Object.keys(shape);
-          const patterns = patternKeys.map((p) => new RegExp(p));
+          const patterns = patternKeys.map((p2) => new RegExp(p2));
           const basePatternSchema = zodSchema;
           zodSchema = zodSchema.check((payload) => {
             if (!isPlainObject(payload.value))
@@ -39068,7 +42400,7 @@ var ParagraphSchema = external_exports.object({
   lineSpacing: external_exports.number().positive().max(10).optional(),
   ...fontProps
 }).strict().refine(
-  (p) => p.text !== void 0 !== (p.runs !== void 0),
+  (p2) => p2.text !== void 0 !== (p2.runs !== void 0),
   "a paragraph needs either 'text' or 'runs' (not both)"
 ).refine(oneBaseline, "a paragraph is either 'superscript' or 'subscript' (not both)");
 var RichTextSchema = external_exports.union([TextStringSchema, external_exports.array(ParagraphSchema).min(1)]);
@@ -39650,7 +42982,7 @@ var checkFields = (name, type, fields, allowed) => {
     if (!allowed[field].includes(type))
       throw new PptcError("E_SCHEMA", `element '${name}' is a ${type} -- '${field}' applies to ${allowed[field].join(", ")} only`);
 };
-var colored = (text, color) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line, color })) : text.map((p) => p.runs === void 0 ? { ...p, color } : { ...p, runs: p.runs.map((r) => ({ ...r, color })) });
+var colored = (text, color) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line, color })) : text.map((p2) => p2.runs === void 0 ? { ...p2, color } : { ...p2, runs: p2.runs.map((r) => ({ ...r, color })) });
 var patchSpec = (spec, set2, name, styles) => {
   checkFields(name, spec.type, fieldsOf(set2), PLANNED_TYPES);
   if (set2.frame?.w === 0 || set2.frame?.h === 0)
@@ -39723,7 +43055,7 @@ var patchSpec = (spec, set2, name, styles) => {
 var completeFrame = (ctx, entry, shape, label, patch) => {
   if (shape.frame !== null || entry.edits.some((e) => e.name === shape.name && e.set.frame !== void 0))
     return patch;
-  const inherited = shape.placeholderIdx === null ? null : entryLayout(ctx, entry)?.placeholders.find((p) => p.idx === shape.placeholderIdx)?.frame ?? null;
+  const inherited = shape.placeholderIdx === null ? null : entryLayout(ctx, entry)?.placeholders.find((p2) => p2.idx === shape.placeholderIdx)?.frame ?? null;
   const base = inherited ?? {};
   const full = { x: patch.x ?? base.x, y: patch.y ?? base.y, w: patch.w ?? base.w, h: patch.h ?? base.h };
   if (full.x === void 0 || full.y === void 0 || full.w === void 0 || full.h === void 0)
@@ -39921,17 +43253,17 @@ var replaceRichText = (text, spec) => {
   if (typeof text === "string")
     return replacePlain(text, spec);
   let count = 0;
-  const paragraphs = text.map((p) => {
-    if (p.runs === void 0) {
-      const done2 = replacePlain(p.text ?? "", spec);
+  const paragraphs = text.map((p2) => {
+    if (p2.runs === void 0) {
+      const done2 = replacePlain(p2.text ?? "", spec);
       count += done2.count;
-      return done2.count === 0 ? p : { ...p, text: done2.text };
+      return done2.count === 0 ? p2 : { ...p2, text: done2.text };
     }
-    const done = replaceRuns(p.runs.map((r) => r.text), spec);
+    const done = replaceRuns(p2.runs.map((r) => r.text), spec);
     count += done.count;
     if (done.count === 0)
-      return p;
-    return { ...p, runs: p.runs.flatMap((r, i) => {
+      return p2;
+    return { ...p2, runs: p2.runs.flatMap((r, i) => {
       const t = done.texts[i];
       return t === null || t === void 0 ? [] : [{ ...r, text: t }];
     }) };
@@ -40055,7 +43387,10 @@ var HANDLERS = new Map(
     metaProps,
     textReplace,
     sectionRename,
-    sectionRm
+    sectionRm,
+    animAdd,
+    animSet,
+    animClear
   ].map((h) => [h.name, h])
 );
 var slideLinks = (value, out = /* @__PURE__ */ new Set()) => {
@@ -40381,6 +43716,24 @@ var MetaPropsSchema = external_exports.object({
     custom: external_exports.record(XmlStringSchema.min(1), XmlStringSchema).optional()
   }).strict()
 }).strict();
+var AnimAddSchema = AnimStepSchema.extend({
+  op: external_exports.literal("anim.add"),
+  slide: SlideSelectorSchema,
+  on: AnimSequenceSchema.optional()
+}).strict();
+var AnimSetSchema = external_exports.object({
+  op: external_exports.literal("anim.set"),
+  slide: SlideSelectorSchema,
+  on: AnimSequenceSchema.optional(),
+  mode: external_exports.enum(["append", "replace"]),
+  steps: external_exports.array(AnimStepSchema)
+}).strict().refine((op) => op.mode === "replace" || op.steps.length > 0, "anim.set append needs at least one step");
+var AnimClearSchema = external_exports.object({
+  op: external_exports.literal("anim.clear"),
+  slide: SlideSelectorSchema,
+  on: AnimSequenceSchema.optional(),
+  target: ElementAddressSchema.optional()
+}).strict();
 var OpSchema = external_exports.discriminatedUnion("op", [
   SlideAddSchema,
   SlideFillSchema,
@@ -40394,7 +43747,10 @@ var OpSchema = external_exports.discriminatedUnion("op", [
   MetaPropsSchema,
   TextReplaceSchema,
   SectionRenameSchema,
-  SectionRmSchema
+  SectionRmSchema,
+  AnimAddSchema,
+  AnimSetSchema,
+  AnimClearSchema
 ]);
 var OpsDocumentSchema = external_exports.object({
   /**  optimistic lock: must equal the deck's current `rev` when given  */
@@ -40414,7 +43770,10 @@ var OP_NAMES = [
   "meta.props",
   "text.replace",
   "section.rename",
-  "section.rm"
+  "section.rm",
+  "anim.add",
+  "anim.set",
+  "anim.clear"
 ];
 
 // src/engine/reader.ts
@@ -40464,8 +43823,8 @@ var cacheDir = () => {
 };
 var contentHash = (...parts) => {
   const h = createHash("sha1");
-  for (const p of parts)
-    h.update(p);
+  for (const p2 of parts)
+    h.update(p2);
   return h.digest("hex").slice(0, 12);
 };
 var requireFile = (file2, what) => {
@@ -40567,7 +43926,7 @@ var childrenOf = (parent, names) => {
 };
 var childOf = (parent, names) => childrenOf(parent, names)[0] ?? null;
 var childrenNS = (parent, ns, local) => childrenOf(parent).filter((el) => el.localName === local && el.namespaceURI === ns);
-var paragraphText = (p) => {
+var paragraphText = (p2) => {
   let text = "";
   const walk = (el) => {
     for (let n = el.firstChild; n !== null; n = n.nextSibling)
@@ -40580,7 +43939,7 @@ var paragraphText = (p) => {
       else
         walk(n);
   };
-  walk(p);
+  walk(p2);
   return text;
 };
 var drawingText = (scope) => elements(scope, "a:p").map(paragraphText).join("\n");
@@ -40840,7 +44199,7 @@ var ASSET_PART = /^ppt\/(charts|embeddings|media|diagrams|drawings|comments|tags
 var removeParts = async (zip, parts) => {
   if (parts.length === 0)
     return;
-  const doomed = new Set(parts.map((p) => `/${p.toLowerCase()}`));
+  const doomed = new Set(parts.map((p2) => `/${p2.toLowerCase()}`));
   for (const part of parts) {
     zip.remove(part);
     zip.remove(findPart(zip, relsPartOf(part)) ?? relsPartOf(part));
@@ -41244,6 +44603,541 @@ var shapeChildren = (parent) => {
   return out;
 };
 
+// src/engine/timing.ts
+var NODE_TYPE = { click: "clickEffect", with: "withEffect", after: "afterEffect" };
+var CTN_ORDER = [
+  "id",
+  "presetID",
+  "presetClass",
+  "presetSubtype",
+  "dur",
+  "repeatCount",
+  "repeatDur",
+  "spd",
+  "accel",
+  "decel",
+  "autoRev",
+  "restart",
+  "fill",
+  "syncBehavior",
+  "tmFilter",
+  "evtFilter",
+  "display",
+  "masterRel",
+  "bldLvl",
+  "grpId",
+  "afterEffect",
+  "nodeType",
+  "nodePh"
+];
+var cTnOf = (node2) => childOf(node2, ["p:cTn"]);
+var delayOf = (cTn) => Number(childOf(childOf(cTn, ["p:stCondLst"]), ["p:cond"])?.getAttribute("delay") ?? "NaN");
+var isEffectPar = (node2) => {
+  const cTn = node2.nodeName === "p:par" ? cTnOf(node2) : null;
+  return cTn !== null && (cTn.hasAttribute("presetClass") || /^(click|with|after)Effect$/.test(cTn.getAttribute("nodeType") ?? ""));
+};
+var effectSpan = (effect) => {
+  let end = 0;
+  const walk = (node2, at) => {
+    for (const c of childrenOf(node2)) {
+      if (c.nodeName === "p:cTn") {
+        const delay = delayOf(c);
+        const begin = at + (Number.isFinite(delay) ? delay : 0);
+        const dur = c.getAttribute("dur") ?? "";
+        if (/^\d+$/.test(dur))
+          end = Math.max(end, begin + Number(dur));
+        walk(c, begin);
+      } else
+        walk(c, at);
+    }
+  };
+  const cTn = effect.nodeName === "p:cTn" ? effect : cTnOf(effect);
+  walk(childOf(cTn, ["p:childTnLst"]) ?? cTn, 0);
+  return end;
+};
+var effectEnd = (par) => {
+  const cTn = cTnOf(par);
+  const delay = delayOf(cTn);
+  const count = cTn?.getAttribute("repeatCount") ?? "";
+  const times = /^\d+$/.test(count) ? Number(count) / 1e3 : 1;
+  return (Number.isFinite(delay) ? delay : 0) + effectSpan(par) * times * (cTn?.getAttribute("autoRev") === "1" ? 2 : 1);
+};
+var groupEnd = (timeGroup) => Math.max(0, ...childrenOf(childOf(cTnOf(timeGroup), ["p:childTnLst"]), ["p:par"]).map(effectEnd));
+var maxId = (timing) => Math.max(0, ...elements(timing, "p:cTn").map((c) => Number(c.getAttribute("id") ?? "0")).filter(Number.isFinite));
+var p = (doc, name, attrs = {}, ...children) => {
+  const el = doc.createElementNS(NS_P, `p:${name}`);
+  for (const [k, v] of Object.entries(attrs))
+    el.setAttribute(k, v);
+  for (const c of children)
+    el.appendChild(c);
+  return el;
+};
+var startAfter = (doc, delay) => p(doc, "stCondLst", {}, p(doc, "cond", { delay }));
+var container = (doc, attrs, conds) => p(doc, "par", {}, p(doc, "cTn", { id: "0", ...attrs }, conds, p(doc, "childTnLst")));
+var slideConds = (doc, name, evt) => p(doc, name, {}, p(doc, "cond", { evt, delay: "0" }, p(doc, "tgtEl", {}, p(doc, "sldTgt"))));
+var shapeTarget = (doc, spid) => p(doc, "tgtEl", {}, p(doc, "spTgt", { spid }));
+var timingOf = (slide) => {
+  const root = slide.documentElement;
+  return root === null ? null : childOf(root, ["p:timing"]);
+};
+var rootList = (timing) => childOf(cTnOf(childOf(childOf(timing, ["p:tnLst"]), ["p:par"])), ["p:childTnLst"]);
+var ensureTiming = (slide) => {
+  const root = slide.documentElement;
+  const found = childOf(root, ["p:timing"]);
+  if (found !== null && rootList(found) !== null)
+    return found;
+  if (found !== null && childOf(found, ["p:tnLst"]) !== null)
+    throw new PptcError("E_ENGINE", "the slide's timing has no root time node -- its animations cannot be extended");
+  const tnLst = p(slide, "tnLst", {}, p(
+    slide,
+    "par",
+    {},
+    p(
+      slide,
+      "cTn",
+      { id: String(found === null ? 1 : maxId(found) + 1), dur: "indefinite", restart: "never", nodeType: "tmRoot" },
+      p(slide, "childTnLst")
+    )
+  ));
+  if (found !== null) {
+    found.insertBefore(tnLst, found.firstChild);
+    return found;
+  }
+  const timing = p(slide, "timing", {}, tnLst);
+  root.insertBefore(timing, childOf(root, ["p:extLst"]));
+  return timing;
+};
+var sequences = (timing) => childrenOf(rootList(timing), ["p:seq"]).flatMap((seq) => {
+  const cTn = cTnOf(seq);
+  const type = cTn?.getAttribute("nodeType");
+  if (cTn === null || type !== "mainSeq" && type !== "interactiveSeq")
+    return [];
+  const trigger = type === "mainSeq" ? null : elements(childOf(cTn, ["p:stCondLst"]) ?? cTn, "p:spTgt")[0]?.getAttribute("spid") ?? "";
+  return [{ seq, cTn, trigger }];
+});
+var findSequence = (timing, ref) => sequences(timing).find((s) => ref.kind === "main" ? s.trigger === null : s.trigger === ref.spid)?.seq ?? null;
+var sequenceFor = (timing, ref, ids) => {
+  const found = findSequence(timing, ref);
+  if (found !== null)
+    return found;
+  const doc = timing.ownerDocument;
+  const list = rootList(timing);
+  if (ref.kind === "main") {
+    const seq2 = p(
+      doc,
+      "seq",
+      { concurrent: "1", nextAc: "seek" },
+      p(doc, "cTn", { id: ids(), dur: "indefinite", nodeType: "mainSeq" }, p(doc, "childTnLst")),
+      slideConds(doc, "prevCondLst", "onPrev"),
+      slideConds(doc, "nextCondLst", "onNext")
+    );
+    list.insertBefore(seq2, childrenOf(list, ["p:seq"])[0] ?? null);
+    return seq2;
+  }
+  const seq = p(
+    doc,
+    "seq",
+    { concurrent: "1", nextAc: "seek" },
+    p(
+      doc,
+      "cTn",
+      { id: ids(), restart: "whenNotActive", fill: "hold", evtFilter: "cancelBubble", nodeType: "interactiveSeq" },
+      p(doc, "stCondLst", {}, p(doc, "cond", { evt: "onClick", delay: "0" }, shapeTarget(doc, ref.spid))),
+      p(doc, "endSync", { evt: "end", delay: "0" }, p(doc, "rtn", { val: "all" })),
+      p(doc, "childTnLst")
+    ),
+    p(doc, "nextCondLst", {}, p(doc, "cond", { evt: "onNext", delay: "0" }, shapeTarget(doc, ref.spid)))
+  );
+  list.appendChild(seq);
+  return seq;
+};
+var partElement = (doc, part) => {
+  switch (part.kind) {
+    case "bg":
+      return p(doc, "bg");
+    case "para":
+      return p(doc, "txEl", {}, p(doc, "pRg", { st: String(part.st), end: String(part.end) }));
+    case "chart": {
+      const chart = doc.createElementNS(NS_A, "a:chart");
+      chart.setAttribute("seriesIdx", String(part.series));
+      chart.setAttribute("categoryIdx", String(part.category));
+      chart.setAttribute("bldStep", part.step);
+      return p(doc, "graphicEl", {}, chart);
+    }
+  }
+};
+var amountOf = (scope) => {
+  const scales = elements(scope, "p:animScale").flatMap((s) => childrenOf(s, ["p:by"]));
+  const rots = elements(scope, "p:animRot").filter((r) => r.hasAttribute("by"));
+  const sets = elements(scope, "p:set").filter((s) => elements(s, "p:attrName").some((a) => a.textContent === "style.opacity")).flatMap((s) => elements(s, "p:strVal"));
+  const found = [
+    ...scales.map((el) => ({ kind: "scale", el })),
+    ...rots.map((el) => ({ kind: "rotate", el })),
+    ...sets.map((el) => ({ kind: "opacity", el }))
+  ];
+  return found.length === 1 ? found[0] ?? null : null;
+};
+var fraction = (v) => String(Number(v.toFixed(5)));
+var behaviours = (doc, spec) => {
+  const holder = parseXml(`<x xmlns:p="${NS_P}" xmlns:a="${NS_A}">${templateBody(spec.ref.template)}</x>`).documentElement;
+  for (const tgt of elements(holder, "p:spTgt")) {
+    tgt.setAttribute("spid", spec.target.spid);
+    if (spec.target.part !== null)
+      tgt.appendChild(partElement(holder.ownerDocument, spec.target.part));
+  }
+  const base = spec.ref.template.dur;
+  if (spec.duration !== null && base > 1 && spec.duration !== base) {
+    const to = spec.duration;
+    for (const cTn of elements(holder, "p:cTn")) {
+      const dur = cTn.getAttribute("dur") ?? "";
+      if (/^\d+$/.test(dur) && dur !== "1")
+        cTn.setAttribute("dur", String(Math.round(Number(dur) * to / base)));
+      for (const cond of childrenOf(childOf(cTn, ["p:stCondLst"]), ["p:cond"])) {
+        const delay = cond.getAttribute("delay") ?? "";
+        if (/^\d+$/.test(delay) && delay !== "0")
+          cond.setAttribute("delay", String(Number(delay) === base - 1 ? to - 1 : Math.round(Number(delay) * to / base)));
+      }
+    }
+  }
+  if (spec.color !== null)
+    for (const clr of elements(holder, "p:animClr")) {
+      const to = childOf(clr, ["p:to"]);
+      if (to !== null) {
+        while (to.firstChild !== null)
+          to.removeChild(to.firstChild);
+        to.appendChild(colorElement(holder.ownerDocument, spec.color));
+      }
+    }
+  const amount = spec.amount === null ? null : amountOf(holder);
+  if (amount !== null && spec.amount !== null)
+    switch (amount.kind) {
+      case "scale":
+        amount.el.setAttribute("x", String(Math.round(spec.amount * 1e3)));
+        amount.el.setAttribute("y", String(Math.round(spec.amount * 1e3)));
+        break;
+      case "rotate":
+        amount.el.setAttribute("by", String(Math.round(spec.amount * 6e4)));
+        break;
+      case "opacity":
+        amount.el.setAttribute("val", fraction(1 - spec.amount / 100));
+    }
+  if (spec.path !== null) {
+    for (const motion of elements(holder, "p:animMotion"))
+      if (motion.getAttribute("path") !== spec.path) {
+        motion.setAttribute("path", spec.path);
+        if (motion.hasAttribute("ptsTypes"))
+          motion.setAttribute("ptsTypes", "");
+      }
+  }
+  return childrenOf(holder).map((c) => doc.importNode(c, true));
+};
+var effectAttrs = (spec, grpId) => {
+  const t = spec.ref.template;
+  const attrs = {
+    ...t.attrs,
+    id: "0",
+    presetID: String(t.id),
+    presetClass: presetClassOf(spec),
+    presetSubtype: String(t.sub),
+    nodeType: NODE_TYPE[spec.start]
+  };
+  if (spec.repeat !== null)
+    attrs.repeatCount = spec.repeat;
+  if (spec.autoRev)
+    attrs.autoRev = "1";
+  if (spec.rewind)
+    attrs.fill = "remove";
+  if (grpId !== null)
+    attrs.grpId = String(grpId);
+  const out = {};
+  for (const name of [...CTN_ORDER, ...Object.keys(attrs).filter((n) => !CTN_ORDER.includes(n))])
+    if (attrs[name] !== void 0)
+      out[name] = attrs[name];
+  return out;
+};
+var presetClassOf = (spec) => ({ entrance: "entr", emphasis: "emph", exit: "exit", path: "path" })[spec.ref.type];
+var usedGroups = (timing, spid) => {
+  const used = [];
+  for (const bld of childrenOf(childOf(timing, ["p:bldLst"])))
+    if (bld.getAttribute("spid") === spid)
+      used.push(Number(bld.getAttribute("grpId") ?? "0"));
+  for (const par of elements(timing, "p:par").filter(isEffectPar)) {
+    const grp = cTnOf(par)?.getAttribute("grpId");
+    if (grp !== null && grp !== void 0 && elements(par, "p:spTgt").some((t) => t.getAttribute("spid") === spid))
+      used.push(Number(grp));
+  }
+  return used.filter(Number.isFinite);
+};
+var buildXml = (spec, grpId) => {
+  if (spec.build !== null)
+    return spec.build;
+  const part = spec.target.part;
+  const spid = `spid="${spec.target.spid}" grpId="${grpId}"`;
+  if (part?.kind === "chart")
+    return `<p:bldGraphic ${spid}><p:bldSub><a:bldChart bld="${part.step === "category" ? "category" : "series"}" animBg="0"/></p:bldSub></p:bldGraphic>`;
+  const bld = spec.ref.template.bld;
+  if (bld === null)
+    return null;
+  return part?.kind === "para" ? `<p:bldP ${spid} build="p"/>` : `<p:bldP ${spid}${bld === "" ? "" : ` ${bld}`}/>`;
+};
+var addBuild = (timing, xml) => {
+  const doc = timing.ownerDocument;
+  const el = doc.importNode(
+    parseXml(`<x xmlns:p="${NS_P}" xmlns:a="${NS_A}">${xml}</x>`).documentElement?.firstChild,
+    true
+  );
+  let list = childOf(timing, ["p:bldLst"]);
+  if (list === null) {
+    list = p(doc, "bldLst");
+    timing.insertBefore(list, childOf(timing, ["p:extLst"]));
+  }
+  const key = (b) => `${b.nodeName}|${b.getAttribute("spid") ?? ""}|${b.getAttribute("grpId") ?? ""}`;
+  if (childrenOf(list).some((b) => key(b) === key(el)))
+    return null;
+  list.appendChild(el);
+  return el;
+};
+var number4 = (node2, ids) => {
+  for (const cTn of [...node2.nodeName === "p:cTn" ? [node2] : [], ...elements(node2, "p:cTn")])
+    if (cTn.getAttribute("id") === "0")
+      cTn.setAttribute("id", ids());
+};
+var appendEffects = (slide, ref, effects) => {
+  const timing = ensureTiming(slide);
+  let next = maxId(timing);
+  const ids = () => String(++next);
+  const isNew = findSequence(timing, ref) === null;
+  const seq = sequenceFor(timing, ref, ids);
+  const seqCTn = cTnOf(seq);
+  const list = childOf(seqCTn, ["p:childTnLst"]);
+  const named2 = isNew && ref.kind === "trigger" ? elements(seq, "p:spTgt") : [];
+  const groups = /* @__PURE__ */ new Map();
+  for (const { spec, group } of effects) {
+    let click = childrenOf(list, ["p:par"]).at(-1) ?? null;
+    let timeGroup = click === null ? null : childrenOf(childOf(cTnOf(click), ["p:childTnLst"]), ["p:par"]).at(-1) ?? null;
+    if (spec.start === "click" || click === null || timeGroup === null) {
+      const first = childrenOf(list, ["p:par"]).length === 0;
+      const conds = startAfter(slide, ref.kind === "trigger" && first ? "0" : "indefinite");
+      if (ref.kind === "main" && first && spec.start !== "click")
+        conds.appendChild(p(slide, "cond", { evt: "onBegin", delay: "0" }, p(slide, "tn", { val: seqCTn.getAttribute("id") ?? "" })));
+      click = container(slide, { fill: "hold" }, conds);
+      list.appendChild(click);
+      number4(click, ids);
+      timeGroup = null;
+    }
+    if (timeGroup === null || spec.start === "after") {
+      const delay = timeGroup === null ? 0 : groupEnd(timeGroup);
+      timeGroup = container(slide, { fill: "hold" }, startAfter(slide, String(delay)));
+      childOf(cTnOf(click), ["p:childTnLst"])?.appendChild(timeGroup);
+      number4(timeGroup, ids);
+    }
+    let grpId = null;
+    if (spec.ref.template.grp) {
+      if (spec.grpId !== null)
+        grpId = spec.grpId;
+      else if (group > 0 && groups.get(group) !== void 0)
+        grpId = groups.get(group) ?? null;
+      else {
+        grpId = Math.max(-1, ...usedGroups(timing, spec.target.spid)) + 1;
+        if (group > 0)
+          groups.set(group, grpId);
+      }
+    }
+    const cTn = p(slide, "cTn", effectAttrs(spec, grpId), startAfter(slide, String(spec.delay)), ...behaviours(slide, spec));
+    const effect = p(slide, "par", {}, cTn);
+    childOf(cTnOf(timeGroup), ["p:childTnLst"])?.appendChild(effect);
+    number4(effect, ids);
+    named2.push(...elements(effect, "p:spTgt"));
+    const bld = grpId === null ? null : buildXml(spec, grpId);
+    const entry = bld === null ? null : addBuild(timing, bld);
+    if (entry !== null)
+      named2.push(entry);
+  }
+  return named2;
+};
+var colorName = (el) => {
+  if (el === null || childrenOf(el).length > 0)
+    return null;
+  const val = el.getAttribute("val");
+  return el.nodeName === "a:srgbClr" || el.nodeName === "a:schemeClr" ? val : null;
+};
+var targetOf = (tgt) => {
+  const spid = tgt.getAttribute("spid") ?? "";
+  const sub = childrenOf(tgt)[0];
+  if (sub === void 0)
+    return { spid, part: null };
+  if (sub.nodeName === "p:bg")
+    return { spid, part: { kind: "bg" } };
+  const pRg = childOf(childOf(tgt, ["p:txEl"]), ["p:pRg"]);
+  if (pRg !== null)
+    return { spid, part: { kind: "para", st: Number(pRg.getAttribute("st") ?? "0"), end: Number(pRg.getAttribute("end") ?? "0") } };
+  const chart = childOf(childOf(tgt, ["p:graphicEl"]), ["a:chart"]);
+  if (chart !== null)
+    return { spid, part: {
+      kind: "chart",
+      series: Number(chart.getAttribute("seriesIdx") ?? "-1"),
+      category: Number(chart.getAttribute("categoryIdx") ?? "-1"),
+      step: chart.getAttribute("bldStep") ?? "allPts"
+    } };
+  return { spid, part: null };
+};
+var buildOf = (timing, spid, grpId) => {
+  if (grpId === null)
+    return null;
+  const bld = childrenOf(childOf(timing, ["p:bldLst"])).find((b) => b.getAttribute("spid") === spid && b.getAttribute("grpId") === grpId);
+  return bld === void 0 ? null : serializeBuild(bld);
+};
+var serializeBuild = (el) => {
+  const attrs = Array.from({ length: el.attributes.length }, (_, i) => el.attributes.item(i)).filter((a) => a !== null && !a.name.startsWith("xmlns")).map((a) => ` ${a?.name ?? ""}="${a?.value ?? ""}"`).join("");
+  const children = childrenOf(el).map(serializeBuild).join("");
+  return children === "" ? `<${el.nodeName}${attrs}/>` : `<${el.nodeName}${attrs}>${children}</${el.nodeName}>`;
+};
+var readEffect = (timing, par) => {
+  const cTn = cTnOf(par);
+  const cls = cTn.getAttribute("presetClass") ?? "";
+  const presetId = Number(cTn.getAttribute("presetID") ?? "0");
+  const presetSubtype = Number(cTn.getAttribute("presetSubtype") ?? "0");
+  const type = cTn.getAttribute("nodeType");
+  const start = type === "withEffect" ? "with" : type === "afterEffect" ? "after" : "click";
+  const tgt = elements(par, "p:spTgt")[0];
+  const target = tgt === void 0 ? null : targetOf(tgt);
+  const ref = effectOfPreset(cls, presetId, presetSubtype);
+  if (ref === null || target === null)
+    return { node: par, cls, presetId, presetSubtype, start, target, spec: null };
+  const delay = delayOf(cTn);
+  const count = cTn.getAttribute("repeatCount");
+  const found = amountOf(par);
+  const amount = found === null ? null : found.kind === "scale" ? found.el.getAttribute("x") === found.el.getAttribute("y") ? Number(found.el.getAttribute("x")) / 1e3 : null : found.kind === "rotate" ? Number(found.el.getAttribute("by")) / 6e4 : Number(fraction((1 - Number(found.el.getAttribute("val"))) * 100));
+  const spec = {
+    ref,
+    target,
+    start,
+    delay: Number.isFinite(delay) ? delay : 0,
+    duration: ref.template.dur > 1 ? effectSpan(par) : null,
+    repeat: count,
+    autoRev: cTn.getAttribute("autoRev") === "1",
+    rewind: cTn.getAttribute("fill") === "remove" && ref.template.attrs.fill !== "remove",
+    color: colorName(childrenOf(childOf(elements(par, "p:animClr")[0] ?? null, ["p:to"]))[0] ?? null),
+    amount: amount !== null && Number.isFinite(amount) ? amount : null,
+    path: elements(par, "p:animMotion")[0]?.getAttribute("path") ?? null,
+    grpId: cTn.hasAttribute("grpId") ? Number(cTn.getAttribute("grpId")) : null,
+    build: buildOf(timing, target.spid, cTn.getAttribute("grpId"))
+  };
+  return { node: par, cls, presetId, presetSubtype, start, target, spec };
+};
+var sequenceEffects = (timing, seqCTn) => childrenOf(childOf(seqCTn, ["p:childTnLst"]), ["p:par"]).flatMap((click) => childrenOf(childOf(cTnOf(click), ["p:childTnLst"]), ["p:par"]).flatMap((group) => childrenOf(childOf(cTnOf(group), ["p:childTnLst"]), ["p:par"]).filter(isEffectPar).map((par) => readEffect(timing, par))));
+var readTiming = (slide) => {
+  const timing = timingOf(slide);
+  const out = { main: [], triggers: [] };
+  if (timing === null)
+    return out;
+  for (const { cTn, trigger } of sequences(timing))
+    if (trigger === null)
+      out.main.push(...sequenceEffects(timing, cTn));
+    else
+      out.triggers.push({ spid: trigger, effects: sequenceEffects(timing, cTn) });
+  return out;
+};
+
+// src/engine/anim-state.ts
+var TYPE_OF = { entr: "entrance", emph: "emphasis", exit: "exit", path: "path" };
+var defaults = (effect) => {
+  const spec = effect.spec;
+  if (spec === null)
+    return { color: null, amount: null, path: null };
+  const doc = parseXml(`<p:par xmlns:p="${NS_P}" xmlns:a="${NS_A}"><p:cTn>${templateBody(spec.ref.template)}</p:cTn></p:par>`);
+  const holder = doc.documentElement;
+  const to = childrenOf(childOf(elements(holder, "p:animClr")[0] ?? null, ["p:to"]))[0];
+  const motion = firstElement(holder, "p:animMotion");
+  const scale = elements(holder, "p:animScale").flatMap((el) => childrenOf(el, ["p:by"]))[0];
+  const rot = elements(holder, "p:animRot").find((el) => el.hasAttribute("by"));
+  const opacity = elements(holder, "p:set").find((el) => elements(el, "p:attrName").some((a) => a.textContent === "style.opacity"));
+  const amount = scale !== void 0 ? Number(scale.getAttribute("x")) / 1e3 : rot !== void 0 ? Number(rot.getAttribute("by")) / 6e4 : opacity !== void 0 ? Math.round((1 - Number(elements(opacity, "p:strVal")[0]?.getAttribute("val") ?? "1")) * 1e5) / 1e3 : null;
+  return { color: to?.getAttribute("val") ?? null, amount, path: motion?.getAttribute("path") ?? null };
+};
+var seconds = (ms) => Math.round(ms) / 1e3;
+var stepOf = (effect, addressOf) => {
+  const target = effect.target;
+  const el = target === null ? null : addressOf(target.spid);
+  if (target === null || el === null)
+    return null;
+  const part = target.part;
+  const address = part === null || part.kind === "bg" ? el : part.kind === "para" ? { el, paragraph: part.st === part.end ? part.st : [part.st, part.end] } : part.step === "series" && part.series >= 0 ? { el, series: part.series } : part.step === "category" && part.category >= 0 ? { el, category: part.category } : el;
+  const spec = effect.spec;
+  if (spec === null)
+    return {
+      target: address,
+      type: TYPE_OF[effect.cls] ?? effect.cls,
+      effect: "unknown",
+      start: effect.start,
+      preset: { class: effect.cls, id: effect.presetId, subtype: effect.presetSubtype }
+    };
+  const ref = spec.ref;
+  const params = effectParams(ref);
+  const base = defaults(effect);
+  const repeat = spec.repeat === null ? null : spec.repeat === "indefinite" ? "indefinite" : Number(spec.repeat) / 1e3;
+  return {
+    target: address,
+    type: ref.type,
+    effect: ref.effect,
+    ...ref.dir !== "" && { dir: ref.dir },
+    start: spec.start,
+    ...params.duration && spec.duration !== null && { duration: seconds(spec.duration) },
+    ...spec.delay > 0 && { delay: seconds(spec.delay) },
+    ...repeat !== null && Number.isFinite(repeat) && { repeat },
+    ...spec.rewind && { rewind: true },
+    ...spec.autoRev && { autoReverse: true },
+    ...params.color && spec.color !== null && spec.color !== base.color && { color: spec.color },
+    ...params.amount !== null && spec.amount !== null && spec.amount !== base.amount && { amount: spec.amount },
+    ...params.path && spec.path !== null && spec.path !== base.path && { path: spec.path }
+  };
+};
+var textParagraphs = (shape) => childrenOf(firstElement(shape ?? parseXml("<x/>").documentElement, "p:txBody"), ["a:p"]).flatMap((p2, i) => paragraphText(p2).trim() === "" ? [] : [i]);
+var sequenceSteps = (effects, addressOf, shapeOf3) => {
+  const out = [];
+  for (let i = 0; i < effects.length; i++) {
+    const first = effects[i];
+    const step = stepOf(first, addressOf);
+    if (step === null)
+      continue;
+    const part = first.target?.part ?? null;
+    if (part?.kind === "para" && part.st === part.end && first.spec !== null && first.target !== null) {
+      const paras = textParagraphs(shapeOf3(first.target.spid));
+      const run = effects.slice(i, i + paras.length);
+      const same = (e, n) => {
+        const p2 = e.target?.part;
+        if (e.spec === null || p2?.kind !== "para" || p2.st !== paras[n] || p2.end !== paras[n] || e.target?.spid !== first.target?.spid || e.spec.grpId !== first.spec?.grpId || n > 0 && e.start !== "click")
+          return false;
+        const a = stepOf(e, addressOf);
+        return a !== null && JSON.stringify({ ...a, target: null, start: null }) === JSON.stringify({ ...step, target: null, start: null });
+      };
+      if (paras.length > 1 && run.length === paras.length && run.every(same)) {
+        out.push({ ...step, target: { el: step.target.el, paragraph: "each" } });
+        i += paras.length - 1;
+        continue;
+      }
+    }
+    out.push(step);
+  }
+  return out;
+};
+var slideAnimations = (slide, addressOf) => {
+  const read = readTiming(slide);
+  if (read.main.length === 0 && read.triggers.length === 0)
+    return null;
+  const shapes = /* @__PURE__ */ new Map();
+  for (const cNvPr of elements(slide, "p:cNvPr").reverse())
+    shapes.set(cNvPr.getAttribute("id") ?? "", cNvPr.parentNode?.parentNode);
+  const shapeOf3 = (spid) => shapes.get(spid) ?? null;
+  return {
+    main: sequenceSteps(read.main, addressOf, shapeOf3),
+    triggers: read.triggers.flatMap((t) => {
+      const click = addressOf(t.spid);
+      return click === null ? [] : [{ click, steps: sequenceSteps(t.effects, addressOf, shapeOf3) }];
+    })
+  };
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -41537,7 +45431,7 @@ var readGuides = async (archive) => {
   return { horizontal: uniqSort(guides.horizontal), vertical: uniqSort(guides.vertical) };
 };
 var deriveContentArea = (layouts, guides) => {
-  const bodies = layouts.flatMap((l) => l.placeholders).filter((p) => p.kind === "body" && p.frame !== null).map((p) => p.frame);
+  const bodies = layouts.flatMap((l) => l.placeholders).filter((p2) => p2.kind === "body" && p2.frame !== null).map((p2) => p2.frame);
   if (bodies.length === 0)
     return void 0;
   const biggest = bodies.reduce((a, b) => a.w * a.h >= b.w * b.h ? a : b);
@@ -41833,7 +45727,7 @@ var runStyle = (r, colors, linkOf) => {
     out.highlight = highlight;
   return out;
 };
-var paragraphRuns = (p, colors, linkOf) => {
+var paragraphRuns = (p2, colors, linkOf) => {
   const runs = [];
   let pending = "";
   const walk = (el) => {
@@ -41854,7 +45748,7 @@ var paragraphRuns = (p, colors, linkOf) => {
       } else
         walk(n);
   };
-  walk(p);
+  walk(p2);
   if (pending !== "")
     runs.push({ text: pending });
   return runs;
@@ -41868,12 +45762,12 @@ var spacingOf = (pPr, tag2, unit2) => {
 var richParagraphs = (txBody, colors, linkOf) => {
   const paras = [];
   let formatted = false;
-  for (const p of elements(txBody, "a:p")) {
-    const runs = paragraphRuns(p, colors, linkOf);
+  for (const p2 of elements(txBody, "a:p")) {
+    const runs = paragraphRuns(p2, colors, linkOf);
     if (runs.some((rn) => rn.font !== void 0 || rn.bold === true || rn.italic === true || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== void 0 || rn.hyperlink !== void 0))
       formatted = true;
     const para = { runs };
-    const pPr = firstElement(p, "a:pPr");
+    const pPr = firstElement(p2, "a:pPr");
     if (pPr !== null) {
       const lvl = pPr.getAttribute("lvl");
       if (lvl !== null && lvl !== "" && Number(lvl) > 0)
@@ -42076,6 +45970,7 @@ var readDeckState = async (archive) => {
     }
     const show = doc.documentElement?.getAttribute("show");
     const hidden = show === "0" || show === "false";
+    const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null);
     slides.push({
       id,
       index,
@@ -42087,16 +45982,17 @@ var readDeckState = async (archive) => {
       hidden,
       part,
       section: sectionOf.get(id) ?? null,
-      slots
+      slots,
+      ...animations !== null && { animations }
     });
   }
   const customProps = {};
   const customXml = await archive.text("docProps/custom.xml");
   if (customXml !== null)
-    for (const p of elements(parseXml(customXml), "property")) {
-      const name = p.getAttribute("name");
+    for (const p2 of elements(parseXml(customXml), "property")) {
+      const name = p2.getAttribute("name");
       if (name !== null && name !== "")
-        customProps[name] = firstElement(p, "vt:lpwstr")?.textContent ?? "";
+        customProps[name] = firstElement(p2, "vt:lpwstr")?.textContent ?? "";
     }
   const charts = slides.flatMap((s) => s.shapes.flatMap((sh) => sh.chart === void 0 ? [] : [[s.id, sh.name, sh.chart]]));
   const layoutSlots = await readLayoutSlots(archive);
@@ -42323,6 +46219,63 @@ var changedConnectors = (before, after, allowed) => {
   }
   return changed;
 };
+var timingPrint = (xml) => {
+  let doc;
+  try {
+    doc = parseXml(xml);
+  } catch {
+    return null;
+  }
+  const effects = [];
+  const builds = /* @__PURE__ */ new Map();
+  const timing = timingOf(doc);
+  for (const { cTn, trigger } of timing === null ? [] : sequences(timing))
+    for (const par of elements(cTn, "p:par").filter(isEffectPar)) {
+      const copy = par.cloneNode(true);
+      childOf(copy, ["p:cTn"])?.removeAttribute("nodeType");
+      effects.push({
+        seq: trigger ?? "main",
+        xml: serializeElement(copy),
+        targets: elements(par, "p:spTgt").map((t) => t.getAttribute("spid") ?? "")
+      });
+    }
+  for (const bld of childrenOf(childOf(timing, ["p:bldLst"])))
+    builds.set(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`, serializeElement(bld));
+  return { effects, builds, ids: new Set(elements(doc, "p:cNvPr").map((c) => c.getAttribute("id") ?? "")) };
+};
+var changedTiming = (before, after, timing) => {
+  if (!before.includes("<p:timing") && !after.includes("<p:timing"))
+    return [];
+  const was = timingPrint(before);
+  const now = timingPrint(after);
+  if (was === null || now === null)
+    return [];
+  const findings = [];
+  const cleared = (e) => (timing?.clears ?? []).some((c) => (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target))));
+  const stays = (e) => e.targets.every((id) => now.ids.has(id)) && (e.seq === "main" || now.ids.has(e.seq)) && !cleared(e);
+  const kept = was.effects.filter(stays);
+  for (const seq of [...new Set(kept.map((e) => e.seq))]) {
+    const want = kept.filter((e) => e.seq === seq).map((e) => e.xml);
+    let at = 0;
+    for (const e of now.effects.filter((n) => n.seq === seq))
+      if (at < want.length && e.xml === want[at])
+        at++;
+    if (at < want.length)
+      findings.push(`an animation effect of the ${seq === "main" ? "main sequence" : `trigger of shape id ${seq}`} would change or go although no op removed it`);
+  }
+  if (timing === void 0 || !timing.adds) {
+    const before2 = was.effects.map((e) => `${e.seq}|${e.xml}`);
+    if (now.effects.some((e) => !before2.includes(`${e.seq}|${e.xml}`)))
+      findings.push("an animation effect would appear or change although no op animates the slide");
+  }
+  for (const e of kept)
+    for (const [key, xml] of was.builds)
+      if (e.xml.includes(`grpId="${key.split("|")[1] ?? ""}"`) && e.targets.includes(key.split("|")[0] ?? "") && now.builds.get(key) !== xml) {
+        findings.push(`the build entry of shape id ${key.split("|")[0] ?? ""} would change although no op removed its effects`);
+        break;
+      }
+  return [...new Set(findings)];
+};
 var slideParts = async (zip) => {
   const pres = await canonText(zip, "ppt/presentation.xml");
   return pres === null ? [] : slideList(zip, parseXml(pres), await readRels(zip, "ppt/presentation.xml")).map((s) => s.part ?? "");
@@ -42356,12 +46309,12 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
       else
         blocked.push(`slide ${exp.label}: speaker notes would change although no op set them`);
     }
-    for (const name of changedConnectors(
-      await canonText(before, exp.source) ?? "",
-      await canonText(after, outPart) ?? "",
-      exp.connectors ?? []
-    ))
+    const sourceXml = await canonText(before, exp.source) ?? "";
+    const outXml = await canonText(after, outPart) ?? "";
+    for (const name of changedConnectors(sourceXml, outXml, exp.connectors ?? []))
       blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`);
+    for (const finding2 of exp.timingRepaired === true ? [] : changedTiming(sourceXml, outXml, exp.timing))
+      blocked.push(`slide ${exp.label}: ${finding2}`);
     if (exp.assets === "any")
       continue;
     const image = (hash2) => `image:${hash2}[]`;
@@ -42501,7 +46454,7 @@ var customProp = async (zip, name) => {
   if (xml === null)
     return null;
   try {
-    const prop = elements(parseXml(xml), "property").find((p) => p.getAttribute("name") === name);
+    const prop = elements(parseXml(xml), "property").find((p2) => p2.getAttribute("name") === name);
     return prop === void 0 ? null : firstElement(prop, "vt:lpwstr")?.textContent ?? null;
   } catch {
     return null;
@@ -42742,9 +46695,9 @@ var setCustomProps = async (zip, patch) => {
   if (root === null)
     return;
   const props = elements(doc, "property");
-  let pid = Math.max(1, ...props.map((p) => Number(p.getAttribute("pid") ?? "0")).filter(Number.isFinite)) + 1;
+  let pid = Math.max(1, ...props.map((p2) => Number(p2.getAttribute("pid") ?? "0")).filter(Number.isFinite)) + 1;
   for (const [name, value] of Object.entries(patch)) {
-    let prop = props.find((p) => p.getAttribute("name") === name);
+    let prop = props.find((p2) => p2.getAttribute("name") === name);
     if (prop === void 0) {
       prop = doc.createElementNS(root.namespaceURI, "property");
       prop.setAttribute("fmtid", CUSTOM_FMTID);
@@ -42864,7 +46817,7 @@ var partRules = (deck) => {
     part: part === "" ? "_rels/.rels" : part,
     doc: deck.docs.get(part) ?? null,
     rels: deck.rels.get(part) ?? []
-  }, (p) => deck.names.has(p)));
+  }, (p2) => deck.names.has(p2)));
 };
 var contentTypeRules = (deck) => {
   const ct = deck.docs.get("[Content_Types].xml");
@@ -42879,9 +46832,9 @@ var contentTypeRules = (deck) => {
       findings.push(finding("ct-dup", "[Content_Types].xml", `duplicate override /${o}`));
     seen.add(o.toLowerCase());
   }
-  const defaults = new Set(elements(ct, "Default").map((d) => (d.getAttribute("Extension") ?? "").toLowerCase()));
+  const defaults2 = new Set(elements(ct, "Default").map((d) => (d.getAttribute("Extension") ?? "").toLowerCase()));
   for (const n of deck.names)
-    if (n !== "[Content_Types].xml" && !seen.has(n.toLowerCase()) && !defaults.has(n.split(".").pop()?.toLowerCase() ?? ""))
+    if (n !== "[Content_Types].xml" && !seen.has(n.toLowerCase()) && !defaults2.has(n.split(".").pop()?.toLowerCase() ?? ""))
       findings.push(finding("ct-none", n, "no content type (neither default nor override)"));
   return findings;
 };
@@ -42964,6 +46917,30 @@ var orphanRules = (deck) => {
   const live = new Set([...deck.rels.values()].flat().map((r) => r.target));
   return [...deck.names].filter((n) => ASSET_PART.test(n) && !n.includes("/_rels/") && !live.has(n)).map((n) => finding("orphan", n, "orphan asset (not referenced from any part)"));
 };
+var timingRules = (deck) => {
+  const findings = [];
+  for (const part of slideNames(deck)) {
+    const doc = deck.docs.get(part);
+    const timing = doc === void 0 ? null : timingOf(doc);
+    if (timing === null)
+      continue;
+    const ids = elements(timing, "p:cTn").map((c) => c.getAttribute("id") ?? "");
+    for (const id of new Set(ids.filter((id2, i) => ids.indexOf(id2) !== i)))
+      findings.push(finding("timing-ids", part, `animation time node id ${id} is used twice`));
+    const groups = new Set(elements(timing, "p:par").filter(isEffectPar).flatMap((par) => {
+      const grp = childrenOf(par, ["p:cTn"])[0]?.getAttribute("grpId") ?? null;
+      return grp === null ? [] : elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`);
+    }));
+    for (const bld of childrenOf(elements(timing, "p:bldLst")[0] ?? null))
+      if (!groups.has(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`))
+        findings.push(finding(
+          "timing-build",
+          part,
+          `build entry of shape id ${bld.getAttribute("spid") ?? ""} (group ${bld.getAttribute("grpId") ?? ""}) has no effect`
+        ));
+  }
+  return findings;
+};
 var findDefects = async (zip, before) => {
   if (zip.file("[Content_Types].xml") === null)
     return [finding("ct-missing", "[Content_Types].xml", "part missing (not a flat OPC package)")];
@@ -42975,7 +46952,8 @@ var findDefects = async (zip, before) => {
     ...slideListRules(deck),
     ...await appRules(deck),
     ...notesRules(deck),
-    ...orphanRules(deck)
+    ...orphanRules(deck),
+    ...timingRules(deck)
   );
   if (before !== void 0)
     for (const n of Object.keys(before.files).filter((f) => f.startsWith("ppt/media/") && !f.endsWith("/"))) {
@@ -43314,6 +47292,21 @@ var dropAnimations = (slide, dead) => {
   }
   return refs;
 };
+var clearAnimations = (slide, seq, spid) => {
+  const timing = timingOf(slide);
+  if (timing === null)
+    return [];
+  const units = [];
+  for (const s of sequences(timing)) {
+    if (seq !== null && (seq.kind === "main" ? s.trigger !== null : s.trigger !== seq.spid))
+      continue;
+    if (spid === null && s.trigger !== null)
+      units.push(s.seq);
+    else
+      units.push(...elements(s.cTn, "p:par").filter((par) => isEffect(par) && (spid === null || elements(par, "p:spTgt").some((t) => t.getAttribute("spid") === spid))));
+  }
+  return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value));
+};
 var SCOPES = [
   /*  a link or tag goes alone  */
   (el) => LINKS.includes(el.nodeName) ? { doomed: el, what: "a link" } : null,
@@ -43616,7 +47609,7 @@ var fitImage = (box, size, fit) => {
 // src/engine/seed.ts
 var import_jszip5 = __toESM(require_lib3(), 1);
 import { readFileSync as readFileSync4 } from "node:fs";
-var emptyPlaceholder = (clone2, name) => {
+var emptyPlaceholder2 = (clone2, name) => {
   firstElement(clone2, "p:cNvPr")?.setAttribute("name", name);
   const txBody = firstElement(clone2, "p:txBody");
   const doc = clone2.ownerDocument;
@@ -43625,9 +47618,9 @@ var emptyPlaceholder = (clone2, name) => {
       txBody.removeChild(txBody.firstChild);
     txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
     txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
-    const p = doc.createElementNS(NS_A, "a:p");
-    p.appendChild(doc.createElementNS(NS_A, "a:endParaRPr"));
-    txBody.appendChild(p);
+    const p2 = doc.createElementNS(NS_A, "a:p");
+    p2.appendChild(doc.createElementNS(NS_A, "a:endParaRPr"));
+    txBody.appendChild(p2);
   }
 };
 var slideFromLayout = (layoutXml) => {
@@ -43646,7 +47639,7 @@ var slideFromLayout = (layoutXml) => {
       sps.push(serializeElement(clone2));
       continue;
     }
-    emptyPlaceholder(clone2, seedPlaceholderName(Number(ph.getAttribute("idx") ?? "0")));
+    emptyPlaceholder2(clone2, seedPlaceholderName(Number(ph.getAttribute("idx") ?? "0")));
     sps.push(serializeElement(clone2));
   }
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' + sps.join("") + "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>";
@@ -43884,18 +47877,18 @@ var spacing = (doc, tag2, unit2, val) => {
   el.appendChild(v);
   return el;
 };
-var paragraphRun = (p) => ({
-  text: p.text ?? "",
-  ...p.bold !== void 0 && { bold: p.bold },
-  ...p.italic !== void 0 && { italic: p.italic },
-  ...p.underline !== void 0 && { underline: p.underline },
-  ...p.strike !== void 0 && { strike: p.strike },
-  ...p.superscript !== void 0 && { superscript: p.superscript },
-  ...p.subscript !== void 0 && { subscript: p.subscript },
-  ...p.size !== void 0 && { size: p.size },
-  ...p.font !== void 0 && { font: p.font },
-  ...p.color !== void 0 && { color: p.color },
-  ...p.highlight !== void 0 && { highlight: p.highlight }
+var paragraphRun = (p2) => ({
+  text: p2.text ?? "",
+  ...p2.bold !== void 0 && { bold: p2.bold },
+  ...p2.italic !== void 0 && { italic: p2.italic },
+  ...p2.underline !== void 0 && { underline: p2.underline },
+  ...p2.strike !== void 0 && { strike: p2.strike },
+  ...p2.superscript !== void 0 && { superscript: p2.superscript },
+  ...p2.subscript !== void 0 && { subscript: p2.subscript },
+  ...p2.size !== void 0 && { size: p2.size },
+  ...p2.font !== void 0 && { font: p2.font },
+  ...p2.color !== void 0 && { color: p2.color },
+  ...p2.highlight !== void 0 && { highlight: p2.highlight }
 });
 var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
 var ownListStyle = (shape) => {
@@ -43915,9 +47908,9 @@ var placeholderListStyle = (shape, layout, master) => {
   const idx = ph?.getAttribute("idx") ?? "0";
   const typeOf = (el) => el.getAttribute("type") ?? "obj";
   const inLayout = placeholdersOf(layout);
-  const layoutSp = (inLayout.find((p) => (p.ph.getAttribute("idx") ?? "0") === idx && typeOf(p.ph) === type) ?? inLayout.find((p) => (p.ph.getAttribute("idx") ?? "0") === idx) ?? inLayout.find((p) => typeOf(p.ph) === type))?.sp ?? null;
+  const layoutSp = (inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx && typeOf(p2.ph) === type) ?? inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx) ?? inLayout.find((p2) => typeOf(p2.ph) === type))?.sp ?? null;
   const kind = ["title", "ctrTitle"].includes(type) ? "title" : ["dt", "ftr", "sldNum", "hdr"].includes(type) ? type : "body";
-  const masterSp = placeholdersOf(master).find((p) => typeOf(p.ph) === kind)?.sp ?? null;
+  const masterSp = placeholdersOf(master).find((p2) => typeOf(p2.ph) === kind)?.sp ?? null;
   const txStyles = master === null ? null : firstElement(master, "p:txStyles");
   const textStyle = txStyles === null ? null : childrenOf(txStyles, [
     kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
@@ -43965,37 +47958,37 @@ var applyBullet = (doc, pPr, bullet, style) => {
   char.setAttribute("char", "\u2022");
   place(pPr, char, PPR_ORDER, []);
 };
-var buildParagraph = (doc, p, lang, kept, styleAt) => {
+var buildParagraph = (doc, p2, lang, kept, styleAt) => {
   const el = doc.createElementNS(NS_A, "a:p");
   const keptLevel = Number(kept?.pPr?.getAttribute("lvl") ?? "0");
-  const style = styleAt(p.level ?? keptLevel);
-  const needsPPr = p.level !== void 0 || p.alignment !== void 0 || p.bullet === false || p.bullet === "number" || p.bullet === true && !style.bullet || p.lineSpacing !== void 0 || p.spaceBefore !== void 0 || p.spaceAfter !== void 0;
+  const style = styleAt(p2.level ?? keptLevel);
+  const needsPPr = p2.level !== void 0 || p2.alignment !== void 0 || p2.bullet === false || p2.bullet === "number" || p2.bullet === true && !style.bullet || p2.lineSpacing !== void 0 || p2.spaceBefore !== void 0 || p2.spaceAfter !== void 0;
   const pPr = kept?.pPr !== null && kept?.pPr !== void 0 ? doc.importNode(kept.pPr, true) : needsPPr ? doc.createElementNS(NS_A, "a:pPr") : null;
   if (pPr !== null) {
-    const relevel = p.level !== void 0 && kept?.pPr !== null && kept?.pPr !== void 0 && p.level !== keptLevel;
+    const relevel = p2.level !== void 0 && kept?.pPr !== null && kept?.pPr !== void 0 && p2.level !== keptLevel;
     if (relevel) {
       pPr.removeAttribute("marL");
       pPr.removeAttribute("indent");
     }
-    if (p.level !== void 0)
-      pPr.setAttribute("lvl", String(p.level));
-    if (relevel && p.bullet === void 0 && childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+    if (p2.level !== void 0)
+      pPr.setAttribute("lvl", String(p2.level));
+    if (relevel && p2.bullet === void 0 && childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
       applyBullet(doc, pPr, true, style);
-    if (p.alignment !== void 0)
-      pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p.alignment]);
-    if (p.lineSpacing !== void 0)
-      place(pPr, spacing(doc, "a:lnSpc", "a:spcPct", p.lineSpacing * 1e5), PPR_ORDER, ["a:lnSpc"]);
-    if (p.spaceBefore !== void 0)
-      place(pPr, spacing(doc, "a:spcBef", "a:spcPts", p.spaceBefore * 100), PPR_ORDER, ["a:spcBef"]);
-    if (p.spaceAfter !== void 0)
-      place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p.spaceAfter * 100), PPR_ORDER, ["a:spcAft"]);
-    if (p.bullet !== void 0)
-      applyBullet(doc, pPr, p.bullet, style);
+    if (p2.alignment !== void 0)
+      pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p2.alignment]);
+    if (p2.lineSpacing !== void 0)
+      place(pPr, spacing(doc, "a:lnSpc", "a:spcPct", p2.lineSpacing * 1e5), PPR_ORDER, ["a:lnSpc"]);
+    if (p2.spaceBefore !== void 0)
+      place(pPr, spacing(doc, "a:spcBef", "a:spcPts", p2.spaceBefore * 100), PPR_ORDER, ["a:spcBef"]);
+    if (p2.spaceAfter !== void 0)
+      place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p2.spaceAfter * 100), PPR_ORDER, ["a:spcAft"]);
+    if (p2.bullet !== void 0)
+      applyBullet(doc, pPr, p2.bullet, style);
     el.appendChild(pPr);
   }
-  const runs = p.runs ?? [paragraphRun(p)];
+  const runs = p2.runs ?? [paragraphRun(p2)];
   for (const run of runs)
-    for (const node2 of kept === null ? buildRun(doc, run, p.lang ?? lang) : buildRun(doc, run, lang, kept, p.lang))
+    for (const node2 of kept === null ? buildRun(doc, run, p2.lang ?? lang) : buildRun(doc, run, lang, kept, p2.lang))
       el.appendChild(node2);
   return el;
 };
@@ -44005,11 +47998,11 @@ var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = fals
   const first = childrenOf(txBody, ["a:p"])[0];
   const kept = !keep || first === void 0 ? null : {
     pPr: childrenOf(first, ["a:pPr"])[0] ?? null,
-    rPr: childrenOf(txBody, ["a:p"]).flatMap((p) => childrenOf(p, ["a:r"])).map((r) => childrenOf(r, ["a:rPr"])[0] ?? null)[0] ?? childrenOf(first, ["a:endParaRPr"])[0] ?? null
+    rPr: childrenOf(txBody, ["a:p"]).flatMap((p2) => childrenOf(p2, ["a:r"])).map((r) => childrenOf(r, ["a:rPr"])[0] ?? null)[0] ?? childrenOf(first, ["a:endParaRPr"])[0] ?? null
   };
   if (!append) {
-    for (const p of childrenOf(txBody, ["a:p"]))
-      txBody.removeChild(p);
+    for (const p2 of childrenOf(txBody, ["a:p"]))
+      txBody.removeChild(p2);
     for (const fit of childrenOf(txBody, ["a:bodyPr"]).flatMap((bodyPr) => childrenOf(bodyPr, ["a:normAutofit"]))) {
       fit.removeAttribute("fontScale");
       fit.removeAttribute("lnSpcReduction");
@@ -44037,9 +48030,9 @@ var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) =
 var replaceInBody = (txBody, spec) => {
   let count = 0;
   const dropped = [];
-  for (const p of childrenOf(txBody, ["a:p"])) {
+  for (const p2 of childrenOf(txBody, ["a:p"])) {
     const segments = [[]];
-    for (let n = p.firstChild; n !== null; n = n.nextSibling)
+    for (let n = p2.firstChild; n !== null; n = n.nextSibling)
       if (n.nodeType === 1 && n.nodeName === "a:r")
         segments[segments.length - 1].push(n);
       else if (n.nodeType === 1)
@@ -44054,7 +48047,7 @@ var replaceInBody = (txBody, spec) => {
         const text = done.texts[i];
         const t = ts[i] ?? null;
         if (text === null || text === void 0) {
-          p.removeChild(r);
+          p2.removeChild(r);
           dropped.push(r);
         } else if (t !== null && text !== t.textContent) {
           while (t.firstChild !== null)
@@ -44212,9 +48205,9 @@ var finishGenerated = (doc, tokens, inherit = null) => {
         changed = true;
       }
     }
-  for (const p of elements(doc, "a:p"))
-    for (const pPr of elements(p, "a:pPr").filter((el) => el.parentNode === p).slice(1)) {
-      p.removeChild(pPr);
+  for (const p2 of elements(doc, "a:p"))
+    for (const pPr of elements(p2, "a:pPr").filter((el) => el.parentNode === p2).slice(1)) {
+      p2.removeChild(pPr);
       changed = true;
     }
   return changed;
@@ -44243,11 +48236,11 @@ var genTextRuns = (text, lang, colors) => {
     return text;
   const paragraphs = typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
   const out = [];
-  for (const p of paragraphs) {
-    const runs = p.runs ?? [paragraphRun(p)];
+  for (const p2 of paragraphs) {
+    const runs = p2.runs ?? [paragraphRun(p2)];
     runs.forEach((r, i) => {
       const options = {
-        lang: r.lang ?? p.lang ?? lang,
+        lang: r.lang ?? p2.lang ?? lang,
         ...r.bold !== void 0 && { bold: r.bold },
         ...r.italic !== void 0 && { italic: r.italic },
         ...r.underline === true && { underline: { style: "sng" } },
@@ -44260,11 +48253,11 @@ var genTextRuns = (text, lang, colors) => {
         ...r.color !== void 0 && { color: colors.gen(r.color) },
         ...r.highlight !== void 0 && { highlight: colors.gen(r.highlight) },
         ..."hyperlink" in r && r.hyperlink !== void 0 && { hyperlink: { url: r.hyperlink } },
-        ...p.level !== void 0 && { indentLevel: p.level },
-        ...p.alignment !== void 0 && { align: p.alignment },
-        ...p.spaceBefore !== void 0 && { paraSpaceBefore: p.spaceBefore },
-        ...p.spaceAfter !== void 0 && { paraSpaceAfter: p.spaceAfter },
-        ...p.lineSpacing !== void 0 && { lineSpacingMultiple: p.lineSpacing }
+        ...p2.level !== void 0 && { indentLevel: p2.level },
+        ...p2.alignment !== void 0 && { align: p2.alignment },
+        ...p2.spaceBefore !== void 0 && { paraSpaceBefore: p2.spaceBefore },
+        ...p2.spaceAfter !== void 0 && { paraSpaceAfter: p2.spaceAfter },
+        ...p2.lineSpacing !== void 0 && { lineSpacingMultiple: p2.lineSpacing }
       };
       const pieces = r.text.split("\v");
       pieces.forEach((piece, k) => {
@@ -44274,7 +48267,7 @@ var genTextRuns = (text, lang, colors) => {
             breakLine: i === runs.length - 1 && k === pieces.length - 1,
             ...options,
             ...k > 0 && { softBreakBefore: true },
-            ...i === 0 && k === 0 && p.bullet !== void 0 && { bullet: p.bullet === "number" ? { type: "number" } : p.bullet }
+            ...i === 0 && k === 0 && p2.bullet !== void 0 && { bullet: p2.bullet === "number" ? { type: "number" } : p2.bullet }
           }
         });
       });
@@ -44753,8 +48746,8 @@ var RUN_FILL_FOLLOWERS = [
 var runProps = (shape) => bodyRunProps(childrenOf(shape, ["p:txBody"])[0] ?? null);
 var bodyRunProps = (txBody) => {
   const out = [];
-  for (const p of childrenOf(txBody, ["a:p"])) {
-    for (const r of childrenOf(p, ["a:r", "a:fld"])) {
+  for (const p2 of childrenOf(txBody, ["a:p"])) {
+    for (const r of childrenOf(p2, ["a:r", "a:fld"])) {
       let rPr = childrenOf(r, ["a:rPr"])[0];
       if (rPr === void 0) {
         rPr = r.ownerDocument.createElementNS(NS_A, "a:rPr");
@@ -44762,7 +48755,7 @@ var bodyRunProps = (txBody) => {
       }
       out.push(rPr);
     }
-    out.push(...childrenOf(p, ["a:endParaRPr"]));
+    out.push(...childrenOf(p2, ["a:endParaRPr"]));
   }
   return out;
 };
@@ -44904,11 +48897,11 @@ var setCell = (tc, cell, lang, palette) => {
     for (const rPr of bodyRunProps(body))
       rPr.setAttribute("b", cell.bold ? "1" : "0");
   if (cell.align !== void 0)
-    for (const p of childrenOf(body, ["a:p"])) {
-      let pPr = childrenOf(p, ["a:pPr"])[0];
+    for (const p2 of childrenOf(body, ["a:p"])) {
+      let pPr = childrenOf(p2, ["a:pPr"])[0];
       if (pPr === void 0) {
         pPr = tc.ownerDocument.createElementNS(NS_A, "a:pPr");
-        p.insertBefore(pPr, p.firstChild);
+        p2.insertBefore(pPr, p2.firstChild);
       }
       pPr.setAttribute("algn", ALIGN[cell.align]);
     }
@@ -45267,7 +49260,7 @@ var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
       if (source === null || spTree === null)
         throw new PptcError("E_ENGINE", `slide ${part}: layout ${layoutPart} has no placeholder idx ${idx}`);
       const clone2 = slide.importNode(source, true);
-      emptyPlaceholder(clone2, name);
+      emptyPlaceholder2(clone2, name);
       const xfrm = transformOf(clone2);
       if (xfrm !== null)
         xfrm.parentNode?.removeChild(xfrm);
@@ -45315,9 +49308,9 @@ var parseCell = (ref) => {
 };
 var parseBox = (ref) => {
   const [a, b] = ref.replace(/[^A-Za-z0-9:$]/g, "").split(":");
-  const p = parseCell(a ?? "");
+  const p2 = parseCell(a ?? "");
   const q = parseCell(b ?? a ?? "");
-  return p === null || q === null ? null : { c1: Math.min(p.col, q.col), r1: Math.min(p.row, q.row), c2: Math.max(p.col, q.col), r2: Math.max(p.row, q.row) };
+  return p2 === null || q === null ? null : { c1: Math.min(p2.col, q.col), r1: Math.min(p2.row, q.row), c2: Math.max(p2.col, q.col), r2: Math.max(p2.row, q.row) };
 };
 var boxRef = (box) => `${colLetters(box.c1)}${box.r1}:${colLetters(box.c2)}${box.r2}`;
 var inside = (a, b) => a.c1 >= b.c1 && a.r1 >= b.r1 && a.c2 <= b.c2 && a.r2 <= b.r2;
@@ -46068,14 +50061,14 @@ var shapeById = (slide, id) => {
   const cNvPr = elements(slide, "p:cNvPr").find((el) => el.getAttribute("id") === id);
   return cNvPr === void 0 ? null : cNvPr.parentNode?.parentNode;
 };
-var frameOf = (shape, inherited) => xfrmOf(shape) ?? inherited(shape);
+var frameOf2 = (shape, inherited) => xfrmOf(shape) ?? inherited(shape);
 var centerOf2 = (shape, inherited) => {
-  const xf = frameOf(shape, inherited);
+  const xf = frameOf2(shape, inherited);
   return xf === null ? null : toSlide(chainOf(shape), { x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 });
 };
 var siteOf = (shape, idx, inherited) => {
   const site = siteAt(sitePreset(shape), idx);
-  const xf = frameOf(shape, inherited);
+  const xf = frameOf2(shape, inherited);
   if (site === null || xf === null)
     return null;
   const chain = chainOf(shape);
@@ -46213,12 +50206,12 @@ var coverOf = (shape) => {
   const xf = xfrmOf(shape);
   if (xf === null)
     return null;
-  const corners = [{ x: 0, y: 0 }, { x: xf.w, y: 0 }, { x: 0, y: xf.h }, { x: xf.w, y: xf.h }].map((p) => localToParent(xf, p));
+  const corners = [{ x: 0, y: 0 }, { x: xf.w, y: 0 }, { x: 0, y: xf.h }, { x: xf.w, y: xf.h }].map((p2) => localToParent(xf, p2));
   return {
-    x0: Math.min(...corners.map((p) => p.x)),
-    y0: Math.min(...corners.map((p) => p.y)),
-    x1: Math.max(...corners.map((p) => p.x)),
-    y1: Math.max(...corners.map((p) => p.y))
+    x0: Math.min(...corners.map((p2) => p2.x)),
+    y0: Math.min(...corners.map((p2) => p2.y)),
+    x1: Math.max(...corners.map((p2) => p2.x)),
+    y1: Math.max(...corners.map((p2) => p2.y))
   };
 };
 var refitGroups = (group) => {
@@ -46698,9 +50691,9 @@ var REPLAY = {
     if (shape === null)
       return;
     release(pass, shape);
-    const targetOf = new Map(pkg.targets(pass.part, pass.rels).map((t) => [t.id, t.target]));
+    const targetOf2 = new Map(pkg.targets(pass.part, pass.rels).map((t) => [t.id, t.target]));
     for (const relIds of elements(shape, "dgm:relIds")) {
-      const data = targetOf.get(relIds.getAttribute("r:dm") ?? "") ?? null;
+      const data = targetOf2.get(relIds.getAttribute("r:dm") ?? "") ?? null;
       const relId = data !== null && pkg.has(data) ? firstElement(await pkg.xml(data), "dsp:dataModelExt")?.getAttribute("relId") ?? void 0 : void 0;
       if (relId !== void 0)
         pass.forced.add(relId);
@@ -46844,7 +50837,68 @@ var REPLAY = {
     const shape = typeof step.target === "string" ? shapeNamed(pass, step.target) : pass.placed?.get(step.target) ?? null;
     if (shape !== null && shape.parentNode !== null && shape.nodeName === "p:cxnSp")
       routeGlued(pass.slide, shape, await inheritedOf(pass));
+  },
+  /*  an animation change: effects removed (their sounds may go) or
+      appended to a sequence, each with its target's shape id as it is
+      now -- the elements naming an id follow a shape renumbered later  */
+  anim: async (pass, { anim }) => {
+    const shapeOf3 = (el, what) => {
+      const shape = typeof el === "string" ? shapeNamed(pass, el) : pass.placed?.get(el) ?? null;
+      if (shape === null || shape.parentNode === null)
+        throw missing(pass, what);
+      return shape;
+    };
+    const seqOf = (seq2) => seq2.kind === "main" ? seq2 : { kind: "trigger", spid: idOfShape(shapeOf3(seq2.el, `trigger element '${seq2.label}'`)) };
+    if (anim.action === "clear") {
+      const spid = anim.target === null ? null : idOfShape(shapeOf3(anim.target, "element to clear the animations of"));
+      pass.cleared.push(...clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid));
+      return;
+    }
+    const seq = seqOf(anim.seq);
+    const trigger = anim.seq.kind === "trigger" ? shapeOf3(anim.seq.el, "trigger element") : null;
+    for (const step of anim.steps) {
+      const shape = shapeOf3(step.target, `element '${step.label}' to animate`);
+      const spid = idOfShape(shape);
+      for (const node2 of appendEffects(pass.slide, seq, effectSpecs(pass, step, shape, spid).map((spec) => ({ spec, group: 1 }))))
+        pass.animRefs.push({ node: node2, shape: trigger !== null && node2.parentNode?.parentNode?.nodeName === "p:cond" ? trigger : shape });
+    }
   }
+};
+var idOfShape = (shape) => firstElement(shape, "p:cNvPr")?.getAttribute("id") ?? "";
+var effectSpecs = (pass, step, shape, spid) => {
+  const ref = findEffect(step.type, step.effect, step.dir === "" ? void 0 : step.dir);
+  if (typeof ref === "string")
+    throw new PptcError("E_ENGINE", ref);
+  const base = {
+    ref,
+    target: { spid, part: null },
+    start: step.start,
+    delay: Math.round(step.delay * 1e3),
+    duration: step.duration === null ? null : Math.round(step.duration * 1e3),
+    repeat: step.repeat === null ? null : step.repeat === "indefinite" ? "indefinite" : String(Math.round(step.repeat * 1e3)),
+    autoRev: step.autoReverse,
+    rewind: step.rewind,
+    color: step.color,
+    amount: step.amount,
+    path: step.path,
+    grpId: null,
+    build: null
+  };
+  const part = step.part;
+  if (part === null)
+    return [base];
+  if ("series" in part)
+    return [{ ...base, target: { spid, part: { kind: "chart", series: part.series, category: -4, step: "series" } } }];
+  if ("category" in part)
+    return [{ ...base, target: { spid, part: { kind: "chart", series: -4, category: part.category, step: "category" } } }];
+  if (part.paragraph !== "each") {
+    const [st, end] = typeof part.paragraph === "number" ? [part.paragraph, part.paragraph] : part.paragraph;
+    return [{ ...base, target: { spid, part: { kind: "para", st, end } } }];
+  }
+  const paras = childrenOf(firstElement(shape, "p:txBody"), ["a:p"]).flatMap((para, i) => paragraphText(para).trim() === "" ? [] : [i]);
+  if (paras.length === 0)
+    throw missing(pass, `text in '${step.label}' to animate by paragraph`);
+  return paras.map((i, n) => ({ ...base, start: n === 0 ? step.start : "click", target: { spid, part: { kind: "para", st: i, end: i } } }));
 };
 var inheritedOf = async (pass) => {
   const { layoutDoc, masterDoc } = await contextOf(pass);
@@ -46884,7 +50938,9 @@ var editSlide = async (pkg, work) => {
     notesSet: false,
     placed: null,
     context: null,
-    renamed: /* @__PURE__ */ new Map()
+    renamed: /* @__PURE__ */ new Map(),
+    animRefs: [],
+    cleared: []
   };
   for (const step of entry.steps)
     await REPLAY[step.kind](pass, step);
@@ -46894,7 +50950,7 @@ var editSlide = async (pkg, work) => {
     ...pass.bands
   ];
   const { unused, forced, gone } = pass;
-  const animated = gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid));
+  const animated = [...pass.cleared, ...gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid))];
   const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value));
   const animReleased = [...new Set(animated)].filter((id) => !still.has(id));
   animReleased.forEach((id) => unused.add(id));
@@ -46918,6 +50974,9 @@ var editSlide = async (pkg, work) => {
   dropLinksToRemoved(pkg, part, slide, rels, work.removed);
   const dropped = repairRels(pkg, part, slide, rels, unused, forced).filter((id) => !unused.has(id) && !forced.has(id));
   const repaired = repairContent(pkg, part, slide, rels);
+  for (const { node: node2, shape } of pass.animRefs)
+    if (shape.parentNode !== null)
+      node2.setAttribute("spid", idOfShape(shape));
   if (dropped.length > 0)
     repaired.actions.unshift(`dropped relationships ${dropped.join(",")}`);
   pkg.write(part, slide);
@@ -47601,9 +51660,9 @@ function createColorElement(colorStr, innerElements) {
   const colorAttr = 'val="' + (REGEX_HEX_COLOR.test(colorVal) ? colorVal.toUpperCase() : colorVal) + '"';
   return innerElements ? `<a:${tagName} ${colorAttr}>${innerElements}</a:${tagName}>` : `<a:${tagName} ${colorAttr}/>`;
 }
-function createGlowElement(options, defaults) {
+function createGlowElement(options, defaults2) {
   let strXml = "";
-  const opts = Object.assign(Object.assign({}, defaults), options);
+  const opts = Object.assign(Object.assign({}, defaults2), options);
   const size = Math.round(opts.size * ONEPT);
   const color = opts.color;
   const opacity = Math.round(opts.opacity * 1e5);
@@ -47831,7 +51890,7 @@ function getSlidesForTableRows(tableRows = [], tableProps = {}, presLayout, mast
       console.log(`| numCols ......................................... = ${numCols}`);
   }
   if (!tablePropW && tableProps.colW) {
-    tableCalcW = Array.isArray(tableProps.colW) ? tableProps.colW.reduce((p, n) => p + n) * EMU : tableProps.colW * numCols || 0;
+    tableCalcW = Array.isArray(tableProps.colW) ? tableProps.colW.reduce((p2, n) => p2 + n) * EMU : tableProps.colW * numCols || 0;
     if (tableProps.verbose)
       console.log(`| tableCalcW ...................................... = ${tableCalcW / EMU}`);
   }
@@ -47932,7 +51991,7 @@ function getSlidesForTableRows(tableRows = [], tableProps = {}, presLayout, mast
           console.log(`|-- NEW SLIDE CREATED (currTabH+currLineH > maxH) => ${(emuTabCurrH / EMU).toFixed(2)} + ${(srcCell._lineHeight / EMU).toFixed(2)} > ${emuSlideTabH / EMU}`);
           console.log("|-----------------------------------------------------------------------|\n\n");
         }
-        if (currTableRow.length > 0 && currTableRow.map((cell) => cell.text.length).reduce((p, n) => p + n) > 0)
+        if (currTableRow.length > 0 && currTableRow.map((cell) => cell.text.length).reduce((p2, n) => p2 + n) > 0)
           newTableRowSlide.rows.push(currTableRow);
         tableRowSlides.push(newTableRowSlide);
         const newRows = [];
@@ -50463,7 +54522,7 @@ function getExcelColName(colIndex2) {
   }
   return colStr;
 }
-function createShadowElement(options, defaults) {
+function createShadowElement(options, defaults2) {
   if (!options) {
     return "<a:effectLst/>";
   } else if (typeof options !== "object") {
@@ -50471,7 +54530,7 @@ function createShadowElement(options, defaults) {
     return "<a:effectLst/>";
   }
   let strXml = "<a:effectLst>";
-  const opts = Object.assign(Object.assign({}, defaults), options);
+  const opts = Object.assign(Object.assign({}, defaults2), options);
   const type = opts.type || "outer";
   const blur = valToPts(opts.blur);
   const offset = valToPts(opts.offset);
@@ -52462,7 +56521,7 @@ var repairPackage = async (pkg, warnings, repaired) => {
     const view = await viewOf(pkg, part);
     if (view.doc === null && /\.xml$/.test(part))
       continue;
-    const defects = partDefects(view, (p) => pkg.has(p));
+    const defects = partDefects(view, (p2) => pkg.has(p2));
     const { actions } = defects.length > 0 ? await repairPart(pkg, part) : { actions: [] };
     if (actions.length > 0) {
       repaired.add(part);
@@ -52552,7 +56611,7 @@ var buildSlides = async (pkg, plan, matched) => {
   return parts;
 };
 var classifySlides = async (pkg, plan, parts, removed) => {
-  const exists = (p) => pkg.has(p);
+  const exists = (p2) => pkg.has(p2);
   const states = [];
   for (const [i, entry] of plan.entries.entries()) {
     const part = parts[i];
@@ -52648,7 +56707,20 @@ var removeSlides = async (pkg, removed) => {
     }
   }
 };
-var expectations = (states) => states.map(({ entry, touched, released, repairs, sourceRepairs, partReleased, replacedImages, charts, runImages, notesReplaced }, i) => ({
+var expectations = (states) => states.map(({
+  entry,
+  part,
+  touched,
+  defects,
+  released,
+  repairs,
+  sourceRepairs,
+  partReleased,
+  replacedImages,
+  charts,
+  runImages,
+  notesReplaced
+}, i) => ({
   source: entry.source.kind === "self" && touched ? entry.source.part : null,
   label: `#${i} '${entry.title ?? ""}'`,
   /*  notes change when an op sets them or a text.replace replaced
@@ -52673,6 +56745,19 @@ var expectations = (states) => states.map(({ entry, touched, released, repairs, 
     ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [r.id]),
     ...entry.edits.flatMap((e) => e.id !== void 0 && e.set.frame !== void 0 ? [e.id] : [])
   ],
+  /*  the animation changes: effects appended, effects removed by
+      sequence and target (input shape ids)  */
+  ...entry.anims.length > 0 && { timing: {
+    adds: entry.anims.some((a) => a.action === "add"),
+    clears: entry.anims.flatMap((a) => {
+      if (a.action !== "clear")
+        return [];
+      const seq = a.seq === null ? null : a.seq.kind === "main" ? "main" : a.seq.id ?? void 0;
+      const target = a.target === null ? null : a.id ?? void 0;
+      return seq === void 0 || target === void 0 ? [] : [{ seq, target }];
+    })
+  } },
+  timingRepaired: defects.some((d) => d.part === part && ["refs", "anim-target", "shape-ids"].includes(d.rule)),
   released,
   repaired: { before: sourceRepairs, after: repairs, released: partReleased }
 }));
@@ -52681,9 +56766,9 @@ var untouchedParts = (pkg, states) => {
   const untouched = /* @__PURE__ */ new Map();
   for (const s of states.filter((s2) => !s2.touched))
     for (const { part } of s.closure)
-      for (const p of [part, findPart(pkg.zip, relsPartOf(part))].filter((n) => n !== null))
-        if (!written.has(p) && !written.has(relsOwner(p)))
-          untouched.set(p, pkg.zip.file(p));
+      for (const p2 of [part, findPart(pkg.zip, relsPartOf(part))].filter((n) => n !== null))
+        if (!written.has(p2) && !written.has(relsOwner(p2)))
+          untouched.set(p2, pkg.zip.file(p2));
   return untouched;
 };
 var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
@@ -52757,18 +56842,18 @@ var replaceSkipped = (states, warnings) => {
       return;
     const slide = s.closure[0];
     const target = new Map((slide?.rels ?? []).map((r) => [r.id, r.target]));
-    const frameOf2 = /* @__PURE__ */ new Map();
+    const frameOf3 = /* @__PURE__ */ new Map();
     for (const frame of slide?.doc === null || slide === void 0 ? [] : elements(slide.doc, "p:graphicFrame"))
       for (const ref of relRefs(frame)) {
         const part = target.get(ref.attr.value) ?? null;
         if (part !== null)
-          frameOf2.set(part, firstElement(frame, "p:cNvPr")?.getAttribute("name") ?? "");
+          frameOf3.set(part, firstElement(frame, "p:cNvPr")?.getAttribute("name") ?? "");
       }
     for (const replace of s.entry.replaces) {
       const found = /* @__PURE__ */ new Map();
       for (const view of s.closure) {
         const kind = UNREPLACED_PARTS.find(([re]) => re.test(view.part))?.[1];
-        const frame = frameOf2.get(view.part);
+        const frame = frameOf3.get(view.part);
         if (kind === void 0 || view.doc === null || frame !== void 0 && replace.skip.includes(frame))
           continue;
         const texts = [...elements(view.doc, "a:t"), ...elements(view.doc, "c:v").filter(inStringCache)].map((t) => t.textContent ?? "");
@@ -52931,7 +57016,7 @@ var executeOps = async (deckFile, rawDoc, opts) => {
   if (opts.templatePath !== null) {
     requireFile(opts.templatePath, "template");
     template = await readTemplateInfo(await DeckArchive.open(opts.templatePath));
-    const shape = (layouts) => layouts.map((l) => `${l.name}|${l.placeholders.map((p) => `${p.idx}:${p.kind}`).sort().join(",")}`);
+    const shape = (layouts) => layouts.map((l) => `${l.name}|${l.placeholders.map((p2) => `${p2.idx}:${p2.kind}`).sort().join(",")}`);
     const deckShape = shape(deckInfo.layouts);
     const tplShape = shape(template.layouts);
     const differs = deckShape.findIndex((l, i) => l !== tplShape[i]);
@@ -53158,7 +57243,7 @@ var renderSlide = (slide, level) => {
       })),
       notes: slide.notes
     };
-  return { ...base, ...section, shapes: slide.shapes, notes: slide.notes };
+  return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...slide.animations !== void 0 && { animations: slide.animations } };
 };
 var tableStyles = (deck) => {
   const defined = deck.tableStyles ?? [];
@@ -53349,9 +57434,9 @@ var renderMinimap = (layout, slideW, slideH) => {
 // src/core/describe/narrate.ts
 var BACKGROUND_COVERAGE = 0.65;
 var suitabilityHint = (layout) => {
-  const text = layout.placeholders.filter((p) => p.kind === "body");
-  const pics = layout.placeholders.filter((p) => p.kind === "picture");
-  const bigPic = pics.some((p) => p.frame !== null && p.frame.w * p.frame.h > 20);
+  const text = layout.placeholders.filter((p2) => p2.kind === "body");
+  const pics = layout.placeholders.filter((p2) => p2.kind === "picture");
+  const bigPic = pics.some((p2) => p2.frame !== null && p2.frame.w * p2.frame.h > 20);
   if (text.length === 0 && pics.length === 0)
     return "key message or section break (title/subtitle only)";
   if (text.length === 0 && pics.length > 0)
@@ -53489,12 +57574,12 @@ var validate2 = (info, hasNotesMaster) => {
   for (const layout of info.layouts) {
     if (layout.placeholders.length === 0)
       issues.push({ severity: "warn", message: `layout ${layout.index} '${layout.name}' has no fillable placeholders` });
-    if (!layout.placeholders.some((p) => p.kind === "title"))
+    if (!layout.placeholders.some((p2) => p2.kind === "title"))
       issues.push({ severity: "warn", message: `layout ${layout.index} '${layout.name}' has no title placeholder` });
-    const unresolved = layout.placeholders.filter((p) => p.frame === null);
+    const unresolved = layout.placeholders.filter((p2) => p2.frame === null);
     if (unresolved.length > 0)
       issues.push({ severity: "warn", message: `layout ${layout.index} '${layout.name}': ${unresolved.length} placeholder(s) without resolvable geometry` });
-    const names = layout.placeholders.map((p) => p.name);
+    const names = layout.placeholders.map((p2) => p2.name);
     if (new Set(names).size !== names.length)
       issues.push({ severity: "fail", message: `layout ${layout.index} '${layout.name}' has duplicate placeholder names -- fills would be ambiguous` });
   }
@@ -53538,6 +57623,7 @@ Self-description: schema [op] | help
 
 Help:             'pptc <command> --help' or 'pptc help <command>' for any
                   command in detail; topics: 'pptc help ops' (the write API),
+                  'pptc help anim' (animations, the effect catalogue),
                   'pptc help selectors' (slide addressing)
 Human console:    --plain on help, state, tpl list, tpl describe and
                   tpl validate prints readable text instead of the JSON envelope

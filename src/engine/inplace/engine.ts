@@ -438,7 +438,8 @@ const removeSlides = async (pkg: Package, removed: Set<string>): Promise<void> =
 
 /**  what the content guard allows to change on each output slide  */
 const expectations = (states: SlideState[]): SlideExpect[] =>
-    states.map(({ entry, touched, released, repairs, sourceRepairs, partReleased, replacedImages, charts, runImages, notesReplaced }, i) => ({
+    states.map(({ entry, part, touched, defects, released, repairs, sourceRepairs, partReleased, replacedImages, charts, runImages,
+        notesReplaced }, i) => ({
         source: entry.source.kind === "self" && touched ? entry.source.part : null,
         label: `#${i} '${entry.title ?? ""}'`,
         /*  notes change when an op sets them or a text.replace replaced
@@ -465,6 +466,20 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
         /*  the connectors routed anew, and those an el.set gives a frame  */
         connectors: [ ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [ r.id ]),
             ...entry.edits.flatMap((e) => e.id !== undefined && e.set.frame !== undefined ? [ e.id ] : []) ],
+        /*  the animation changes: effects appended, effects removed by
+            sequence and target (input shape ids)  */
+        ...entry.anims.length > 0 && { timing: {
+            adds: entry.anims.some((a) => a.action === "add"),
+            clears: entry.anims.flatMap((a) => {
+                if (a.action !== "clear")
+                    return []
+                const seq = a.seq === null ? null : a.seq.kind === "main" ? "main" as const : a.seq.id ?? undefined
+                const target = a.target === null ? null : a.id ?? undefined
+                /*  a planned trigger or target has no effects of the source  */
+                return seq === undefined || target === undefined ? [] : [ { seq, target } ]
+            })
+        } },
+        timingRepaired: defects.some((d) => d.part === part && [ "refs", "anim-target", "shape-ids" ].includes(d.rule)),
         released,
         repaired: { before: sourceRepairs, after: repairs, released: partReleased }
     }))

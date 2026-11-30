@@ -176,6 +176,7 @@ stick to the envelope; write commands are envelope-only by design.
 pptc --help                          # overview, plain text
 pptc apply --help                    # any command in detail (options explained)
 pptc help ops --plain                # the write API: ops document anatomy
+pptc help anim --plain               # animations and the effect catalogue
 pptc help selectors --plain          # slide addressing
 pptc state deck.pptx --plain         # readable slide list
 pptc tpl describe corp.potx --plain  # readable template description
@@ -260,7 +261,9 @@ The deck read model and the **`rev` token** for optimistic locking.
   strike, superscript/subscript, color, highlight, hyperlink; per
   paragraph bullet and spacing -- round-tripping into
   `slide.fill`) -- enough to recreate or edit a styled table, diagram or
-  code block without touching the raw XML. Colors read as RRGGBB, theme
+  code block without touching the raw XML; and the slide's `animations`
+  (`main`, `triggers: [{ click, steps }]`) in the form `anim.set` takes
+  them (see [Animations](#animations)). Colors read as RRGGBB, theme
   colors resolved against the deck's theme
   `--level full` also lists the deck's table styles (`tableStyles`:
   `default` -- the style PowerPoint gives new tables -- and the styles
@@ -320,7 +323,11 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   glued to: they keep their place, unglued at that end -- remove or
   rebuild them) and `W_CONNECTOR_UNROUTED` (an end of a connector glued
   in PowerPoint moved, but it is glued to a geometry whose connection
-  sites pptc does not know: it keeps its place -- tell the user). Not escalated, since it is found during
+  sites pptc does not know: it keeps its place -- tell the user) and
+  `W_ANIM_STATIC` (an element an exit effect hides lies over the text of
+  another one: the static picture -- print, PDF, a viewer without
+  animations -- shows the element, not the text; keep the end picture
+  complete: move it off the text, or let the text enter instead). Not escalated, since it is found during
   the write: `W_REPAIRED` (the input deck carried PowerPoint repair
   triggers on a slide or a layout -- duplicate shape ids, dead or duplicate
   relationships, references to missing relationships, animations of
@@ -527,6 +534,7 @@ Recommended agent loop:
 | `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); a group's child by its path (`"name": ["Gruppe", "Kind"]`, nested groups one name per level, as `state --level full` lists them); `el.set` takes text, frame, style, border dash, alt text, image, table cells, rows, columns, style and style options, chart data, the stacking order and a new name -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes), a group's child (not the last one: remove the group) and the glue of the connectors glued to it (they keep their place, `W_CONNECTOR_UNGLUED`) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
+| `anim.add` / `anim.set` / `anim.clear` | native PowerPoint animations: append one effect to a slide's main sequence or to the sequence a click on an element starts (`on: {click}`), a sequence's effects as one list (`mode`: `append` or `replace`), remove effects (all, of a sequence, of an element) -- see [Animations](#animations) |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
 | `meta.props` | document properties: core fields (title, author, subject, keywords, category, comments) and/or arbitrary `custom` name/value pairs stored in the `.pptx` (read back by `state` -- the deck's self-describing memory); only the named custom properties change (as text), every other one stays as it is, whatever its type |
 
@@ -819,6 +827,77 @@ when they lead the deck). The ops compose in document order; `state`
 reports each slide's `section` (levels `text` and `full`) and the section
 names in deck order (`sections`).
 
+### Animations
+
+Native PowerPoint animations -- entrance, emphasis, exit and motion
+paths --, as the Animation Pane lists them: one flat list of effects per
+sequence, in the order they play.
+
+```json
+{ "op": "anim.set", "slide": "id:257", "mode": "append", "steps": [
+  { "target": "Title", "type": "entrance", "effect": "fade" },
+  { "target": { "el": "Body", "paragraph": "each" }, "type": "entrance",
+    "effect": "fly", "dir": "left", "start": "after" },
+  { "target": { "el": "Chart", "series": 1 }, "type": "entrance",
+    "effect": "wipe", "dir": "bottom" },
+  { "target": ["Diagram", "Step 2"], "type": "emphasis", "effect": "growShrink",
+    "amount": 120, "start": "with", "delay": 0.5 } ] }
+```
+
+- **`anim.add`** appends ONE effect (the step's fields beside `op`,
+  `slide` and `on`), **`anim.set`** a list (`steps`) -- `mode: "append"`
+  adds them, `"replace"` takes the place of every effect of the
+  sequence --, **`anim.clear`** removes effects: all of the slide, those
+  of one sequence (`on`), those of one element (`target`), or both.
+- **Sequences.** `on` is `"main"` (default) or `{ "click": "Button" }`:
+  the interactive sequence a click on that element starts (a trigger).
+- **A step**: `target` (an element's name or a group child's path; a
+  part: `{ "el", "paragraph": n | [first, last] | "each" }` -- `each`
+  one effect per paragraph with text, the first at the step's start, the
+  others on click --, `{ "el", "series": n }` or `{ "el", "category": n }`
+  of a chart), `type` (`entrance`, `emphasis`, `exit`, `path`), `effect`
+  and `dir` (the catalogue: `pptc help anim`; `dir` is the side an
+  effect comes from or goes to -- `top`, `right`, `bottom`, `left`,
+  corners --, `in`/`out`, `horizontal`/`vertical`, ...; default:
+  PowerPoint's), `start` (`click` -- default --, `with` the previous,
+  `after` it), `duration` and `delay` in seconds, `repeat` (a count or
+  `"indefinite"`), `rewind`, `autoReverse`, `color` (the target colour of
+  `changeFillColor`, `changeLineColor`, `changeFontColor`), `amount`
+  (`growShrink` size in percent, `spin` degrees, `transparency` percent)
+  and `path` (a motion path of its own in PowerPoint's syntax, relative
+  to the slide size: `"M 0 0 L 0.25 0 E"`).
+- **The effects are PowerPoint's own.** The catalogue -- 281 effect x
+  option templates: 51 entrance, 30 emphasis, 51 exit and 64 motion-path
+  effects -- was generated by PowerPoint itself (a maintainer script,
+  `scripts/dev/anim-gen.mjs`, never at runtime) and is bundled; pptc
+  fills in the target, the times and the parameters. Every generated
+  timing read back and written by pptc equals PowerPoint's byte for
+  byte.
+- **Plan-time checks.** An unknown effect, option or parameter fails
+  with `E_SCHEMA` naming the valid values; an unknown target or trigger
+  with `E_ADDR_NOTFOUND`; a paragraph or series an element does not have
+  with `E_SCHEMA`.
+- **Existing timelines** are append-only: every effect another program
+  (or an earlier apply) wrote keeps its XML byte for byte, pptc's
+  effects follow it (`with`/`after` join its last click). Effects go only
+  as an op says -- `replace`, `anim.clear`, or with their element:
+  `el.rm` removes the element's effects and the sequence it triggers. A
+  `slide.copy` keeps the animations; an `el.set rename` keeps them on
+  the element (later ops address the new name).
+- **Read back.** `state --level full` lists a slide's `animations` as
+  `{ main: [steps], triggers: [{ click, steps }] }` -- the form
+  `anim.set` takes (fields at their default left out); an effect the
+  catalogue does not know reads `"effect": "unknown"` with its `preset`.
+- **The end picture stays complete.** An exit effect on an element lying
+  over text warns (`W_ANIM_STATIC`): the static picture shows the
+  element, not the text. Animate with restraint: one idea per click, the
+  slide readable without animation.
+- **Guard.** The content guard compares the animations of every touched
+  slide: an effect of the input keeps its XML, sequence and order unless
+  its element left or an op removed it, and a slide no animation op
+  touches gains none; verify checks that every time node id is unique
+  and every build entry has its effect.
+
 ### Layout change
 
 `{ "op": "slide.fill", "slide": "id:257", "layout": "TWO_COLUMN" }`
@@ -948,6 +1027,15 @@ npm run lint       # eslint (incl. TSDoc) + tsc --noEmit
 npm run build      # esbuild bundle -> dst/pptc.mjs
 npm run plugin:sync # rebuild + copy the bundle into the plugin (+ both VERSION files)
 ```
+
+The animation effect catalogue (`src/core/anim/catalogue.ts`) is
+generated, never edited: on macOS with Microsoft PowerPoint, a
+maintainer runs `node scripts/dev/anim-gen.mjs probe`, `gen` and
+`reopen` (PowerPoint creates one slide per effect x option in new
+presentations under the gitignored `demo/render/anim-gen/`, closing each
+after saving), then `node scripts/dev/anim-extract.mjs` (the catalogue
+and the oracle fixture `test/fixtures/anim/oracle.json`). Nothing of
+this runs at runtime or in CI.
 
 ## Packaging & Distribution
 

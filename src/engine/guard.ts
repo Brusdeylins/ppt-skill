@@ -16,9 +16,11 @@
 */
 
 import JSZip from "jszip"
+import type { Element } from "@xmldom/xmldom"
 import { createHash } from "node:crypto"
 import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
-import { childOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
+import { childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
+import { isEffectPar, sequences, timingOf } from "./timing.js"
 
 /**  what the plan allows to change on one output slide  */
 export interface SlideExpect {
@@ -54,6 +56,19 @@ export interface SlideExpect {
          any other connector keeps both -- but the glue to a shape that
          left the slide  */
     connectors?: number[]
+    /**  the animation changes an op makes on the slide: whether one
+         appends effects, and which existing effects one may remove -- of a
+         sequence (`main`, a trigger's shape id; null: every sequence) and
+         of a target shape id (null: every target), as anim.clear and
+         anim.set replace name them. Absent: no animation op touches the
+         slide -- no effect may appear or change. Either way an effect may
+         go with its target or trigger shape, and every other effect keeps
+         its XML, its sequence and its order  */
+    timing?: { adds: boolean, clears: { seq: "main" | number | null, target: number | null }[] }
+    /**  whether a repair of the slide's content (a reference to a missing
+         relationship, a dead animation target, a duplicate shape id) may
+         have changed its animations -- they are not compared then  */
+    timingRepaired?: boolean
     /**  relationship ids of the source slide whose content a named repair
          removed (W_REPAIRED) -- left out of its fingerprint  */
     released?: string[]
@@ -269,6 +284,95 @@ const changedConnectors = (before: string, after: string, allowed: number[]): st
     return changed
 }
 
+/**  one animation effect of a slide as the timing guard compares it: its
+     sequence (`main`, or the trigger's shape id), its XML (the effect
+     node type left out: a click group that lost its click effect starts
+     with the next one), its target shape ids  */
+interface EffectPrint {
+    seq: string
+    xml: string
+    targets: string[]
+}
+
+/**  the effects of a slide in sequence order, its build entries and its
+     shape ids; null when its timing does not parse  */
+const timingPrint = (xml: string): { effects: EffectPrint[], builds: Map<string, string>, ids: Set<string> } | null => {
+    let doc
+    try {
+        doc = parseXml(xml)
+    }
+    catch {
+        return null
+    }
+    const effects: EffectPrint[] = []
+    const builds = new Map<string, string>()
+    const timing = timingOf(doc)
+    for (const { cTn, trigger } of timing === null ? [] : sequences(timing))
+        for (const par of elements(cTn, "p:par").filter(isEffectPar)) {
+            const copy = par.cloneNode(true) as Element
+            childOf(copy, [ "p:cTn" ])?.removeAttribute("nodeType")
+            effects.push({ seq: trigger ?? "main", xml: serializeElement(copy),
+                targets: elements(par, "p:spTgt").map((t) => t.getAttribute("spid") ?? "") })
+        }
+    for (const bld of childrenOf(childOf(timing, [ "p:bldLst" ])))
+        builds.set(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`, serializeElement(bld))
+    return { effects, builds, ids: new Set(elements(doc, "p:cNvPr").map((c) => c.getAttribute("id") ?? "")) }
+}
+
+/**
+ *  The animation changes of a touched slide the plan did not ask for:
+ *  every effect of the source stays -- its XML, its sequence, its order
+ *  among the effects that stay, its build entry -- unless its target or
+ *  trigger shape left the slide or an op removes it (`SlideExpect.timing`
+ *  clears); a slide no animation op touches gains no effect.
+ *
+ *  @param before - the source slide's XML
+ *  @param after - the output slide's XML
+ *  @param timing - what the plan does to the slide's animations
+ *  @returns the findings, empty when the animations changed as planned
+ */
+export const changedTiming = (before: string, after: string, timing: SlideExpect["timing"]): string[] => {
+    if (!before.includes("<p:timing") && !after.includes("<p:timing"))
+        return []
+    const was = timingPrint(before)
+    const now = timingPrint(after)
+    if (was === null || now === null)
+        return []
+    const findings: string[] = []
+    const cleared = (e: EffectPrint): boolean => (timing?.clears ?? []).some((c) =>
+        (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target))))
+    const stays = (e: EffectPrint): boolean => e.targets.every((id) => now.ids.has(id)) && (e.seq === "main" || now.ids.has(e.seq))
+        && !cleared(e)
+    const kept = was.effects.filter(stays)
+
+    /*  each effect that stays, in its sequence, in order  */
+    for (const seq of [ ...new Set(kept.map((e) => e.seq)) ]) {
+        const want = kept.filter((e) => e.seq === seq).map((e) => e.xml)
+        let at = 0
+        for (const e of now.effects.filter((n) => n.seq === seq))
+            if (at < want.length && e.xml === want[at])
+                at++
+        if (at < want.length)
+            findings.push(`an animation effect of the ${seq === "main" ? "main sequence" : `trigger of shape id ${seq}`} would change or go `
+                + "although no op removed it")
+    }
+    /*  no effect appears without an op adding effects  */
+    if (timing === undefined || !timing.adds) {
+        const before = was.effects.map((e) => `${e.seq}|${e.xml}`)
+        if (now.effects.some((e) => !before.includes(`${e.seq}|${e.xml}`)))
+            findings.push("an animation effect would appear or change although no op animates the slide")
+    }
+    /*  the build entries of the effects that stay  */
+    for (const e of kept)
+        for (const [ key, xml ] of was.builds)
+            if (e.xml.includes(`grpId="${key.split("|")[1] ?? ""}"`) && e.targets.includes(key.split("|")[0] ?? "")
+                && now.builds.get(key) !== xml) {
+                findings.push(`the build entry of shape id ${key.split("|")[0] ?? ""} would change although no op removed its effects`)
+                break
+            }
+    return [ ...new Set(findings) ]
+}
+
 /**  slide part paths in presentation order  */
 const slideParts = async (zip: JSZip): Promise<string[]> => {
     const pres = await canonText(zip, "ppt/presentation.xml")
@@ -330,9 +434,12 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
             else
                 blocked.push(`slide ${exp.label}: speaker notes would change although no op set them`)
         }
-        for (const name of changedConnectors(await canonText(before, exp.source) ?? "", await canonText(after, outPart) ?? "",
-            exp.connectors ?? []))
+        const sourceXml = await canonText(before, exp.source) ?? ""
+        const outXml = await canonText(after, outPart) ?? ""
+        for (const name of changedConnectors(sourceXml, outXml, exp.connectors ?? []))
             blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`)
+        for (const finding of exp.timingRepaired === true ? [] : changedTiming(sourceXml, outXml, exp.timing))
+            blocked.push(`slide ${exp.label}: ${finding}`)
         if (exp.assets === "any")
             continue
 
