@@ -19,7 +19,12 @@
 **  and the flat lists `state` reads back. Phase 3: transitions set,
 **  replaced, removed and copied, slide.morph series (changes, `!!`
 **  names, the animations dropped), pinned by the transitions written,
-**  the form `state` reads back and the pairing reports.
+**  the form `state` reads back and the pairing reports. Phase 4:
+**  anim.explain on a crafted diagram -- shows, hides, paragraph builds,
+**  colour highlights and pulses, moves by offsets and along straight and
+**  elbow connectors (the token put on the start), waits, a trigger's
+**  explainer, re-runs and an append --, pinned by the timings written,
+**  the flat lists `state` reads back, the token frames and the notes.
 */
 
 import { describe, expect, it } from "vitest"
@@ -248,6 +253,70 @@ describe("golden 1.3 features", () => {
             }
             prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), morph: result.result.morph ?? null, slides,
                 fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+
+    /*  phase 4: anim.explain -- a request through three tiers on the
+        crafted diagram (a token along a straight and an elbow connector,
+        highlights, a paragraph build, a wait), a trigger's explainer, a
+        re-run that replaces, an append; each apply records the timings
+        as written, the flat lists, the token's frame and the notes  */
+    it("explains on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-explain.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "DEFAULT", ref: "d", notes: "Worum es geht." } ], craft: true },
+            { ops: [
+                { op: "el.add", slide: "0", elements: [
+                    { type: "shape", name: "Web", shape: "rect", frame: { x: 8.5, y: 1, w: 1.8, h: 0.9 }, text: "Web", fill: "accent1" },
+                    { type: "shape", name: "App", shape: "rect", frame: { x: 11, y: 1, w: 1.8, h: 0.9 }, text: "App", fill: "accent1" },
+                    { type: "shape", name: "Daten", shape: "roundRect", frame: { x: 11, y: 4, w: 1.8, h: 1.2 }, text: "DB", fill: "accent3" },
+                    { type: "connector", name: "Anfrage", from: { el: "Web", side: "right" }, to: { el: "App", side: "left" },
+                        endArrow: "triangle" },
+                    { type: "connector", name: "Abfrage", from: { el: "App", side: "bottom" }, to: { el: "Daten", side: "top" },
+                        route: "elbow" },
+                    { type: "connector", name: "Haken", from: { el: "Web", side: "bottom" }, to: { el: "Daten", side: "left" },
+                        route: "elbow" },
+                    { type: "shape", name: "Paket", shape: "ellipse", frame: { x: 8, y: 6.5, w: 0.3, h: 0.3 }, fill: "accent2" },
+                    { type: "textbox", name: "Satz", frame: { x: 8.5, y: 5.6, w: 2.4, h: 1.2 }, text: "Anfrage\nAbfrage\nAntwort" }
+                ] },
+                { op: "anim.explain", slide: "0", mode: "replace", steps: [
+                    { show: [ "Paket", { el: "Satz", paragraph: 0 } ], move: { el: "Paket", along: "Anfrage" }, say: "Die Anfrage kommt an." },
+                    { move: { el: "Paket", along: "Abfrage" }, highlight: { el: "App" }, show: [ { el: "Satz", paragraph: 1 } ],
+                        say: "Die App fragt die Datenbank." },
+                    { highlight: [ { el: "Daten", style: "pulse" }, { el: [ "Gruppe", "Kind A" ], style: "pulse" } ], wait: 0.5 },
+                    { move: { el: "Paket", along: "Haken", reverse: true }, hide: [ "Box" ], show: [ { el: "Satz", paragraph: 2 } ],
+                        say: "Die Antwort geht zurück." },
+                    { move: { el: "Paket", to: { dx: -0.5, dy: 0.25 } }, hide: [ "Paket" ] }
+                ] }
+            ] },
+            { ops: [ { op: "anim.explain", slide: "0", on: { click: "Kreis" }, mode: "replace", steps: [
+                { highlight: { el: "Web", color: "C00000" }, say: "Ein Klick." }, { highlight: { el: "Web", style: "pulse" } } ] } ] },
+            { ops: [ { op: "anim.explain", slide: "0", mode: "replace",
+                defaults: { show: { effect: "wipe", dir: "left" }, move: { duration: 1.5 } }, steps: [
+                    { show: [ "Paket" ], move: { el: "Paket", along: "Anfrage" }, say: "Kürzer." },
+                    { move: { el: "Paket", along: "Abfrage" }, hide: [ "Paket" ] } ] } ] },
+            { ops: [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { highlight: { el: "App", style: "pulse" }, say: "Noch." } ] },
+                { op: "slide.copy", slide: "0" } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            if (step.craft === true)
+                await craftDiagram(deck, 0)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides) {
+                const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
+                slides.push({ timing: /<p:timing>.*<\/p:timing>/s.exec(xml)?.[0] ?? null, animations: slide.animations ?? null,
+                    token: slide.shapes.find((sh) => sh.name.startsWith("Paket"))?.frame ?? null, notes: slide.notes })
+            }
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
             .toMatchSnapshot()

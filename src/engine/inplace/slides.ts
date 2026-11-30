@@ -40,6 +40,7 @@ import { setChartData, type ChartDataDone } from "./chart-data.js"
 import { childFramePatch, dropGlue, glueConnector, inheritedXfrm, makeConnector, refitGroups, routeGlued, type GlueEnd,
     type Inherited } from "./connectors.js"
 import { shapeChildren } from "../xfrm.js"
+import { motionPath, type Offsets } from "./motion.js"
 
 /**  is the shape the placeholder with the given idx  */
 const isPlaceholder = (idx: number) => (shape: Element): boolean => {
@@ -655,6 +656,8 @@ interface Pass {
     /**  relationship ids the effects an animation step removed referenced
          (a sound): they go unless still referenced  */
     cleared: string[]
+    /**  where the moves of anim.explain left the elements so far  */
+    offsets: Offsets
 }
 
 /**  the error of an addressed shape the slide lacks  */
@@ -937,12 +940,24 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         for (const step of anim.steps) {
             const shape = shapeOf(step.target, `element '${step.label}' to animate`)
             const spid = idOfShape(shape)
+            /*  a move of anim.explain: its path from the slide as it lies  */
+            const motion = step.motion
+            const path = motion === undefined ? step.path : motionPath(motion, shape,
+                motion.kind === "along" ? shapeOf(motion.connector, `connector '${motion.label}'`) : null, await slideSizeOf(pass.pkg),
+                pass.offsets, step.label)
             /*  one step at a time: each written id belongs to its step's
                 shape, or to the trigger (a new sequence's condition)  */
-            for (const node of appendEffects(pass.slide, seq, effectSpecs(pass, step, shape, spid).map((spec) => ({ spec, group: 1 }))))
+            for (const node of appendEffects(pass.slide, seq, effectSpecs(pass, { ...step, path }, shape, spid)
+                .map((spec) => ({ spec, group: 1 }))))
                 pass.animRefs.push({ node, shape: trigger !== null && node.parentNode?.parentNode?.nodeName === "p:cond" ? trigger : shape })
         }
     }
+}
+
+/**  the slide size of a deck (EMU)  */
+const slideSizeOf = async (pkg: Package): Promise<{ w: number, h: number }> => {
+    const size = firstElement(await pkg.xml("ppt/presentation.xml"), "p:sldSz")
+    return { w: Number(size?.getAttribute("cx") ?? "12192000"), h: Number(size?.getAttribute("cy") ?? "6858000") }
 }
 
 /**  the shape id of a shape  */
@@ -1021,7 +1036,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
         swaps: [], charts: [], relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
         notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
-        cleared: []
+        cleared: [], offsets: new Map()
     }
     for (const step of entry.steps)
         await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)

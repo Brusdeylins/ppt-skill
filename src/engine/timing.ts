@@ -154,9 +154,13 @@ const effectEnd = (par: Element): number => {
     return (Number.isFinite(delay) ? delay : 0) + effectSpan(par) * times * (cTn?.getAttribute("autoRev") === "1" ? 2 : 1)
 }
 
-/**  the end of a time group: the latest end of its effects  */
-const groupEnd = (timeGroup: Element): number =>
-    Math.max(0, ...childrenOf(childOf(cTnOf(timeGroup), [ "p:childTnLst" ]), [ "p:par" ]).map(effectEnd))
+/**  the end of a time group in its click group: its start (the delay of
+     its time node -- time groups start relative to their click group)
+     and the latest end of its effects  */
+const groupEnd = (timeGroup: Element): number => {
+    const start = delayOf(cTnOf(timeGroup))
+    return (Number.isFinite(start) ? start : 0) + Math.max(0, ...childrenOf(childOf(cTnOf(timeGroup), [ "p:childTnLst" ]), [ "p:par" ]).map(effectEnd))
+}
 
 /**  the highest time node id of a timing  */
 const maxId = (timing: Element): number =>

@@ -8,11 +8,12 @@
 **  the frame a group's child shows on the slide, the connection sites,
 **  and the routes: every routed connector starts and ends at its ends,
 **  an elbow leaves its start along the start site's direction and enters
-**  its end against the end site's direction.
+**  its end against the end site's direction; the path a connector
+**  draws (an explainer's token follows it) runs through the same corners.
 */
 
 import { describe, expect, it } from "vitest"
-import { SIDE_DIRS, childToParent, connectorEnds, facingSide, fromSlide, localToParent, parentToChild, routeConnector,
+import { SIDE_DIRS, childToParent, connectorEnds, connectorPath, facingSide, fromSlide, localToParent, parentToChild, routeConnector,
     routeOf, sideOfSite, siteAt, siteIndex, slideFrame, toSlide, type Point, type Side, type Xfrm } from "../../src/core/geometry.js"
 
 /**  a transform  */
@@ -134,5 +135,27 @@ describe("routes", () => {
         const geo = routeConnector("elbow", { point: { x: 10, y: 500 }, dir: SIDE_DIRS.top }, { point: { x: 300, y: 20 }, dir: SIDE_DIRS.left }, 25)
         const ends = connectorEnds(xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV }))
         expect([ r(ends.from), r(ends.to) ]).toEqual([ { x: 10, y: 500 }, { x: 300, y: 20 } ])
+    })
+
+    it("draws a connector's path through the corners of its geometry", () => {
+        const corners = (geo: ReturnType<typeof routeConnector>): Point[] =>
+            (connectorPath(xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV }), geo.prst,
+                [ geo.adj ?? undefined ]) ?? []).map(r)
+        const ends = [ [ "right", "left" ], [ "bottom", "top" ], [ "top", "left" ], [ "right", "right" ], [ "left", "bottom" ] ] as const
+        for (const [ a, b ] of ends)
+            for (const to of [ { x: 400, y: 300 }, { x: -250, y: 180 }, { x: 320, y: -260 } ]) {
+                const route = { point: { x: 0, y: 0 }, dir: SIDE_DIRS[a] }
+                const end = { point: to, dir: SIDE_DIRS[b] }
+                const elbow = routeConnector("elbow", route, end, 50)
+                expect(corners(elbow)).toEqual(pathOf(elbow).map(r))
+                expect(corners(routeConnector("straight", route, end, 50))).toEqual([ { x: 0, y: 0 }, r(to) ])
+            }
+        /*  the four- and five-segment presets of PowerPoint, by their
+            adjustments (defaults: halfway)  */
+        expect(connectorPath(xf(0, 0, 100, 200), "bentConnector4", [ 120000, 25000 ]))
+            .toEqual([ { x: 0, y: 0 }, { x: 120, y: 0 }, { x: 120, y: 50 }, { x: 100, y: 50 }, { x: 100, y: 200 } ])
+        expect(connectorPath(xf(0, 0, 100, 200), "bentConnector5", []))
+            .toEqual([ { x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 100 }, { x: 50, y: 100 }, { x: 50, y: 200 }, { x: 100, y: 200 } ])
+        expect(connectorPath(xf(0, 0, 100, 200), "curvedConnector3", [])).toBeNull()
     })
 })

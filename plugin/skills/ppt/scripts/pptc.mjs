@@ -19461,7 +19461,7 @@ var animHelp = () => {
     return `${type}:
 ${wrapped.map((w, i) => `  ${w}${i < wrapped.length - 1 ? "," : ""}`).join("\n")}`;
   });
-  return `ANIMATIONS -- anim.add, anim.set, anim.clear
+  return `ANIMATIONS -- anim.add, anim.set, anim.clear, anim.explain
 
 A slide's animation is a list of effects in the order they play (the
 Animation Pane): "start" click (default) waits for a click, "with"
@@ -19510,9 +19510,45 @@ slide.copy keeps them. 'state --level full' reads { main, triggers:
 [{ click, steps }] } -- the form anim.set takes; an effect the catalogue
 does not know reads "effect": "unknown" with its preset.
 
+anim.explain: an explainer animation in plain steps -- one click per
+step ("wait": seconds instead: after the previous step), everything in
+a step at once. Elements address by name (or a group child's path).
+
+  { "op": "anim.explain", "slide": SEL, "mode": "replace", "steps": [
+    { "show": [ "Client", { "el": "Notes", "paragraph": 0 } ],
+      "say": "The client sends a request." },
+    { "show": [ "Token" ], "move": { "el": "Token", "along": "Req" },
+      "highlight": { "el": "Server" } },
+    { "move": { "el": "Token", "along": "Req", "reverse": true },
+      "highlight": { "el": "Server", "style": "pulse" }, "wait": 1 },
+    { "hide": [ "Token" ], "show": [ { "el": "Notes", "paragraph": 1 } ] } ] }
+
+"show" enters (default fade 0.5 s), "hide" leaves (fade 0.5 s); an
+element (or paragraph) whose first show/hide is a show starts hidden,
+all others stay as they are. "highlight": "style" "color" (default)
+gives the element's fill "color" (default accent2) until the next step
+brings its own fill back -- it needs a solid fill --, "pulse" pulses it
+once. "move": "to" { "dx", "dy" } (inches) or { "x", "y" } (the
+top-left corner), from where its earlier moves left it; "along" a
+straight or elbow connector, from its start ("reverse": from its end)
+-- the element's first move along one puts its centre on that start
+(its frame changes). The path follows the connector as it lies when the
+op applies: place and route first, explain last. "say": one paragraph
+of the speaker notes, "[n] text" for step n ("[Button n]" in the
+sequence a click on Button starts); "mode" "replace" takes the place
+of the sequence's effects and of the paragraphs a former anim.explain
+of it wrote (the other paragraphs stay), "append" adds to both.
+"defaults": { "show"|"hide": { effect, dir, duration }, "highlight":
+{ color, duration }, "move": { duration } }. A show of a visible
+element, a hide of a hidden one, a highlight or move of a hidden one, a
+colour highlight without a fill fail at plan time (E_SCHEMA); el.rm of
+a connector a planned move follows fails. 'state' reads the expansion
+back as the normal list.
+
 Restraint: animate only what explains -- one idea per click, the end
 picture complete (an element an exit effect hides must not lie over
-text: W_ANIM_STATIC), the slide readable without animation.
+text, a move must not end over text: W_ANIM_STATIC), the slide readable
+without animation.
 
 ${lines.join("\n")}`;
 };
@@ -19705,7 +19741,9 @@ Options:
                     static picture -- print, PDF, no animations -- shows
                     it, not the text; keep the end picture complete:
                     move it off the text or let the text enter
-                    instead), W_MORPH_UNMATCHED (on a Morph slide an
+                    instead; or an anim.explain move ends over text:
+                    the slide show's end picture hides it),
+                    W_MORPH_UNMATCHED (on a Morph slide an
                     element meant to morph has no partner on the slide
                     before it -- a "!!" name without its twin or twice,
                     or a name the other slide leaves unmatched under
@@ -20115,6 +20153,27 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                element's effects and the sequence it triggers along;
                'state --level full' reads the timeline back as
                { main, triggers: [{ click, steps }] } -- the same form
+  anim.explain an explainer animation in plain steps, one click each
+               (or "wait": s -- after the previous step, no click);
+               everything in a step plays at once; expanded into the
+               effects anim.set writes ('pptc help anim')
+               { "op": "anim.explain", "slide": SEL, "mode": "replace",
+                 "steps": [ { "show": [ "Server" ], "say": "..." },
+                 { "move": { "el": "Token", "along": "Req" },
+                   "highlight": { "el": "Server" } } ] }
+               show/hide: [ name | path | { "el", "paragraph": n |
+               [first, last] } ] (fade 0.5 s); highlight: { "el",
+               "style": "color" (fill, default accent2, back at the
+               next step) | "pulse", "color" }; move: { "el", "to":
+               { "dx", "dy" } | { "x", "y" } } or { "el", "along":
+               connector, "reverse" } (straight/elbow; the first such
+               move puts the element on the connector's start); say:
+               the step's paragraph of the notes ("[n] ..."); defaults:
+               { show|hide: { effect, dir, duration }, highlight:
+               { color, duration }, move: { duration } }. "mode"
+               replace takes the place of the sequence's effects and of
+               the notes paragraphs a former anim.explain of it wrote;
+               append adds to them
 
 Sections: the fill field "section" starts a section at the slide (created
 if missing); it runs up to the next section start, so a slide inside a
@@ -20567,9 +20626,9 @@ var estimateCapacity = (frame, fontSizePt) => {
     fontSizePt
   };
 };
-var estimateUsedLines = (paragraphs, capacity) => {
+var estimateUsedLines = (paragraphs2, capacity) => {
   let lines = 0;
-  for (const p2 of paragraphs)
+  for (const p2 of paragraphs2)
     lines += Math.max(1, Math.ceil(p2.length / capacity.charsPerLine));
   return lines;
 };
@@ -21476,6 +21535,40 @@ var connectorEnds = (xf) => ({
   from: localToParent(xf, { x: 0, y: 0 }),
   to: localToParent(xf, { x: xf.w, y: xf.h })
 });
+var BENT_ADJ = 5e4;
+var connectorPath = (xf, prst, adj) => {
+  const { w, h } = xf;
+  const a = (i, of) => of * (adj[i] ?? BENT_ADJ) / 1e5;
+  let local;
+  switch (prst) {
+    case "line":
+    case "straightConnector1":
+      local = [{ x: 0, y: 0 }, { x: w, y: h }];
+      break;
+    case "bentConnector2":
+      local = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }];
+      break;
+    case "bentConnector3":
+      local = [{ x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: h }, { x: w, y: h }];
+      break;
+    case "bentConnector4":
+      local = [{ x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: a(1, h) }, { x: w, y: a(1, h) }, { x: w, y: h }];
+      break;
+    case "bentConnector5":
+      local = [
+        { x: 0, y: 0 },
+        { x: a(0, w), y: 0 },
+        { x: a(0, w), y: a(1, h) },
+        { x: a(2, w), y: a(1, h) },
+        { x: a(2, w), y: h },
+        { x: w, y: h }
+      ];
+      break;
+    default:
+      return null;
+  }
+  return local.map((p2) => localToParent(xf, p2));
+};
 
 // src/core/ops/connectors.ts
 var GLUE_TYPES = "shapes (" + GLUE_PRESETS.join(", ") + "), textboxes, pictures and placeholders";
@@ -21781,6 +21874,10 @@ var animClear = {
   }
 };
 var dropAnimsOf = (entry, gone) => {
+  for (const anim of entry.anims)
+    for (const step of anim.action === "add" ? anim.steps : [])
+      if (step.motion?.kind === "along" && gone(step.motion.connector) && !gone(step.target))
+        throw new PptcError("E_SCHEMA", `connector '${step.motion.label}' guides the move of '${step.label}' an anim.explain planned -- remove the move first (anim.explain again, mode replace), or keep the connector`);
   entry.steps = entry.steps.flatMap((s) => {
     if (s.kind !== "anim")
       return [s];
@@ -43262,6 +43359,57 @@ var AnimStepSchema = external_exports.object({
   ).optional()
 }).strict();
 var AnimSequenceSchema = external_exports.union([external_exports.literal("main"), external_exports.object({ click: ElementAddressSchema }).strict()]);
+var ExplainTargetSchema = external_exports.union([
+  ElementAddressSchema,
+  external_exports.object({
+    el: ElementAddressSchema,
+    paragraph: external_exports.union([external_exports.number().int().min(0), external_exports.tuple([external_exports.number().int().min(0), external_exports.number().int().min(0)]).refine(([a, b]) => a <= b, "a paragraph range [first, last] needs first <= last")])
+  }).strict()
+]);
+var ExplainHighlightSchema = external_exports.object({
+  el: ElementAddressSchema,
+  style: external_exports.enum(["color", "pulse"]).optional(),
+  color: ColorSchema.optional()
+}).strict().refine((h) => h.color === void 0 || h.style !== "pulse", "a 'pulse' highlight takes no 'color'");
+var ExplainMoveSchema = external_exports.union([
+  external_exports.object({
+    el: ElementAddressSchema,
+    to: external_exports.union([
+      external_exports.object({ dx: external_exports.number().min(-1e3).max(1e3).optional(), dy: external_exports.number().min(-1e3).max(1e3).optional() }).strict().refine((t) => t.dx !== void 0 || t.dy !== void 0, "an offset needs 'dx' or 'dy'"),
+      external_exports.object({ x: external_exports.number().min(-1e3).max(1e3).optional(), y: external_exports.number().min(-1e3).max(1e3).optional() }).strict().refine((t) => t.x !== void 0 || t.y !== void 0, "a place needs 'x' or 'y'")
+    ])
+  }).strict(),
+  external_exports.object({
+    el: ElementAddressSchema,
+    along: ElementAddressSchema,
+    reverse: external_exports.boolean().optional()
+  }).strict()
+]);
+var EXPLAIN_ACTIONS = ["show", "hide", "highlight", "move"];
+var ExplainStepSchema = external_exports.object({
+  show: external_exports.array(ExplainTargetSchema).min(1).optional(),
+  hide: external_exports.array(ExplainTargetSchema).min(1).optional(),
+  highlight: external_exports.union([ExplainHighlightSchema, external_exports.array(ExplainHighlightSchema).min(1)]).optional(),
+  move: external_exports.union([ExplainMoveSchema, external_exports.array(ExplainMoveSchema).min(1)]).optional(),
+  say: XmlStringSchema.min(1).refine((s) => !/[\r\n]/.test(s), "'say' is one paragraph of the speaker notes -- no line break").optional(),
+  /**  play this step that many seconds after the previous one ends
+       instead of on a click  */
+  wait: external_exports.number().min(0).max(3600).optional()
+}).strict().refine(
+  (s) => EXPLAIN_ACTIONS.some((a) => s[a] !== void 0),
+  `an explainer step needs at least one of ${EXPLAIN_ACTIONS.join(", ")} ('say' and 'wait' alone animate nothing)`
+);
+var ExplainEffectSchema = external_exports.object({
+  effect: external_exports.string().min(1).optional(),
+  dir: external_exports.string().min(1).optional(),
+  duration: external_exports.number().positive().max(3600).optional()
+}).strict();
+var ExplainDefaultsSchema = external_exports.object({
+  show: ExplainEffectSchema.optional(),
+  hide: ExplainEffectSchema.optional(),
+  highlight: external_exports.object({ color: ColorSchema.optional(), duration: external_exports.number().positive().max(3600).optional() }).strict().optional(),
+  move: external_exports.object({ duration: external_exports.number().positive().max(3600).optional() }).strict().optional()
+}).strict();
 var TransitionAdvanceSchema = external_exports.object({
   click: external_exports.boolean().optional(),
   after: external_exports.number().min(0).max(86399).optional()
@@ -43682,7 +43830,7 @@ var replaceRichText = (text, spec) => {
   if (typeof text === "string")
     return replacePlain(text, spec);
   let count = 0;
-  const paragraphs = text.map((p2) => {
+  const paragraphs2 = text.map((p2) => {
     if (p2.runs === void 0) {
       const done2 = replacePlain(p2.text ?? "", spec);
       count += done2.count;
@@ -43697,7 +43845,7 @@ var replaceRichText = (text, spec) => {
       return t === null || t === void 0 ? [] : [{ ...r, text: t }];
     }) };
   });
-  return { text: count === 0 ? text : paragraphs, count };
+  return { text: count === 0 ? text : paragraphs2, count };
 };
 
 // src/core/ops/replace.ts
@@ -43797,6 +43945,298 @@ var textReplace = {
         notes: op.notes === true && entry.notes === null,
         ...skipped(ctx, entry)
       } });
+    }
+  }
+};
+
+// src/core/ops/explain.ts
+var SHOW = { effect: "fade", duration: 0.5 };
+var HIDE = { effect: "fade", duration: 0.5 };
+var HIGHLIGHT = { color: "accent2", duration: 0.5 };
+var MOVE = { duration: 1 };
+var MOTION = "lineRight";
+var visibilityEffect = (type, given, fallback, name) => {
+  const effect = given?.effect ?? fallback.effect;
+  const ref = findEffect(type, effect, given?.dir);
+  if (typeof ref === "string")
+    throw new PptcError("E_SCHEMA", `defaults.${name}: ${ref}`);
+  const timed = effectParams(ref).duration;
+  if (given?.duration !== void 0 && !timed)
+    throw new PptcError("E_SCHEMA", `defaults.${name}: ${type} effect '${effect}' has no duration of its own`);
+  const duration3 = given?.duration ?? (given?.effect === void 0 ? fallback.duration : void 0);
+  return { effect, ...given?.dir !== void 0 && { dir: given.dir }, ...timed && duration3 !== void 0 && { duration: duration3 } };
+};
+var targetOf = (target) => typeof target === "string" || Array.isArray(target) ? target : { el: target.el, paragraph: target.paragraph };
+var listOf = (value) => value === void 0 ? [] : Array.isArray(value) ? value : [value];
+var fillOf = (entry, target) => {
+  if (typeof target.el !== "string") {
+    const spec = target.el.spec;
+    return spec.type === "shape" || spec.type === "textbox" ? spec.fill ?? null : null;
+  }
+  const key = target.el;
+  return entry.edits.findLast((e) => e.name === key && e.set.fill !== void 0)?.set.fill ?? target.found?.shape.fill ?? null;
+};
+var same = (a, b) => a === b;
+var expand = (ctx, entry, op) => {
+  const defaults2 = op.defaults ?? {};
+  const show = visibilityEffect("entrance", defaults2.show, SHOW, "show");
+  const hide2 = visibilityEffect("exit", defaults2.hide, HIDE, "hide");
+  const color = defaults2.highlight?.color ?? HIGHLIGHT.color;
+  const colorDuration = defaults2.highlight?.duration ?? HIGHLIGHT.duration;
+  const moveDuration = defaults2.move?.duration ?? MOVE.duration;
+  const planned = [];
+  const shows2 = [];
+  const movers = [];
+  const actors = [];
+  let held = [];
+  op.steps.forEach((step, i) => {
+    const where = `steps[${i}]`;
+    try {
+      const effects = [];
+      for (const target of step.show ?? [])
+        effects.push({ action: "show", step: { target: targetOf(target), type: "entrance", ...show } });
+      for (const target of step.hide ?? [])
+        effects.push({ action: "hide", step: { target: targetOf(target), type: "exit", ...hide2 } });
+      const highlighted = [];
+      for (const h of listOf(step.highlight)) {
+        const el = resolveAnim(ctx, entry, h.el);
+        actors.push({ step: i, el: el.el, label: el.label, what: "highlight" });
+        if (h.style === "pulse") {
+          effects.push({ action: "highlight", step: {
+            target: h.el,
+            type: "emphasis",
+            effect: "flashBulb",
+            ...defaults2.highlight?.duration !== void 0 && { duration: defaults2.highlight.duration }
+          } });
+          continue;
+        }
+        const fill = fillOf(entry, el);
+        if (fill === null)
+          throw new PptcError("E_SCHEMA", `highlight '${el.label}' (style 'color') needs an element with a solid fill of its own to return to -- give it a fill (el.add / el.set 'fill'), or highlight it with style 'pulse'`);
+        highlighted.push({ address: h.el, el, fill });
+        effects.push({ action: "highlight", step: {
+          target: h.el,
+          type: "emphasis",
+          effect: "changeFillColor",
+          color: h.color ?? color,
+          duration: colorDuration
+        } });
+      }
+      for (const m of listOf(step.move))
+        effects.push(planMove(ctx, entry, m, moveDuration, movers, i));
+      for (const h of held)
+        if (!highlighted.some((n) => same(n.el.el, h.el.el)))
+          effects.push({ action: "reset", step: {
+            target: h.address,
+            type: "emphasis",
+            effect: "changeFillColor",
+            color: h.fill,
+            duration: colorDuration
+          } });
+      held = highlighted;
+      const visible = [];
+      effects.forEach((fx, n) => {
+        const one = {
+          ...fx.step,
+          start: n > 0 ? "with" : step.wait === void 0 ? "click" : "after",
+          ...step.wait !== void 0 && step.wait > 0 && { delay: step.wait }
+        };
+        const done = planStep(ctx, entry, one, null);
+        if (fx.motion !== void 0)
+          done.motion = { ...fx.motion, first: false };
+        planned.push(done);
+        if (fx.action === "show" || fx.action === "hide") {
+          const part = done.part;
+          const paras = part === null || !("paragraph" in part) ? null : typeof part.paragraph === "number" ? [part.paragraph] : Array.isArray(part.paragraph) ? range(part.paragraph[0], part.paragraph[1]) : null;
+          visible.push({ action: fx.action, el: done.target, label: done.label, paras });
+        }
+      });
+      shows2.push(visible);
+    } catch (err) {
+      if (err instanceof PptcError)
+        throw new PptcError(err.code, `${where}: ${err.message}`, err.details);
+      throw err;
+    }
+  });
+  checkVisibility(shows2, [...movers.map((m) => ({ ...m, what: "move" })), ...actors]);
+  const seen = /* @__PURE__ */ new Set();
+  for (const step of planned)
+    if (step.motion !== void 0 && !seen.has(step.target)) {
+      seen.add(step.target);
+      step.motion.first = true;
+    }
+  return planned;
+};
+var range = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
+var planMove = (ctx, entry, move, duration3, movers, step) => {
+  const mover = resolveAnim(ctx, entry, move.el);
+  const kind = typeof mover.el === "string" ? mover.found?.shape.type : mover.el.spec.type;
+  if (kind === "connector")
+    throw new PptcError("E_SCHEMA", `'${mover.label}' is a connector: an explainer moves shapes, textboxes and pictures`);
+  const found = mover.found;
+  if (found !== null && found.shape.frame === null && !entry.edits.some((e) => e.name === found.key && e.set.frame !== void 0))
+    throw new PptcError("E_SCHEMA", `'${mover.label}' takes its frame from the layout: give it one of its own (el.set frame) before it moves`);
+  const first = !movers.some((m) => same(m.el, mover.el));
+  movers.push({ step, el: mover.el, label: mover.label });
+  const effect = { action: "move", step: { target: move.el, type: "path", effect: MOTION, duration: duration3 } };
+  if ("to" in move) {
+    const to = move.to;
+    effect.motion = "dx" in to || "dy" in to ? { kind: "by", dx: "dx" in to ? to.dx ?? 0 : 0, dy: "dy" in to ? to.dy ?? 0 : 0 } : { kind: "to", x: "x" in to ? to.x ?? null : null, y: "y" in to ? to.y ?? null : null };
+    return effect;
+  }
+  const connector = resolveAnim(ctx, entry, move.along);
+  if (typeof connector.el === "string" ? connector.found?.shape.type !== "connector" : connector.el.spec.type !== "connector")
+    throw new PptcError("E_SCHEMA", `'${connector.label}' is no connector: 'along' follows a straight or elbow connector`);
+  const route = typeof connector.el === "string" ? connector.found?.shape.route : connector.el.spec.type === "connector" ? connector.el.spec.route ?? "straight" : void 0;
+  if (route === "curved")
+    throw new PptcError("E_SCHEMA", `connector '${connector.label}' is curved: 'along' follows a straight or elbow connector`);
+  if (first && found !== null && (found.parent !== null || found.shape.type === "placeholder"))
+    throw new PptcError("E_SCHEMA", `'${mover.label}' moves along '${connector.label}' first, which puts it on the connector's start: a top-level shape, textbox or picture (no placeholder, no group's child) moves so`);
+  effect.motion = { kind: "along", connector: connector.el, label: connector.label, reverse: move.reverse ?? false };
+  return effect;
+};
+var checkVisibility = (steps, actors) => {
+  const all2 = steps.flat();
+  const fail = (i, message) => {
+    throw new PptcError("E_SCHEMA", `steps[${i}]: ${message}`);
+  };
+  const whole = /* @__PURE__ */ new Map();
+  const paras = /* @__PURE__ */ new Map();
+  for (const v of all2) {
+    if (v.paras === null) {
+      if (!whole.has(v.el))
+        whole.set(v.el, v.action !== "show");
+      continue;
+    }
+    const map2 = paras.get(v.el) ?? /* @__PURE__ */ new Map();
+    paras.set(v.el, map2);
+    for (const p2 of v.paras)
+      if (!map2.has(p2))
+        map2.set(p2, v.action !== "show");
+  }
+  for (const v of all2)
+    if (v.paras === null && v.action === "show" && paras.has(v.el))
+      fail(steps.findIndex((s) => s.includes(v)), `'${v.label}' is shown as a whole and by paragraph -- show it one way`);
+  steps.forEach((step, i) => {
+    const shownNow = /* @__PURE__ */ new Set();
+    const touched = /* @__PURE__ */ new Map();
+    const before = new Map(whole);
+    for (const v of step) {
+      const units = touched.get(v.el) ?? /* @__PURE__ */ new Set();
+      touched.set(v.el, units);
+      for (const k of v.paras === null ? ["*"] : v.paras.map(String)) {
+        if (units.has(k))
+          fail(i, `'${v.label}'${k === "*" ? "" : ` paragraph ${k}`} is shown or hidden twice in one step`);
+        units.add(k);
+      }
+      if (v.paras === null) {
+        const isVisible = whole.get(v.el) ?? true;
+        if (v.action === "show" && isVisible)
+          fail(i, `'${v.label}' is visible at this step -- hide it first, or show it only here (it then starts hidden)`);
+        if (v.action === "hide" && !isVisible)
+          fail(i, `'${v.label}' is hidden at this step -- show it first`);
+        whole.set(v.el, v.action === "show");
+        if (v.action === "show")
+          shownNow.add(v.el);
+        continue;
+      }
+      if (!(before.get(v.el) ?? true))
+        fail(i, `'${v.label}' is hidden at this step -- show it before its paragraphs`);
+      const map2 = paras.get(v.el);
+      for (const p2 of v.paras) {
+        const isVisible = map2.get(p2) ?? true;
+        if (v.action === "show" && isVisible)
+          fail(i, `paragraph ${p2} of '${v.label}' is visible at this step -- hide it first, or show it only here`);
+        if (v.action === "hide" && !isVisible)
+          fail(i, `paragraph ${p2} of '${v.label}' is hidden at this step -- show it first`);
+        map2.set(p2, v.action === "show");
+      }
+    }
+    for (const a of actors.filter((x) => x.step === i))
+      if (!(before.get(a.el) ?? true) && !shownNow.has(a.el))
+        fail(i, `'${a.label}' is hidden at this step -- show it before (or in) the step that ${a.what === "move" ? "moves" : "highlights"} it`);
+  });
+};
+var paragraphs = (text) => text === "" ? [] : text.split("\n");
+var explainNotes = (ctx, entry, op) => {
+  const says = op.steps.map((s) => s.say);
+  const replaced = [];
+  let base = entry.notes;
+  if (base === null) {
+    const part = entry.source.kind === "self" ? entry.source.part : null;
+    base = part === null ? "" : ctx.deck.slides.find((s) => s.part === part)?.notes ?? "";
+    for (const { replace } of entry.stepsOf("replace"))
+      if (replace.notes) {
+        const done = replacePlain(base, replace);
+        base = done.text;
+        if (done.count > 0)
+          replaced.push({ op: replace.op, count: done.count });
+      }
+  }
+  const label = op.on === void 0 || op.on === "main" ? "" : `${addressText(op.on.click)} `;
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mark = new RegExp(`^\\[${escaped}(\\d+)\\] `);
+  const lines = paragraphs(base);
+  const mine = lines.flatMap((line, k) => mark.test(line) ? [k] : []);
+  if (says.every((s) => s === void 0) && (op.mode === "append" || mine.length === 0))
+    return null;
+  const offset = op.mode === "append" ? Math.max(0, ...mine.map((k) => Number(mark.exec(lines[k])?.[1] ?? "0"))) : 0;
+  const block = says.flatMap((say, i) => say === void 0 ? [] : [`[${label}${offset + i + 1}] ${say}`]);
+  let out;
+  if (op.mode === "append") {
+    const after = mine.length === 0 ? lines.length : mine.at(-1) + 1;
+    out = [...lines.slice(0, after), ...block, ...lines.slice(after)];
+  } else {
+    const first = mine[0] ?? lines.length;
+    const kept = lines.filter((_, k) => !mine.includes(k));
+    const insert = first - mine.filter((k) => k < first).length;
+    out = [...kept.slice(0, insert), ...block, ...kept.slice(insert)];
+  }
+  return { text: out.join("\n"), replaced };
+};
+var lintMoves = (ctx, entry, planned) => {
+  const warnings = [];
+  const moved = [...new Set(planned.filter((s) => s.motion !== void 0).map((s) => s.target))];
+  for (const el of moved) {
+    const moves = planned.filter((s) => s.target === el && s.motion !== void 0);
+    let frame = frameOf(ctx, entry, { target: el });
+    for (const m of moves) {
+      const motion = m.motion;
+      if (frame === null || motion.kind === "along") {
+        frame = null;
+        break;
+      }
+      frame = motion.kind === "by" ? { ...frame, x: frame.x + motion.dx, y: frame.y + motion.dy } : { ...frame, x: motion.x ?? frame.x, y: motion.y ?? frame.y };
+    }
+    const covered2 = frame === null ? [] : coveredText(ctx, entry, el, frame);
+    const label = moves[0].label;
+    if (covered2.length > 0)
+      warnings.push({
+        code: "W_ANIM_STATIC",
+        slide: slideAddrOf(ctx, entry),
+        element: label,
+        covers: covered2[0],
+        message: `'${label}' ends its moves over the text of '${covered2.join("', '")}': the end picture of the slide show hides it -- let the move end beside the text`
+      });
+  }
+  return warnings;
+};
+var animExplain = {
+  name: "anim.explain",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const seq = sequenceOf(ctx, entry, op.on);
+    const planned = expand(ctx, entry, op);
+    const notes = explainNotes(ctx, entry, op);
+    if (op.mode === "replace")
+      fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } });
+    fileAdd(ctx, entry, seq, planned);
+    ctx.plan.warnings.push(...lintMoves(ctx, entry, planned));
+    if (notes !== null) {
+      for (const { replace } of entry.stepsOf("replace"))
+        replace.notes = false;
+      entry.replaced.push(...notes.replaced);
+      fileStep(entry, { kind: "notes", text: notes.text });
     }
   }
 };
@@ -43974,7 +44414,8 @@ var HANDLERS = new Map(
     sectionRm,
     animAdd,
     animSet,
-    animClear
+    animClear,
+    animExplain
   ].map((h) => [h.name, h])
 );
 useChangeHandlers([elAdd, elSet, elRm]);
@@ -44331,6 +44772,14 @@ var AnimClearSchema = external_exports.object({
   on: AnimSequenceSchema.optional(),
   target: ElementAddressSchema.optional()
 }).strict();
+var AnimExplainSchema = external_exports.object({
+  op: external_exports.literal("anim.explain"),
+  slide: SlideSelectorSchema,
+  on: AnimSequenceSchema.optional(),
+  mode: external_exports.enum(["append", "replace"]),
+  steps: external_exports.array(ExplainStepSchema).min(1),
+  defaults: ExplainDefaultsSchema.optional()
+}).strict();
 var MorphChangeSchema = external_exports.discriminatedUnion("op", [
   external_exports.object({ op: external_exports.literal("el.add"), ...elAddFields }).strict(),
   external_exports.object({ op: external_exports.literal("el.set"), ...elSetFields }).strict().refine((op) => EL_SET_FIELDS.some((f) => op[f] !== void 0), EL_SET_NEEDS),
@@ -44369,7 +44818,8 @@ var OpSchema = external_exports.discriminatedUnion("op", [
   SectionRmSchema,
   AnimAddSchema,
   AnimSetSchema,
-  AnimClearSchema
+  AnimClearSchema,
+  AnimExplainSchema
 ]);
 var OpsDocumentSchema = external_exports.object({
   /**  optimistic lock: must equal the deck's current `rev` when given  */
@@ -44393,7 +44843,8 @@ var OP_NAMES = [
   "section.rm",
   "anim.add",
   "anim.set",
-  "anim.clear"
+  "anim.clear",
+  "anim.explain"
 ];
 
 // src/engine/reader.ts
@@ -45282,7 +45733,10 @@ var effectEnd = (par) => {
   const times = /^\d+$/.test(count) ? Number(count) / 1e3 : 1;
   return (Number.isFinite(delay) ? delay : 0) + effectSpan(par) * times * (cTn?.getAttribute("autoRev") === "1" ? 2 : 1);
 };
-var groupEnd = (timeGroup) => Math.max(0, ...childrenOf(childOf(cTnOf(timeGroup), ["p:childTnLst"]), ["p:par"]).map(effectEnd));
+var groupEnd = (timeGroup) => {
+  const start = delayOf(cTnOf(timeGroup));
+  return (Number.isFinite(start) ? start : 0) + Math.max(0, ...childrenOf(childOf(cTnOf(timeGroup), ["p:childTnLst"]), ["p:par"]).map(effectEnd));
+};
 var maxId = (timing) => Math.max(0, ...elements(timing, "p:cTn").map((c) => Number(c.getAttribute("id") ?? "0")).filter(Number.isFinite));
 var p = (doc, name, attrs = {}, ...children) => {
   const el = doc.createElementNS(NS_P, `p:${name}`);
@@ -45583,7 +46037,7 @@ var colorName = (el) => {
   const val = el.getAttribute("val");
   return el.nodeName === "a:srgbClr" || el.nodeName === "a:schemeClr" ? val : null;
 };
-var targetOf = (tgt) => {
+var targetOf2 = (tgt) => {
   const spid = tgt.getAttribute("spid") ?? "";
   const sub = childrenOf(tgt)[0];
   if (sub === void 0)
@@ -45622,7 +46076,7 @@ var readEffect = (timing, par) => {
   const type = cTn.getAttribute("nodeType");
   const start = type === "withEffect" ? "with" : type === "afterEffect" ? "after" : "click";
   const tgt = elements(par, "p:spTgt")[0];
-  const target = tgt === void 0 ? null : targetOf(tgt);
+  const target = tgt === void 0 ? null : targetOf2(tgt);
   const ref = effectOfPreset(cls, presetId, presetSubtype);
   if (ref === null || target === null)
     return { node: par, cls, presetId, presetSubtype, start, target, spec: null };
@@ -45726,14 +46180,14 @@ var sequenceSteps = (effects, addressOf, shapeOf3) => {
     if (part?.kind === "para" && part.st === part.end && first.spec !== null && first.target !== null) {
       const paras = textParagraphs(shapeOf3(first.target.spid));
       const run = effects.slice(i, i + paras.length);
-      const same = (e, n) => {
+      const same2 = (e, n) => {
         const p2 = e.target?.part;
         if (e.spec === null || p2?.kind !== "para" || p2.st !== paras[n] || p2.end !== paras[n] || e.target?.spid !== first.target?.spid || e.spec.grpId !== first.spec?.grpId || n > 0 && e.start !== "click")
           return false;
         const a = stepOf(e, addressOf);
         return a !== null && JSON.stringify({ ...a, target: null, start: null }) === JSON.stringify({ ...step, target: null, start: null });
       };
-      if (paras.length > 1 && run.length === paras.length && run.every(same)) {
+      if (paras.length > 1 && run.length === paras.length && run.every(same2)) {
         out.push({ ...step, target: { el: step.target.el, paragraph: "each" } });
         i += paras.length - 1;
         continue;
@@ -49020,9 +49474,9 @@ var chartType = (gen, type) => {
 var genTextRuns = (text, lang, colors) => {
   if (typeof text === "string" && !text.includes("\v"))
     return text;
-  const paragraphs = typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
+  const paragraphs2 = typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
   const out = [];
-  for (const p2 of paragraphs) {
+  for (const p2 of paragraphs2) {
     const runs = p2.runs ?? [paragraphRun(p2)];
     runs.forEach((r, i) => {
       const options = {
@@ -50332,8 +50786,8 @@ var editWorkbook = async (bytes, edit) => {
     const box = root === null ? null : parseBox(root.getAttribute("ref") ?? "");
     if (root === null || box === null || Number(root.getAttribute("totalsRowCount") ?? "0") > 0 || !inside(edit.before, box))
       continue;
-    const same = box.c1 === edit.before.c1 && box.r1 === edit.before.r1 && box.c2 === edit.before.c2 && box.r2 === edit.before.r2;
-    const next = same ? edit.after : {
+    const same2 = box.c1 === edit.before.c1 && box.r1 === edit.before.r1 && box.c2 === edit.before.c2 && box.r2 === edit.before.r2;
+    const next = same2 ? edit.after : {
       c1: Math.min(box.c1, edit.after.c1),
       r1: Math.min(box.r1, edit.after.r1),
       c2: Math.max(box.c2, edit.after.c2),
@@ -50450,10 +50904,10 @@ var analyze = (series, keepCat) => {
         return null;
       if (f === void 0)
         continue;
-      const range = parseRange(f);
-      if (range === null)
+      const range2 = parseRange(f);
+      if (range2 === null)
         return null;
-      refs.push({ ser, role, range });
+      refs.push({ ser, role, range: range2 });
     }
   if (refs.length === 0)
     return null;
@@ -50474,26 +50928,26 @@ var analyze = (series, keepCat) => {
   let cat = null;
   let lo = Infinity;
   let hi = -Infinity;
-  for (const { ser, role, range } of refs) {
+  for (const { ser, role, range: range2 } of refs) {
     if (isCat({ role }) && keepCat) {
-      lo = Math.min(lo, byRows ? range.r1 : range.c1);
-      hi = Math.max(hi, byRows ? range.r2 : range.c2);
-      if (first !== null && fromOf(range) !== first)
+      lo = Math.min(lo, byRows ? range2.r1 : range2.c1);
+      hi = Math.max(hi, byRows ? range2.r2 : range2.c2);
+      if (first !== null && fromOf(range2) !== first)
         return null;
-      first = fromOf(range);
+      first = fromOf(range2);
       continue;
     }
-    const line = lineOf(range);
+    const line = lineOf(range2);
     if (line === null)
       return null;
     if (role === "c:tx") {
-      if (fromOf(range) !== toOf(range) || header !== null && header !== fromOf(range))
+      if (fromOf(range2) !== toOf(range2) || header !== null && header !== fromOf(range2))
         return null;
-      header = fromOf(range);
+      header = fromOf(range2);
     } else {
-      if (first !== null && fromOf(range) !== first)
+      if (first !== null && fromOf(range2) !== first)
         return null;
-      first = fromOf(range);
+      first = fromOf(range2);
     }
     if (isCat({ role })) {
       if (cat !== null && cat !== line)
@@ -50502,7 +50956,7 @@ var analyze = (series, keepCat) => {
     }
     lo = Math.min(lo, line);
     hi = Math.max(hi, line);
-    for (let pos = fromOf(range); pos <= toOf(range); pos++)
+    for (let pos = fromOf(range2); pos <= toOf(range2); pos++)
       old.add(`${line},${pos}`);
     const own2 = lines.get(ser) ?? /* @__PURE__ */ new Map();
     own2.set(role, line);
@@ -51043,6 +51497,61 @@ var inheritedXfrm = (layout, master) => (shape) => {
   })();
 };
 
+// src/engine/inplace/motion.ts
+var fraction2 = (v) => String(Number(v.toFixed(5)));
+var cornersOf = (cxn) => {
+  const xf = xfrmOf(cxn);
+  const geom = childOf(childOf(cxn, ["p:spPr"]), ["a:prstGeom"]);
+  if (xf === null || geom === null)
+    return null;
+  const adj = ["adj1", "adj2", "adj3"].map((name) => {
+    const gd = childrenOf(childOf(geom, ["a:avLst"]), ["a:gd"]).find((g) => g.getAttribute("name") === name);
+    const m = /^val\s+(-?\d+)$/.exec(gd?.getAttribute("fmla") ?? "");
+    return m === null ? void 0 : Number(m[1]);
+  });
+  const chain = chainOf(cxn);
+  return connectorPath(xf, geom.getAttribute("prst") ?? "", adj)?.map((p2) => toSlide(chain, p2)) ?? null;
+};
+var motionPath = (motion, shape, connector, size, offsets, label) => {
+  const box = slideBoxOf(shape);
+  if (box === null)
+    throw new PptcError("E_ENGINE", `'${label}' has no frame of its own to move from`);
+  const start = motion.first ? { x: 0, y: 0 } : offsets.get(shape) ?? { x: 0, y: 0 };
+  let points;
+  switch (motion.kind) {
+    case "by":
+      points = [start, { x: start.x + motion.dx * EMU_PER_INCH, y: start.y + motion.dy * EMU_PER_INCH }];
+      break;
+    case "to":
+      points = [start, {
+        x: motion.x === null ? start.x : motion.x * EMU_PER_INCH - box.x,
+        y: motion.y === null ? start.y : motion.y * EMU_PER_INCH - box.y
+      }];
+      break;
+    case "along": {
+      const corners2 = connector === null ? null : cornersOf(connector);
+      if (corners2 === null)
+        throw new PptcError("E_ENGINE", `connector '${motion.label}' is neither straight nor elbow: '${label}' cannot follow it`);
+      if (motion.reverse)
+        corners2.reverse();
+      const first = corners2[0];
+      let center = { x: box.x + box.w / 2, y: box.y + box.h / 2 };
+      if (motion.first) {
+        const off = childOf(xfrmElement(shape), ["a:off"]);
+        off?.setAttribute("x", String(Math.round(first.x - box.w / 2)));
+        off?.setAttribute("y", String(Math.round(first.y - box.h / 2)));
+        center = first;
+      }
+      const rel = corners2.map((p2) => ({ x: p2.x - center.x, y: p2.y - center.y }));
+      points = motion.first ? rel : [start, ...rel];
+    }
+  }
+  offsets.set(shape, points.at(-1));
+  const corners = points.filter((p2, i) => i === 0 || Math.abs(p2.x - points[i - 1].x) + Math.abs(p2.y - points[i - 1].y) > 1);
+  const [head, ...rest] = corners.map((p2) => `${fraction2(p2.x / size.w)} ${fraction2(p2.y / size.h)}`);
+  return `M ${head ?? "0 0"} ${rest.map((p2) => `L ${p2} `).join("")}E`;
+};
+
 // src/engine/inplace/slides.ts
 var isPlaceholder = (idx) => (shape) => {
   const ph = firstElement(shape, "p:ph");
@@ -51477,9 +51986,9 @@ var REPLAY = {
     if (shape === null)
       return;
     release(pass, shape);
-    const targetOf2 = new Map(pkg.targets(pass.part, pass.rels).map((t) => [t.id, t.target]));
+    const targetOf3 = new Map(pkg.targets(pass.part, pass.rels).map((t) => [t.id, t.target]));
     for (const relIds of elements(shape, "dgm:relIds")) {
-      const data = targetOf2.get(relIds.getAttribute("r:dm") ?? "") ?? null;
+      const data = targetOf3.get(relIds.getAttribute("r:dm") ?? "") ?? null;
       const relId = data !== null && pkg.has(data) ? firstElement(await pkg.xml(data), "dsp:dataModelExt")?.getAttribute("relId") ?? void 0 : void 0;
       if (relId !== void 0)
         pass.forced.add(relId);
@@ -51645,10 +52154,23 @@ var REPLAY = {
     for (const step of anim.steps) {
       const shape = shapeOf3(step.target, `element '${step.label}' to animate`);
       const spid = idOfShape(shape);
-      for (const node2 of appendEffects(pass.slide, seq, effectSpecs(pass, step, shape, spid).map((spec) => ({ spec, group: 1 }))))
+      const motion = step.motion;
+      const path11 = motion === void 0 ? step.path : motionPath(
+        motion,
+        shape,
+        motion.kind === "along" ? shapeOf3(motion.connector, `connector '${motion.label}'`) : null,
+        await slideSizeOf(pass.pkg),
+        pass.offsets,
+        step.label
+      );
+      for (const node2 of appendEffects(pass.slide, seq, effectSpecs(pass, { ...step, path: path11 }, shape, spid).map((spec) => ({ spec, group: 1 }))))
         pass.animRefs.push({ node: node2, shape: trigger !== null && node2.parentNode?.parentNode?.nodeName === "p:cond" ? trigger : shape });
     }
   }
+};
+var slideSizeOf = async (pkg) => {
+  const size = firstElement(await pkg.xml("ppt/presentation.xml"), "p:sldSz");
+  return { w: Number(size?.getAttribute("cx") ?? "12192000"), h: Number(size?.getAttribute("cy") ?? "6858000") };
 };
 var idOfShape = (shape) => firstElement(shape, "p:cNvPr")?.getAttribute("id") ?? "";
 var effectSpecs = (pass, step, shape, spid) => {
@@ -51726,7 +52248,8 @@ var editSlide = async (pkg, work) => {
     context: null,
     renamed: /* @__PURE__ */ new Map(),
     animRefs: [],
-    cleared: []
+    cleared: [],
+    offsets: /* @__PURE__ */ new Map()
   };
   for (const step of entry.steps)
     await REPLAY[step.kind](pass, step);

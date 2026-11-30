@@ -20,7 +20,8 @@
 **  connector's ends on the sites it is glued to, and the names and texts
 **  as the ops left them; the animations of every slide (anim.add on the
 **  main sequence and on triggers, anim.set replace, anim.clear, el.rm of
-**  animated and triggering textboxes, slide copies, renames by path) and
+**  animated and triggering textboxes, slide copies, renames by path;
+**  anim.explain in place of the main sequence, its notes paragraph) and
 **  the transitions (the `transition` field set, replaced and removed;
 **  slide.morph copies with their changes, animations dropped, the Morph
 **  transition; copies keeping their source's) read back by `state` as
@@ -709,7 +710,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                 return { op: { target: address(ref), type, effect, ...extra, start: [ "click", "with", "after" ][pick(3)] },
                     fx: `${type}:${effect}` }
             }
-            const action = refs.length === 0 ? -1 : pick(6)
+            const action = refs.length === 0 ? -1 : pick(8)
             const boxes = refs.filter((r): r is { box: string } => "box" in r)
             if (action === 0 || action === 1) {
                 const ref = refs[pick(refs.length)] as AnimRef
@@ -758,6 +759,32 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             else if (action === 5) {
                 ops.push({ op: "anim.clear", slide })
                 target.anims = { main: [], triggers: [] }
+            }
+            else if (action === 7 && boxes.length > 0) {
+                /*  an explainer in place of the main sequence: a textbox
+                    shown (whole or its first paragraph), moved and
+                    hidden, another one pulsed; what it says replaces the
+                    notes paragraph a former explainer wrote  */
+                const first = (boxes[pick(boxes.length)] as { box: string }).box
+                const others = boxes.filter((b) => b.box !== first)
+                const other = others.length === 0 ? null : (others[pick(others.length)] as { box: string }).box
+                const para = rnd() < 0.3
+                const say = rnd() < 0.6 ? `erklärt r${round}` : null
+                ops.push({ op: "anim.explain", slide, mode: "replace", steps: [
+                    { show: [ para ? { el: first, paragraph: 0 } : first ], ...say !== null && { say } },
+                    { move: { el: first, to: { dx: 0.1 } }, ...other !== null && { highlight: { el: other, style: "pulse" } },
+                        ...rnd() < 0.5 && { wait: 0.5 } },
+                    { hide: [ first ] } ] })
+                target.anims.main = [ { fx: "entrance:fade", target: para ? { box: first, para: true } : { box: first } },
+                    ...other !== null ? [ { fx: "emphasis:flashBulb", target: { box: other } } ] : [],
+                    { fx: "path:lineRight", target: { box: first } }, { fx: "exit:fade", target: { box: first } } ]
+                const lines = target.notes === "" ? [] : target.notes.split("\n")
+                const mine = lines.flatMap((line, k) => /^\[\d+\] /.test(line) ? [ k ] : [])
+                if (say !== null || mine.length > 0) {
+                    const kept = lines.filter((_, k) => !mine.includes(k))
+                    const at = mine[0] ?? kept.length
+                    target.notes = [ ...kept.slice(0, at), ...say === null ? [] : [ `[1] ${say}` ], ...kept.slice(at) ].join("\n")
+                }
             }
             else {
                 /*  a textbox added and animated in the same document  */

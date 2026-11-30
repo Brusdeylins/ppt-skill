@@ -22,12 +22,14 @@ import { textReplace } from "./replace.js"
 import { sectionRename, sectionRm } from "./sections.js"
 import { resolveEntry } from "./fill-common.js"
 import { animAdd, animClear, animSet } from "./anim.js"
+import { animExplain } from "./explain.js"
 import { planMorphs, slideMorph, useChangeHandlers } from "./morph.js"
 
 /**  the op registry: one handler per op name  */
 const HANDLERS: ReadonlyMap<string, OpHandler> = new Map(
     ([slideAdd, slideFill, slideRm, slideMove, slideCopy, slideMorph,
-        elAdd, elSet, elRm, imgPrompts, metaProps, textReplace, sectionRename, sectionRm, animAdd, animSet, animClear] as OpHandler[])
+        elAdd, elSet, elRm, imgPrompts, metaProps, textReplace, sectionRename, sectionRm, animAdd, animSet, animClear,
+        animExplain] as OpHandler[])
         .map((h) => [h.name, h]))
 useChangeHandlers([ elAdd, elSet, elRm ] as OpHandler[])
 

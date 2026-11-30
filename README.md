@@ -331,7 +331,9 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   `W_ANIM_STATIC` (an element an exit effect hides lies over the text of
   another one: the static picture -- print, PDF, a viewer without
   animations -- shows the element, not the text; keep the end picture
-  complete: move it off the text, or let the text enter instead) and
+  complete: move it off the text, or let the text enter instead; or an
+  `anim.explain` move ends over text: the slide show's end picture hides
+  it) and
   `W_MORPH_UNMATCHED` (on a slide the document gives a Morph transition,
   an element meant to morph has no partner on the slide before it: a
   `!!` name without its twin, a `!!` name twice, or an element whose name
@@ -555,6 +557,7 @@ Recommended agent loop:
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `anim.add` / `anim.set` / `anim.clear` | native PowerPoint animations: append one effect to a slide's main sequence or to the sequence a click on an element starts (`on: {click}`), a sequence's effects as one list (`mode`: `append` or `replace`), remove effects (all, of a sequence, of an element) -- see [Animations](#animations) |
+| `anim.explain` | an explainer animation in plain steps -- `show`, `hide`, `highlight`, `move` (by an offset, to a place, along a connector), `say` (speaker notes), `wait` --, one click per step, expanded into the effects `anim.set` writes (`mode`: `append` or `replace`) -- see [Explainer animations](#explainer-animations) |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
 | `meta.props` | document properties: core fields (title, author, subject, keywords, category, comments) and/or arbitrary `custom` name/value pairs stored in the `.pptx` (read back by `state` -- the deck's self-describing memory); only the named custom properties change (as text), every other one stays as it is, whatever its type |
 
@@ -917,6 +920,69 @@ sequence, in the order they play.
   its element left or an op removed it, and a slide no animation op
   touches gains none; verify checks that every time node id is unique
   and every build entry has its effect.
+
+### Explainer animations
+
+`anim.explain` builds an explainer animation from plain steps over
+named elements -- the layout stays with the caller (`el.add`, the
+content area and guides); the op only says what happens per click.
+
+```json
+{ "op": "anim.explain", "slide": "id:257", "mode": "replace", "steps": [
+  { "show": [ "Client", { "el": "Notes", "paragraph": 0 } ],
+    "say": "The client sends a request." },
+  { "show": [ "Token" ], "move": { "el": "Token", "along": "Req" },
+    "highlight": { "el": "Server" } },
+  { "move": { "el": "Token", "along": "Req", "reverse": true },
+    "highlight": { "el": "Server", "style": "pulse" }, "wait": 1 },
+  { "hide": [ "Token" ], "show": [ { "el": "Notes", "paragraph": 1 } ] } ] }
+```
+
+- **One step, one click.** A step's effects play at once: its first
+  effect starts on a click (with `wait: s`: `s` seconds after the
+  previous step ends, no click -- PowerPoint's "After Previous" with a
+  delay), the others with it. `on` takes the sequence a click on an
+  element starts (`{ "click": "Button" }`), as for `anim.set`.
+- **`show` / `hide`**: elements (a name, a group child's path) or
+  paragraphs of a text (`{ "el", "paragraph": n | [first, last] }`) enter
+  or leave -- `fade`, 0.5 s by default. An element (or paragraph) whose
+  first show or hide is a show starts hidden; every other element stays
+  as it is.
+- **`highlight`**: `{ "el", "style": "color" }` (default) gives the
+  element's fill a colour (`color`, default `accent2`) until the next
+  step brings its own fill back (two `changeFillColor` effects; the
+  element needs a solid fill), `"style": "pulse"` pulses it once
+  (`flashBulb`, PowerPoint's Pulse).
+- **`move`**: `{ "el", "to": { "dx", "dy" } }` (inches) or
+  `{ "el", "to": { "x", "y" } }` (its top-left corner; an axis left out
+  stays) -- from where its earlier moves of the op left it -- or
+  `{ "el", "along": "Connector", "reverse"? }`: along a straight or elbow
+  connector from its start (from its end with `reverse`). The first move
+  of an element along a connector puts its centre on the connector's
+  start (its frame changes: the static picture shows it there). The
+  path follows the connector as it lies when the op applies -- place and
+  route first, explain last; `el.rm` of a connector a planned move
+  follows fails. A move is a motion path (`lineRight` with its own path).
+- **`say`**: one paragraph of the speaker notes per step, `[n] text` for
+  step n (`[Button n] text` in the sequence a click on `Button` starts).
+  `mode: "replace"` takes the place of every effect of the sequence and
+  of the paragraphs a former `anim.explain` of the sequence wrote (the
+  new ones where the first old one stood; every other paragraph stays);
+  `"append"` adds effects after the existing ones and numbers its
+  paragraphs on.
+- **`defaults`**: `show` / `hide` `{ effect, dir, duration }` (an
+  entrance / exit effect of the catalogue), `highlight` `{ color,
+  duration }`, `move` `{ duration }` (default 1 s).
+- **Plan-time checks.** Unknown names fail with `E_ADDR_NOTFOUND`; a
+  show of a visible element, a hide of a hidden one, a highlight or move
+  of a hidden one, an element shown whole and by paragraph, a colour
+  highlight without a fill, a move along no connector or a curved one,
+  a step that animates nothing fail with `E_SCHEMA`. `W_ANIM_STATIC`
+  warns when a hidden element covers text or a move (by offsets or to
+  places) ends over text.
+- **Read back.** `state --level full` reads the expansion as the normal
+  flat list of `anim.set` steps; `el.rm`, `slide.copy` and `slide.morph`
+  treat its effects as any others.
 
 ### Transitions and Morph
 

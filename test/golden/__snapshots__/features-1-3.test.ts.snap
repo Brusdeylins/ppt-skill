@@ -953,6 +953,1069 @@ drittens|null",
 ]
 `;
 
+exports[`golden 1.3 features > explains on an empty deck from the fixture 1`] = `
+[
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": "Worum es geht.",
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Gruppe|group||{"x":1,"y":1,"w":3,"h":1.5}||null",
+          "Box|shape||{"x":6,"y":1,"w":2,"h":1}|Box|null",
+          "Kreis|shape||{"x":5,"y":4,"w":1,"h":1}|Kreis|null",
+          "Pfeil|connector||{"x":5.5,"y":2,"w":1.5,"h":2}||null",
+          "Bogen|connector||{"x":4,"y":1.5,"w":2,"h":0}||null",
+          "Frei|connector||{"x":1,"y":5,"w":2,"h":0}||null",
+        ],
+        "title": null,
+      },
+    ],
+    "ops": [
+      {
+        "layout": "DEFAULT",
+        "notes": "Worum es geht.",
+        "op": "slide.add",
+        "ref": "d",
+      },
+    ],
+    "slides": [
+      {
+        "animations": null,
+        "notes": "Worum es geht.",
+        "timing": null,
+        "token": null,
+      },
+    ],
+    "warnings": [],
+  },
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": "Worum es geht.
+[1] Die Anfrage kommt an.
+[2] Die App fragt die Datenbank.
+[4] Die Antwort geht zurück.",
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Gruppe|group||{"x":1,"y":1,"w":3,"h":1.5}||null",
+          "Box|shape||{"x":6,"y":1,"w":2,"h":1}|Box|null",
+          "Kreis|shape||{"x":5,"y":4,"w":1,"h":1}|Kreis|null",
+          "Pfeil|connector||{"x":5.5,"y":2,"w":1.5,"h":2}||null",
+          "Bogen|connector||{"x":4,"y":1.5,"w":2,"h":0}||null",
+          "Frei|connector||{"x":1,"y":5,"w":2,"h":0}||null",
+          "Web-*|shape||{"x":8.5,"y":1,"w":1.8,"h":0.9}|Web|null",
+          "App-*|shape||{"x":11,"y":1,"w":1.8,"h":0.9}|App|null",
+          "Daten-*|shape||{"x":11,"y":4,"w":1.8,"h":1.2}|DB|null",
+          "Anfrage-*|connector||{"x":10.3,"y":1.45,"w":0.7,"h":0}||null",
+          "Abfrage-*|connector||{"x":10.85,"y":2.95,"w":2.1,"h":0}||null",
+          "Haken-*|connector||{"x":8.85,"y":2.45,"w":2.7,"h":1.6}||null",
+          "Paket-*|shape||{"x":10.15,"y":1.3,"w":0.3,"h":0.3}||null",
+          "Satz-*|shape||{"x":8.5,"y":5.6,"w":2.4,"h":1.2}|Anfrage
+Abfrage
+Antwort|null",
+        ],
+        "title": null,
+      },
+    ],
+    "ops": [
+      {
+        "elements": [
+          {
+            "fill": "accent1",
+            "frame": {
+              "h": 0.9,
+              "w": 1.8,
+              "x": 8.5,
+              "y": 1,
+            },
+            "name": "Web",
+            "shape": "rect",
+            "text": "Web",
+            "type": "shape",
+          },
+          {
+            "fill": "accent1",
+            "frame": {
+              "h": 0.9,
+              "w": 1.8,
+              "x": 11,
+              "y": 1,
+            },
+            "name": "App",
+            "shape": "rect",
+            "text": "App",
+            "type": "shape",
+          },
+          {
+            "fill": "accent3",
+            "frame": {
+              "h": 1.2,
+              "w": 1.8,
+              "x": 11,
+              "y": 4,
+            },
+            "name": "Daten",
+            "shape": "roundRect",
+            "text": "DB",
+            "type": "shape",
+          },
+          {
+            "endArrow": "triangle",
+            "from": {
+              "el": "Web",
+              "side": "right",
+            },
+            "name": "Anfrage",
+            "to": {
+              "el": "App",
+              "side": "left",
+            },
+            "type": "connector",
+          },
+          {
+            "from": {
+              "el": "App",
+              "side": "bottom",
+            },
+            "name": "Abfrage",
+            "route": "elbow",
+            "to": {
+              "el": "Daten",
+              "side": "top",
+            },
+            "type": "connector",
+          },
+          {
+            "from": {
+              "el": "Web",
+              "side": "bottom",
+            },
+            "name": "Haken",
+            "route": "elbow",
+            "to": {
+              "el": "Daten",
+              "side": "left",
+            },
+            "type": "connector",
+          },
+          {
+            "fill": "accent2",
+            "frame": {
+              "h": 0.3,
+              "w": 0.3,
+              "x": 8,
+              "y": 6.5,
+            },
+            "name": "Paket",
+            "shape": "ellipse",
+            "type": "shape",
+          },
+          {
+            "frame": {
+              "h": 1.2,
+              "w": 2.4,
+              "x": 8.5,
+              "y": 5.6,
+            },
+            "name": "Satz",
+            "text": "Anfrage
+Abfrage
+Antwort",
+            "type": "textbox",
+          },
+        ],
+        "op": "el.add",
+        "slide": "0",
+      },
+      {
+        "mode": "replace",
+        "op": "anim.explain",
+        "slide": "0",
+        "steps": [
+          {
+            "move": {
+              "along": "Anfrage",
+              "el": "Paket",
+            },
+            "say": "Die Anfrage kommt an.",
+            "show": [
+              "Paket",
+              {
+                "el": "Satz",
+                "paragraph": 0,
+              },
+            ],
+          },
+          {
+            "highlight": {
+              "el": "App",
+            },
+            "move": {
+              "along": "Abfrage",
+              "el": "Paket",
+            },
+            "say": "Die App fragt die Datenbank.",
+            "show": [
+              {
+                "el": "Satz",
+                "paragraph": 1,
+              },
+            ],
+          },
+          {
+            "highlight": [
+              {
+                "el": "Daten",
+                "style": "pulse",
+              },
+              {
+                "el": [
+                  "Gruppe",
+                  "Kind A",
+                ],
+                "style": "pulse",
+              },
+            ],
+            "wait": 0.5,
+          },
+          {
+            "hide": [
+              "Box",
+            ],
+            "move": {
+              "along": "Haken",
+              "el": "Paket",
+              "reverse": true,
+            },
+            "say": "Die Antwort geht zurück.",
+            "show": [
+              {
+                "el": "Satz",
+                "paragraph": 2,
+              },
+            ],
+          },
+          {
+            "hide": [
+              "Paket",
+            ],
+            "move": {
+              "el": "Paket",
+              "to": {
+                "dx": -0.5,
+                "dy": 0.25,
+              },
+            },
+          },
+        ],
+      },
+    ],
+    "slides": [
+      {
+        "animations": {
+          "main": [
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "entrance",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "with",
+              "target": {
+                "el": "Satz-*",
+                "paragraph": 0,
+              },
+              "type": "entrance",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M 0 0 L 0.0525 0 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": {
+                "el": "Satz-*",
+                "paragraph": 1,
+              },
+              "type": "entrance",
+            },
+            {
+              "duration": 0.5,
+              "effect": "changeFillColor",
+              "start": "with",
+              "target": "App-*",
+              "type": "emphasis",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "delay": 0.5,
+              "duration": 0.5,
+              "effect": "flashBulb",
+              "start": "after",
+              "target": "Daten-*",
+              "type": "emphasis",
+            },
+            {
+              "delay": 0.5,
+              "duration": 0.5,
+              "effect": "flashBulb",
+              "start": "with",
+              "target": [
+                "Gruppe",
+                "Kind A",
+              ],
+              "type": "emphasis",
+            },
+            {
+              "color": "accent1",
+              "delay": 0.5,
+              "duration": 0.5,
+              "effect": "changeFillColor",
+              "start": "with",
+              "target": "App-*",
+              "type": "emphasis",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": {
+                "el": "Satz-*",
+                "paragraph": 2,
+              },
+              "type": "entrance",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "with",
+              "target": "Box",
+              "type": "exit",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M 0.12 0.34 L 0.0525 0.42 L -0.0675 0.42 L -0.0675 0.06 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "exit",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M -0.0675 0.06 L -0.105 0.09333 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+          ],
+          "triggers": [],
+        },
+        "notes": "Worum es geht.
+[1] Die Anfrage kommt an.
+[2] Die App fragt die Datenbank.
+[4] Die Antwort geht zurück.",
+        "timing": "<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="5" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="6" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="7" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="8" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="9" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="0" end="0"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="10" dur="500"/><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="0" end="0"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="11" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="1" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.0525 0 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="12" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="13" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="14" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="15" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="1" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="16" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="1" end="1"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="17" dur="500"/><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="1" end="1"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="18" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="19" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="20" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="21" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="22" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="2" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="23" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="24" fill="hold"><p:stCondLst><p:cond delay="1000"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="25" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="afterEffect"><p:stCondLst><p:cond delay="500"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="26" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="925"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="27" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="925"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="28" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="500"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="29" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="901"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="30" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="901"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="31" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="500"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="32" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:schemeClr val="accent1"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="33" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="34" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="35" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="36" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="37" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="2" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="38" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="2" end="2"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="39" dur="500"/><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="2" end="2"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="40" presetID="10" presetClass="exit" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="41" dur="500"/><p:tgtEl><p:spTgt spid="910"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="42" dur="1" fill="hold"><p:stCondLst><p:cond delay="499"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="910"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="43" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="3" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0.12 0.34 L 0.0525 0.42 L -0.0675 0.42 L -0.0675 0.06 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="44" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="45" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="46" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="47" presetID="10" presetClass="exit" presetSubtype="0" fill="hold" grpId="4" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="48" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="49" dur="1" fill="hold"><p:stCondLst><p:cond delay="499"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="50" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="5" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M -0.0675 0.06 L -0.105 0.09333 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="51" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="929" grpId="0" animBg="1"/><p:bldP spid="930" grpId="0" build="p"/><p:bldP spid="929" grpId="1" animBg="1"/><p:bldP spid="930" grpId="1" build="p"/><p:bldP spid="929" grpId="2" animBg="1"/><p:bldP spid="925" grpId="0" animBg="1"/><p:bldP spid="901" grpId="0" animBg="1"/><p:bldP spid="930" grpId="2" build="p"/><p:bldP spid="910" grpId="0" animBg="1"/><p:bldP spid="929" grpId="3" animBg="1"/><p:bldP spid="929" grpId="4" animBg="1"/><p:bldP spid="929" grpId="5" animBg="1"/></p:bldLst></p:timing>",
+        "token": {
+          "h": 0.3,
+          "w": 0.3,
+          "x": 10.15,
+          "y": 1.3,
+        },
+      },
+    ],
+    "warnings": [],
+  },
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": "Worum es geht.
+[1] Die Anfrage kommt an.
+[2] Die App fragt die Datenbank.
+[4] Die Antwort geht zurück.
+[Kreis 1] Ein Klick.",
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Gruppe|group||{"x":1,"y":1,"w":3,"h":1.5}||null",
+          "Box|shape||{"x":6,"y":1,"w":2,"h":1}|Box|null",
+          "Kreis|shape||{"x":5,"y":4,"w":1,"h":1}|Kreis|null",
+          "Pfeil|connector||{"x":5.5,"y":2,"w":1.5,"h":2}||null",
+          "Bogen|connector||{"x":4,"y":1.5,"w":2,"h":0}||null",
+          "Frei|connector||{"x":1,"y":5,"w":2,"h":0}||null",
+          "Web-*|shape||{"x":8.5,"y":1,"w":1.8,"h":0.9}|Web|null",
+          "App-*|shape||{"x":11,"y":1,"w":1.8,"h":0.9}|App|null",
+          "Daten-*|shape||{"x":11,"y":4,"w":1.8,"h":1.2}|DB|null",
+          "Anfrage-*|connector||{"x":10.3,"y":1.45,"w":0.7,"h":0}||null",
+          "Abfrage-*|connector||{"x":10.85,"y":2.95,"w":2.1,"h":0}||null",
+          "Haken-*|connector||{"x":8.85,"y":2.45,"w":2.7,"h":1.6}||null",
+          "Paket-*|shape||{"x":10.15,"y":1.3,"w":0.3,"h":0.3}||null",
+          "Satz-*|shape||{"x":8.5,"y":5.6,"w":2.4,"h":1.2}|Anfrage
+Abfrage
+Antwort|null",
+        ],
+        "title": null,
+      },
+    ],
+    "ops": [
+      {
+        "mode": "replace",
+        "on": {
+          "click": "Kreis",
+        },
+        "op": "anim.explain",
+        "slide": "0",
+        "steps": [
+          {
+            "highlight": {
+              "color": "C00000",
+              "el": "Web",
+            },
+            "say": "Ein Klick.",
+          },
+          {
+            "highlight": {
+              "el": "Web",
+              "style": "pulse",
+            },
+          },
+        ],
+      },
+    ],
+    "slides": [
+      {
+        "animations": {
+          "main": [
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "entrance",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "with",
+              "target": {
+                "el": "Satz-*",
+                "paragraph": 0,
+              },
+              "type": "entrance",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M 0 0 L 0.0525 0 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": {
+                "el": "Satz-*",
+                "paragraph": 1,
+              },
+              "type": "entrance",
+            },
+            {
+              "duration": 0.5,
+              "effect": "changeFillColor",
+              "start": "with",
+              "target": "App-*",
+              "type": "emphasis",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "delay": 0.5,
+              "duration": 0.5,
+              "effect": "flashBulb",
+              "start": "after",
+              "target": "Daten-*",
+              "type": "emphasis",
+            },
+            {
+              "delay": 0.5,
+              "duration": 0.5,
+              "effect": "flashBulb",
+              "start": "with",
+              "target": [
+                "Gruppe",
+                "Kind A",
+              ],
+              "type": "emphasis",
+            },
+            {
+              "color": "accent1",
+              "delay": 0.5,
+              "duration": 0.5,
+              "effect": "changeFillColor",
+              "start": "with",
+              "target": "App-*",
+              "type": "emphasis",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": {
+                "el": "Satz-*",
+                "paragraph": 2,
+              },
+              "type": "entrance",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "with",
+              "target": "Box",
+              "type": "exit",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M 0.12 0.34 L 0.0525 0.42 L -0.0675 0.42 L -0.0675 0.06 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "exit",
+            },
+            {
+              "duration": 1,
+              "effect": "lineRight",
+              "path": "M -0.0675 0.06 L -0.105 0.09333 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+          ],
+          "triggers": [
+            {
+              "click": "Kreis",
+              "steps": [
+                {
+                  "color": "C00000",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "duration": 0.5,
+                  "effect": "flashBulb",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "color": "4F81BD",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "with",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+              ],
+            },
+          ],
+        },
+        "notes": "Worum es geht.
+[1] Die Anfrage kommt an.
+[2] Die App fragt die Datenbank.
+[4] Die Antwort geht zurück.
+[Kreis 1] Ein Klick.",
+        "timing": "<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="5" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="6" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="7" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="8" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="9" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="0" end="0"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="10" dur="500"/><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="0" end="0"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="11" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="1" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.0525 0 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="12" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="13" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="14" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="15" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="1" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="16" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="1" end="1"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="17" dur="500"/><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="1" end="1"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="18" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="19" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:schemeClr val="accent2"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="20" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="21" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="22" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="2" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="23" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="24" fill="hold"><p:stCondLst><p:cond delay="1000"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="25" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="afterEffect"><p:stCondLst><p:cond delay="500"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="26" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="925"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="27" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="925"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="28" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="500"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="29" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="901"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="30" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="901"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="31" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="500"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="32" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:schemeClr val="accent1"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="33" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="34" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="35" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="36" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="37" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" grpId="2" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="38" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="2" end="2"/></p:txEl></p:spTgt></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="39" dur="500"/><p:tgtEl><p:spTgt spid="930"><p:txEl><p:pRg st="2" end="2"/></p:txEl></p:spTgt></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="40" presetID="10" presetClass="exit" presetSubtype="0" fill="hold" grpId="0" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="41" dur="500"/><p:tgtEl><p:spTgt spid="910"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="42" dur="1" fill="hold"><p:stCondLst><p:cond delay="499"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="910"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="43" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="3" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0.12 0.34 L 0.0525 0.42 L -0.0675 0.42 L -0.0675 0.06 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="44" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="45" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="46" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="47" presetID="10" presetClass="exit" presetSubtype="0" fill="hold" grpId="4" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="48" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="49" dur="1" fill="hold"><p:stCondLst><p:cond delay="499"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="50" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="5" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M -0.0675 0.06 L -0.105 0.09333 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="51" dur="1000" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq><p:seq concurrent="1" nextAc="seek"><p:cTn id="52" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst><p:par><p:cTn id="53" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="54" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="55" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="56" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="C00000"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="57" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="58" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="59" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="60" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="61" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="62" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="63" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="64" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="65" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="4F81BD"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="66" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="67" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="929" grpId="0" animBg="1"/><p:bldP spid="930" grpId="0" build="p"/><p:bldP spid="929" grpId="1" animBg="1"/><p:bldP spid="930" grpId="1" build="p"/><p:bldP spid="929" grpId="2" animBg="1"/><p:bldP spid="925" grpId="0" animBg="1"/><p:bldP spid="901" grpId="0" animBg="1"/><p:bldP spid="930" grpId="2" build="p"/><p:bldP spid="910" grpId="0" animBg="1"/><p:bldP spid="929" grpId="3" animBg="1"/><p:bldP spid="929" grpId="4" animBg="1"/><p:bldP spid="929" grpId="5" animBg="1"/><p:bldP spid="923" grpId="0" animBg="1"/></p:bldLst></p:timing>",
+        "token": {
+          "h": 0.3,
+          "w": 0.3,
+          "x": 10.15,
+          "y": 1.3,
+        },
+      },
+    ],
+    "warnings": [],
+  },
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": "Worum es geht.
+[1] Kürzer.
+[Kreis 1] Ein Klick.",
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Gruppe|group||{"x":1,"y":1,"w":3,"h":1.5}||null",
+          "Box|shape||{"x":6,"y":1,"w":2,"h":1}|Box|null",
+          "Kreis|shape||{"x":5,"y":4,"w":1,"h":1}|Kreis|null",
+          "Pfeil|connector||{"x":5.5,"y":2,"w":1.5,"h":2}||null",
+          "Bogen|connector||{"x":4,"y":1.5,"w":2,"h":0}||null",
+          "Frei|connector||{"x":1,"y":5,"w":2,"h":0}||null",
+          "Web-*|shape||{"x":8.5,"y":1,"w":1.8,"h":0.9}|Web|null",
+          "App-*|shape||{"x":11,"y":1,"w":1.8,"h":0.9}|App|null",
+          "Daten-*|shape||{"x":11,"y":4,"w":1.8,"h":1.2}|DB|null",
+          "Anfrage-*|connector||{"x":10.3,"y":1.45,"w":0.7,"h":0}||null",
+          "Abfrage-*|connector||{"x":10.85,"y":2.95,"w":2.1,"h":0}||null",
+          "Haken-*|connector||{"x":8.85,"y":2.45,"w":2.7,"h":1.6}||null",
+          "Paket-*|shape||{"x":10.15,"y":1.3,"w":0.3,"h":0.3}||null",
+          "Satz-*|shape||{"x":8.5,"y":5.6,"w":2.4,"h":1.2}|Anfrage
+Abfrage
+Antwort|null",
+        ],
+        "title": null,
+      },
+    ],
+    "ops": [
+      {
+        "defaults": {
+          "move": {
+            "duration": 1.5,
+          },
+          "show": {
+            "dir": "left",
+            "effect": "wipe",
+          },
+        },
+        "mode": "replace",
+        "op": "anim.explain",
+        "slide": "0",
+        "steps": [
+          {
+            "move": {
+              "along": "Anfrage",
+              "el": "Paket",
+            },
+            "say": "Kürzer.",
+            "show": [
+              "Paket",
+            ],
+          },
+          {
+            "hide": [
+              "Paket",
+            ],
+            "move": {
+              "along": "Abfrage",
+              "el": "Paket",
+            },
+          },
+        ],
+      },
+    ],
+    "slides": [
+      {
+        "animations": {
+          "main": [
+            {
+              "dir": "left",
+              "duration": 0.5,
+              "effect": "wipe",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "entrance",
+            },
+            {
+              "duration": 1.5,
+              "effect": "lineRight",
+              "path": "M 0 0 L 0.0525 0 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "exit",
+            },
+            {
+              "duration": 1.5,
+              "effect": "lineRight",
+              "path": "M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+          ],
+          "triggers": [
+            {
+              "click": "Kreis",
+              "steps": [
+                {
+                  "color": "C00000",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "duration": 0.5,
+                  "effect": "flashBulb",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "color": "4F81BD",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "with",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+              ],
+            },
+          ],
+        },
+        "notes": "Worum es geht.
+[1] Kürzer.
+[Kreis 1] Ein Klick.",
+        "timing": "<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="68" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="69" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="70" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="71" presetID="22" presetClass="entr" presetSubtype="8" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="72" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="73" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="74" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="1" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.0525 0 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="75" dur="1500" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="76" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="77" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="78" presetID="10" presetClass="exit" presetSubtype="0" fill="hold" grpId="2" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="79" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="80" dur="1" fill="hold"><p:stCondLst><p:cond delay="499"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="81" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="3" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="82" dur="1500" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq><p:seq concurrent="1" nextAc="seek"><p:cTn id="52" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst><p:par><p:cTn id="53" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="54" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="55" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="56" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="C00000"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="57" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="58" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="59" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="60" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="61" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="62" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="63" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="64" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="65" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="4F81BD"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="66" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="67" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="923" grpId="0" animBg="1"/><p:bldP spid="929" grpId="0" animBg="1"/><p:bldP spid="929" grpId="1" animBg="1"/><p:bldP spid="929" grpId="2" animBg="1"/><p:bldP spid="929" grpId="3" animBg="1"/></p:bldLst></p:timing>",
+        "token": {
+          "h": 0.3,
+          "w": 0.3,
+          "x": 10.15,
+          "y": 1.3,
+        },
+      },
+    ],
+    "warnings": [],
+  },
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": "Worum es geht.
+[1] Kürzer.
+[2] Noch.
+[Kreis 1] Ein Klick.",
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Gruppe|group||{"x":1,"y":1,"w":3,"h":1.5}||null",
+          "Box|shape||{"x":6,"y":1,"w":2,"h":1}|Box|null",
+          "Kreis|shape||{"x":5,"y":4,"w":1,"h":1}|Kreis|null",
+          "Pfeil|connector||{"x":5.5,"y":2,"w":1.5,"h":2}||null",
+          "Bogen|connector||{"x":4,"y":1.5,"w":2,"h":0}||null",
+          "Frei|connector||{"x":1,"y":5,"w":2,"h":0}||null",
+          "Web-*|shape||{"x":8.5,"y":1,"w":1.8,"h":0.9}|Web|null",
+          "App-*|shape||{"x":11,"y":1,"w":1.8,"h":0.9}|App|null",
+          "Daten-*|shape||{"x":11,"y":4,"w":1.8,"h":1.2}|DB|null",
+          "Anfrage-*|connector||{"x":10.3,"y":1.45,"w":0.7,"h":0}||null",
+          "Abfrage-*|connector||{"x":10.85,"y":2.95,"w":2.1,"h":0}||null",
+          "Haken-*|connector||{"x":8.85,"y":2.45,"w":2.7,"h":1.6}||null",
+          "Paket-*|shape||{"x":10.15,"y":1.3,"w":0.3,"h":0.3}||null",
+          "Satz-*|shape||{"x":8.5,"y":5.6,"w":2.4,"h":1.2}|Anfrage
+Abfrage
+Antwort|null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 257,
+        "layout": "DEFAULT",
+        "notes": "Worum es geht.
+[1] Kürzer.
+[2] Noch.
+[Kreis 1] Ein Klick.",
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Gruppe|group||{"x":1,"y":1,"w":3,"h":1.5}||null",
+          "Box|shape||{"x":6,"y":1,"w":2,"h":1}|Box|null",
+          "Kreis|shape||{"x":5,"y":4,"w":1,"h":1}|Kreis|null",
+          "Pfeil|connector||{"x":5.5,"y":2,"w":1.5,"h":2}||null",
+          "Bogen|connector||{"x":4,"y":1.5,"w":2,"h":0}||null",
+          "Frei|connector||{"x":1,"y":5,"w":2,"h":0}||null",
+          "Web-*|shape||{"x":8.5,"y":1,"w":1.8,"h":0.9}|Web|null",
+          "App-*|shape||{"x":11,"y":1,"w":1.8,"h":0.9}|App|null",
+          "Daten-*|shape||{"x":11,"y":4,"w":1.8,"h":1.2}|DB|null",
+          "Anfrage-*|connector||{"x":10.3,"y":1.45,"w":0.7,"h":0}||null",
+          "Abfrage-*|connector||{"x":10.85,"y":2.95,"w":2.1,"h":0}||null",
+          "Haken-*|connector||{"x":8.85,"y":2.45,"w":2.7,"h":1.6}||null",
+          "Paket-*|shape||{"x":10.15,"y":1.3,"w":0.3,"h":0.3}||null",
+          "Satz-*|shape||{"x":8.5,"y":5.6,"w":2.4,"h":1.2}|Anfrage
+Abfrage
+Antwort|null",
+        ],
+        "title": null,
+      },
+    ],
+    "ops": [
+      {
+        "mode": "append",
+        "op": "anim.explain",
+        "slide": "0",
+        "steps": [
+          {
+            "highlight": {
+              "el": "App",
+              "style": "pulse",
+            },
+            "say": "Noch.",
+          },
+        ],
+      },
+      {
+        "op": "slide.copy",
+        "slide": "0",
+      },
+    ],
+    "slides": [
+      {
+        "animations": {
+          "main": [
+            {
+              "dir": "left",
+              "duration": 0.5,
+              "effect": "wipe",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "entrance",
+            },
+            {
+              "duration": 1.5,
+              "effect": "lineRight",
+              "path": "M 0 0 L 0.0525 0 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "exit",
+            },
+            {
+              "duration": 1.5,
+              "effect": "lineRight",
+              "path": "M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "flashBulb",
+              "start": "click",
+              "target": "App-*",
+              "type": "emphasis",
+            },
+          ],
+          "triggers": [
+            {
+              "click": "Kreis",
+              "steps": [
+                {
+                  "color": "C00000",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "duration": 0.5,
+                  "effect": "flashBulb",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "color": "4F81BD",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "with",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+              ],
+            },
+          ],
+        },
+        "notes": "Worum es geht.
+[1] Kürzer.
+[2] Noch.
+[Kreis 1] Ein Klick.",
+        "timing": "<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="68" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="69" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="70" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="71" presetID="22" presetClass="entr" presetSubtype="8" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="72" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="73" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="74" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="1" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.0525 0 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="75" dur="1500" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="76" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="77" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="78" presetID="10" presetClass="exit" presetSubtype="0" fill="hold" grpId="2" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="79" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="80" dur="1" fill="hold"><p:stCondLst><p:cond delay="499"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="81" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="3" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="82" dur="1500" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="83" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="84" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="85" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="86" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="87" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq><p:seq concurrent="1" nextAc="seek"><p:cTn id="52" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst><p:par><p:cTn id="53" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="54" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="55" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="56" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="C00000"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="57" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="58" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="59" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="60" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="61" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="62" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="63" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="64" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="65" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="4F81BD"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="66" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="67" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="923" grpId="0" animBg="1"/><p:bldP spid="929" grpId="0" animBg="1"/><p:bldP spid="929" grpId="1" animBg="1"/><p:bldP spid="929" grpId="2" animBg="1"/><p:bldP spid="929" grpId="3" animBg="1"/><p:bldP spid="924" grpId="0" animBg="1"/></p:bldLst></p:timing>",
+        "token": {
+          "h": 0.3,
+          "w": 0.3,
+          "x": 10.15,
+          "y": 1.3,
+        },
+      },
+      {
+        "animations": {
+          "main": [
+            {
+              "dir": "left",
+              "duration": 0.5,
+              "effect": "wipe",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "entrance",
+            },
+            {
+              "duration": 1.5,
+              "effect": "lineRight",
+              "path": "M 0 0 L 0.0525 0 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "fade",
+              "start": "click",
+              "target": "Paket-*",
+              "type": "exit",
+            },
+            {
+              "duration": 1.5,
+              "effect": "lineRight",
+              "path": "M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E",
+              "start": "with",
+              "target": "Paket-*",
+              "type": "path",
+            },
+            {
+              "duration": 0.5,
+              "effect": "flashBulb",
+              "start": "click",
+              "target": "App-*",
+              "type": "emphasis",
+            },
+          ],
+          "triggers": [
+            {
+              "click": "Kreis",
+              "steps": [
+                {
+                  "color": "C00000",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "duration": 0.5,
+                  "effect": "flashBulb",
+                  "start": "click",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+                {
+                  "color": "4F81BD",
+                  "duration": 0.5,
+                  "effect": "changeFillColor",
+                  "start": "with",
+                  "target": "Web-*",
+                  "type": "emphasis",
+                },
+              ],
+            },
+          ],
+        },
+        "notes": "Worum es geht.
+[1] Kürzer.
+[2] Noch.
+[Kreis 1] Ein Klick.",
+        "timing": "<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="68" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="69" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="70" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="71" presetID="22" presetClass="entr" presetSubtype="8" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:set><p:cBhvr><p:cTn id="72" dur="1" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set><p:animEffect transition="in" filter="wipe(left)"><p:cBhvr><p:cTn id="73" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="74" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="1" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0 0 L 0.0525 0 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="75" dur="1500" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="76" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="77" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="78" presetID="10" presetClass="exit" presetSubtype="0" fill="hold" grpId="2" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="79" dur="500"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl></p:cBhvr></p:animEffect><p:set><p:cBhvr><p:cTn id="80" dur="1" fill="hold"><p:stCondLst><p:cond delay="499"/></p:stCondLst></p:cTn><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="81" presetID="63" presetClass="path" presetSubtype="0" accel="50000" decel="50000" fill="hold" grpId="3" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animMotion origin="layout" path="M 0.0525 0 L 0.12 0.06 L 0.12 0.2 L 0.12 0.34 E" pathEditMode="relative" ptsTypes=""><p:cBhvr><p:cTn id="82" dur="1500" fill="hold"/><p:tgtEl><p:spTgt spid="929"/></p:tgtEl><p:attrNameLst><p:attrName>ppt_x</p:attrName><p:attrName>ppt_y</p:attrName></p:attrNameLst></p:cBhvr></p:animMotion></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="83" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="84" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="85" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="86" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="87" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="924"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq><p:seq concurrent="1" nextAc="seek"><p:cTn id="52" restart="whenNotActive" fill="hold" evtFilter="cancelBubble" nodeType="interactiveSeq"><p:stCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:stCondLst><p:endSync evt="end" delay="0"><p:rtn val="all"/></p:endSync><p:childTnLst><p:par><p:cTn id="53" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="54" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="55" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="56" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="C00000"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="57" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="58" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="59" fill="hold"><p:stCondLst><p:cond delay="indefinite"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="60" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="61" presetID="26" presetClass="emph" presetSubtype="0" fill="hold" grpId="0" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="62" dur="500" tmFilter="0, 0; .2, .5; .8, .5; 1, 0"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr></p:animEffect><p:animScale><p:cBhvr><p:cTn id="63" dur="250" autoRev="1" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl></p:cBhvr><p:by x="105000" y="105000"/></p:animScale></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="64" presetID="1" presetClass="emph" presetSubtype="2" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animClr clrSpc="rgb" dir="cw"><p:cBhvr><p:cTn id="65" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fillcolor</p:attrName></p:attrNameLst></p:cBhvr><p:to><a:srgbClr val="4F81BD"/></p:to></p:animClr><p:set><p:cBhvr><p:cTn id="66" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.type</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="solid"/></p:to></p:set><p:set><p:cBhvr><p:cTn id="67" dur="500" fill="hold"/><p:tgtEl><p:spTgt spid="923"/></p:tgtEl><p:attrNameLst><p:attrName>fill.on</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="true"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:nextCondLst><p:cond evt="onClick" delay="0"><p:tgtEl><p:spTgt spid="911"/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="923" grpId="0" animBg="1"/><p:bldP spid="929" grpId="0" animBg="1"/><p:bldP spid="929" grpId="1" animBg="1"/><p:bldP spid="929" grpId="2" animBg="1"/><p:bldP spid="929" grpId="3" animBg="1"/><p:bldP spid="924" grpId="0" animBg="1"/></p:bldLst></p:timing>",
+        "token": {
+          "h": 0.3,
+          "w": 0.3,
+          "x": 10.15,
+          "y": 1.3,
+        },
+      },
+    ],
+    "warnings": [],
+  },
+]
+`;
+
 exports[`golden 1.3 features > matches on an empty deck from the fixture 1`] = `
 [
   {

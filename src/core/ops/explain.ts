@@ -1,0 +1,440 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  core/ops/explain: the plan transformer of anim.explain -- an explainer
+**  animation in plain terms, expanded deterministically into the effects
+**  anim.set writes. One step is one click group (or, with `wait`, an
+**  automatic advance): its first effect starts it, the others play with
+**  it. `show` is an entrance (default fade, 0.5 s), `hide` an exit (the
+**  same), `highlight` a fill colour held until the next step resets it
+**  (changeFillColor there and back) or a pulse (flashBulb), `move` a
+**  motion path by an offset, to a place, or along a connector -- its path
+**  drawn by the engine from the slide as it lies then. An element's first
+**  show or hide decides whether it starts hidden, as PowerPoint decides
+**  it; a show of a visible element, a hide of a hidden one, a highlight
+**  or move of a hidden one fail. What the steps say becomes paragraphs of
+**  the speaker notes, `[n] ...` for step n (`[Trigger n] ...` for the
+**  sequence a click on `Trigger` starts), in place of the ones a former
+**  anim.explain of the sequence wrote; the other paragraphs stay.
+*/
+
+import { PptcError } from "../../infra/errors.js"
+import type { AnimExplainOp } from "../../schema/ops.js"
+import type { AnimStep, AnimType, ElementAddress, ExplainDefaults, ExplainHighlight, ExplainMove, ExplainStep,
+    ExplainTarget } from "../../schema/payloads.js"
+import { effectParams, findEffect } from "../anim/effects.js"
+import type { Frame } from "../model.js"
+import { replacePlain } from "../text-replace.js"
+import type { LintWarning } from "../lint.js"
+import { fileStep, slideAddrOf, type AnimElement, type PlanContext, type OpHandler, type MotionPath, type PlannedAnimStep,
+    type PlannedMotion, type SlidePlanEntry } from "./registry.js"
+import { resolveEntry } from "./fill-common.js"
+import { addressText } from "./address.js"
+import { fileAdd, frameOf, planStep, resolveAnim, sequenceOf, type AnimResolved } from "./anim.js"
+import { coveredText } from "./elements.js"
+
+/**  the defaults of the actions: show and hide fade in 0.5 s, a
+     highlight colours in accent2 within 0.5 s, a move takes 1 s  */
+const SHOW = { effect: "fade", duration: 0.5 }
+const HIDE = { effect: "fade", duration: 0.5 }
+const HIGHLIGHT = { color: "accent2", duration: 0.5 }
+const MOVE = { duration: 1 }
+
+/**  the effect of a motion path: its own path drawn per move  */
+const MOTION = "lineRight"
+
+/**  one effect of an expanded step, before it is planned  */
+interface Expanded {
+    /**  the action it comes from, for the checks and messages  */
+    action: "show" | "hide" | "highlight" | "move" | "reset"
+    step: AnimStep
+    motion?: MotionPath
+}
+
+/**  one show or hide of a step after planning: its element, the
+     paragraphs (null: the whole element)  */
+interface Visibility {
+    action: "show" | "hide"
+    el: AnimElement
+    label: string
+    paras: number[] | null
+}
+
+/**  the actions' effect of show or hide as the defaults give it, checked
+     against the catalogue  */
+const visibilityEffect = (type: AnimType, given: ExplainDefaults["show"], fallback: { effect: string, duration: number },
+    name: string): { effect: string, dir?: string, duration?: number } => {
+    const effect = given?.effect ?? fallback.effect
+    const ref = findEffect(type, effect, given?.dir)
+    if (typeof ref === "string")
+        throw new PptcError("E_SCHEMA", `defaults.${name}: ${ref}`)
+    const timed = effectParams(ref).duration
+    if (given?.duration !== undefined && !timed)
+        throw new PptcError("E_SCHEMA", `defaults.${name}: ${type} effect '${effect}' has no duration of its own`)
+    const duration = given?.duration ?? (given?.effect === undefined ? fallback.duration : undefined)
+    return { effect, ...given?.dir !== undefined && { dir: given.dir }, ...timed && duration !== undefined && { duration } }
+}
+
+/**  the address of a show or hide target  */
+const targetOf = (target: ExplainTarget): AnimStep["target"] =>
+    typeof target === "string" || Array.isArray(target) ? target : { el: target.el, paragraph: target.paragraph }
+
+/**  a single action or a list as a list  */
+const listOf = <T>(value: T | T[] | undefined): T[] => value === undefined ? [] : Array.isArray(value) ? value : [ value ]
+
+/**  the solid fill a highlight returns an element to: its own as the
+     document leaves it so far, null when it has none  */
+const fillOf = (entry: SlidePlanEntry, target: AnimResolved): string | null => {
+    if (typeof target.el !== "string") {
+        const spec = target.el.spec
+        return spec.type === "shape" || spec.type === "textbox" ? spec.fill ?? null : null
+    }
+    const key = target.el
+    return entry.edits.findLast((e) => e.name === key && e.set.fill !== undefined)?.set.fill ?? target.found?.shape.fill ?? null
+}
+
+/**  whether two resolved elements are the same  */
+const same = (a: AnimElement, b: AnimElement): boolean => a === b
+
+/**
+ *  Expand the steps into the effects of a sequence (anim.set steps) and
+ *  plan them: the targets resolved, the effects checked.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param op - the op
+ *  @returns the planned effects in order
+ *  @throws PptcError E_SCHEMA for an invalid step or default,
+ *          E_ADDR_NOTFOUND / E_ADDR_AMBIGUOUS for an address
+ */
+const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp): PlannedAnimStep[] => {
+    const defaults = op.defaults ?? {}
+    const show = visibilityEffect("entrance", defaults.show, SHOW, "show")
+    const hide = visibilityEffect("exit", defaults.hide, HIDE, "hide")
+    const color = defaults.highlight?.color ?? HIGHLIGHT.color
+    const colorDuration = defaults.highlight?.duration ?? HIGHLIGHT.duration
+    const moveDuration = defaults.move?.duration ?? MOVE.duration
+
+    const planned: PlannedAnimStep[] = []
+    const shows: Visibility[][] = []
+    const movers: { step: number, el: AnimElement, label: string }[] = []
+    const actors: { step: number, el: AnimElement, label: string, what: string }[] = []
+    /*  the colour highlights of the previous step, reset by this one  */
+    let held: { address: ElementAddress, el: AnimResolved, fill: string }[] = []
+
+    op.steps.forEach((step: ExplainStep, i) => {
+        const where = `steps[${i}]`
+        try {
+            const effects: Expanded[] = []
+            for (const target of step.show ?? [])
+                effects.push({ action: "show", step: { target: targetOf(target), type: "entrance", ...show } })
+            for (const target of step.hide ?? [])
+                effects.push({ action: "hide", step: { target: targetOf(target), type: "exit", ...hide } })
+            const highlighted: { address: ElementAddress, el: AnimResolved, fill: string }[] = []
+            for (const h of listOf<ExplainHighlight>(step.highlight)) {
+                const el = resolveAnim(ctx, entry, h.el)
+                actors.push({ step: i, el: el.el, label: el.label, what: "highlight" })
+                if (h.style === "pulse") {
+                    effects.push({ action: "highlight", step: { target: h.el, type: "emphasis", effect: "flashBulb",
+                        ...defaults.highlight?.duration !== undefined && { duration: defaults.highlight.duration } } })
+                    continue
+                }
+                const fill = fillOf(entry, el)
+                if (fill === null)
+                    throw new PptcError("E_SCHEMA", `highlight '${el.label}' (style 'color') needs an element with a solid fill of its own `
+                        + "to return to -- give it a fill (el.add / el.set 'fill'), or highlight it with style 'pulse'")
+                highlighted.push({ address: h.el, el, fill })
+                effects.push({ action: "highlight", step: { target: h.el, type: "emphasis", effect: "changeFillColor", color: h.color ?? color,
+                    duration: colorDuration } })
+            }
+            for (const m of listOf<ExplainMove>(step.move))
+                effects.push(planMove(ctx, entry, m, moveDuration, movers, i))
+            /*  the colours of the previous step go back (an element this
+                step colours again takes its new colour instead)  */
+            for (const h of held)
+                if (!highlighted.some((n) => same(n.el.el, h.el.el)))
+                    effects.push({ action: "reset", step: { target: h.address, type: "emphasis", effect: "changeFillColor", color: h.fill,
+                        duration: colorDuration } })
+            held = highlighted
+
+            /*  one click group (or one automatic advance), the effects
+                in parallel  */
+            const visible: Visibility[] = []
+            effects.forEach((fx, n) => {
+                const one: AnimStep = { ...fx.step, start: n > 0 ? "with" : step.wait === undefined ? "click" : "after",
+                    ...step.wait !== undefined && step.wait > 0 && { delay: step.wait } }
+                const done = planStep(ctx, entry, one, null)
+                if (fx.motion !== undefined)
+                    done.motion = { ...fx.motion, first: false }
+                planned.push(done)
+                if (fx.action === "show" || fx.action === "hide") {
+                    const part = done.part
+                    const paras = part === null || !("paragraph" in part) ? null : typeof part.paragraph === "number" ? [ part.paragraph ]
+                        : Array.isArray(part.paragraph) ? range(part.paragraph[0], part.paragraph[1]) : null
+                    visible.push({ action: fx.action, el: done.target, label: done.label, paras })
+                }
+            })
+            shows.push(visible)
+        }
+        catch (err) {
+            if (err instanceof PptcError)
+                throw new PptcError(err.code, `${where}: ${err.message}`, err.details)
+            throw err
+        }
+    })
+    checkVisibility(shows, [ ...movers.map((m) => ({ ...m, what: "move" })), ...actors ])
+
+    /*  the first move of an element starts from its place  */
+    const seen = new Set<AnimElement>()
+    for (const step of planned)
+        if (step.motion !== undefined && !seen.has(step.target)) {
+            seen.add(step.target)
+            step.motion.first = true
+        }
+    return planned
+}
+
+/**  the paragraphs of a range  */
+const range = (first: number, last: number): number[] => Array.from({ length: last - first + 1 }, (_, k) => first + k)
+
+/**
+ *  Plan one move: its element resolved, its effect a motion path with
+ *  the path left to the engine; along a connector, the connector checked
+ *  (a straight or elbow one) and the element (a top-level one with a
+ *  frame of its own when the move puts it on the connector's start).
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param move - the move as given
+ *  @param duration - its duration in seconds
+ *  @param movers - the moves so far (appended to)
+ *  @param step - the step's position
+ *  @returns the expanded effect
+ */
+const planMove = (ctx: PlanContext, entry: SlidePlanEntry, move: ExplainMove, duration: number,
+    movers: { step: number, el: AnimElement, label: string }[], step: number): Expanded => {
+    const mover = resolveAnim(ctx, entry, move.el)
+    const kind = typeof mover.el === "string" ? mover.found?.shape.type : mover.el.spec.type
+    if (kind === "connector")
+        throw new PptcError("E_SCHEMA", `'${mover.label}' is a connector: an explainer moves shapes, textboxes and pictures`)
+    /*  the engine draws the path from the element's own frame  */
+    const found = mover.found
+    if (found !== null && found.shape.frame === null && !entry.edits.some((e) => e.name === found.key && e.set.frame !== undefined))
+        throw new PptcError("E_SCHEMA", `'${mover.label}' takes its frame from the layout: give it one of its own (el.set frame) before `
+            + "it moves")
+    const first = !movers.some((m) => same(m.el, mover.el))
+    movers.push({ step, el: mover.el, label: mover.label })
+    const effect: Expanded = { action: "move", step: { target: move.el, type: "path", effect: MOTION, duration } }
+    if ("to" in move) {
+        const to = move.to
+        effect.motion = "dx" in to || "dy" in to ? { kind: "by", dx: "dx" in to ? to.dx ?? 0 : 0, dy: "dy" in to ? to.dy ?? 0 : 0 }
+            : { kind: "to", x: "x" in to ? to.x ?? null : null, y: "y" in to ? to.y ?? null : null }
+        return effect
+    }
+    const connector = resolveAnim(ctx, entry, move.along)
+    if (typeof connector.el === "string" ? connector.found?.shape.type !== "connector" : connector.el.spec.type !== "connector")
+        throw new PptcError("E_SCHEMA", `'${connector.label}' is no connector: 'along' follows a straight or elbow connector`)
+    const route = typeof connector.el === "string" ? connector.found?.shape.route
+        : connector.el.spec.type === "connector" ? connector.el.spec.route ?? "straight" : undefined
+    if (route === "curved")
+        throw new PptcError("E_SCHEMA", `connector '${connector.label}' is curved: 'along' follows a straight or elbow connector`)
+    if (first && found !== null && (found.parent !== null || found.shape.type === "placeholder"))
+        throw new PptcError("E_SCHEMA", `'${mover.label}' moves along '${connector.label}' first, which puts it on the connector's `
+            + "start: a top-level shape, textbox or picture (no placeholder, no group's child) moves so")
+    effect.motion = { kind: "along", connector: connector.el, label: connector.label, reverse: move.reverse ?? false }
+    return effect
+}
+
+/**
+ *  Check the shows and hides of the steps against what is visible: an
+ *  element (or paragraph) starts hidden when its first show or hide is a
+ *  show (as PowerPoint plays it), a show needs it hidden, a hide visible;
+ *  an element is shown either as a whole or by paragraph; a highlight or
+ *  a move needs its element visible during its step.
+ *
+ *  @param steps - the shows and hides per step
+ *  @param actors - the highlights and moves with their steps
+ *  @throws PptcError E_SCHEMA naming the step and the element
+ */
+const checkVisibility = (steps: Visibility[][], actors: { step: number, el: AnimElement, label: string, what: string }[]): void => {
+    const all = steps.flat()
+    const fail = (i: number, message: string): never => {
+        throw new PptcError("E_SCHEMA", `steps[${i}]: ${message}`)
+    }
+    /*  the visible state of every element and paragraph, from its first
+        show or hide  */
+    const whole = new Map<AnimElement, boolean>()
+    const paras = new Map<AnimElement, Map<number, boolean>>()
+    for (const v of all) {
+        if (v.paras === null) {
+            if (!whole.has(v.el))
+                whole.set(v.el, v.action !== "show")
+            continue
+        }
+        const map = paras.get(v.el) ?? new Map<number, boolean>()
+        paras.set(v.el, map)
+        for (const p of v.paras)
+            if (!map.has(p))
+                map.set(p, v.action !== "show")
+    }
+    for (const v of all)
+        if (v.paras === null && v.action === "show" && paras.has(v.el))
+            fail(steps.findIndex((s) => s.includes(v)), `'${v.label}' is shown as a whole and by paragraph -- show it one way`)
+
+    steps.forEach((step, i) => {
+        const shownNow = new Set<AnimElement>()
+        const touched = new Map<AnimElement, Set<string>>()
+        const before = new Map(whole)
+        for (const v of step) {
+            const units = touched.get(v.el) ?? new Set<string>()
+            touched.set(v.el, units)
+            for (const k of v.paras === null ? [ "*" ] : v.paras.map(String)) {
+                if (units.has(k))
+                    fail(i, `'${v.label}'${k === "*" ? "" : ` paragraph ${k}`} is shown or hidden twice in one step`)
+                units.add(k)
+            }
+            if (v.paras === null) {
+                const isVisible = whole.get(v.el) ?? true
+                if (v.action === "show" && isVisible)
+                    fail(i, `'${v.label}' is visible at this step -- hide it first, or show it only here (it then starts hidden)`)
+                if (v.action === "hide" && !isVisible)
+                    fail(i, `'${v.label}' is hidden at this step -- show it first`)
+                whole.set(v.el, v.action === "show")
+                if (v.action === "show")
+                    shownNow.add(v.el)
+                continue
+            }
+            if (!(before.get(v.el) ?? true))
+                fail(i, `'${v.label}' is hidden at this step -- show it before its paragraphs`)
+            const map = paras.get(v.el) as Map<number, boolean>
+            for (const p of v.paras) {
+                const isVisible = map.get(p) ?? true
+                if (v.action === "show" && isVisible)
+                    fail(i, `paragraph ${p} of '${v.label}' is visible at this step -- hide it first, or show it only here`)
+                if (v.action === "hide" && !isVisible)
+                    fail(i, `paragraph ${p} of '${v.label}' is hidden at this step -- show it first`)
+                map.set(p, v.action === "show")
+            }
+        }
+        for (const a of actors.filter((x) => x.step === i))
+            if (!(before.get(a.el) ?? true) && !shownNow.has(a.el))
+                fail(i, `'${a.label}' is hidden at this step -- show it before (or in) the step that ${a.what === "move" ? "moves" : "highlights"} it`)
+    })
+}
+
+/**  the paragraphs of speaker notes  */
+const paragraphs = (text: string): string[] => text === "" ? [] : text.split("\n")
+
+/**
+ *  The speaker notes with what the steps say: the paragraphs of the
+ *  sequence (`[n] ...`, `[Trigger n] ...`) a former anim.explain wrote
+ *  give way to the new ones (`replace`) or are continued (`append`); the
+ *  other paragraphs stay. The notes as the document leaves them so far
+ *  are the base -- an earlier text.replace of the slide's notes applied.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param op - the op
+ *  @returns the new notes and the replacements an earlier text.replace
+ *           made in them, null when the notes stay as they are
+ */
+const explainNotes = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp):
+    { text: string, replaced: { op: number, count: number }[] } | null => {
+    const says = op.steps.map((s) => s.say)
+    const replaced: { op: number, count: number }[] = []
+    let base = entry.notes
+    if (base === null) {
+        const part = entry.source.kind === "self" ? entry.source.part : null
+        base = part === null ? "" : ctx.deck.slides.find((s) => s.part === part)?.notes ?? ""
+        for (const { replace } of entry.stepsOf("replace"))
+            if (replace.notes) {
+                const done = replacePlain(base, replace)
+                base = done.text
+                if (done.count > 0)
+                    replaced.push({ op: replace.op, count: done.count })
+            }
+    }
+    const label = op.on === undefined || op.on === "main" ? "" : `${addressText(op.on.click)} `
+    const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    const mark = new RegExp(`^\\[${escaped}(\\d+)\\] `)
+    const lines = paragraphs(base)
+    const mine = lines.flatMap((line, k) => mark.test(line) ? [ k ] : [])
+    if (says.every((s) => s === undefined) && (op.mode === "append" || mine.length === 0))
+        return null
+    const offset = op.mode === "append" ? Math.max(0, ...mine.map((k) => Number(mark.exec(lines[k] as string)?.[1] ?? "0"))) : 0
+    const block = says.flatMap((say, i) => say === undefined ? [] : [ `[${label}${offset + i + 1}] ${say}` ])
+    let out: string[]
+    if (op.mode === "append") {
+        const after = mine.length === 0 ? lines.length : (mine.at(-1) as number) + 1
+        out = [ ...lines.slice(0, after), ...block, ...lines.slice(after) ]
+    }
+    else {
+        const first = mine[0] ?? lines.length
+        const kept = lines.filter((_, k) => !mine.includes(k))
+        const insert = first - mine.filter((k) => k < first).length
+        out = [ ...kept.slice(0, insert), ...block, ...kept.slice(insert) ]
+    }
+    return { text: out.join("\n"), replaced }
+}
+
+/**
+ *  W_ANIM_STATIC of a move: an element whose moves (by offsets and to
+ *  places, from a frame the plan knows) end over text -- the end picture
+ *  of the slide show hides that text. Moves along a connector end where
+ *  the engine routes it: not checked.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param planned - the planned effects
+ *  @returns the warnings
+ */
+const lintMoves = (ctx: PlanContext, entry: SlidePlanEntry, planned: PlannedAnimStep[]): LintWarning[] => {
+    const warnings: LintWarning[] = []
+    const moved = [ ...new Set(planned.filter((s) => s.motion !== undefined).map((s) => s.target)) ]
+    for (const el of moved) {
+        const moves = planned.filter((s) => s.target === el && s.motion !== undefined)
+        let frame: Frame | null = frameOf(ctx, entry, { target: el })
+        for (const m of moves) {
+            const motion = m.motion as PlannedMotion
+            if (frame === null || motion.kind === "along") {
+                frame = null
+                break
+            }
+            frame = motion.kind === "by" ? { ...frame, x: frame.x + motion.dx, y: frame.y + motion.dy }
+                : { ...frame, x: motion.x ?? frame.x, y: motion.y ?? frame.y }
+        }
+        const covered = frame === null ? [] : coveredText(ctx, entry, el, frame)
+        const label = (moves[0] as PlannedAnimStep).label
+        if (covered.length > 0)
+            warnings.push({ code: "W_ANIM_STATIC", slide: slideAddrOf(ctx, entry), element: label, covers: covered[0] as string,
+                message: `'${label}' ends its moves over the text of '${covered.join("', '")}': the end picture of the slide show hides `
+                    + "it -- let the move end beside the text" })
+    }
+    return warnings
+}
+
+/**  op handler: anim.explain -- an explainer animation in steps,
+     expanded into the effects of a sequence and the speaker notes  */
+export const animExplain: OpHandler<AnimExplainOp> = {
+    name: "anim.explain",
+    plan(ctx, op): void {
+        const entry = resolveEntry(ctx, op.slide)
+        const seq = sequenceOf(ctx, entry, op.on)
+        const planned = expand(ctx, entry, op)
+        const notes = explainNotes(ctx, entry, op)
+        if (op.mode === "replace")
+            fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } })
+        fileAdd(ctx, entry, seq, planned)
+        ctx.plan.warnings.push(...lintMoves(ctx, entry, planned))
+        if (notes !== null) {
+            /*  the notes set here take in what an earlier text.replace
+                found in the slide's existing notes  */
+            for (const { replace } of entry.stepsOf("replace"))
+                replace.notes = false
+            entry.replaced.push(...notes.replaced)
+            fileStep(entry, { kind: "notes", text: notes.text })
+        }
+    }
+}

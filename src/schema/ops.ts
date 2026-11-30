@@ -11,7 +11,7 @@
 
 import { z } from "zod"
 import { AnimSequenceSchema, AnimStepSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, DashSchema, ElementAddressSchema,
-    ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextStringSchema,
+    ElementSchema, ExplainDefaultsSchema, ExplainStepSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextStringSchema,
     TransitionAdvanceSchema, TransitionSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
 
 /**
@@ -359,6 +359,20 @@ export const AnimClearSchema = z.object({
     target: ElementAddressSchema.optional()
 }).strict()
 
+/**  Op: an explainer animation -- steps in plain terms (show, hide,
+     highlight, move, say), one click each, expanded into the effects of
+     a sequence (the main one, or the one a click on an element starts):
+     appended to it (`append`), or in place of every effect it has
+     (`replace`); what the steps say goes into the speaker notes.  */
+export const AnimExplainSchema = z.object({
+    op: z.literal("anim.explain"),
+    slide: SlideSelectorSchema,
+    on: AnimSequenceSchema.optional(),
+    mode: z.enum([ "append", "replace" ]),
+    steps: z.array(ExplainStepSchema).min(1),
+    defaults: ExplainDefaultsSchema.optional()
+}).strict()
+
 /**  One change of slide.morph on the copy: an el.add, el.set or el.rm
      without its slide.  */
 export const MorphChangeSchema = z.discriminatedUnion("op", [
@@ -395,7 +409,7 @@ export const OpSchema = z.discriminatedUnion("op", [
     SlideAddSchema, SlideFillSchema, SlideRmSchema, SlideMoveSchema,
     SlideCopySchema, SlideMorphSchema, ElAddSchema, ElRmSchema, ElSetSchema,
     ImgPromptsSchema, MetaPropsSchema, TextReplaceSchema, SectionRenameSchema, SectionRmSchema,
-    AnimAddSchema, AnimSetSchema, AnimClearSchema
+    AnimAddSchema, AnimSetSchema, AnimClearSchema, AnimExplainSchema
 ])
 
 /**  The ops document: optional revision lock plus the ordered op list.  */
@@ -418,6 +432,7 @@ export type SectionRmOp = z.infer<typeof SectionRmSchema>
 export type AnimAddOp = z.infer<typeof AnimAddSchema>
 export type AnimSetOp = z.infer<typeof AnimSetSchema>
 export type AnimClearOp = z.infer<typeof AnimClearSchema>
+export type AnimExplainOp = z.infer<typeof AnimExplainSchema>
 export type SlideMorphOp = z.infer<typeof SlideMorphSchema>
 export type MorphChange = z.infer<typeof MorphChangeSchema>
 
@@ -425,5 +440,5 @@ export type MorphChange = z.infer<typeof MorphChangeSchema>
 export const OP_NAMES = [
     "slide.add", "slide.fill", "slide.rm", "slide.move", "slide.copy", "slide.morph",
     "el.add", "el.rm", "el.set", "img.prompts", "meta.props", "text.replace",
-    "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear"
+    "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear", "anim.explain"
 ] as const

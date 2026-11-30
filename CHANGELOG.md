@@ -63,6 +63,37 @@
   anim op removed it; a slide no animation op touches gains no effect.
   `verify` (and the self-verify of every apply) checks that a slide's
   time node ids are unique and every build entry has its effect.
+- **Explainer animations.** `anim.explain {slide, on?, mode:
+  append|replace, steps, defaults?}` turns plain steps over named
+  elements into the effects `anim.set` writes -- deterministically, no
+  timing writer of its own: one step is one click group (`wait: s`:
+  PowerPoint's "After Previous" with a delay instead of a click), its
+  effects in parallel. `show` / `hide` (elements or paragraphs of a
+  text; fade 0.5 s), `highlight` (`color`: the element's fill in a
+  colour -- default `accent2` -- until the next step brings its own fill
+  back; `pulse`: PowerPoint's Pulse), `move` (by an offset, to a place,
+  or along a straight or elbow connector from its start or `reverse` --
+  the element's first move along one puts its centre on the
+  connector's start; the engine draws the path from the slide as it
+  lies, elbow presets with their adjustments, rotated, in groups), `say`
+  (one paragraph of the speaker notes per step, `[n] text`, `[Button n]`
+  for a trigger's explainer: a re-run with `replace` takes the place of
+  the sequence's effects and of the paragraphs a former explainer of it
+  wrote, every other paragraph stays; `append` continues both).
+  `defaults` set other effects and durations. An element (or
+  paragraph) whose first show or hide is a show starts hidden. Unknown
+  names fail with `E_ADDR_NOTFOUND`, a show of a visible element, a hide
+  of a hidden one, a highlight or move of a hidden one, a colour
+  highlight without a fill, a move along no or a curved connector with
+  `E_SCHEMA`; `el.rm` of a connector a planned move follows fails.
+  `W_ANIM_STATIC` also flags a move (by offsets or to places) ending over
+  text. `state --level full` reads the expansion back as the normal
+  flat list.
+- **Chains of `after` effects.** Three or more effects after each other
+  in one click group now play one after the other: each new time group
+  starts at the end of the previous one counted from the click group's
+  start, as PowerPoint writes it (it started too early once a delayed
+  group preceded it -- found by the video check of the explainer decks).
 - **Slide transitions.** A `transition` field on `slide.add` and
   `slide.fill`: `{type, dir?, by?, duration?, advance?: {click?, after?}}`
   sets the slide's transition in place of the one it has, `"none"`

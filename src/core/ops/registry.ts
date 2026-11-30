@@ -107,7 +107,25 @@ export interface PlannedAnimStep {
     color: string | null
     amount: number | null
     path: string | null
+    /**  a move of anim.explain (a motion path, `path` null): the engine
+         draws its path from the slide as it lies when the step replays  */
+    motion?: PlannedMotion
 }
+
+/**  a move of an explainer step, its path drawn by the engine from where
+     the element's earlier moves of the same anim.explain left it (`first`:
+     from its place on the slide): by an offset (inches), to a place (its
+     top-left corner in inches, null: the axis stays), or along a
+     connector (an existing one by key, or one planned in the document;
+     `reverse`: from its end) -- the first move of an element along a
+     connector puts it on the connector's start  */
+export type PlannedMotion = { first: boolean } & MotionPath
+
+/**  the path of a move (see `PlannedMotion`)  */
+export type MotionPath =
+    | { kind: "by", dx: number, dy: number }
+    | { kind: "to", x: number | null, y: number | null }
+    | { kind: "along", connector: AnimElement, label: string, reverse: boolean }
 
 /**  the sequence an animation op works on: the main one, or the
      interactive one a click on an element starts  */
@@ -244,7 +262,7 @@ export type SlideStep =
          existing one by key, with its name and shape id before the
          apply, or one planned in the document  */
     | { kind: "route", target: string | PlannedElement, name: string, id: number | null }
-    /**  an animation change (anim.add, anim.set, anim.clear)  */
+    /**  an animation change (anim.add, anim.set, anim.clear, anim.explain)  */
     | { kind: "anim", anim: PlannedAnim }
 
 /**  a step of one kind  */

@@ -36,8 +36,8 @@ export interface LintWarning {
     /**  estimated line capacity of the box (overflow)  */
     maxLines?: number
     /**  name of the added element (overlap, font-too-small), of the
-         element an exit effect hides (anim-static), of the element
-         without a Morph partner (morph-unmatched)  */
+         element an exit effect hides or an explainer moves (anim-static),
+         of the element without a Morph partner (morph-unmatched)  */
     element?: string
     /**  name of the covered shape or placeholder (overlap, anim-static)  */
     covers?: string

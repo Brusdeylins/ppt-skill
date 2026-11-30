@@ -698,6 +698,89 @@ export const AnimStepSchema = z.object({
      (`{click: "Button"}`, a trigger).  */
 export const AnimSequenceSchema = z.union([ z.literal("main"), z.object({ click: ElementAddressSchema }).strict() ])
 
+/**  What an explainer step shows or hides: an element by its address,
+     or paragraphs of its text (a 0-based index or a range
+     `[first, last]`) -- the visible explanation built up step by step.  */
+export const ExplainTargetSchema = z.union([
+    ElementAddressSchema,
+    z.object({
+        el: ElementAddressSchema,
+        paragraph: z.union([ z.number().int().min(0), z.tuple([ z.number().int().min(0), z.number().int().min(0) ])
+            .refine(([ a, b ]) => a <= b, "a paragraph range [first, last] needs first <= last") ])
+    }).strict()
+])
+
+/**  An element an explainer step highlights: `color` (default) gives
+     its fill a colour (default `accent2`) held until the next step,
+     `pulse` makes it pulse once.  */
+export const ExplainHighlightSchema = z.object({
+    el: ElementAddressSchema,
+    style: z.enum([ "color", "pulse" ]).optional(),
+    color: ColorSchema.optional()
+}).strict().refine((h) => h.color === undefined || h.style !== "pulse", "a 'pulse' highlight takes no 'color'")
+
+/**  An element an explainer step moves on a straight path: by an offset
+     (`to: {dx, dy}`, inches) or to a place (`to: {x, y}`, its top-left
+     corner in inches; an axis left out stays) -- from where its moves of
+     the earlier steps left it; or along a straight or elbow connector
+     (`along`, from its start to its end, `reverse` from its end to its
+     start).  */
+export const ExplainMoveSchema = z.union([
+    z.object({
+        el: ElementAddressSchema,
+        to: z.union([
+            z.object({ dx: z.number().min(-1000).max(1000).optional(), dy: z.number().min(-1000).max(1000).optional() }).strict()
+                .refine((t) => t.dx !== undefined || t.dy !== undefined, "an offset needs 'dx' or 'dy'"),
+            z.object({ x: z.number().min(-1000).max(1000).optional(), y: z.number().min(-1000).max(1000).optional() }).strict()
+                .refine((t) => t.x !== undefined || t.y !== undefined, "a place needs 'x' or 'y'")
+        ])
+    }).strict(),
+    z.object({
+        el: ElementAddressSchema,
+        along: ElementAddressSchema,
+        reverse: z.boolean().optional()
+    }).strict()
+])
+
+/**  the actions of an explainer step that animate something  */
+const EXPLAIN_ACTIONS = [ "show", "hide", "highlight", "move" ] as const
+
+/**  One step of an explainer animation: one click (or, with `wait`, an
+     automatic advance after that many seconds), everything in it at
+     once -- elements (or paragraphs) entering and leaving, highlights,
+     moves -- and what the speaker says (`say`: a paragraph of the speaker
+     notes, `[n] ...`).  */
+export const ExplainStepSchema = z.object({
+    show: z.array(ExplainTargetSchema).min(1).optional(),
+    hide: z.array(ExplainTargetSchema).min(1).optional(),
+    highlight: z.union([ ExplainHighlightSchema, z.array(ExplainHighlightSchema).min(1) ]).optional(),
+    move: z.union([ ExplainMoveSchema, z.array(ExplainMoveSchema).min(1) ]).optional(),
+    say: XmlStringSchema.min(1).refine((s) => !/[\r\n]/.test(s), "'say' is one paragraph of the speaker notes -- no line break")
+        .optional(),
+    /**  play this step that many seconds after the previous one ends
+         instead of on a click  */
+    wait: z.number().min(0).max(3600).optional()
+}).strict().refine((s) => EXPLAIN_ACTIONS.some((a) => s[a] !== undefined),
+    `an explainer step needs at least one of ${EXPLAIN_ACTIONS.join(", ")} ('say' and 'wait' alone animate nothing)`)
+
+/**  the effect of an explainer's show or hide actions  */
+const ExplainEffectSchema = z.object({
+    effect: z.string().min(1).optional(),
+    dir: z.string().min(1).optional(),
+    duration: z.number().positive().max(3600).optional()
+}).strict()
+
+/**  The effects of an explainer's actions where the defaults do not
+     fit: `show` an entrance effect (default `fade`, 0.5 s), `hide` an
+     exit effect (default `fade`, 0.5 s), `highlight` the colour
+     (default `accent2`) and duration, `move` the duration (default 1 s).  */
+export const ExplainDefaultsSchema = z.object({
+    show: ExplainEffectSchema.optional(),
+    hide: ExplainEffectSchema.optional(),
+    highlight: z.object({ color: ColorSchema.optional(), duration: z.number().positive().max(3600).optional() }).strict().optional(),
+    move: z.object({ duration: z.number().positive().max(3600).optional() }).strict().optional()
+}).strict()
+
 /**  How the slide show leaves a slide: on a click (default true) and/or
      after a time in seconds.  */
 export const TransitionAdvanceSchema = z.object({
@@ -747,4 +830,9 @@ export type AnimTarget = z.infer<typeof AnimTargetSchema>
 export type AnimType = z.infer<typeof AnimTypeSchema>
 export type AnimStep = z.infer<typeof AnimStepSchema>
 export type AnimSequence = z.infer<typeof AnimSequenceSchema>
+export type ExplainTarget = z.infer<typeof ExplainTargetSchema>
+export type ExplainHighlight = z.infer<typeof ExplainHighlightSchema>
+export type ExplainMove = z.infer<typeof ExplainMoveSchema>
+export type ExplainStep = z.infer<typeof ExplainStepSchema>
+export type ExplainDefaults = z.infer<typeof ExplainDefaultsSchema>
 export type Transition = z.infer<typeof TransitionSchema>

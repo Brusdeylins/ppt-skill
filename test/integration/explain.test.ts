@@ -1,0 +1,311 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  Integration: anim.explain. The steps expand into the effects anim.set
+**  writes -- one click group per step, its effects in parallel, `wait` an
+**  automatic advance -- and `state --level full` reads them back as the
+**  flat list; a colour highlight returns at the next step; moves draw
+**  their paths from the slide (by offsets, to places, along straight and
+**  elbow connectors, the element put on the connector's start); what the
+**  steps say becomes the `[n]` paragraphs of the speaker notes, replaced
+**  on a re-run, continued by `append`; a trigger's explainer numbers its
+**  own; invalid steps fail at plan time; W_ANIM_STATIC flags a hidden
+**  cover and a move ending over text; el.rm, slide.copy and slide.morph
+**  keep the explainer consistent.
+*/
+
+import { beforeEach, describe, expect, it } from "vitest"
+import type { Document, Element } from "@xmldom/xmldom"
+import { executeOps } from "../../src/commands/apply.js"
+import { PptcError } from "../../src/infra/errors.js"
+import { verifyFile } from "../../src/engine/verify.js"
+import { elements, firstElement, serializeElement } from "../../src/engine/xml.js"
+import type { AnimStepInfo, SlideAnimations } from "../../src/core/model.js"
+import { OPTS, apply, freshDeck, shapeNamed, slideDoc, stateOf } from "../util/elements.js"
+
+let deck: string
+
+/**  the animations of a slide as state reads them, the generated name
+     suffixes left out  */
+const animsOf = async (index: number): Promise<SlideAnimations> => {
+    const anims = (await stateOf(deck)).slides[index]?.animations ?? { main: [], triggers: [] }
+    return JSON.parse(JSON.stringify(anims).replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "")) as SlideAnimations
+}
+
+/**  the effects of the main sequence in short: start, type:effect, target  */
+const short = (steps: AnimStepInfo[]): string[] => steps.map((s) =>
+    `${s.start} ${s.type}:${s.effect} ${typeof s.target === "string" ? s.target : JSON.stringify(s.target)}`)
+
+/**  the notes of a slide  */
+const notesOf = async (index: number): Promise<string | null> => (await stateOf(deck)).slides[index]?.notes ?? null
+
+/**  the timing of a slide as text  */
+const timingText = (doc: Document): string => {
+    const t = elements(doc, "p:timing")[0]
+    return t === undefined ? "" : serializeElement(t as Element)
+}
+
+/**  the error an apply fails with (code and message), null on success  */
+const errorOf = async (ops: unknown[]): Promise<{ code: string, message: string } | null> => {
+    try {
+        await executeOps(deck, { ops } as never, OPTS)
+        return null
+    }
+    catch (err) {
+        if (err instanceof PptcError)
+            return { code: err.code, message: err.message }
+        throw err
+    }
+}
+
+/**  the warnings of one code  */
+const codes = (warnings: unknown[], code: string): { code: string, message: string }[] =>
+    (warnings as { code: string, message: string }[]).filter((w) => w.code === code)
+
+/**  the offset of a shape (inches)  */
+const offOf = (doc: Document, name: string): { x: number, y: number } => {
+    const off = firstElement(shapeNamed(doc, name), "a:off") as Element
+    return { x: Number(off.getAttribute("x")) / 914400, y: Number(off.getAttribute("y")) / 914400 }
+}
+
+/**  a three-tier diagram: client, server and database boxes, a
+     straight and an elbow connector, a token, an explanation text of
+     three paragraphs and a button  */
+beforeEach(async () => {
+    deck = await freshDeck(`explain-${Math.random().toString(36).slice(2)}.pptx`)
+    await apply(deck, [
+        { op: "slide.add", layout: "Title Only", placeholders: { title: { text: "Ablauf" } }, notes: "Einleitung.", ref: "s" },
+        { op: "el.add", slide: "$s", elements: [
+            { type: "shape", shape: "rect", name: "Client", frame: { x: 1, y: 2, w: 2, h: 1 }, text: "Client", fill: "accent1" },
+            { type: "shape", shape: "rect", name: "Server", frame: { x: 5, y: 2, w: 2, h: 1 }, text: "Server", fill: "4F81BD" },
+            { type: "shape", shape: "rect", name: "DB", frame: { x: 9, y: 4, w: 2, h: 1 }, text: "DB" },
+            { type: "connector", name: "Req", from: { el: "Client", side: "right" }, to: { el: "Server", side: "left" } },
+            { type: "connector", name: "Query", from: { el: "Server", side: "right" }, to: { el: "DB", side: "top" }, route: "elbow" },
+            { type: "connector", name: "Bogen", from: { el: "Client", side: "bottom" }, to: { el: "DB", side: "left" }, route: "curved" },
+            { type: "shape", shape: "ellipse", name: "Token", frame: { x: 0.5, y: 6, w: 0.3, h: 0.3 }, fill: "accent2" },
+            { type: "textbox", name: "Text", frame: { x: 1, y: 5, w: 5, h: 1.5 }, text: "eins\nzwei\ndrei" },
+            { type: "shape", shape: "rect", name: "Knopf", frame: { x: 11.5, y: 6.5, w: 1, h: 0.5 }, text: "Los", fill: "accent3" }
+        ] }
+    ])
+})
+
+describe("anim.explain", () => {
+    it("expands its steps into click groups and reads back as the flat list", async () => {
+        const warnings = await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { show: [ "Server" ], say: "Der Server kommt." },
+            { show: [ "Token", { el: "Text", paragraph: 0 } ], move: { el: "Token", along: "Req" }, highlight: { el: "Client" } },
+            { move: { el: "Token", along: "Query" }, highlight: { el: "Server", style: "pulse" }, show: [ { el: "Text", paragraph: [ 1, 2 ] } ],
+                wait: 1.5, say: "Weiter zur DB." },
+            { hide: [ "Token" ], highlight: { el: "DB", style: "pulse" } }
+        ] } ])
+        expect(codes(warnings, "W_ANIM_STATIC")).toEqual([])
+        const anims = await animsOf(0)
+        expect(short(anims.main)).toEqual([
+            "click entrance:fade Server",
+            "click entrance:fade Token",
+            "with entrance:fade {\"el\":\"Text\",\"paragraph\":0}",
+            "with emphasis:changeFillColor Client",
+            "with path:lineRight Token",
+            "after entrance:fade {\"el\":\"Text\",\"paragraph\":[1,2]}",
+            "with emphasis:flashBulb Server",
+            "with path:lineRight Token",
+            "with emphasis:changeFillColor Client",
+            "click exit:fade Token",
+            "with emphasis:flashBulb DB"
+        ])
+        /*  a waited step: every effect 1.5 s after the previous step; the
+            highlight colour (accent2) and its way back (the client's own
+            fill as read: accent1 resolved)  */
+        expect(anims.main.slice(5, 9).map((s) => s.delay)).toEqual([ 1.5, 1.5, 1.5, 1.5 ])
+        expect(anims.main[3]).toMatchObject({ duration: 0.5 })
+        expect(anims.main[3]?.color).toBeUndefined()
+        expect(anims.main[8]).toMatchObject({ color: "4F81BD", duration: 0.5 })
+        expect(anims.main[0]).toMatchObject({ duration: 0.5 })
+        expect(anims.main[4]).toMatchObject({ duration: 1 })
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Der Server kommt.\n[3] Weiter zur DB.")
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("chains waited steps one after the other (time groups start at the end of the previous one)", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { show: [ "Server" ], wait: 0.5 }, { show: [ "DB" ], wait: 1 }, { highlight: { el: "Client" }, move: { el: "Token", to: { dx: 1 } },
+                wait: 0 } ] } ])
+        /*  one click group starting with the slide; its time groups at
+            0, 1 s (0.5 s wait + 0.5 s fade), 2.5 s (+ 1 s wait + 0.5 s)  */
+        const clicks = elements(await slideDoc(deck, 0), "p:par").filter((p) => p.parentNode?.parentNode?.parentNode?.nodeName === "p:seq")
+        expect(clicks).toHaveLength(1)
+        const groups = elements(clicks[0] as Element, "p:par").filter((p) => p.parentNode?.parentNode === firstElement(clicks[0] as Element, "p:cTn"))
+        expect(groups.map((g) => firstElement(g, "p:cond")?.getAttribute("delay"))).toEqual([ "0", "1000", "2500" ])
+    })
+
+    it("puts the token on the connector's start and draws its paths along straight and elbow connectors", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { move: { el: "Token", along: "Req" } },
+            { move: { el: "Token", along: "Query" } },
+            { move: { el: "Token", along: "Query", reverse: true } },
+            { move: { el: "Token", to: { dx: -1, dy: 0.75 } } },
+            { move: { el: "Token", to: { x: 0.35 } } }
+        ] } ])
+        /*  the token's centre on Req's start: the client's right side
+            (3, 2.5)  */
+        expect(offOf(await slideDoc(deck, 0), "Token")).toEqual({ x: 2.85, y: 2.35 })
+        /*  the fixture's slide: 12191695 x 6858000 EMU  */
+        const w = 12191695 / 914400
+        const h = 7.5
+        const f = (v: number, of: number): number => Number((v / of).toFixed(5))
+        const paths = (await animsOf(0)).main.map((s) => s.path)
+        /*  along Req: 2 in to the right; on to Query's start (the
+            server's right side, 7/2.5), along its elbow to the top of the
+            DB (10/4): across, down; back the same way; by an offset; to
+            x 0.35 (top-left: the centre's offset from 3/2.5 is -2.5)  */
+        expect(paths).toEqual([
+            `M 0 0 L ${f(2, w)} 0 E`,
+            `M ${f(2, w)} 0 L ${f(4, w)} 0 L ${f(7, w)} 0 L ${f(7, w)} ${f(1.5, h)} E`,
+            `M ${f(7, w)} ${f(1.5, h)} L ${f(7, w)} 0 L ${f(4, w)} 0 E`,
+            `M ${f(4, w)} 0 L ${f(3, w)} ${f(0.75, h)} E`,
+            `M ${f(3, w)} ${f(0.75, h)} L ${f(-2.5, w)} ${f(0.75, h)} E`
+        ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("replaces its own timeline and notes paragraphs on a re-run, other paragraphs stay", async () => {
+        const ops = [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { show: [ "Server" ], say: "Eins." }, { highlight: { el: "Server" }, say: "Zwei." } ] } ]
+        await apply(deck, ops)
+        const once = timingText(await slideDoc(deck, 0))
+        await apply(deck, [ { op: "slide.fill", slide: "0", notes: "Einleitung.\n[1] Eins.\n[2] Zwei.\nNachwort." } ])
+        await apply(deck, ops)
+        expect(timingText(await slideDoc(deck, 0))).toBe(once)
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Eins.\n[2] Zwei.\nNachwort.")
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "DB" ], say: "Neu." } ] } ])
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Neu.\nNachwort.")
+        expect(short((await animsOf(0)).main)).toEqual([ "click entrance:fade DB" ])
+        /*  no say: the former paragraphs go, the notes keep the rest  */
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "DB" ] } ] } ])
+        expect(await notesOf(0)).toBe("Einleitung.\nNachwort.")
+    })
+
+    it("appends to a timeline it finds, its notes numbered on", async () => {
+        await apply(deck, [ { op: "anim.add", slide: "0", target: "Client", type: "entrance", effect: "fly", dir: "left" } ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "Server" ], say: "A." } ] } ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "DB" ], say: "B." } ] } ])
+        expect(short((await animsOf(0)).main)).toEqual([ "click entrance:fly Client", "click entrance:fade Server", "click entrance:fade DB" ])
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] A.\n[2] B.")
+    })
+
+    it("builds the sequence a click on an element starts, with notes of its own", async () => {
+        await apply(deck, [
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Server" ], say: "Haupt." } ] },
+            { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [
+                { show: [ "DB" ], say: "Klick eins." }, { highlight: { el: "DB", style: "pulse" }, say: "Klick zwei." } ] }
+        ])
+        const anims = await animsOf(0)
+        expect(short(anims.main)).toEqual([ "click entrance:fade Server" ])
+        expect(anims.triggers.map((t) => [ t.click, short(t.steps) ]))
+            .toEqual([ [ "Knopf", [ "click entrance:fade DB", "click emphasis:flashBulb DB" ] ] ])
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Haupt.\n[Knopf 1] Klick eins.\n[Knopf 2] Klick zwei.")
+        await apply(deck, [ { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [
+            { show: [ "DB" ], say: "Nur noch." } ] } ])
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Haupt.\n[Knopf 1] Nur noch.")
+        expect(short((await animsOf(0)).main)).toEqual([ "click entrance:fade Server" ])
+    })
+
+    it("fails at plan time on unknown names and invalid steps", async () => {
+        const fail = async (steps: unknown[], defaults?: unknown): Promise<{ code: string, message: string } | null> =>
+            await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps, ...defaults !== undefined && { defaults } } ])
+        expect(await fail([ { show: [ "Nichts" ] } ])).toMatchObject({ code: "E_ADDR_NOTFOUND", message: expect.stringContaining("steps[0]") })
+        expect(await fail([ { move: { el: "Token", along: "Nichts" } } ])).toMatchObject({ code: "E_ADDR_NOTFOUND" })
+        expect(await fail([ { show: [ "Server" ] }, { show: [ "Server" ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/steps\[1\]: 'Server-[^']*' is visible/) })
+        expect(await fail([ { hide: [ "Server" ] }, { hide: [ "Server" ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("is hidden at this step") })
+        expect(await fail([ { highlight: { el: "Server" } }, { show: [ "Server" ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/steps\[0\]: 'Server-[^']*' is hidden/) })
+        expect(await fail([ { show: [ "Token" ], hide: [ "Token" ] } ])).toMatchObject({ code: "E_SCHEMA" })
+        expect(await fail([ { show: [ "Text" ] }, { show: [ { el: "Text", paragraph: 1 } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("as a whole and by paragraph") })
+        expect(await fail([ { show: [ { el: "Text", paragraph: 5 } ] } ])).toMatchObject({ code: "E_SCHEMA" })
+        expect(await fail([ { highlight: { el: "DB" } } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("solid fill") })
+        expect(await fail([ { move: { el: "Token", along: "Client" } } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("is no connector") })
+        expect(await fail([ { move: { el: "Token", along: "Bogen" } } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("curved") })
+        expect(await fail([ { move: { el: "Req", to: { dx: 1 } } } ])).toMatchObject({ code: "E_SCHEMA" })
+        /*  the title placeholder takes its frame from the layout  */
+        expect(await fail([ { move: { el: "PptcPh-0", to: { dx: 1 } } } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("takes its frame from the layout") })
+        expect(await fail([ { move: { el: "Token", along: "Req" } }, { move: { el: "PptcPh-0", along: "Req" } } ])).toMatchObject({ code: "E_SCHEMA" })
+        expect(await fail([ { show: [ "Server" ] } ], { show: { effect: "nope" } }))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/defaults\.show: unknown entrance effect 'nope' -- valid: .*fade/) })
+        expect(await fail([ { show: [ "Server" ] } ], { hide: { effect: "fade", dir: "left" } }))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("takes no 'dir'") })
+        expect(await fail([ { say: "nur reden" } ])).toMatchObject({ code: "E_SCHEMA" })
+        expect(await fail([ { show: [ "Server" ], say: "zwei\nZeilen" } ])).toMatchObject({ code: "E_SCHEMA" })
+        expect(await fail([ { highlight: { el: "Server", style: "pulse", color: "accent1" } } ])).toMatchObject({ code: "E_SCHEMA" })
+    })
+
+    it("takes other effects and durations as defaults", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace",
+            defaults: { show: { effect: "wipe", dir: "left", duration: 1 }, hide: { effect: "zoom" }, move: { duration: 2 },
+                highlight: { color: "C00000", duration: 0.25 } },
+            steps: [ { show: [ "Server" ], highlight: { el: "Client" } }, { hide: [ "Server" ], move: { el: "Token", to: { dy: -1 } } } ] } ])
+        const main = (await animsOf(0)).main
+        expect(main.map((s) => [ s.effect, s.dir ?? "", s.duration ?? 0, s.color ?? "" ])).toEqual([
+            [ "wipe", "left", 1, "" ], [ "changeFillColor", "", 0.25, "C00000" ], [ "zoom", "in", 0.5, "" ], [ "lineRight", "", 2, "" ],
+            [ "changeFillColor", "", 0.25, "4F81BD" ]
+        ])
+    })
+
+    it("warns when a hidden element covers text or a move ends over text (W_ANIM_STATIC)", async () => {
+        const warnings = await apply(deck, [
+            { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "Deckel", frame: { x: 5.2, y: 2.2, w: 1.5, h: 0.6 },
+                fill: "accent4" }, { type: "shape", shape: "ellipse", name: "Marke", frame: { x: 12, y: 1, w: 0.4, h: 0.4 }, fill: "accent2" } ] },
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [
+                { hide: [ "Deckel" ] }, { move: [ { el: "Marke", to: { x: 1.5, y: 5.2 } }, { el: "Token", to: { x: 1.5, y: 5.2 } } ] },
+                { move: { el: "Marke", to: { dx: 0.2 } } } ] }
+        ])
+        /*  the token lies below the text: the text stays on top  */
+        expect(codes(warnings, "W_ANIM_STATIC").map((w) => w.message)).toEqual([
+            expect.stringContaining("'Deckel' leaves"), expect.stringMatching(/'Marke' ends its moves over the text of 'Text-/) ])
+    })
+
+    it("keeps the explainer consistent through el.rm, slide.copy and slide.morph", async () => {
+        const steps = [ { show: [ "Token" ], move: { el: "Token", along: "Req" } }, { highlight: { el: "Server" } } ]
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps }, { op: "el.rm", slide: "0", name: "Req" } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/guides the move of 'Token-/) })
+        await apply(deck, [
+            { op: "anim.explain", slide: "0", mode: "replace", steps },
+            { op: "el.rm", slide: "0", name: "Token" },
+            { op: "slide.copy", slide: "0" },
+            { op: "slide.morph", from: "0", changes: [ { op: "el.set", name: "Server", frame: { y: 3 } } ] }
+        ])
+        expect(short((await animsOf(0)).main)).toEqual([ "click emphasis:changeFillColor Server" ])
+        expect(short((await animsOf(1)).main)).toEqual([])
+        expect(short((await animsOf(2)).main)).toEqual([ "click emphasis:changeFillColor Server" ])
+        expect(await verifyFile(deck)).toEqual([])
+        /*  a later document removes the connector: the path is written  */
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Server", along: "Req" } } ] } ])
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "Req" } ])
+        expect(short((await animsOf(0)).main)).toEqual([ "click path:lineRight Server" ])
+    })
+
+    it("takes in a text.replace of the notes planned before it", async () => {
+        const result = await executeOps(deck, { ops: [
+            { op: "text.replace", find: "Einleitung", replace: "Vorwort", slide: "0", notes: true },
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Server" ], say: "Eins." } ] }
+        ] } as never, OPTS) as unknown as { result: { replacements: { count: number }[] } }
+        expect(await notesOf(0)).toBe("Vorwort.\n[1] Eins.")
+        expect(result.result.replacements[0]?.count).toBe(1)
+        /*  an explainer that leaves the notes alone: the engine replaces
+            in them, counted once  */
+        const again = await executeOps(deck, { ops: [
+            { op: "text.replace", find: "Vorwort", replace: "Einleitung", slide: "0", notes: true },
+            { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "DB" ] } ] }
+        ] } as never, OPTS) as unknown as { result: { replacements: { count: number }[] } }
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Eins.")
+        expect(again.result.replacements[0]?.count).toBe(1)
+    })
+})

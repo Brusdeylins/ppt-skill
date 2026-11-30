@@ -29,7 +29,7 @@ import { editableShapes, resolveElement, type Found } from "./address.js"
 import { coveredText, plannedFrame, specFrame } from "./elements.js"
 
 /**  an element an animation names, resolved  */
-interface AnimResolved {
+export interface AnimResolved {
     el: AnimElement
     /**  the shape as read (an existing element), null for a planned one  */
     found: Found | null
@@ -37,7 +37,7 @@ interface AnimResolved {
 }
 
 /**  resolve an element address of an animation op  */
-const resolveAnim = (ctx: PlanContext, entry: SlidePlanEntry, address: ElementAddress): AnimResolved => {
+export const resolveAnim = (ctx: PlanContext, entry: SlidePlanEntry, address: ElementAddress): AnimResolved => {
     const hit = resolveElement(entry, editableShapes(ctx, entry), address)
     return hit.kind === "planned" ? { el: hit.element, found: null, label: hit.element.name ?? hit.element.spec.type }
         : { el: hit.found.key, found: hit.found, label: hit.found.label }
@@ -47,7 +47,7 @@ const resolveAnim = (ctx: PlanContext, entry: SlidePlanEntry, address: ElementAd
 const idOf = (found: Found | null): { id?: number } => found !== null && found.shape.id > 0 ? { id: found.shape.id } : {}
 
 /**  the sequence of an op  */
-const sequenceOf = (ctx: PlanContext, entry: SlidePlanEntry, on: AnimSequence | undefined): PlannedAnimSeq => {
+export const sequenceOf = (ctx: PlanContext, entry: SlidePlanEntry, on: AnimSequence | undefined): PlannedAnimSeq => {
     if (on === undefined || on === "main")
         return { kind: "main" }
     const trigger = resolveAnim(ctx, entry, on.click)
@@ -134,13 +134,14 @@ const elementOf = (target: AnimTarget): ElementAddress =>
  *  @param ctx - the plan context
  *  @param entry - the plan entry
  *  @param step - the step as given
- *  @param at - its position in the op's list, for messages (null: anim.add)
+ *  @param at - its position in the op's list, for messages (null: anim.add
+ *             and the callers that name the step themselves)
  *  @returns the planned step
  *  @throws PptcError E_SCHEMA for an unknown effect, option or part, or a
  *          parameter the effect does not take; E_ADDR_NOTFOUND /
  *          E_ADDR_AMBIGUOUS for the target
  */
-const planStep = (ctx: PlanContext, entry: SlidePlanEntry, step: AnimStep, at: number | null): PlannedAnimStep => {
+export const planStep = (ctx: PlanContext, entry: SlidePlanEntry, step: AnimStep, at: number | null): PlannedAnimStep => {
     const where = at === null ? "" : `step ${at}: `
     try {
         const ref = findEffect(step.type, step.effect, step.dir)
@@ -174,8 +175,8 @@ const planStep = (ctx: PlanContext, entry: SlidePlanEntry, step: AnimStep, at: n
     }
 }
 
-/**  the frame of an element an exit effect hides, null when unknown  */
-const frameOf = (ctx: PlanContext, entry: SlidePlanEntry, step: PlannedAnimStep): Frame | null => {
+/**  the frame of an element an effect animates, null when unknown  */
+export const frameOf = (ctx: PlanContext, entry: SlidePlanEntry, step: Pick<PlannedAnimStep, "target">): Frame | null => {
     if (typeof step.target !== "string")
         return specFrame(step.target.spec)
     const key = step.target
@@ -210,7 +211,7 @@ const lintStatic = (ctx: PlanContext, entry: SlidePlanEntry, step: PlannedAnimSt
 }
 
 /**  file the effects an op appends, with their lint  */
-const fileAdd = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq, steps: PlannedAnimStep[]): void => {
+export const fileAdd = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq, steps: PlannedAnimStep[]): void => {
     for (const step of steps) {
         const warning = lintStatic(ctx, entry, step)
         if (warning !== null)
@@ -259,13 +260,21 @@ export const animClear: OpHandler<AnimClearOp> = {
 /**
  *  Drop the planned effects of an element an el.rm removes (and of the
  *  elements in it), and the sequences it triggers: the engine removes the
- *  existing ones with the element.
+ *  existing ones with the element. A connector an explainer's move
+ *  follows stays: the engine draws the path from it.
  *
  *  @param entry - the plan entry
  *  @param gone - whether an element is removed: an existing one by key,
  *                or a planned one
+ *  @throws PptcError E_SCHEMA when the element is the connector of a move
+ *          planned on the slide
  */
 export const dropAnimsOf = (entry: SlidePlanEntry, gone: (el: AnimElement) => boolean): void => {
+    for (const anim of entry.anims)
+        for (const step of anim.action === "add" ? anim.steps : [])
+            if (step.motion?.kind === "along" && gone(step.motion.connector) && !gone(step.target))
+                throw new PptcError("E_SCHEMA", `connector '${step.motion.label}' guides the move of '${step.label}' an anim.explain `
+                    + "planned -- remove the move first (anim.explain again, mode replace), or keep the connector")
     entry.steps = entry.steps.flatMap((s): SlideStep[] => {
         if (s.kind !== "anim")
             return [ s ]

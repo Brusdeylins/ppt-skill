@@ -35,7 +35,7 @@ const animHelp = (): string => {
         const wrapped = wrap(effects)
         return `${type}:\n${wrapped.map((w, i) => `  ${w}${i < wrapped.length - 1 ? "," : ""}`).join("\n")}`
     })
-    return `ANIMATIONS -- anim.add, anim.set, anim.clear
+    return `ANIMATIONS -- anim.add, anim.set, anim.clear, anim.explain
 
 A slide's animation is a list of effects in the order they play (the
 Animation Pane): "start" click (default) waits for a click, "with"
@@ -84,9 +84,45 @@ slide.copy keeps them. 'state --level full' reads { main, triggers:
 [{ click, steps }] } -- the form anim.set takes; an effect the catalogue
 does not know reads "effect": "unknown" with its preset.
 
+anim.explain: an explainer animation in plain steps -- one click per
+step ("wait": seconds instead: after the previous step), everything in
+a step at once. Elements address by name (or a group child's path).
+
+  { "op": "anim.explain", "slide": SEL, "mode": "replace", "steps": [
+    { "show": [ "Client", { "el": "Notes", "paragraph": 0 } ],
+      "say": "The client sends a request." },
+    { "show": [ "Token" ], "move": { "el": "Token", "along": "Req" },
+      "highlight": { "el": "Server" } },
+    { "move": { "el": "Token", "along": "Req", "reverse": true },
+      "highlight": { "el": "Server", "style": "pulse" }, "wait": 1 },
+    { "hide": [ "Token" ], "show": [ { "el": "Notes", "paragraph": 1 } ] } ] }
+
+"show" enters (default fade 0.5 s), "hide" leaves (fade 0.5 s); an
+element (or paragraph) whose first show/hide is a show starts hidden,
+all others stay as they are. "highlight": "style" "color" (default)
+gives the element's fill "color" (default accent2) until the next step
+brings its own fill back -- it needs a solid fill --, "pulse" pulses it
+once. "move": "to" { "dx", "dy" } (inches) or { "x", "y" } (the
+top-left corner), from where its earlier moves left it; "along" a
+straight or elbow connector, from its start ("reverse": from its end)
+-- the element's first move along one puts its centre on that start
+(its frame changes). The path follows the connector as it lies when the
+op applies: place and route first, explain last. "say": one paragraph
+of the speaker notes, "[n] text" for step n ("[Button n]" in the
+sequence a click on Button starts); "mode" "replace" takes the place
+of the sequence's effects and of the paragraphs a former anim.explain
+of it wrote (the other paragraphs stay), "append" adds to both.
+"defaults": { "show"|"hide": { effect, dir, duration }, "highlight":
+{ color, duration }, "move": { duration } }. A show of a visible
+element, a hide of a hidden one, a highlight or move of a hidden one, a
+colour highlight without a fill fail at plan time (E_SCHEMA); el.rm of
+a connector a planned move follows fails. 'state' reads the expansion
+back as the normal list.
+
 Restraint: animate only what explains -- one idea per click, the end
 picture complete (an element an exit effect hides must not lie over
-text: W_ANIM_STATIC), the slide readable without animation.
+text, a move must not end over text: W_ANIM_STATIC), the slide readable
+without animation.
 
 ${lines.join("\n")}`
 }
@@ -289,7 +325,9 @@ Options:
                     static picture -- print, PDF, no animations -- shows
                     it, not the text; keep the end picture complete:
                     move it off the text or let the text enter
-                    instead), W_MORPH_UNMATCHED (on a Morph slide an
+                    instead; or an anim.explain move ends over text:
+                    the slide show's end picture hides it),
+                    W_MORPH_UNMATCHED (on a Morph slide an
                     element meant to morph has no partner on the slide
                     before it -- a "!!" name without its twin or twice,
                     or a name the other slide leaves unmatched under
@@ -711,6 +749,27 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                element's effects and the sequence it triggers along;
                'state --level full' reads the timeline back as
                { main, triggers: [{ click, steps }] } -- the same form
+  anim.explain an explainer animation in plain steps, one click each
+               (or "wait": s -- after the previous step, no click);
+               everything in a step plays at once; expanded into the
+               effects anim.set writes ('pptc help anim')
+               { "op": "anim.explain", "slide": SEL, "mode": "replace",
+                 "steps": [ { "show": [ "Server" ], "say": "..." },
+                 { "move": { "el": "Token", "along": "Req" },
+                   "highlight": { "el": "Server" } } ] }
+               show/hide: [ name | path | { "el", "paragraph": n |
+               [first, last] } ] (fade 0.5 s); highlight: { "el",
+               "style": "color" (fill, default accent2, back at the
+               next step) | "pulse", "color" }; move: { "el", "to":
+               { "dx", "dy" } | { "x", "y" } } or { "el", "along":
+               connector, "reverse" } (straight/elbow; the first such
+               move puts the element on the connector's start); say:
+               the step's paragraph of the notes ("[n] ..."); defaults:
+               { show|hide: { effect, dir, duration }, highlight:
+               { color, duration }, move: { duration } }. "mode"
+               replace takes the place of the sequence's effects and of
+               the notes paragraphs a former anim.explain of it wrote;
+               append adds to them
 
 Sections: the fill field "section" starts a section at the slide (created
 if missing); it runs up to the next section start, so a slide inside a

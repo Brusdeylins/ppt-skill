@@ -432,3 +432,48 @@ export const connectorEnds = (xf: Xfrm): { from: Point, to: Point } => ({
     from: localToParent(xf, { x: 0, y: 0 }),
     to: localToParent(xf, { x: xf.w, y: xf.h })
 })
+
+/**  the default adjustments of the elbow connector presets (1/100000 of
+     the box's width or height)  */
+const BENT_ADJ = 50000
+
+/**
+ *  The path a straight or elbow connector draws, from its start to its
+ *  end: the corners of its preset geometry (`straightConnector1`,
+ *  `bentConnector2` to `bentConnector5` with their adjustments, as
+ *  ECMA-376 Part 1, 20.1.9 defines them), flipped and rotated.
+ *
+ *  @param xf - the connector's transform
+ *  @param prst - its preset geometry
+ *  @param adj - its adjustments `adj1`, `adj2`, `adj3` (absent: the
+ *               preset's default)
+ *  @returns the points in the parent's coordinates, null for another
+ *           geometry (a curved connector)
+ */
+export const connectorPath = (xf: Xfrm, prst: string, adj: (number | undefined)[]): Point[] | null => {
+    const { w, h } = xf
+    const a = (i: number, of: number): number => of * (adj[i] ?? BENT_ADJ) / 100000
+    let local: Point[]
+    switch (prst) {
+        case "line":
+        case "straightConnector1":
+            local = [ { x: 0, y: 0 }, { x: w, y: h } ]
+            break
+        case "bentConnector2":
+            local = [ { x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h } ]
+            break
+        case "bentConnector3":
+            local = [ { x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: h }, { x: w, y: h } ]
+            break
+        case "bentConnector4":
+            local = [ { x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: a(1, h) }, { x: w, y: a(1, h) }, { x: w, y: h } ]
+            break
+        case "bentConnector5":
+            local = [ { x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: a(1, h) }, { x: a(2, w), y: a(1, h) }, { x: a(2, w), y: h },
+                { x: w, y: h } ]
+            break
+        default:
+            return null
+    }
+    return local.map((p) => localToParent(xf, p))
+}
