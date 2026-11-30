@@ -21,7 +21,7 @@ import { PptcError } from "../../infra/errors.js"
 import type { MorphChange, SlideMorphOp } from "../../schema/ops.js"
 import type { ElementSpec } from "../../schema/payloads.js"
 import { richTextToPlain, type LintWarning } from "../lint.js"
-import type { ShapeInfo } from "../model.js"
+import { isFooterKind, type ShapeInfo } from "../model.js"
 import { allElements, editableShapes } from "./address.js"
 import { resolveEntry } from "./fill-common.js"
 import { fileStep, registerRef, slideAddrOf, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
@@ -64,8 +64,9 @@ export interface MorphReport {
     fadeIn: string[]
 }
 
-/**  the generated suffix of a shape name  */
-const SUFFIX = /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+/**  the generated suffix of a shape name (an unnamed element's whole
+     name)  */
+const SUFFIX = /(^|-)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**  the Morph kind of a shape as read  */
 const kindOfShape = (shape: ShapeInfo): MorphKind => {
@@ -94,7 +95,8 @@ const contentOfSpec = (spec: ElementSpec): string =>
 /**
  *  The top-level elements of a slide as the document leaves it: its
  *  existing ones (the removed left out, renames, text and pictures an
- *  op set; a new slide's placeholders only when filled), then the
+ *  op set; a placeholder only when it shows something, the footer band
+ *  never -- the slide show shows the same on both slides), then the
  *  elements planned on it.
  *
  *  @param ctx - the plan context
@@ -106,14 +108,16 @@ const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] 
     for (const found of allElements(entry, editableShapes(ctx, entry)).filter((f) => f.parent === null)) {
         const key = found.key
         const fill = entry.fills.findLast((f) => f.phName === key)
-        if (entry.source.kind === "seed" && fill === undefined)
+        if (found.shape.placeholderKind !== null && isFooterKind(found.shape.placeholderKind))
             continue
         const edit = entry.edits.findLast((e) => e.name === key && (e.set.text !== undefined || e.set.image !== undefined))
         const text = edit?.set.text !== undefined ? richTextToPlain(edit.set.text).join("\n")
             : fill?.text !== undefined && !fill.append ? richTextToPlain(fill.text).join("\n") : found.shape.text ?? ""
         const image = edit?.set.image ?? fill?.image ?? found.shape.image ?? null
-        out.push({ full: found.name, name: found.name.replace(SUFFIX, ""), kind: kindOfShape(found.shape),
-            content: found.shape.type === "picture" || image !== null && fill?.image !== undefined ? `@${image ?? ""}` : text })
+        const content = found.shape.type === "picture" || image !== null && fill?.image !== undefined ? `@${image ?? ""}` : text
+        if (found.shape.type === "placeholder" && content === "")
+            continue
+        out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content })
     }
     for (const element of entry.elements) {
         const base = element.rename ?? element.name ?? element.spec.type
@@ -159,7 +163,8 @@ const pairElements = (before: MorphElement[], after: MorphElement[]): { pairs: [
 
 /**
  *  The pairing of every slide the document gives a Morph transition with
- *  the slide before it (in the final order), and the W_MORPH_UNMATCHED
+ *  the slide shown before it (in the final order, hidden slides left
+ *  out), and the W_MORPH_UNMATCHED
  *  findings: a `!!` element without a partner of its name and type, a
  *  `!!` name twice on a slide, an element without a partner while the
  *  other slide leaves one of its name (as ops address it) without one --
@@ -175,7 +180,9 @@ export const planMorphs = (ctx: PlanContext): MorphReport[] => {
         const transition = entry.transition
         if (transition === null || transition.kind !== "set" || transition.type !== "morph")
             return
-        const prev = ctx.plan.entries[index - 1]
+        /*  the slide the show comes from: the last one before it not
+            hidden  */
+        const prev = ctx.plan.entries.slice(0, index).findLast((e) => !e.hidden)
         const before = prev === undefined ? [] : morphElements(ctx, prev)
         const after = morphElements(ctx, entry)
         const { pairs, out, in: fadeIn } = pairElements(before, after)

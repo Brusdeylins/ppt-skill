@@ -151,6 +151,55 @@ describe("transition field", () => {
     })
 })
 
+describe("transition repairs and input defects", () => {
+    /**  give slide `index` a transition with a sound whose file is missing  */
+    const deadSound = async (index: number): Promise<string> => {
+        const part = (await stateOf(deck)).slides[index]?.part as string
+        const zip = await JSZip.loadAsync(readFileSync(deck))
+        const rels = `ppt/slides/_rels/${path.posix.basename(part)}.rels`
+        zip.file(rels, (await zip.file(rels)?.async("string") ?? "").replace("</Relationships>",
+            "<Relationship Id=\"rIdSnd\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio\" "
+            + "Target=\"../media/gone.wav\"/></Relationships>"))
+        zip.file(part, (await zip.file(part)?.async("string") ?? "").replace("</p:clrMapOvr>", "</p:clrMapOvr><p:transition spd=\"slow\">"
+            + "<p:fade/><p:sndAc><p:stSnd><p:snd r:embed=\"rIdSnd\" name=\"g.wav\"/></p:stSnd></p:sndAc></p:transition>"))
+        writeFileSync(deck, await zip.generateAsync({ type: "nodebuffer" }))
+        return part
+    }
+
+    it("repairs a transition sound whose file is missing", async () => {
+        await deadSound(1)
+        const warnings = await apply(deck, [ { op: "meta.props", set: { title: "x" } } ])
+        expect(codes(warnings, "W_REPAIRED").length).toBe(1)
+        expect((await transitions())[1]).toEqual({ type: "fade", dir: "smoothly", duration: 1 })
+    })
+
+    it("leaves a dead sound out of the Morph copy, keeping its fallback", async () => {
+        await deadSound(1)
+        await apply(deck, [ { op: "slide.morph", from: "title:Zwei", ref: "m" } ])
+        const part = (await stateOf(deck)).slides[2]?.part as string
+        const xml = (await slideBytes()).get(part) as string
+        expect(xml).toContain("<mc:Fallback><p:transition spd=\"slow\"><p:fade/></p:transition></mc:Fallback>")
+        expect(xml).not.toContain("p:sndAc")
+    })
+
+    it("copies a slide whose transition lies out of order, and puts a new one in order", async () => {
+        await craftSlide(deck, 2, (xml) => xml.replace("</p:sld>", "<p:transition><p:fade/></p:transition></p:sld>"))
+        await craftSlide(deck, 0, (xml) => xml.replace(/(<p:timing>[\s\S]*<\/p:timing>)/, "$1<p:transition><p:fade/></p:transition>"))
+        const warnings = await executeOps(deck, { ops: [ { op: "slide.copy", slide: "title:Drei" }, { op: "slide.copy", slide: "title:Eins" } ] } as never,
+            OPTS).then((r) => r.warnings)
+        expect(codes(warnings, "W_INPUT_DEFECT").length).toBe(1)
+        await executeOps(deck, { ops: [ { op: "slide.fill", slide: "0", transition: { type: "push" } } ] } as never, OPTS)
+        const xml = (await slideBytes()).get((await stateOf(deck)).slides[0]?.part as string) as string
+        expect(xml).toMatch(/<\/p:clrMapOvr><p:transition spd="slow"><p:push dir="u"\/><\/p:transition><p:timing>/)
+    })
+
+    it("reads a cut back without a duration", async () => {
+        await apply(deck, [ { op: "slide.fill", slide: "0", transition: { type: "cut" } },
+            { op: "slide.fill", slide: "1", transition: { type: "cut", dir: "throughBlack", duration: 2 } } ])
+        expect((await transitions()).slice(0, 2)).toEqual([ { type: "cut" }, { type: "cut", dir: "throughBlack", duration: 2 } ])
+    })
+})
+
 describe("transition guard and verify", () => {
     it("finds a changed transition", () => {
         const slide = (t: string): string => `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld/>${t}</p:sld>`
@@ -260,6 +309,31 @@ describe("slide.morph", () => {
         expect(state.slides.slice(0, 2).map((s) => s.shapes.filter((sh) => sh.name.startsWith("!!")).map((sh) => sh.name)))
             .toEqual([ [ "!!Ring" ], [ "!!Ring" ] ])
         expect(codes(result.warnings, "W_MORPH_UNMATCHED")).toEqual([])
+    })
+
+    it("rejects a second element of one '!!' name", async () => {
+        const ring = { type: "shape", shape: "donut", name: "!!Ring", frame: { x: 9, y: 1, w: 1, h: 1 } }
+        await apply(deck, [ { op: "el.add", slide: "title:Eins", elements: [ ring ] } ])
+        expect(await failure(deck, [ { op: "el.add", slide: "title:Eins", elements: [ ring ] } ])).toBe("E_ADDR_AMBIGUOUS")
+        expect(await failure(deck, [ { op: "el.add", slide: "title:Zwei", elements: [ ring, ring ] } ])).toBe("E_ADDR_AMBIGUOUS")
+    })
+
+    it("pairs with the last slide shown, leaving empty and footer placeholders out", async () => {
+        const result = await applyResult(deck, [
+            { op: "slide.fill", slide: "title:Zwei", hidden: true },
+            { op: "el.add", slide: "title:Drei", elements: [ { type: "shape", shape: "rect", name: "A", frame: { x: 1, y: 2, w: 2, h: 1 },
+                text: "A" } ] },
+            { op: "slide.fill", slide: "title:Drei", transition: { type: "morph" }, slideNumber: true },
+            { op: "slide.add", layout: "CONTENT", transition: { type: "morph" } }
+        ])
+        const [ drei, neu ] = result.result.morph ?? []
+        expect(drei?.pairs).toEqual(expect.arrayContaining([ { from: "A", to: "A", match: "content" } ]))
+        expect(drei?.fadeOut).toEqual(expect.arrayContaining([ "B", "T" ]))
+        expect(neu?.fadeIn).toEqual([])
+        /*  the new slide's empty placeholders and Drei's slide number
+            are no Morph elements; Drei's title and A leave  */
+        expect(neu?.fadeOut).toEqual([ "PptcPh-0", "A" ])
+        expect(drei?.fadeIn).toEqual([])
     })
 
     it("fails at plan time with the change's position", async () => {

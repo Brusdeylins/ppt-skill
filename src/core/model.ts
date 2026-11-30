@@ -391,7 +391,8 @@ export interface SlideInfo {
 /**  A slide's transition (read model), in the form slide.fill
      `transition` takes it (fields at their default left out). A
      transition the catalogue does not know carries `type: "unknown"` and
-     its effect element (`effect`, e.g. `p14:prism`).  */
+     its effect element (`effect`, e.g. `p14:prism`). `sound` and
+     `effect` are read only: leave them out when passing the form back.  */
 export interface TransitionInfo {
     type: string
     dir?: string

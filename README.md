@@ -980,7 +980,8 @@ and `slide.fill`, and the sugar op `slide.morph` for PowerPoint's Morph.
 - **Read back.** `state` reads a slide's `transition` in the same form
   (fields at their default left out, `sound: true` when it plays one; a
   transition the catalogue does not know reads `type: "unknown"` with
-  its `effect` element).
+  its `effect` element; `sound` and `effect` are read only -- leave them
+  out when passing the form back).
 - **Guard and verify.** The content guard fails a transition that
   changes on a slide no op set it on; verify checks that a slide has at
   most one transition, in schema order, that an `mc:AlternateContent`

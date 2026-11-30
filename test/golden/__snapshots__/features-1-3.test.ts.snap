@@ -1810,21 +1810,6 @@ exports[`golden 1.3 features > sets transitions and morphs on an empty deck from
         "index": 1,
         "pairs": [
           {
-            "from": "Date Placeholder 1",
-            "match": "name",
-            "to": "Date Placeholder 1",
-          },
-          {
-            "from": "Footer Placeholder 2",
-            "match": "name",
-            "to": "Footer Placeholder 2",
-          },
-          {
-            "from": "Slide Number Placeholder 3",
-            "match": "name",
-            "to": "Slide Number Placeholder 3",
-          },
-          {
             "from": "Kachel",
             "match": "name",
             "to": "Kachel",
@@ -1851,21 +1836,6 @@ exports[`golden 1.3 features > sets transitions and morphs on an empty deck from
             "from": "!!Stern",
             "match": "!!",
             "to": "!!Stern",
-          },
-          {
-            "from": "Date Placeholder 1",
-            "match": "name",
-            "to": "Date Placeholder 1",
-          },
-          {
-            "from": "Footer Placeholder 2",
-            "match": "name",
-            "to": "Footer Placeholder 2",
-          },
-          {
-            "from": "Slide Number Placeholder 3",
-            "match": "name",
-            "to": "Slide Number Placeholder 3",
           },
           {
             "from": "Satz",

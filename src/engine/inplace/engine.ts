@@ -480,9 +480,9 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             })
         } },
         timingRepaired: defects.some((d) => d.part === part && [ "refs", "anim-target", "shape-ids" ].includes(d.rule)),
-        /*  the transition an op sets, or one a repair of a dead
-            reference (a sound) may have changed  */
-        transition: entry.transition !== null || defects.some((d) => d.part === part && d.rule === "refs"),
+        /*  the transition an op sets, or one a repair of a dead or
+            missing relationship (a sound) may have changed  */
+        transition: entry.transition !== null || defects.some((d) => d.part === part && [ "refs", "rels-dead", "rels-dup" ].includes(d.rule)),
         released,
         repaired: { before: sourceRepairs, after: repairs, released: partReleased }
     }))
@@ -607,6 +607,9 @@ const replaceSkipped = (states: SlideState[], warnings: LintWarning[]): void => 
     })
 }
 
+/**  the verify rules of a slide's transition  */
+const TRANSITION_RULES: readonly string[] = [ "transition-twice", "transition-place", "transition-branch", "transition-requires", "mc-ignorable" ]
+
 /**  the repair triggers of the output that the apply adds: a trigger the
      input already carried (same rule and part, as often) and pptc cannot
      repair stays as it was and is reported (W_INPUT_DEFECT)  */
@@ -616,15 +619,25 @@ const newDefects = async (after: JSZip, before: JSZip, warnings: LintWarning[]):
         return []
     const key = (f: Finding): string => `${f.rule}|${f.part}`
     const inherited = new Map<string, number>()
-    for (const f of await findDefects(before))
+    const inheritedRule = new Map<string, number>()
+    for (const f of await findDefects(before)) {
         inherited.set(key(f), (inherited.get(key(f)) ?? 0) + 1)
+        inheritedRule.set(f.rule, (inheritedRule.get(f.rule) ?? 0) + 1)
+    }
     const kept: Finding[] = []
     const added: Finding[] = []
     for (const f of found) {
         const left = inherited.get(key(f)) ?? 0
 
-        /*  a part the input did not have inherits nothing  */
-        if (left > 0 && findPart(before, f.part) !== null) {
+        /*  a part the input did not have inherits nothing -- but a
+            slide transition's defect, which a copy carries from its
+            source (pptc moves no foreign transition)  */
+        const copied = TRANSITION_RULES.includes(f.rule) && (inheritedRule.get(f.rule) ?? 0) > 0
+        if (copied && findPart(before, f.part) === null) {
+            inheritedRule.set(f.rule, (inheritedRule.get(f.rule) ?? 0) - 1)
+            kept.push(f)
+        }
+        else if (left > 0 && findPart(before, f.part) !== null) {
             inherited.set(key(f), left - 1)
             kept.push(f)
         }

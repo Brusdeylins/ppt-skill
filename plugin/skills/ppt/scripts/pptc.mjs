@@ -19547,7 +19547,8 @@ Left); * marks the default. "by" (object|word|char) only for morph.
 "advance": "click" (default true), "after" seconds. A sound the old
 transition plays stays. 'state' reads the transition back in this form
 (defaults left out; "sound": true; a transition the catalogue does not
-know reads "type": "unknown" with its "effect" element). A transition
+know reads "type": "unknown" with its "effect" element; "sound" and
+"effect" are read only -- leave them out when passing it back). A transition
 another program wrote stays byte for byte unless an op sets it.
 
 slide.morph: the copy of "from" goes right after it (its animations
@@ -22287,6 +22288,14 @@ var elAdd = {
         const tooSmall = lintFontSize({ element: name }, collectElementSizes(spec), ctx.minFontPt, slideAddr);
         if (tooSmall !== null)
           ctx.plan.warnings.push(tooSmall);
+      }
+      if (spec.name?.startsWith("!!") === true) {
+        const taken = [
+          ...siblings(entry, editableShapes(ctx, entry), null).map((f) => f.name),
+          ...entry.elements.map((e) => e.rename ?? e.name ?? "")
+        ].filter((n) => n === spec.name);
+        if (taken.length > 0)
+          throw new PptcError("E_ADDR_AMBIGUOUS", `the slide has an element named '${spec.name}' already -- a Morph name (!!) is the slide's only element of its name: choose another one`, { conflicts: taken });
       }
       const glue = spec.type === "connector" ? planGlue(ctx, entry, name, spec) : void 0;
       fileStep(entry, {
@@ -43792,7 +43801,7 @@ var textReplace = {
 };
 
 // src/core/ops/morph.ts
-var SUFFIX = /-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+var SUFFIX = /(^|-)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 var kindOfShape = (shape) => {
   switch (shape.type) {
     case "placeholder":
@@ -43817,17 +43826,15 @@ var morphElements = (ctx, entry) => {
   for (const found of allElements(entry, editableShapes(ctx, entry)).filter((f) => f.parent === null)) {
     const key = found.key;
     const fill = entry.fills.findLast((f) => f.phName === key);
-    if (entry.source.kind === "seed" && fill === void 0)
+    if (found.shape.placeholderKind !== null && isFooterKind(found.shape.placeholderKind))
       continue;
     const edit = entry.edits.findLast((e) => e.name === key && (e.set.text !== void 0 || e.set.image !== void 0));
     const text = edit?.set.text !== void 0 ? richTextToPlain(edit.set.text).join("\n") : fill?.text !== void 0 && !fill.append ? richTextToPlain(fill.text).join("\n") : found.shape.text ?? "";
     const image = edit?.set.image ?? fill?.image ?? found.shape.image ?? null;
-    out.push({
-      full: found.name,
-      name: found.name.replace(SUFFIX, ""),
-      kind: kindOfShape(found.shape),
-      content: found.shape.type === "picture" || image !== null && fill?.image !== void 0 ? `@${image ?? ""}` : text
-    });
+    const content = found.shape.type === "picture" || image !== null && fill?.image !== void 0 ? `@${image ?? ""}` : text;
+    if (found.shape.type === "placeholder" && content === "")
+      continue;
+    out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content });
   }
   for (const element of entry.elements) {
     const base = element.rename ?? element.name ?? element.spec.type;
@@ -43863,7 +43870,7 @@ var planMorphs = (ctx) => {
     const transition = entry.transition;
     if (transition === null || transition.kind !== "set" || transition.type !== "morph")
       return;
-    const prev = ctx.plan.entries[index - 1];
+    const prev = ctx.plan.entries.slice(0, index).findLast((e) => !e.hidden);
     const before = prev === void 0 ? [] : morphElements(ctx, prev);
     const after = morphElements(ctx, entry);
     const { pairs, out, in: fadeIn } = pairElements(before, after);
@@ -45794,7 +45801,8 @@ var readTransitionSpec = (node2) => {
     click: advClick !== "0" && advClick !== "false",
     after: advTm !== null && /^\d+$/.test(advTm) ? Number(advTm) : null,
     element: effect?.nodeName ?? "",
-    sound: childrenOf(t, ["p:sndAc"]).length > 0
+    sound: childrenOf(t, ["p:sndAc"]).length > 0,
+    timed: spd !== null || dur !== null && dur !== ""
   };
 };
 var readTransition = (slide) => {
@@ -45806,10 +45814,11 @@ var readTransition = (slide) => {
   const type = spec.effect === "" ? "none" : ref?.type ?? "unknown";
   const advance = { ...!spec.click && { click: false }, ...spec.after !== null && { after: spec.after / 1e3 } };
   const own2 = type === "none" || type === "unknown" ? null : transitionDuration(type);
+  const duration3 = type === "none" || spec.dur === null || spec.dur <= 0 || spec.dur === own2 || own2 === 0 && !spec.timed ? null : spec.dur / 1e3;
   return {
     type,
     ...ref !== null && ref.dir !== "" && (type === "morph" ? { by: ref.dir } : { dir: ref.dir }),
-    ...type !== "none" && spec.dur !== null && spec.dur !== own2 && { duration: spec.dur / 1e3 },
+    ...duration3 !== null && { duration: duration3 },
     ...Object.keys(advance).length > 0 && { advance },
     ...spec.sound && { sound: true },
     ...type === "unknown" && { effect: spec.element }
@@ -45830,12 +45839,12 @@ var plannedSpec = (planned) => {
     after: planned.after === null ? null : Math.round(planned.after * 1e3)
   };
 };
-var writeTransition = (slide, planned) => {
+var writeTransition = (slide, planned, live = () => true) => {
   const root = slide.documentElement;
   if (root === null)
     return;
   const old = transitionNode(slide);
-  const sound = old === null ? [] : childrenOf(activeTransition(old), ["p:sndAc"]);
+  const sound = old === null ? [] : childrenOf(activeTransition(old), ["p:sndAc"]).filter((snd) => relRefs(snd).every((ref) => live(ref.attr.value)));
   let xml = transitionXml(plannedSpec(planned));
   if (xml === "" && sound.length > 0)
     xml = "<p:transition/>";
@@ -45848,13 +45857,8 @@ var writeTransition = (slide, planned) => {
       for (const snd of sound)
         t.appendChild(snd.cloneNode(true));
   }
-  if (old !== null) {
-    if (node2 !== null)
-      root.replaceChild(node2, old);
-    else
-      root.removeChild(old);
-    return;
-  }
+  if (old !== null)
+    root.removeChild(old);
   if (node2 === null)
     return;
   const after = childOf(root, ["p:clrMapOvr"]) ?? childOf(root, ["p:cSld"]);
@@ -51747,7 +51751,7 @@ var editSlide = async (pkg, work) => {
   wireHyperlinks(pkg, part, slide, rels, work.links);
   setSlideVisibility(slide, entry.hidden);
   if (entry.transition !== null)
-    writeTransition(slide, entry.transition);
+    writeTransition(slide, entry.transition, (rid) => pkg.targets(part, rels).some((r) => r.id === rid && (r.target === null || pkg.has(r.target))));
   dropLinksToRemoved(pkg, part, slide, rels, work.removed);
   const dropped = repairRels(pkg, part, slide, rels, unused, forced2).filter((id) => !unused.has(id) && !forced2.has(id));
   const repaired = repairContent(pkg, part, slide, rels);
@@ -57537,9 +57541,9 @@ var expectations = (states) => states.map(({
     })
   } },
   timingRepaired: defects.some((d) => d.part === part && ["refs", "anim-target", "shape-ids"].includes(d.rule)),
-  /*  the transition an op sets, or one a repair of a dead
-      reference (a sound) may have changed  */
-  transition: entry.transition !== null || defects.some((d) => d.part === part && d.rule === "refs"),
+  /*  the transition an op sets, or one a repair of a dead or
+      missing relationship (a sound) may have changed  */
+  transition: entry.transition !== null || defects.some((d) => d.part === part && ["refs", "rels-dead", "rels-dup"].includes(d.rule)),
   released,
   repaired: { before: sourceRepairs, after: repairs, released: partReleased }
 }));
@@ -57651,19 +57655,27 @@ var replaceSkipped = (states, warnings) => {
     }
   });
 };
+var TRANSITION_RULES = ["transition-twice", "transition-place", "transition-branch", "transition-requires", "mc-ignorable"];
 var newDefects = async (after, before, warnings) => {
   const found = await findDefects(after, before);
   if (found.length === 0)
     return [];
   const key = (f) => `${f.rule}|${f.part}`;
   const inherited = /* @__PURE__ */ new Map();
-  for (const f of await findDefects(before))
+  const inheritedRule = /* @__PURE__ */ new Map();
+  for (const f of await findDefects(before)) {
     inherited.set(key(f), (inherited.get(key(f)) ?? 0) + 1);
+    inheritedRule.set(f.rule, (inheritedRule.get(f.rule) ?? 0) + 1);
+  }
   const kept = [];
   const added = [];
   for (const f of found) {
     const left = inherited.get(key(f)) ?? 0;
-    if (left > 0 && findPart(before, f.part) !== null) {
+    const copied = TRANSITION_RULES.includes(f.rule) && (inheritedRule.get(f.rule) ?? 0) > 0;
+    if (copied && findPart(before, f.part) === null) {
+      inheritedRule.set(f.rule, (inheritedRule.get(f.rule) ?? 0) - 1);
+      kept.push(f);
+    } else if (left > 0 && findPart(before, f.part) !== null) {
       inherited.set(key(f), left - 1);
       kept.push(f);
     } else

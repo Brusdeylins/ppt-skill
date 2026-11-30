@@ -16,7 +16,7 @@ import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
 import { BAND_TYPES, dropEdits, dropSteps, fileStep, slideAddrOf, type BandType, type OpHandler, type PlanContext,
     type PlannedElement, type SlidePlanEntry } from "./registry.js"
 import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEntry } from "./fill-common.js"
-import { addressPath, addressText, candidates, nameMatches } from "./address.js"
+import { addressPath, addressText, candidates, editableShapes, nameMatches, siblings } from "./address.js"
 import { planGlue, planUnglue } from "./connectors.js"
 import { dropAnimsOf, removedBy } from "./anim.js"
 
@@ -427,6 +427,15 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
                 const tooSmall = lintFontSize({ element: name }, collectElementSizes(spec), ctx.minFontPt, slideAddr)
                 if (tooSmall !== null)
                     ctx.plan.warnings.push(tooSmall)
+            }
+            /*  a Morph name (`!!`) is written as given: it must be the
+                slide's only element of that name  */
+            if (spec.name?.startsWith("!!") === true) {
+                const taken = [ ...siblings(entry, editableShapes(ctx, entry), null).map((f) => f.name),
+                    ...entry.elements.map((e) => e.rename ?? e.name ?? "") ].filter((n) => n === spec.name)
+                if (taken.length > 0)
+                    throw new PptcError("E_ADDR_AMBIGUOUS", `the slide has an element named '${spec.name}' already -- a Morph name `
+                        + "(!!) is the slide's only element of its name: choose another one", { conflicts: taken })
             }
             /*  a connector's glued ends: the elements they glue to  */
             const glue = spec.type === "connector" ? planGlue(ctx, entry, name, spec) : undefined

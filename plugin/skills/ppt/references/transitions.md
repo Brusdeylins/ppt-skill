@@ -132,7 +132,8 @@ Reading back
 out: `{ "type": "push", "dir": "left", "duration": 0.8, "advance":
 { "after": 3 } }`; `sound: true` when it plays a sound; a transition the
 catalogue does not know reads `type: "unknown"` with its `effect`
-element -- leave it alone unless the user asks.
+element -- leave it alone unless the user asks. `sound` and `effect` are
+read only: leave them out when you pass the form to another slide.
 
 The whole catalogue (`pptc help transitions` prints it too)
 -----------------------------------------------------------

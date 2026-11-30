@@ -21,7 +21,7 @@ import type { TransitionInfo } from "../core/model.js"
 import type { PlannedTransition } from "../core/ops/registry.js"
 import { findTransition, transitionDuration, transitionOfEffect } from "../core/anim/transitions.js"
 import { PptcError } from "../infra/errors.js"
-import { NS_A, NS_P, NS_R, childOf, childrenOf, parseXml, serializeElement } from "./xml.js"
+import { NS_A, NS_P, NS_R, childOf, childrenOf, parseXml, relRefs, serializeElement } from "./xml.js"
 
 /**  the markup-compatibility namespace  */
 export const NS_MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -112,6 +112,8 @@ export interface ReadTransitionSpec extends TransitionSpec {
     element: string
     /**  whether it plays a sound  */
     sound: boolean
+    /**  whether it states its duration (`spd` or `p14:dur`)  */
+    timed: boolean
 }
 
 /**
@@ -139,7 +141,8 @@ export const readTransitionSpec = (node: Element): ReadTransitionSpec | null => 
         click: advClick !== "0" && advClick !== "false",
         after: advTm !== null && /^\d+$/.test(advTm) ? Number(advTm) : null,
         element: effect?.nodeName ?? "",
-        sound: childrenOf(t, [ "p:sndAc" ]).length > 0
+        sound: childrenOf(t, [ "p:sndAc" ]).length > 0,
+        timed: spd !== null || (dur !== null && dur !== "")
     }
 }
 
@@ -160,10 +163,14 @@ export const readTransition = (slide: Document): TransitionInfo | null => {
     const type = spec.effect === "" ? "none" : ref?.type ?? "unknown"
     const advance = { ...!spec.click && { click: false as const }, ...spec.after !== null && { after: spec.after / 1000 } }
     const own = type === "none" || type === "unknown" ? null : transitionDuration(type)
+    /*  a transition without a duration of its own (cut) written without
+        one reads as it was given  */
+    const duration = type === "none" || spec.dur === null || spec.dur <= 0 || spec.dur === own || (own === 0 && !spec.timed) ? null
+        : spec.dur / 1000
     return {
         type,
         ...ref !== null && ref.dir !== "" && (type === "morph" ? { by: ref.dir as "object" | "word" | "char" } : { dir: ref.dir }),
-        ...type !== "none" && spec.dur !== null && spec.dur !== own && { duration: spec.dur / 1000 },
+        ...duration !== null && { duration },
         ...Object.keys(advance).length > 0 && { advance },
         ...spec.sound && { sound: true as const },
         ...type === "unknown" && { effect: spec.element }
@@ -189,18 +196,21 @@ export const plannedSpec = (planned: PlannedTransition): TransitionSpec => {
 
 /**
  *  Set a slide's transition in place of the one it has: written where the
- *  schema puts it (after the colour mapping, before the timing), a sound
- *  of the old transition kept (pptc sets none, it removes none).
+ *  schema puts it (after the colour mapping, before the timing -- also
+ *  when the old one lay elsewhere), a sound of the old transition kept
+ *  (pptc sets none, it removes none) unless its relationship is dead.
  *
  *  @param slide - the slide DOM
  *  @param planned - the planned transition
+ *  @param live - whether a relationship id of the slide resolves
  */
-export const writeTransition = (slide: Document, planned: PlannedTransition): void => {
+export const writeTransition = (slide: Document, planned: PlannedTransition, live: (rid: string) => boolean = () => true): void => {
     const root = slide.documentElement
     if (root === null)
         return
     const old = transitionNode(slide)
     const sound = old === null ? [] : childrenOf(activeTransition(old), [ "p:sndAc" ])
+        .filter((snd) => relRefs(snd).every((ref) => live(ref.attr.value)))
     let xml = transitionXml(plannedSpec(planned))
     if (xml === "" && sound.length > 0)
         xml = "<p:transition/>"
@@ -214,13 +224,8 @@ export const writeTransition = (slide: Document, planned: PlannedTransition): vo
             for (const snd of sound)
                 t.appendChild(snd.cloneNode(true))
     }
-    if (old !== null) {
-        if (node !== null)
-            root.replaceChild(node, old)
-        else
-            root.removeChild(old)
-        return
-    }
+    if (old !== null)
+        root.removeChild(old)
     if (node === null)
         return
     const after = childOf(root, [ "p:clrMapOvr" ]) ?? childOf(root, [ "p:cSld" ])

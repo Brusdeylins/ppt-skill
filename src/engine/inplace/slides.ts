@@ -1064,7 +1064,8 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     wireHyperlinks(pkg, part, slide, rels, work.links)
     setSlideVisibility(slide, entry.hidden)
     if (entry.transition !== null)
-        writeTransition(slide, entry.transition)
+        writeTransition(slide, entry.transition, (rid) => pkg.targets(part, rels).some((r) => r.id === rid
+            && (r.target === null || pkg.has(r.target))))
     dropLinksToRemoved(pkg, part, slide, rels, work.removed)
     const dropped = repairRels(pkg, part, slide, rels, unused, forced).filter((id) => !unused.has(id) && !forced.has(id))
     const repaired = repairContent(pkg, part, slide, rels)

@@ -125,7 +125,8 @@ Left); * marks the default. "by" (object|word|char) only for morph.
 "advance": "click" (default true), "after" seconds. A sound the old
 transition plays stays. 'state' reads the transition back in this form
 (defaults left out; "sound": true; a transition the catalogue does not
-know reads "type": "unknown" with its "effect" element). A transition
+know reads "type": "unknown" with its "effect" element; "sound" and
+"effect" are read only -- leave them out when passing it back). A transition
 another program wrote stays byte for byte unless an op sets it.
 
 slide.morph: the copy of "from" goes right after it (its animations
