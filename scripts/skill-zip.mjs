@@ -22,6 +22,10 @@
 **  They are never part of the git tree or a GitHub release, which always
 **  carries the neutral template only.
 **
+**  Templates kept only for local tests (retired from deployment) are listed
+**  by file name in <templates>/deploy-exclude.txt, one per line, `*` as
+**  wildcard, `#` comments; they are left out of the msg ZIPs.
+**
 **  The msg variant also stamps a `metadata:` block (the keys of
 **  <templates>/skill-metadata.json, e.g. business-owner and technical-owner,
 **  plus `version`) into each SKILL.md front matter, as the company
@@ -110,7 +114,13 @@ const names = readdirSync(skillsDir).filter((n) => statSync(path.join(skillsDir,
 /*  variant "" = neutral template (public), "msg" = msg templates  */
 const variants = [ { tag: "", msgFiles: [], meta: null } ]
 if (existsSync(templatesSrc)) {
+    const excludeFile = path.join(templatesSrc, "deploy-exclude.txt")
+    const exclude = existsSync(excludeFile)
+        ? readFileSync(excludeFile, "utf8").split(/\r?\n/).map((l) => l.replace(/#.*/, "").trim()).filter((l) => l !== "")
+            .map((l) => new RegExp(`^${l.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`, "i"))
+        : []
     const msgFiles = walk(templatesSrc).filter((f) => /\.(potx|pptx|md)$/i.test(f))
+        .filter((f) => !exclude.some((re) => re.test(path.basename(f))))
     if (!msgFiles.some((f) => /\.(potx|pptx)$/i.test(f)))
         throw new Error(`no .potx/.pptx templates in ${templatesSrc}`)
     const metaFile = path.join(templatesSrc, "skill-metadata.json")
