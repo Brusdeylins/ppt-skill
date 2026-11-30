@@ -156,7 +156,7 @@ describe("timing writer", () => {
             { spec: spec(fade, "5", "click"), group: 2 } ])
         const xml = timingText(slide)
         expect(xml).toContain("nodeType=\"interactiveSeq\"><p:stCondLst><p:cond evt=\"onClick\" delay=\"0\"><p:tgtEl><p:spTgt spid=\"4\"/>")
-        expect(xml).toContain("<p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:spTgt spid=\"4\"/>")
+        expect(xml).toContain("<p:nextCondLst><p:cond evt=\"onClick\" delay=\"0\"><p:tgtEl><p:spTgt spid=\"4\"/>")
         const read = readTiming(slide)
         expect(read.main).toHaveLength(1)
         expect(read.triggers.map((t) => [ t.spid, t.effects.map((e) => e.spec?.ref.effect) ])).toEqual([ [ "4", [ "fly", "fade" ] ] ])

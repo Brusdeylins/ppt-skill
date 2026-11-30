@@ -44746,7 +44746,9 @@ var sequenceFor = (timing, ref, ids) => {
       p(doc, "endSync", { evt: "end", delay: "0" }, p(doc, "rtn", { val: "all" })),
       p(doc, "childTnLst")
     ),
-    p(doc, "nextCondLst", {}, p(doc, "cond", { evt: "onNext", delay: "0" }, shapeTarget(doc, ref.spid)))
+    /*  the next click group plays on the next click on the trigger
+        (not on the slide's advance)  */
+    p(doc, "nextCondLst", {}, p(doc, "cond", { evt: "onClick", delay: "0" }, shapeTarget(doc, ref.spid)))
   );
   list.appendChild(seq);
   return seq;
