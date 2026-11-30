@@ -10,13 +10,18 @@
 
 import { PptcError } from "../infra/errors.js"
 import { resolveSlide } from "../core/selector.js"
-import type { DeckState, SlideInfo } from "../core/model.js"
+import type { DeckState, ShapeInfo, SlideInfo } from "../core/model.js"
 import { tableStyleName } from "../core/table-styles.js"
 import { DeckArchive, readDeckState } from "../engine/reader.js"
 import { parse } from "../infra/args.js"
 
 /**  zoom level of the state output  */
 type Level = "summary" | "text" | "full"
+
+/**  the shapes of a slide with the children of its groups after each
+     group (they carry their `path`)  */
+const withChildren = (shapes: ShapeInfo[]): ShapeInfo[] =>
+    shapes.flatMap((s) => [ s, ...withChildren(s.children ?? []) ])
 
 /**  render one slide at the requested zoom level  */
 const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> => {
@@ -35,10 +40,11 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
         return {
             ...base,
             ...section,
-            texts: slide.shapes
+            texts: withChildren(slide.shapes)
                 .filter((s) => s.text !== null || s.table !== undefined)
                 .map((s) => ({
                     name: s.name,
+                    ...(s.path !== undefined && { path: s.path }),
                     ...(s.placeholderIdx !== null && { placeholder: s.placeholderIdx }),
                     ...(s.text !== null && { text: s.text }),
                     ...(s.table !== undefined && { table: s.table })

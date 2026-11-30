@@ -13,7 +13,12 @@
 **  `zOrder` (front, back) placed them, also across layout changes
 **  (slide.fill `layout`); slide links jump to their target after moves and copies
 **  and are gone once the target is removed; section starts, renames and
-**  removals give the expected section of every slide. Runs on a copy of
+**  removals give the expected section of every slide; on a slide with a
+**  crafted diagram (groups, connectors glued as PowerPoint glues them)
+**  el.set frame of an end, of a group or of a group's child, el.set rename
+**  and text by path and el.add glued connectors keep every glued
+**  connector's ends on the sites it is glued to, and the names and texts
+**  as the ops left them. Runs on a copy of
 **  the fixture serialized like PowerPoint does (CRLF after the XML
 **  declaration), and on the private corporate templates if present. A long run is configured by
 **  PPTC_FUZZ_ROUNDS (rounds per seed) and PPTC_FUZZ_SEEDS (comma-separated
@@ -31,6 +36,10 @@ import { DeckArchive, readDeckState, readTemplateInfo } from "../../src/engine/r
 import { expectIntact } from "../util/integrity.js"
 import { executeOps, type ExecuteOptions } from "../../src/commands/apply.js"
 import type { ShapeInfo } from "../../src/core/model.js"
+import { connectorEnds, toSlide } from "../../src/core/geometry.js"
+import { chainOf, xfrmOf } from "../../src/engine/xfrm.js"
+import { elements, firstElement, parseXml } from "../../src/engine/xml.js"
+import { craftDiagram } from "../util/crafted.js"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE = path.join(here, "..", "fixtures", "neutral-template.pptx")
@@ -73,11 +82,75 @@ const powerPointStyled = async (file: string): Promise<string> => {
      `stack` lists the textboxes back to front; `titled` whether its
      layout has a title placeholder (a fill can retitle it)  */
 interface Expected { title: string, notes: string, image: string | null, chart: string | null, ole: string | null, id: number | null,
-    section: string | null, boxes: Record<string, string>, stack: string[], links: Record<string, string | null>, titled: boolean }
+    section: string | null, boxes: Record<string, string>, stack: string[], links: Record<string, string | null>, titled: boolean,
+    diagram: Diagram | null }
 
-/**  what one slide actually shows  */
+/**  what one slide actually shows; `glueOff` lists the glued connector
+     ends that do not lie on their site  */
 interface Actual { title: string, notes: string | null, id: number, image: string | null, chart: string | null, ole: string | null, section: string | null,
-    boxes: Record<string, string>, stack: string[], links: Record<string, string | null> }
+    boxes: Record<string, string>, stack: string[], links: Record<string, string | null>, diagram: Diagram | null, glueOff: string[] }
+
+/**  the diagram of a slide: the names and texts of its elements by their
+     shape id offset (the group's id is DIAGRAM)  */
+interface Diagram { names: Record<number, string>, texts: Record<number, string> }
+
+/**  the shape id of the crafted diagram's group  */
+const DIAGRAM = 1900
+
+/**  the diagram elements the fuzz changes, by id offset: Kind A, Kind B,
+     Box, Kreis  */
+const ROLES = [ 1, 2, 10, 11 ]
+
+/**  the shapes of a slide, the groups' children after each group  */
+const flat = (shapes: ShapeInfo[]): ShapeInfo[] => shapes.flatMap((sh) => [ sh, ...flat(sh.children ?? []) ])
+
+/**  the diagram of a slide as read, null without one  */
+const diagramOf = (shapes: ShapeInfo[]): Diagram | null => {
+    const all = flat(shapes)
+    if (!all.some((sh) => sh.id === DIAGRAM + 10))
+        return null
+    const names: Record<number, string> = {}
+    const texts: Record<number, string> = {}
+    for (const role of ROLES) {
+        const sh = all.find((x) => x.id === DIAGRAM + role)
+        names[role] = sh?.name ?? "?"
+        texts[role] = sh?.text ?? ""
+    }
+    return { names, texts }
+}
+
+/**  the middle of a side of a frame (the site of a rectangle's or an
+     ellipse's side)  */
+const sidePoint = (f: { x: number, y: number, w: number, h: number }, side: string): { x: number, y: number } => ({
+    x: side === "left" ? f.x : side === "right" ? f.x + f.w : f.x + f.w / 2,
+    y: side === "top" ? f.y : side === "bottom" ? f.y + f.h : f.y + f.h / 2
+})
+
+/**  the glued connector ends of a slide that do not lie on their glued
+     site (a side's: the middle of that edge of the element's frame)  */
+const glueOff = (shapes: ShapeInfo[], doc: ReturnType<typeof parseXml>): string[] => {
+    const all = flat(shapes)
+    const off: string[] = []
+    for (const cxn of elements(doc, "p:cxnSp")) {
+        const id = Number(firstElement(cxn, "p:cNvPr")?.getAttribute("id") ?? "0")
+        const info = all.find((sh) => sh.id === id)
+        const xf = xfrmOf(cxn)
+        if (info === undefined || xf === null)
+            continue
+        const ends = connectorEnds(xf)
+        const points = [ ends.from, ends.to ].map((p) => toSlide(chainOf(cxn), p)).map((p) => ({ x: p.x / 914400, y: p.y / 914400 }))
+        for (const [ i, glue ] of [ info.from, info.to ].entries()) {
+            if (glue === undefined || glue.side === undefined)
+                continue
+            const f = all.find((sh) => JSON.stringify(sh.path ?? sh.name) === JSON.stringify(glue.el))?.frame ?? null
+            const want = f === null ? null : sidePoint(f, glue.side)
+            const p = points[i] as { x: number, y: number }
+            if (want === null || Math.abs(want.x - p.x) > 0.011 || Math.abs(want.y - p.y) > 0.011)
+                off.push(`${info.name}.${i === 0 ? "from" : "to"}`)
+        }
+    }
+    return off
+}
 
 /**  the textboxes and the table of a slide as the fuzz model sees them  */
 const boxesOf = (shapes: ShapeInfo[]): Record<string, string> => {
@@ -143,8 +216,10 @@ const actual = async (deck: string): Promise<Actual[]> => {
             if (m[1] === "oleObject")
                 ole = bytes.toString()
         }
+        const doc = parseXml(await (zip.file(s.part) as JSZip.JSZipObject).async("string"))
         out.push({ title: s.title ?? "", notes: s.notes, id: s.id, image, chart, ole, section: sectionOf.get(s.id) ?? null,
-            boxes: boxesOf(s.shapes), stack: stackOf(s.shapes), links: linksOf(s.shapes, titles) })
+            boxes: boxesOf(s.shapes), stack: stackOf(s.shapes), links: linksOf(s.shapes, titles), diagram: diagramOf(s.shapes),
+            glueOff: glueOff(s.shapes, doc) })
     }
     return out
 }
@@ -258,9 +333,12 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
     let prev: Actual[] | null = null
     let order: string[] = []
     for (let round = 0; round < rounds; round++) {
-        const kind = model.length < 2 ? 0 : pick(19)
+        /*  the diagram rounds come three times as often  */
+        const kind = model.length < 2 ? 0 : Math.min(pick(22), 19)
         const ops: unknown[] = []
         let oleFor: string | null = null
+        let diagramFor: string | null = null
+        let childFrame: { title: string, frame: { x: number, y: number } } | null = null
 
         /*  whether the round sets the sections of the model itself  */
         let sectioned = false
@@ -289,7 +367,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                 ops.push({ op: "el.add", slide: "$n", elements })
             oleFor = rnd() < 0.25 ? t : null
             model.splice(at, 0, { title: t, notes: `notes-${t}`, image: withImage ? t : null, chart: withChart ? `S-${t}` : null,
-                ole: oleFor === null ? null : `ole-${t}`, id: null, section: null, boxes, stack: [], links: {}, titled: true })
+                ole: oleFor === null ? null : `ole-${t}`, id: null, section: null, boxes, stack: [], links: {}, titled: true, diagram: null })
 
             /*  the others keep their sections, the new slide starts its own  */
             if (section !== null) {
@@ -326,7 +404,7 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             ops.push({ op: "slide.copy", slide: `title:${src.title}`, ref: "c" },
                 { op: "slide.fill", slide: "$c", placeholders: { title: { text: t } } })
             model.splice(i + 1, 0, { ...src, title: t, id: null, section: null, boxes: { ...src.boxes }, stack: [ ...src.stack ],
-                links: { ...src.links } })
+                links: { ...src.links }, diagram: structuredClone(src.diagram) })
         }
         else if (kind === 4) {
             const target = model[pick(model.length)] as Expected
@@ -356,10 +434,14 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             if (rnd() < 0.3) {
                 ops.push({ op: "text.replace", find: "box", replace: "Kiste" })
                 text = `Kiste ${round}`
-                for (const m of model)
+                for (const m of model) {
                     for (const [ name, box ] of Object.entries(m.boxes))
                         if (name.startsWith("Box"))
                             m.boxes[name] = box.replace(/^Box/i, "Kiste")
+                    for (const role of ROLES)
+                        if (m.diagram !== null)
+                            m.diagram.texts[role] = (m.diagram.texts[role] as string).replace(/box/gi, "Kiste")
+                }
             }
             target.boxes[`Box${round}`] = `${text}|8|||`
         }
@@ -512,6 +594,42 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                 data: rnd() < 0.5 ? { series } : { categories: [ "x", "y" ], series } })
             target.chart = name
         }
+        else if (kind === 19) {
+            /*  a diagram: crafted onto a slide, then its ends moved, its
+                elements renamed and retexted by path, connectors glued  */
+            const drawn = model.filter((m) => m.diagram !== null)
+            const target = (drawn.length > 0 && rnd() < 0.8 ? drawn[pick(drawn.length)] : model[pick(model.length)]) as Expected
+            const d = target.diagram
+            const slide = `title:${target.title}`
+            const action = d === null ? -1 : pick(6)
+            if (d === null) {
+                diagramFor = target.title
+                ops.push({ op: "meta.props", set: { title: `diagram ${round}` } })
+            }
+            else if (action === 0)
+                ops.push({ op: "el.set", slide, name: d.names[rnd() < 0.5 ? 10 : 11], frame: { x: 4 + pick(8) / 2, y: 0.5 + pick(8) / 2 } })
+            else if (action === 1)
+                ops.push({ op: "el.set", slide, name: "Gruppe", frame: { x: 0.5 + pick(4) / 4, y: 0.5 + pick(8) / 4 } })
+            else if (action === 2) {
+                const frame = { x: 1 + pick(8) / 4, y: 1 + pick(8) / 4 }
+                ops.push({ op: "el.set", slide, name: [ "Gruppe", d.names[2] ], frame })
+                childFrame = { title: target.title, frame }
+            }
+            else if (action === 3) {
+                const role = ROLES[pick(ROLES.length)] as number
+                const name = `Q${round}`
+                ops.push({ op: "el.set", slide, name: role < 10 ? [ "Gruppe", d.names[role] ] : d.names[role], rename: name })
+                d.names[role] = name
+            }
+            else if (action === 4) {
+                ops.push({ op: "el.set", slide, name: [ "Gruppe", d.names[1] ], text: `kind ${round}` })
+                d.texts[1] = `kind ${round}`
+            }
+            else
+                ops.push({ op: "el.add", slide, elements: [ { type: "connector", name: `Glue${round}`, from: { el: d.names[11] },
+                    to: { el: [ "Gruppe", d.names[1] ], side: [ "top", "right", "bottom", "left", "auto" ][pick(5)] },
+                    route: [ "straight", "elbow", "curved" ][pick(3)] } ] })
+        }
         else if (kind === 13) {
             /*  text.replace in the notes of one slide  */
             const target = model[pick(model.length)] as Expected
@@ -524,14 +642,27 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
         await executeOps(deck, { ops } as never, opts)
         if (oleFor !== null)
             await injectOle(deck, oleFor, `ole-${oleFor}`)
+        if (diagramFor !== null) {
+            const index = (await readDeckState(await DeckArchive.open(deck))).slides.findIndex((s) => s.title === diagramFor)
+            await craftDiagram(deck, index, DIAGRAM, (name) => `d ${name.replace("Box", "Kasten")}`)
+            const target = model.find((m) => m.title === diagramFor) as Expected
+            target.diagram = { names: { 1: "Kind A", 2: "Kind B", 10: "Box", 11: "Kreis" },
+                texts: { 1: "d Kind A", 2: "d Kind B", 10: "d Kasten", 11: "d Kreis" } }
+        }
         const got = await actual(deck)
+        if (childFrame !== null) {
+            const at = (await readDeckState(await DeckArchive.open(deck))).slides.find((s) => s.title === childFrame?.title)
+            const child = flat(at?.shapes ?? []).find((sh) => sh.id === DIAGRAM + 2)
+            expect(child?.frame, `round ${round}`).toMatchObject(childFrame.frame)
+        }
         if (!sectioned) {
             const sections = prev !== null && order.length > 0 ? nextSections(prev, got.map((g) => g.id), order[0] ?? null) : null
             for (const [ i, m ] of model.entries())
                 m.section = sections?.get((got[i] as Actual).id) ?? null
         }
         const want = model.map((m, i) => ({ title: m.title, notes: m.notes, image: m.image, chart: m.chart, ole: m.ole,
-            id: m.id ?? (got[i] as Actual).id, section: m.section, boxes: m.boxes, stack: m.stack, links: m.links }))
+            id: m.id ?? (got[i] as Actual).id, section: m.section, boxes: m.boxes, stack: m.stack, links: m.links, diagram: m.diagram,
+            glueOff: [] }))
         const where = `round ${round} (${JSON.stringify(ops).slice(0, 200)})`
         expect(got, where).toEqual(want)
         expect(await sectionNames(deck), where).toEqual(order)

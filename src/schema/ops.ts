@@ -10,8 +10,9 @@
 */
 
 import { z } from "zod"
-import { CellAlignSchema, ChartDataPatchSchema, ColorSchema, ElementSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema,
-    TableBandingSchema, TableStyleSchema, TextStringSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
+import { CellAlignSchema, ChartDataPatchSchema, ColorSchema, DashSchema, ElementAddressSchema, ElementSchema, FramePatchSchema,
+    HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextStringSchema, TransparencySchema, XmlStringSchema,
+    ZOrderSchema } from "./payloads.js"
 
 /**
  *  Slide selector grammar:
@@ -127,30 +128,33 @@ export const ElAddSchema = z.object({
     elements: z.array(ElementSchema).min(1)
 }).strict()
 
-/**  Op: remove a named element from a slide.  */
+/**  Op: remove a named element from a slide (a group's child by its
+     path).  */
 export const ElRmSchema = z.object({
     op: z.literal("el.rm"),
     slide: SlideSelectorSchema,
-    name: z.string().min(1)
+    name: ElementAddressSchema
 }).strict()
 
 /**  A table cell value of `el.set` rows: rich text or a plain value.  */
 const RowCellSchema = z.union([RichTextSchema, z.number(), z.boolean()])
 
 /**  the fields of `el.set` that change something  */
-const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "fontColor", "altText", "title",
-    "hyperlink", "image", "cells", "addRows", "removeRows", "addCols", "removeCols", "style", "banding", "data", "zOrder" ] as const
+const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "dash", "fontColor", "altText", "title",
+    "hyperlink", "image", "cells", "addRows", "removeRows", "addCols", "removeCols", "style", "banding", "data", "zOrder",
+    "rename" ] as const
 
 /**  the fields of an el.set cell that change something  */
 const CELL_FIELDS = [ "text", "fill", "color", "bold", "align" ] as const
 
-/**  Op: change a named element on a slide in place -- its text, frame,
-     style, alt text, picture, table cells/rows, chart data or stacking
-     order; each field is checked against the element's type.  */
+/**  Op: change a named element on a slide in place (a group's child by
+     its path) -- its text, frame, style, alt text, picture, table
+     cells/rows, chart data, stacking order or name; each field is checked
+     against the element's type.  */
 export const ElSetSchema = z.object({
     op: z.literal("el.set"),
     slide: SlideSelectorSchema,
-    name: z.string().min(1),
+    name: ElementAddressSchema,
     /**  new text (placeholders, textboxes, shapes); keeps the first
          paragraph's and run's format where the new text sets none  */
     text: RichTextSchema.optional(),
@@ -165,6 +169,8 @@ export const ElSetSchema = z.object({
     /**  outline color and width in pt (also pictures and connectors)  */
     border: ColorSchema.optional(),
     borderPt: z.number().positive().optional(),
+    /**  dash style of the outline (also pictures and connectors)  */
+    dash: DashSchema.optional(),
     /**  color of every text run (placeholders, textboxes, shapes)  */
     fontColor: ColorSchema.optional(),
     /**  alt text (`cNvPr@descr`) and title (`cNvPr@title`) of any element;
@@ -234,7 +240,11 @@ export const ElSetSchema = z.object({
     data: ChartDataPatchSchema.optional(),
     /**  stacking order of any element: `front`/`back` to the top/bottom,
          `forward`/`backward` one element up/down (op order counts)  */
-    zOrder: ZOrderSchema.optional()
+    zOrder: ZOrderSchema.optional(),
+    /**  a new name of the element (`cNvPr@name`, as the selection pane
+         shows it): later ops address it by this name; a name another
+         element of the slide (or of the group) is addressed by fails  */
+    rename: XmlStringSchema.min(1).max(255).optional()
 }).strict().refine((op) => EL_SET_FIELDS.some((f) => op[f] !== undefined),
     `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`)
 

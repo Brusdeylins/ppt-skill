@@ -459,6 +459,44 @@ export const ShapeTypeSchema = z.enum([
 /**  Line end decoration of a connector.  */
 export const ArrowSchema = z.enum(["none", "arrow", "triangle", "stealth", "diamond", "oval"])
 
+/**  Dash style of an outline (a connector, a shape's or textbox's border):
+     PowerPoint's preset dashes, `long*` written as OOXML's `lg*`.  */
+export const DashSchema = z.enum([ "solid", "dash", "dot", "dashDot", "longDash", "longDashDot", "longDashDotDot",
+    "sysDash", "sysDot", "sysDashDot", "sysDashDotDot" ])
+
+/**  The address of an element on a slide: a top-level element by its
+     name (exactly, or as the prefix of a generated `<name>-<uuid>`), or a
+     child of a group by its path of names from the top-level group down
+     (`["Group", "Child"]`, nested groups allowed).  */
+export const ElementAddressSchema = z.union([ z.string().min(1), z.array(z.string().min(1)).min(1) ])
+
+/**  The side of an element a glued connector end attaches to: its top,
+     right, bottom or left connection site, or `auto` -- the side facing
+     the other end.  */
+export const ConnectorSideSchema = z.enum([ "top", "right", "bottom", "left", "auto" ])
+
+/**  One end of a connector: a point `[x, y]` in inches, or glued to an
+     element (`{el, side}`): the connector starts or ends at that
+     element's connection site and follows it when it moves.  */
+export const ConnectorEndSchema = z.union([
+    z.tuple([z.number(), z.number()]),
+    z.object({
+        el: ElementAddressSchema,
+        side: ConnectorSideSchema.optional()
+    }).strict()
+])
+
+/**  The path of a connector: `straight` (a straight line), `elbow`
+     (horizontal and vertical segments) or `curved`.  */
+export const ConnectorRouteSchema = z.enum([ "straight", "elbow", "curved" ])
+
+/**  a dash on a new element needs an outline to apply to  */
+const borderForDash = (e: { border?: string | undefined, dash?: string | undefined, shape?: string | undefined }): boolean =>
+    e.dash === undefined || e.border !== undefined || e.shape === "line"
+
+/**  the issue of a dash without a border  */
+const DASH_NEEDS_BORDER = { message: "'dash' needs a 'border'", path: [ "dash" ] }
+
 /**  Text box layout shared by textbox and shape: anchoring, inner margin
      and text direction.  */
 const boxTextProps = {
@@ -495,6 +533,8 @@ export const ElementSchema = z.discriminatedUnion("type", [
         transparency: TransparencySchema.optional(),
         border: ColorSchema.optional(),
         borderPt: z.number().positive().optional(),
+        /**  dash style of the border  */
+        dash: DashSchema.optional(),
         ...boxTextProps,
         /**  text language of the element (paragraphs and runs may override)  */
         lang: LangSchema.optional(),
@@ -503,7 +543,7 @@ export const ElementSchema = z.discriminatedUnion("type", [
         ...describedProps,
         ...orderedProps,
         name: XmlStringSchema.optional()
-    }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL),
+    }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER),
     z.object({
         type: z.literal("table"),
         frame: FrameSchema,
@@ -546,6 +586,8 @@ export const ElementSchema = z.discriminatedUnion("type", [
         transparency: TransparencySchema.optional(),
         border: ColorSchema.optional(),
         borderPt: z.number().positive().optional(),
+        /**  dash style of the border (of a `line`: its stroke)  */
+        dash: DashSchema.optional(),
         fontColor: ColorSchema.optional(),
         fontSize: z.number().positive().optional(),
         ...boxTextProps,
@@ -557,7 +599,7 @@ export const ElementSchema = z.discriminatedUnion("type", [
         ...describedProps,
         ...orderedProps,
         name: XmlStringSchema.optional()
-    }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL),
+    }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER),
     z.object({
         type: z.literal("image"),
         frame: FrameSchema,
@@ -575,11 +617,15 @@ export const ElementSchema = z.discriminatedUnion("type", [
     }).strict(),
     z.object({
         type: z.literal("connector"),
-        from: z.tuple([z.number(), z.number()]),
-        to: z.tuple([z.number(), z.number()]),
+        /**  the start and the end: a point `[x, y]` in inches, or glued
+             to an element (`{el, side}`)  */
+        from: ConnectorEndSchema,
+        to: ConnectorEndSchema,
+        /**  the path between the ends (default `straight`)  */
+        route: ConnectorRouteSchema.optional(),
         color: ColorSchema.optional(),
         widthPt: z.number().positive().optional(),
-        dash: z.enum(["solid", "dash", "dot", "dashDot", "longDash"]).optional(),
+        dash: DashSchema.optional(),
         /**  decoration at the `from` / `to` end  */
         startArrow: ArrowSchema.optional(),
         endArrow: ArrowSchema.optional(),
@@ -601,3 +647,8 @@ export type ChartData = z.infer<typeof ChartSchema>
 export type ChartDataPatch = z.infer<typeof ChartDataPatchSchema>
 export type ElementSpec = z.infer<typeof ElementSchema>
 export type ZOrder = z.infer<typeof ZOrderSchema>
+export type Dash = z.infer<typeof DashSchema>
+export type ElementAddress = z.infer<typeof ElementAddressSchema>
+export type ConnectorEnd = z.infer<typeof ConnectorEndSchema>
+export type ConnectorSide = z.infer<typeof ConnectorSideSchema>
+export type ConnectorRoute = z.infer<typeof ConnectorRouteSchema>

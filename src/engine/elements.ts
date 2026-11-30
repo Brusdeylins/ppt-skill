@@ -18,7 +18,7 @@ import type { Document, Element } from "@xmldom/xmldom"
 import type JSZip from "jszip"
 import { inchToEmu } from "../core/model.js"
 import { layoutTable } from "../core/table-grid.js"
-import { SCHEME_COLORS, isSchemeColor, type ChartData, type ElementSpec, type Paragraph, type RichText,
+import { SCHEME_COLORS, isSchemeColor, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
     type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
 import { fitImage, imageSize, type ImageSize } from "./image-size.js"
 import { BASELINE, paragraphRun, setClickLink } from "./text.js"
@@ -592,6 +592,15 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
 }
 
 /**
+ *  The OOXML preset dash (`a:prstDash@val`) of a dash style.
+ *
+ *  @param dash - the dash style as el.add / el.set name it
+ *  @returns the preset dash value
+ */
+export const ooxmlDash = (dash: Dash): string =>
+    dash.startsWith("long") ? `lg${dash.slice(4)}` : dash
+
+/**
  *  Render one validated element onto a PptxGenJS slide.
  *
  *  @param slide - PptxGenJS generator slide
@@ -603,19 +612,22 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
  */
 export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang: string, colors: GenColors): void => {
     if (el.type === "connector") {
-        const x = Math.min(el.from[0], el.to[0])
-        const y = Math.min(el.from[1], el.to[1])
+        /*  a glued end is placed by the engine (inplace/connectors)  */
+        const from = Array.isArray(el.from) ? el.from : [ 0, 0 ] as const
+        const to = Array.isArray(el.to) ? el.to : [ 0, 0 ] as const
+        const x = Math.min(from[0], to[0])
+        const y = Math.min(from[1], to[1])
         const arrow = (a: string | undefined): string | null => a === undefined || a === "none" ? null : a
         slide.addShape(gen.ShapeType["line"], {
             x, y,
-            w: Math.abs(el.to[0] - el.from[0]),
-            h: Math.abs(el.to[1] - el.from[1]),
-            flipH: el.to[0] < el.from[0],
-            flipV: el.to[1] < el.from[1],
+            w: Math.abs(to[0] - from[0]),
+            h: Math.abs(to[1] - from[1]),
+            flipH: to[0] < from[0],
+            flipV: to[1] < from[1],
             line: {
                 color: colors.gen(el.color ?? "4A4A4A"),
                 width: el.widthPt ?? 1.5,
-                ...(el.dash !== undefined && el.dash !== "solid" && { dashType: el.dash === "longDash" ? "lgDash" : el.dash }),
+                ...(el.dash !== undefined && el.dash !== "solid" && { dashType: ooxmlDash(el.dash) }),
                 /*  the flips keep the path start at `from`: head = start  */
                 ...(arrow(el.startArrow) !== null && { beginArrowType: arrow(el.startArrow) }),
                 ...(arrow(el.endArrow) !== null && { endArrowType: arrow(el.endArrow) })
@@ -640,7 +652,8 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
                 ...boxTextOptions(el),
                 ...(el.fill !== undefined && { fill: { color: colors.gen(el.fill),
                     ...(el.transparency !== undefined && { transparency: el.transparency }) } }),
-                ...(el.border !== undefined && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } })
+                ...(el.border !== undefined && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1,
+                    ...(el.dash !== undefined && { dashType: ooxmlDash(el.dash) }) } })
             })
             break
         case "table": {
@@ -712,10 +725,12 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
                 ...boxTextOptions(el),
                 ...(el.fill !== undefined && { fill: { color: colors.gen(el.fill),
                     ...(el.transparency !== undefined && { transparency: el.transparency }) } }),
-                ...(el.border !== undefined && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } }),
+                ...(el.border !== undefined && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1,
+                    ...(el.dash !== undefined && { dashType: ooxmlDash(el.dash) }) } }),
                 /*  a line is nothing but its outline (PptxGenJS needs one):
                     without a border, the connector's default stroke  */
-                ...(el.border === undefined && el.shape === "line" && { line: { color: colors.gen("4A4A4A"), width: el.borderPt ?? 1.5 } }),
+                ...(el.border === undefined && el.shape === "line" && { line: { color: colors.gen("4A4A4A"), width: el.borderPt ?? 1.5,
+                    ...(el.dash !== undefined && { dashType: ooxmlDash(el.dash) }) } }),
                 color: el.fontColor !== undefined ? colors.gen(el.fontColor)
                     : el.fill !== undefined ? colors.onFill(el.fill, el.transparency) : colors.inherit,
                 ...(el.fontSize !== undefined && { fontSize: el.fontSize })

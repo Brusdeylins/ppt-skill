@@ -219,6 +219,26 @@ export interface ShapeInfo {
          set; mirror el.add connector `startArrow`/`endArrow`  */
     startArrow?: string
     endArrow?: string
+    /**  dash style of the outline when it is not solid (`dash`, `dot`,
+         `longDash`, `sysDot`, ...); mirrors el.add / el.set `dash`  */
+    dash?: string
+    /**  the ends of a connector glued to elements (`a:stCxn`/`a:endCxn`):
+         the element by its address -- its name, a group's child by its
+         path -- and the side of its connection site (`site`: the site
+         index when it is no side's); mirror el.add connector `from`/`to`  */
+    from?: GlueInfo
+    to?: GlueInfo
+    /**  the path of a connector (`straight`, `elbow`, `curved`); mirrors
+         el.add connector `route`  */
+    route?: "straight" | "elbow" | "curved"
+    /**  the address of a group's child: the names from the top-level
+         group down to it (el.set / el.rm `name`)  */
+    path?: string[]
+    /**  a group's children in stacking order, their frames on the slide  */
+    children?: ShapeInfo[]
+    /**  a mirrored group (its children's frames are mirrored with it)  */
+    flipH?: true
+    flipV?: true
     /**  preset autoshape geometry (rect, roundRect, diamond, ...) when the
          shape carries an `a:prstGeom`; pass back as el.add `shape` to recreate  */
     shape?: string
@@ -259,6 +279,17 @@ export interface ShapeInfo {
     /**  the data of a chart as its part caches it (the numbers PowerPoint
          shows); mirrors el.add / el.set chart `data`  */
     chart?: ChartInfo
+}
+
+/**  One glued end of a connector (read model): the element and the side
+     (or site) it is glued to.  */
+export interface GlueInfo {
+    /**  the element's address: its name, a group's child by its path  */
+    el: string | string[]
+    /**  the side of the connection site, when the site is a side's  */
+    side?: "top" | "right" | "bottom" | "left"
+    /**  the connection site index, when it is no side's  */
+    site?: number
 }
 
 /**  The data of a chart (read model): its type and, in el.add's

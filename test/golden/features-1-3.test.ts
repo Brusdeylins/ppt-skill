@@ -1,0 +1,138 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  Golden: the slide features of release 1.3 on the neutral fixture, a
+**  fixed op sequence pinned by its own snapshot (the 1.0.11 and 1.2
+**  goldens stay untouched). Phase 1: group children by path, glued
+**  connectors (straight, elbow, curved; routed anew when an end moves,
+**  unglued when an end goes), border dashes and renames on a crafted
+**  diagram slide (groups and connectors glued as PowerPoint glues them).
+**  Beyond the generic fingerprint, each apply records the XML facts of
+**  every connector (preset, transform, adjustment, glue by element name),
+**  of every group (transform with child space), the dashes and names,
+**  the frames `state` reports for the groups' children, and the
+**  connectors the apply reports rerouted.
+*/
+
+import { describe, expect, it } from "vitest"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
+import JSZip from "jszip"
+import type { Element } from "@xmldom/xmldom"
+import { buildEmptyDeck } from "../../src/engine/seed.js"
+import { DeckArchive, readDeckState } from "../../src/engine/reader.js"
+import { executeOps, type ExecuteOptions } from "../../src/commands/apply.js"
+import type { ShapeInfo } from "../../src/core/model.js"
+import { elements, firstElement, parseXml } from "../../src/engine/xml.js"
+import { expectIntact } from "../util/integrity.js"
+import { fingerprint } from "../util/fingerprint.js"
+import { craftDiagram } from "../util/crafted.js"
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const FIXTURE = path.join(here, "..", "fixtures", "neutral-template.pptx")
+const TMP = path.join(here, "..", "tmp", "golden-1-3")
+
+const opts: ExecuteOptions = { templatePath: null, dryRun: false, strict: false, expectRev: null, outFile: null, minFontPt: 8 }
+
+/**  mask the UUID suffix of generated shape names  */
+const maskName = (name: string): string =>
+    name.replace(/-?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, "-*")
+
+/**  `name=value` for each present attribute of an element  */
+const attrList = (el: Element | null, names: string[]): string =>
+    el === null ? "-" : names.filter((n) => el.hasAttribute(n)).map((n) => `${n}=${el.getAttribute(n) ?? ""}`).join(",")
+
+/**  the XML facts of a slide: connectors, groups, dashes and names  */
+const slideFacts = (doc: ReturnType<typeof parseXml>): string[] => {
+    const nameOf = new Map(elements(doc, "p:cNvPr").map((c) => [ c.getAttribute("id") ?? "", maskName(c.getAttribute("name") ?? "") ]))
+    const xfrmFacts = (xfrm: Element | null): string => xfrm === null ? "-" : [ attrList(xfrm, [ "rot", "flipH", "flipV" ]),
+        ...[ "a:off", "a:ext", "a:chOff", "a:chExt" ].map((t) => attrList(elements(xfrm, t)[0] ?? null, [ "x", "y", "cx", "cy" ])) ].join("|")
+    const out: string[] = []
+    for (const cxn of elements(doc, "p:cxnSp")) {
+        const glue = [ "a:stCxn", "a:endCxn" ].map((t) => {
+            const el = firstElement(cxn, t)
+            return el === null ? "-" : `${nameOf.get(el.getAttribute("id") ?? "") ?? "?"}#${el.getAttribute("idx") ?? ""}`
+        })
+        out.push(`cxn ${maskName(firstElement(cxn, "p:cNvPr")?.getAttribute("name") ?? "")}: `
+            + `${firstElement(cxn, "a:prstGeom")?.getAttribute("prst") ?? "-"} adj=${firstElement(cxn, "a:gd")?.getAttribute("fmla") ?? "-"} `
+            + `${xfrmFacts(firstElement(cxn, "a:xfrm"))} glue=${glue.join(">")} dash=${firstElement(cxn, "a:prstDash")?.getAttribute("val") ?? "-"}`)
+    }
+    for (const grp of elements(doc, "p:grpSp"))
+        out.push(`grp ${firstElement(grp, "p:cNvPr")?.getAttribute("name") ?? ""}: ${xfrmFacts(firstElement(grp, "a:xfrm"))}`)
+    for (const sp of elements(doc, "p:sp")) {
+        const dash = firstElement(sp, "a:prstDash")?.getAttribute("val")
+        if (dash !== undefined && dash !== null && dash !== "solid")
+            out.push(`dash ${maskName(firstElement(sp, "p:cNvPr")?.getAttribute("name") ?? "")}: ${dash}`)
+    }
+    return out
+}
+
+/**  the children of the groups as `state` reports them  */
+const childFacts = (shapes: ShapeInfo[]): string[] => shapes.flatMap((sh) => [
+    ...sh.path === undefined ? [] : [ `${sh.path.join("/")}: ${JSON.stringify(sh.frame)} ${sh.text ?? ""}` ],
+    ...sh.from !== undefined || sh.to !== undefined ? [ `${maskName(sh.name)}: ${JSON.stringify([ sh.from, sh.to, sh.route ])}` ] : [],
+    ...childFacts(sh.children ?? []) ])
+
+/**  one apply of the scenario: its ops by the deck's state  */
+type Step = { ops: unknown[], craft?: boolean }
+
+const STEPS: Step[] = [
+    { ops: [ { op: "slide.add", layout: "DEFAULT", ref: "d" } ], craft: true },
+    /*  glued connectors: to existing and new elements, a group's child,
+        auto and given sides, all three paths; border dashes  */
+    { ops: [ { op: "el.add", slide: "0", elements: [
+        { type: "shape", name: "Start", shape: "roundRect", frame: { x: 9, y: 1, w: 2, h: 1 }, text: "Start", border: "333333", dash: "dash" },
+        { type: "shape", name: "Ziel", shape: "diamond", frame: { x: 9, y: 4.5, w: 2, h: 1.5 }, text: "Ziel" },
+        { type: "textbox", name: "Notiz", frame: { x: 11.5, y: 2.5, w: 1.5, h: 0.6 }, text: "Notiz", border: "999999", dash: "sysDot" },
+        { type: "connector", name: "Gerade", from: { el: "Start" }, to: { el: "Ziel" }, endArrow: "triangle" },
+        { type: "connector", name: "Winkel", from: { el: "Box", side: "right" }, to: { el: "Ziel", side: "left" }, route: "elbow" },
+        { type: "connector", name: "Kurve", from: { el: [ "Gruppe", "Kind A" ], side: "bottom" }, to: { el: "Kreis", side: "left" },
+            route: "curved", dash: "longDash" },
+        { type: "connector", name: "Frei", from: [ 1, 6.5 ], to: { el: "Kreis", side: "bottom" }, route: "elbow" },
+        { type: "connector", name: "Schlaufe", from: { el: "Start", side: "right" }, to: { el: "Notiz", side: "right" }, route: "elbow" }
+    ] } ] },
+    /*  ends move: in this apply and in later ones -- a glued connector of
+        PowerPoint's too; a group's child moves by path  */
+    { ops: [
+        { op: "el.set", slide: "0", name: "Ziel", frame: { x: 8, y: 5 } },
+        { op: "el.set", slide: "0", name: "Box", frame: { y: 0.5 } },
+        { op: "el.set", slide: "0", name: [ "Gruppe", "Kind A" ], frame: { x: 0.5, y: 2.5 }, text: "Kind A neu" } ] },
+    { ops: [ { op: "el.set", slide: "0", name: "Gruppe", frame: { x: 2, y: 1 } } ] },
+    /*  renames, a dash on an existing shape and connector, a nested child  */
+    { ops: [
+        { op: "el.set", slide: "0", name: "Kreis", rename: "Rund", dash: "dashDot" },
+        { op: "el.set", slide: "0", name: [ "Gruppe", "Innen", "Kind C" ], rename: "Kind D", text: "D" },
+        { op: "el.set", slide: "0", name: "Pfeil", dash: "dot" },
+        { op: "el.set", slide: "0", name: "Rund", frame: { x: 5.5 } } ] },
+    /*  an end goes: its connectors stay, unglued at that end; a child goes  */
+    { ops: [ { op: "el.rm", slide: "0", name: "Rund" }, { op: "el.rm", slide: "0", name: [ "Gruppe", "Kind B" ] } ] }
+]
+
+describe("golden 1.3 features", () => {
+    it("matches on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const prints: unknown[] = []
+        for (const step of STEPS) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            if (step.craft === true)
+                await craftDiagram(deck, 0)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides)
+                slides.push({ facts: slideFacts(parseXml(await (zip.file(slide.part) as JSZip.JSZipObject).async("string"))),
+                    children: childFacts(slide.shapes) })
+            prints.push({ ops: step.ops, rerouted: result.result.rerouted ?? [], warnings: result.warnings.map((w) => w.code),
+                slides, fingerprint: await fingerprint(deck) })
+        }
+        /*  generated names carry a fresh UUID per run  */
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+})

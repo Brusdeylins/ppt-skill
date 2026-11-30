@@ -135,6 +135,18 @@ Elements (tables, charts, free shapes)
     the element, the edge and the position to snap it to (exempt:
     background panels and images at the back, lines, connectors,
     full-bleed elements at a slide edge).
+-   **Native diagrams: glue the arrows.** A flow, process or structure
+    diagram built from shapes joins them with connectors GLUED to the
+    shapes (`from`/`to` `{el, side}`), never with free lines or arrow
+    shapes laid between them: glued connectors sit exactly on the
+    shapes' edges and follow them when a shape moves (`el.set` frame --
+    pptc routes them anew), so the diagram stays editable in PowerPoint.
+    One routing style per diagram (`elbow` for flowcharts and hierarchies,
+    `straight` for chains), one connector colour and width (a theme slot,
+    e.g. `tx1` or `accent1`), arrowheads only where the direction means
+    something; `dash` only for a second kind of relation (optional,
+    feedback), the same dash for it everywhere. Name every shape the
+    connectors glue to (`name`), so later edits address it.
 -   **Uniform tables.** Across the deck all tables share ONE look, and
     that look is the template's TABLE STYLE, not hand-colouring: give
     every table the same `style` -- the deck's default table style

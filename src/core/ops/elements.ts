@@ -16,6 +16,8 @@ import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
 import { BAND_TYPES, dropEdits, dropSteps, fileStep, slideAddrOf, type BandType, type OpHandler, type PlanContext,
     type PlannedElement, type SlidePlanEntry } from "./registry.js"
 import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEntry } from "./fill-common.js"
+import { addressPath, addressText, candidates, nameMatches } from "./address.js"
+import { planGlue, planUnglue } from "./connectors.js"
 
 export { existingShapes }
 import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
@@ -366,47 +368,49 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
                 if (tooSmall !== null)
                     ctx.plan.warnings.push(tooSmall)
             }
+            /*  a connector's glued ends: the elements they glue to  */
+            const glue = spec.type === "connector" ? planGlue(ctx, entry, name, spec) : undefined
             /*  a new element goes to the front, then where its zOrder says  */
-            fileStep(entry, { kind: "add", element: { name: spec.name ?? null, spec }, zOrder: spec.zOrder ?? "front" })
+            fileStep(entry, { kind: "add", element: { name: spec.name ?? null, spec, ...glue !== undefined && { glue } },
+                zOrder: spec.zOrder ?? "front" })
         }
     }
 }
-
-/**
- *  Match a shape name against an addressed element name. The engine appends
- *  a UUID to generated shape names ("LinkBox-1d22c8b0-..."), so an address
- *  matches exactly or as the prefix before such a suffix.
- *
- *  @param shapeName - actual shape name on the slide
- *  @param address - element name given in the op
- *  @returns true when the shape is addressed by the name
- */
-export const nameMatches = (shapeName: string, address: string): boolean =>
-    shapeName === address || shapeName.startsWith(`${address}-`)
 
 /**  op handler: el.rm  */
 export const elRm: OpHandler<Extract<Op, { op: "el.rm" }>> = {
     name: "el.rm",
     plan(ctx, op): void {
         const entry = resolveEntry(ctx, op.slide)
+        const path = addressPath(op.name)
+        const last = path[path.length - 1] as string
         /*  cancel elements generated earlier in the same run, with their
             stacking moves  */
-        const cancel = entry.elements.filter((e) => e.name !== null && nameMatches(e.name, op.name))
-        dropSteps(entry, (s) => (s.kind === "add" && cancel.includes(s.element))
-            || (s.kind === "zOrder" && typeof s.target !== "string" && cancel.includes(s.target)))
-        const cancelled = cancel.length
+        const cancel = path.length > 1 ? [] : entry.elements.filter((e) => e.name !== null && nameMatches(e.name, last))
         /*  remove all matching existing elements (full names, incl. UUID
-            suffix); the edits planned for them go with them  */
-        const matches = existingShapes(ctx, entry).filter((sh) => nameMatches(sh.name, op.name))
-        for (const shape of matches) {
-            const band = bandTag(entry, shape)
-            fileStep(entry, { kind: "remove", name: shape.name, ...band !== undefined && { band } })
-            dropEdits(entry, shape.name)
+            suffix; in a group by its path); the edits planned for them
+            go with them  */
+        const { list, parent } = path.length > 1 ? candidates(entry, existingShapes(ctx, entry), op.name)
+            /*  at the top level a removed element matches again (nothing
+                more to do)  */
+            : { list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
+                parent: null }
+        const matches = list.filter((f) => nameMatches(f.name, last))
+        if (cancel.length === 0 && matches.length === 0)
+            throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'`
+                : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) })
+        /*  a group keeps at least one element  */
+        if (parent !== null && matches.length === list.length && matches.length > 0)
+            throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- `
+                + `remove the group itself (el.rm '${parent.name}')`)
+        planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry))
+        dropSteps(entry, (s) => (s.kind === "add" && cancel.includes(s.element))
+            || ((s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target)))
+        for (const found of matches) {
+            const band = parent === null ? bandTag(entry, found.shape) : undefined
+            fileStep(entry, { kind: "remove", name: found.key, ...band !== undefined && { band } })
+            dropEdits(entry, found.key)
         }
-        if (cancelled === 0 && matches.length === 0)
-            throw new PptcError("E_ADDR_NOTFOUND",
-                `slide has no element named '${op.name}'`,
-                { available: existingShapes(ctx, entry).map((sh) => sh.name) })
     }
 }
 

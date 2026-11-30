@@ -229,7 +229,8 @@ The deck read model and the **`rev` token** for optimistic locking.
 
 - `--level summary` -- ids, indices, titles, layout indices, and `hidden:
   true` on every hidden slide ("Hide Slide"); preserved across `apply`
-- `--level text` (default) -- plus all placeholder texts and notes, and
+- `--level text` (default) -- plus all placeholder texts and notes (a
+  group child's text with its `path`), and
   each slide's `section` (with the deck's `sections` in order) when the
   deck has sections
 - `--level full` -- plus every shape, listed back to front (the stacking
@@ -244,7 +245,13 @@ The deck read model and the **`rev` token** for optimistic locking.
   preset/fill (with its `transparency`)/border/font, the `textDirection`, `valign` and `margin` of a
   text body, the `rotation`, `altText` and `title` of a shape, its click
   target (`hyperlink`: URL or `slide:id:N`), connector
-  `startArrow`/`endArrow`, the text language (`lang`), a picture's media
+  `startArrow`/`endArrow`, the outline's `dash` (when not solid), a
+  connector's glue (`from`/`to`: `{el, side}` -- `el` the element's name,
+  a group child's path; `site` instead of `side` for a connection site
+  that is no side's) and path (`route`: `straight`, `elbow`, `curved`), a
+  group's `children` (each with its `path` -- `["Group", "Child"]` -- and
+  its `frame` on the slide: the groups' scaling and offsets applied; a
+  mirrored group reads `flipH`/`flipV`), the text language (`lang`), a picture's media
   file name (`image`), a chart's data (`chart`: `type`, `categories`,
   `series` with `name` and `values` -- `x`/`y`/`size` on scatter/bubble
   --, as its part caches them; `multiLevel: true` for multi-level
@@ -308,7 +315,12 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   has an edge near but not on a content-area edge -- snap the named edge
   to the given position; see the guide lint below) and `W_OFF_SLIDE` (an
   `el.set` that adds rows or columns to a table pushes it past the slide's
-  edge -- narrow it, remove rows or columns, or move it). Not escalated, since it is found during
+  edge -- narrow it, remove rows or columns, or move it),
+  `W_CONNECTOR_UNGLUED` (an `el.rm` removed an element connectors are
+  glued to: they keep their place, unglued at that end -- remove or
+  rebuild them) and `W_CONNECTOR_UNROUTED` (an end of a connector glued
+  in PowerPoint moved, but it is glued to a geometry whose connection
+  sites pptc does not know: it keeps its place -- tell the user). Not escalated, since it is found during
   the write: `W_REPAIRED` (the input deck carried PowerPoint repair
   triggers on a slide or a layout -- duplicate shape ids, dead or duplicate
   relationships, references to missing relationships, animations of
@@ -332,6 +344,10 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   legibility backstop: font sizes themselves come from the template
   (`tpl inspect` reports each placeholder's size), never from pptc. Also
   accepted by `new` and the quick-edit commands
+- `result.rerouted` -- the glued connectors the apply routes anew
+  because an end moved, per output slide: `{ "index": 0, "id": 256,
+  "connectors": [ "Pfeil", "Bogen" ] }` (also on `--dry-run`, `id` null
+  for a slide the apply creates)
 - `--rev R` -- optimistic lock: fail with exit 6 unless the deck still has
   revision `R` (alternative: `expectRev` inside the document)
 - `--out F` -- write the result to a new file, leave the input untouched
@@ -508,7 +524,7 @@ Recommended agent loop:
 | `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section` of a slide; `layout` changes its layout -- see below |
 | `slide.rm` / `slide.move` / `slide.copy` | structure edits |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
-| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); `el.set` takes text, frame, style, alt text, image, table cells, rows, columns, style and style options, chart data and the stacking order -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes) |
+| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); a group's child by its path (`"name": ["Gruppe", "Kind"]`, nested groups one name per level, as `state --level full` lists them); `el.set` takes text, frame, style, border dash, alt text, image, table cells, rows, columns, style and style options, chart data, the stacking order and a new name -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes), a group's child (not the last one: remove the group) and the glue of the connectors glued to it (they keep their place, `W_CONNECTOR_UNGLUED`) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
@@ -526,7 +542,10 @@ optional `zOrder` (`front` -- the default: on top of the slide's shapes
 then one shape up/down) and -- except connectors -- a
 `frame: {x, y, w, h, rotation}` in inches.
 
-- **`textbox`**: `text` (rich text), `fill`, `transparency`, `border`, `borderPt`, `lang`,
+- **`textbox`**: `text` (rich text), `fill`, `transparency`, `border`, `borderPt`, `dash`
+  (the border's dash style: `solid`, `dash`, `dot`, `dashDot`,
+  `longDash`, `longDashDot`, `longDashDotDot`, `sysDash`, `sysDot`,
+  `sysDashDot`, `sysDashDotDot`; needs a `border`), `lang`,
   and the text box layout shared with `shape`: `valign`
   (`top`/`middle`/`bottom`), `margin` (inner margin in inches: one value
   or `[left, top, right, bottom]`), `textDirection` (`horizontal`,
@@ -547,7 +566,8 @@ then one shape up/down) and -- except connectors -- a
   `flowChartConnector` (`state` reads it back as `shape`; a `line`
   without `border` takes the connector's default stroke) --, `text`
   (rich text), `fill`, `transparency`, `border`,
-  `borderPt`, `fontColor`, `fontSize`, `lang`, `valign`, `margin`,
+  `borderPt`, `dash` (as on a textbox; a `line` takes it without a
+  `border`), `fontColor`, `fontSize`, `lang`, `valign`, `margin`,
   `textDirection`, `hyperlink` (e.g. a back button to `slide:title:Agenda`).
 - **`table`**: `data: {headers, rows, style}` (`style`: `headerBg`,
   `headerFg`, `altRowBg`, `fontSize`, `border`, `headerHeight`,
@@ -601,10 +621,40 @@ then one shape up/down) and -- except connectors -- a
   centered cover, `contain`: the frame stays and the whole image fits
   inside it, centered, the rest of the frame empty),
   `hyperlink` (URL or slide link).
-- **`connector`**: `from`/`to` `[x, y]`, `color`, `widthPt`, `dash`
-  (`solid`, `dash`, `dot`, `dashDot`, `longDash`), `startArrow`/`endArrow`
-  (`none`, `arrow`, `triangle`, `stealth`, `diamond`, `oval`) at the
-  `from`/`to` end.
+- **`connector`**: `from`/`to` -- a point `[x, y]`, or glued to an
+  element: `{"el": "Box", "side": "right"}` (`el` a name or a group
+  child's path, `side` `top`, `right`, `bottom`, `left` or `auto` -- the
+  default: the side facing the other end); `route` (`straight` -- the
+  default --, `elbow`, `curved`); `color`, `widthPt`, `dash` (as on a
+  textbox), `startArrow`/`endArrow` (`none`, `arrow`, `triangle`,
+  `stealth`, `diamond`, `oval`) at the `from`/`to` end. A glued end
+  attaches to the element's connection site of that side (`a:stCxn`/
+  `a:endCxn`, as PowerPoint glues): pptc glues to rectangles (`rect`,
+  `roundRect`, `round1Rect`, `round2SameRect`, `snip1Rect`, `plus`), the
+  `ellipse`, `diamond` and `triangle`, the flowchart process, alternate
+  process, decision, terminator, document, predefined-process and
+  connector shapes, textboxes, pictures and placeholders -- existing ones
+  (a group's child too) or ones added before it in the document; a group,
+  table, chart, line or another geometry fails with `E_SCHEMA`. A glued
+  or `elbow`/`curved` connector is a real connector (`p:cxnSp`, `state`
+  reads its `from`/`to` and `route`): a straight one runs between the
+  sites, an elbow or curved one leaves each site along its side -- three
+  segments (`bentConnector3`, `curvedConnector3`) when both sides lie on
+  one axis (the middle one halfway, or a quarter inch beyond both ends
+  when they face the same way), two (`bentConnector2`, `curvedConnector2`)
+  when they lie on different axes; a free end lies where it is. When an
+  `el.set` frame moves an element -- in the same apply or a later one --
+  every connector glued to it (or to an element in a moved group, or lying
+  in it) is routed anew, a connector glued in PowerPoint too (its path
+  stays: straight, elbow or curved; a five-segment elbow becomes a
+  three-segment one); the apply reports them (`result.rerouted`). A
+  connector glued to a geometry pptc knows no sites of keeps its place
+  (`W_CONNECTOR_UNROUTED`). A glued connector takes no `el.set` frame (it
+  follows its ends: `E_SCHEMA`); an `el.rm` of an element unglues the
+  connectors glued to it (they keep their place, `W_CONNECTOR_UNGLUED`),
+  of an element a connector added in the same document is glued to fails
+  (`E_SCHEMA`). Sides are the shape's own (a rotated shape turns its
+  sites); a triangle's sites assume its default apex.
 
 The overlap lint (`W_ELEMENT_OVERLAP`) takes the box a rotated element
 covers. Its obstacles are text placeholders and the footer/slide-number/
@@ -646,16 +696,20 @@ flush with the guide. Decks without guides never warn.
 
 ### `el.set` fields
 
-`el.set` changes a top-level element in place and needs at least one
-field; each is checked against the element's type (`E_SCHEMA` otherwise):
+`el.set` changes an element in place -- a top-level element by `name`,
+a group's child by its path (`"name": ["Gruppe", "Innen", "Kind"]`) --
+and needs at least one field; each is checked against the element's type
+(`E_SCHEMA` otherwise; an unknown name or path fails with
+`E_ADDR_NOTFOUND` before anything is written):
 
 | Field | Elements | Effect |
 |---|---|---|
 | `text` | placeholder, textbox, shape | new rich text in the first paragraph's and run's format (alignment, bullets, font, size, color, language): a paragraph or run that sets fields of its own changes only those |
-| `frame` | every element (rotation: not table/chart) | `{x, y, w, h, rotation}` -- the given keys move, resize or rotate it, the others stay (`w` or `h` 0 only on a line or connector: a horizontal or vertical one); a placeholder that inherits its frame gets the layout's frame written into the slide; a group keeps its children's coordinates (they scale with it); a table's columns and rows scale to the new size |
+| `frame` | every element (rotation: not table/chart) | `{x, y, w, h, rotation}` -- the given keys move, resize or rotate it, the others stay (`w` or `h` 0 only on a line or connector: a horizontal or vertical one); a placeholder that inherits its frame gets the layout's frame written into the slide; a group keeps its children's coordinates (they scale with it); a group's child takes its frame on the slide (as `state` reports it) -- converted into its group's coordinates, the group fitted to its children again as PowerPoint does; not inside a rotated or mirrored group (`E_SCHEMA`); a table's columns and rows scale to the new size; the connectors glued to the element are routed anew; a glued connector takes none (`E_SCHEMA`) |
 | `fill` | placeholder, textbox, shape | solid fill; keeps the element's transparency and its text color -- give `fontColor` with a fill the text must contrast with |
 | `transparency` | placeholder, textbox, shape | transparency of the solid fill in percent (`0` opaque - `100` invisible): of the new `fill`, else of the element's own (one without a solid fill of its own needs `fill`: `E_SCHEMA`) |
 | `border`, `borderPt` | placeholder, textbox, shape, picture, connector | outline color and width in pt |
+| `dash` | placeholder, textbox, shape, picture, connector | the outline's dash style (`solid`, `dash`, `dot`, `dashDot`, `longDash`, `longDashDot`, `longDashDotDot`, `sysDash`, `sysDot`, `sysDashDot`, `sysDashDotDot`) |
 | `fontColor` | placeholder, textbox, shape | color of every run |
 | `altText`, `title` | every element | alt text (`cNvPr@descr`) and title; `""` removes them |
 | `hyperlink` | placeholder, textbox, shape, picture | click target of the whole element: a URL or a slide link (`slide:SEL`); `""` removes it |
@@ -668,7 +722,8 @@ field; each is checked against the element's type (`E_SCHEMA` otherwise):
 | `style` | table | the table style (as on `el.add`): the cells' own fills (a picture fill stays), borders, text colours and bold go, so the style shows |
 | `banding` | table | `{firstRow, lastRow, firstCol, lastCol, bandRow, bandCol}` -- the given style options change, the others stay; `firstRow: false` lets `addRows` insert at 0 |
 | `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; `null` is an empty point; see below |
-| `zOrder` | every element | stacking order: `front`/`back` to the top/bottom of the slide's shapes, `forward`/`backward` one shape up/down; the moves follow the op order, after the elements the document adds are placed |
+| `zOrder` | every element | stacking order: `front`/`back` to the top/bottom of the slide's shapes, `forward`/`backward` one shape up/down; the moves follow the op order, after the elements the document adds are placed; a group's child moves within its group |
+| `rename` | every element | a new name (`cNvPr@name`, as PowerPoint's selection pane shows it): later ops of the document and later applies address it by the new name (a renamed element of the same document gets exactly that name, without a generated suffix); a name another element is addressed by -- on the slide, or in the element's group -- fails with `E_ADDR_AMBIGUOUS`; glue goes by shape id and stays. pptc never renames an element on its own |
 
 Chart `data` rewrites the chart in place -- one made by pptc or in
 PowerPoint/Excel, a template's included: the cached categories, values,

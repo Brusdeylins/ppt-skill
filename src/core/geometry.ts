@@ -1,0 +1,426 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  core/geometry: the plane geometry of shapes, groups and connectors --
+**  pure math over the numbers of an OOXML transform (`a:xfrm`): a point
+**  of a shape or of a group's child space mapped to its parent's and back,
+**  the connection sites of the preset geometries pptc glues connectors to,
+**  and the route of a connector between two ends (its preset connector
+**  geometry, box, rotation, flips and adjustment). Units are the caller's
+**  (EMU in the engine).
+*/
+
+/**  a point (or a direction) in the plane, y downwards  */
+export interface Point {
+    x: number
+    y: number
+}
+
+/**  An OOXML transform: the box in the parent's coordinates, the
+     rotation clockwise in degrees and the flips -- and for a group the
+     box of its child space (`a:chOff`/`a:chExt`).  */
+export interface Xfrm {
+    x: number
+    y: number
+    w: number
+    h: number
+    rot: number
+    flipH: boolean
+    flipV: boolean
+    /**  a group's child offset and extent, absent on a shape  */
+    ch?: { x: number, y: number, w: number, h: number }
+}
+
+/**  the groups an element lies in, outermost first  */
+export type Chain = Xfrm[]
+
+/**  a vector turned by an angle (degrees, clockwise with y downwards)  */
+const turn = (v: Point, deg: number): Point => {
+    if (deg === 0)
+        return v
+    const rad = deg * Math.PI / 180
+    const cos = Math.cos(rad)
+    const sin = Math.sin(rad)
+    return { x: v.x * cos - v.y * sin, y: v.x * sin + v.y * cos }
+}
+
+/**  the center of a transform's box  */
+const centerOf = (xf: Xfrm): Point => ({ x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 })
+
+/**  a point of the box as the transform shows it: mirrored by its flips
+     about the box center, then rotated about it  */
+const orient = (xf: Xfrm, p: Point): Point => {
+    const c = centerOf(xf)
+    const v = turn({ x: (p.x - c.x) * (xf.flipH ? -1 : 1), y: (p.y - c.y) * (xf.flipV ? -1 : 1) }, xf.rot)
+    return { x: c.x + v.x, y: c.y + v.y }
+}
+
+/**  the inverse of `orient`  */
+const unorient = (xf: Xfrm, p: Point): Point => {
+    const c = centerOf(xf)
+    const v = turn({ x: p.x - c.x, y: p.y - c.y }, -xf.rot)
+    return { x: c.x + v.x * (xf.flipH ? -1 : 1), y: c.y + v.y * (xf.flipV ? -1 : 1) }
+}
+
+/**  the scale of a group's child space in its parent's (1 without a child
+     box or for a degenerate one)  */
+export const scaleOf = (g: Xfrm): Point => ({
+    x: g.ch !== undefined && g.ch.w !== 0 && g.w !== 0 ? g.w / g.ch.w : 1,
+    y: g.ch !== undefined && g.ch.h !== 0 && g.h !== 0 ? g.h / g.ch.h : 1
+})
+
+/**
+ *  Map a point of a shape's own box (0..w, 0..h, before its flips and
+ *  rotation) to its parent's coordinates.
+ *
+ *  @param xf - the shape's transform
+ *  @param p - the point in the box
+ *  @returns the point in the parent's coordinates
+ */
+export const localToParent = (xf: Xfrm, p: Point): Point =>
+    orient(xf, { x: xf.x + p.x, y: xf.y + p.y })
+
+/**
+ *  Map a point of a group's child space to the group's parent.
+ *
+ *  @param g - the group's transform
+ *  @param p - the point in the child space
+ *  @returns the point in the parent's coordinates
+ */
+export const childToParent = (g: Xfrm, p: Point): Point => {
+    const s = scaleOf(g)
+    const ch = g.ch ?? g
+    return orient(g, { x: g.x + (p.x - ch.x) * s.x, y: g.y + (p.y - ch.y) * s.y })
+}
+
+/**
+ *  Map a point of a group's parent into the group's child space.
+ *
+ *  @param g - the group's transform
+ *  @param p - the point in the parent's coordinates
+ *  @returns the point in the child space
+ */
+export const parentToChild = (g: Xfrm, p: Point): Point => {
+    const s = scaleOf(g)
+    const ch = g.ch ?? g
+    const q = unorient(g, p)
+    return { x: ch.x + (q.x - g.x) / s.x, y: ch.y + (q.y - g.y) / s.y }
+}
+
+/**  a direction normalized to unit length (a zero one stays)  */
+const unit = (d: Point): Point => {
+    const len = Math.hypot(d.x, d.y)
+    return len === 0 ? d : { x: d.x / len, y: d.y / len }
+}
+
+/**
+ *  A direction of a shape's own box as the shape shows it (its flips and
+ *  rotation applied).
+ *
+ *  @param xf - the shape's transform
+ *  @param d - the direction in its box
+ *  @returns the direction in its parent's coordinates
+ */
+export const dirOfShape = (xf: Xfrm, d: Point): Point =>
+    unit(turn({ x: d.x * (xf.flipH ? -1 : 1), y: d.y * (xf.flipV ? -1 : 1) }, xf.rot))
+
+/**  a direction of a group's child space in the group's parent  */
+const dirToParent = (g: Xfrm, d: Point): Point => {
+    const s = scaleOf(g)
+    return unit(turn({ x: d.x * s.x * (g.flipH ? -1 : 1), y: d.y * s.y * (g.flipV ? -1 : 1) }, g.rot))
+}
+
+/**  a direction of a group's parent in the group's child space  */
+const dirToChild = (g: Xfrm, d: Point): Point => {
+    const s = scaleOf(g)
+    const v = turn(d, -g.rot)
+    return unit({ x: v.x * (g.flipH ? -1 : 1) / s.x, y: v.y * (g.flipV ? -1 : 1) / s.y })
+}
+
+/**
+ *  Map a point of the innermost group's child space (the slide's for an
+ *  empty chain) to the slide.
+ *
+ *  @param chain - the groups, outermost first
+ *  @param p - the point
+ *  @returns the point on the slide
+ */
+export const toSlide = (chain: Chain, p: Point): Point =>
+    chain.reduceRight((q, g) => childToParent(g, q), p)
+
+/**
+ *  Map a point of the slide into the innermost group's child space.
+ *
+ *  @param chain - the groups, outermost first
+ *  @param p - the point on the slide
+ *  @returns the point in the child space
+ */
+export const fromSlide = (chain: Chain, p: Point): Point =>
+    chain.reduce((q, g) => parentToChild(g, q), p)
+
+/**  a direction of the innermost group's child space on the slide  */
+export const dirToSlide = (chain: Chain, d: Point): Point =>
+    chain.reduceRight((v, g) => dirToParent(g, v), unit(d))
+
+/**  a direction of the slide in the innermost group's child space  */
+export const dirFromSlide = (chain: Chain, d: Point): Point =>
+    chain.reduce((v, g) => dirToChild(g, v), unit(d))
+
+/**
+ *  The frame a shape shows on the slide: its box mapped through the
+ *  groups it lies in -- the center exactly, the size scaled, the rotation
+ *  the sum of its own and the groups' (a flipped group mirrors it).
+ *
+ *  @param chain - the groups the shape lies in, outermost first
+ *  @param xf - the shape's transform in the innermost child space
+ *  @returns the box on the slide and its rotation in degrees
+ */
+export const slideFrame = (chain: Chain, xf: Xfrm): { x: number, y: number, w: number, h: number, rot: number } => {
+    const c = toSlide(chain, centerOf(xf))
+    let w = xf.w
+    let h = xf.h
+    let rot = xf.rot
+    for (const g of chain) {
+        const s = scaleOf(g)
+        w *= s.x
+        h *= s.y
+        rot += g.rot
+    }
+    return { x: c.x - w / 2, y: c.y - h / 2, w, h, rot: ((rot % 360) + 360) % 360 }
+}
+
+/**  the side of an element a connector attaches to  */
+export type Side = "top" | "right" | "bottom" | "left"
+
+/**  the outward direction of each side  */
+export const SIDE_DIRS: Record<Side, Point> = {
+    top: { x: 0, y: -1 }, right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 }
+}
+
+/**  one connection site of a preset geometry: its position as fractions
+     of the box (default adjustments) and the side it faces  */
+export interface Site {
+    x: number
+    y: number
+    side: Side
+}
+
+/**  the connection sites of a preset geometry in the order of its
+     `cxnLst` (their `idx`), and the site of each side  */
+interface SiteSet {
+    sites: Site[]
+    sides: Record<Side, number>
+}
+
+/**  the four sites of a rectangle and its kin: top, left, bottom, right  */
+const RECT: SiteSet = {
+    sites: [ { x: 0.5, y: 0, side: "top" }, { x: 0, y: 0.5, side: "left" }, { x: 0.5, y: 1, side: "bottom" },
+        { x: 1, y: 0.5, side: "right" } ],
+    sides: { top: 0, left: 1, bottom: 2, right: 3 }
+}
+
+/**  the inset of an ellipse's diagonal sites (the 45-degree points)  */
+const IL = (1 - Math.SQRT1_2) / 2
+
+/**  the eight sites of an ellipse, counter-clockwise from the top  */
+const ELLIPSE: SiteSet = {
+    sites: [ { x: 0.5, y: 0, side: "top" }, { x: IL, y: IL, side: "top" }, { x: 0, y: 0.5, side: "left" },
+        { x: IL, y: 1 - IL, side: "bottom" }, { x: 0.5, y: 1, side: "bottom" }, { x: 1 - IL, y: 1 - IL, side: "bottom" },
+        { x: 1, y: 0.5, side: "right" }, { x: 1 - IL, y: IL, side: "top" } ],
+    sides: { top: 0, left: 2, bottom: 4, right: 6 }
+}
+
+/**  the six sites of an isosceles triangle: apex, the middles of the
+     slanted sides, the corners and the middle of the base  */
+const TRIANGLE: SiteSet = {
+    sites: [ { x: 0.5, y: 0, side: "top" }, { x: 0.25, y: 0.5, side: "left" }, { x: 0, y: 1, side: "bottom" },
+        { x: 0.5, y: 1, side: "bottom" }, { x: 1, y: 1, side: "bottom" }, { x: 0.75, y: 0.5, side: "right" } ],
+    sides: { top: 0, left: 1, bottom: 3, right: 5 }
+}
+
+/**  the sites of the flowchart document: a rectangle whose bottom site
+     sits on its wave  */
+const DOCUMENT: SiteSet = {
+    sites: [ { x: 0.5, y: 0, side: "top" }, { x: 0, y: 0.5, side: "left" }, { x: 0.5, y: 20172 / 21600, side: "bottom" },
+        { x: 1, y: 0.5, side: "right" } ],
+    sides: RECT.sides
+}
+
+/**  the preset geometries pptc glues connectors to, with their sites  */
+const SITE_SETS: Record<string, SiteSet> = {
+    rect: RECT, roundRect: RECT, round1Rect: RECT, round2SameRect: RECT, snip1Rect: RECT, diamond: RECT, plus: RECT,
+    flowChartProcess: RECT, flowChartAlternateProcess: RECT, flowChartDecision: RECT, flowChartTerminator: RECT,
+    flowChartPredefinedProcess: RECT, flowChartDocument: DOCUMENT,
+    ellipse: ELLIPSE, flowChartConnector: ELLIPSE,
+    triangle: TRIANGLE
+}
+
+/**  the preset geometries connectors glue to, for messages  */
+export const GLUE_PRESETS = Object.keys(SITE_SETS)
+
+/**
+ *  The connection sites of a geometry: a shape without a preset
+ *  geometry of its own (a placeholder, a picture) is a rectangle.
+ *
+ *  @param preset - the preset geometry, null when the shape has none
+ *  @returns the site set, null for a geometry pptc knows no sites of
+ */
+const siteSet = (preset: string | null): SiteSet | null =>
+    preset === null ? RECT : SITE_SETS[preset] ?? null
+
+/**
+ *  Whether pptc knows the connection sites of a geometry.
+ *
+ *  @param preset - the preset geometry, null when the shape has none
+ *  @returns true when connectors can glue to it
+ */
+export const gluable = (preset: string | null): boolean => siteSet(preset) !== null
+
+/**
+ *  The connection site of a side.
+ *
+ *  @param preset - the preset geometry, null when the shape has none
+ *  @param side - the side
+ *  @returns the site index (`idx` of `a:stCxn`/`a:endCxn`), null for an
+ *           unknown geometry
+ */
+export const siteIndex = (preset: string | null, side: Side): number | null =>
+    siteSet(preset)?.sides[side] ?? null
+
+/**
+ *  A connection site by its index.
+ *
+ *  @param preset - the preset geometry, null when the shape has none
+ *  @param idx - the site index
+ *  @returns the site, null when the geometry has no such site
+ */
+export const siteAt = (preset: string | null, idx: number): Site | null =>
+    siteSet(preset)?.sites[idx] ?? null
+
+/**
+ *  The side a site index stands for, when it is the site of a side.
+ *
+ *  @param preset - the preset geometry, null when the shape has none
+ *  @param idx - the site index
+ *  @returns the side, null for another site or an unknown geometry
+ */
+export const sideOfSite = (preset: string | null, idx: number): Side | null => {
+    const set = siteSet(preset)
+    return set === null ? null : (Object.keys(set.sides) as Side[]).find((side) => set.sides[side] === idx) ?? null
+}
+
+/**
+ *  The side facing another point: the dominant axis between the centers.
+ *
+ *  @param from - the center of the element
+ *  @param to - the point it faces
+ *  @returns the side
+ */
+export const facingSide = (from: Point, to: Point): Side => {
+    const dx = to.x - from.x
+    const dy = to.y - from.y
+    if (Math.abs(dx) >= Math.abs(dy))
+        return dx >= 0 ? "right" : "left"
+    return dy >= 0 ? "bottom" : "top"
+}
+
+/**  the path of a connector  */
+export type Route = "straight" | "elbow" | "curved"
+
+/**  the route of a connector preset geometry, null for another one  */
+export const routeOf = (preset: string | null): Route | null => {
+    if (preset === null)
+        return null
+    if (/^straightConnector\d$/.test(preset))
+        return "straight"
+    if (/^bentConnector\d$/.test(preset))
+        return "elbow"
+    return /^curvedConnector\d$/.test(preset) ? "curved" : null
+}
+
+/**  one end of a connector to route: its point and the outward direction
+     of the site it is glued to (null: a free end)  */
+export interface RouteEnd {
+    point: Point
+    dir: Point | null
+}
+
+/**  A routed connector: its preset geometry, the box in its parent's
+     coordinates (before rotation), the rotation (0 or 90 degrees) and the
+     flips, and the adjustment of a three-segment path (`adj1`, 1/100000
+     of the box's length along the start's axis).  */
+export interface ConnectorGeometry {
+    prst: string
+    x: number
+    y: number
+    w: number
+    h: number
+    rot: 0 | 90
+    flipH: boolean
+    flipV: boolean
+    adj: number | null
+}
+
+/**  whether a direction runs rather horizontally  */
+const horizontal = (d: Point): boolean => Math.abs(d.x) >= Math.abs(d.y)
+
+/**
+ *  Route a connector between two ends. The preset connector geometries
+ *  run from the top-left to the bottom-right of their box, the first
+ *  segment along its x axis: a straight connector takes the box between
+ *  the ends (flipped where an end lies left of or above the other); an
+ *  elbow or curved one leaves its start along the side's axis -- rotated
+ *  by 90 degrees for a vertical start --, with three segments
+ *  (`bentConnector3`, `curvedConnector3`) when both ends lie on one axis:
+ *  the middle one halfway between them, or beyond both by `margin` when
+ *  they face the same way; two (`bentConnector2`, `curvedConnector2`)
+ *  when the end lies on the other axis. A free end follows the start's
+ *  axis.
+ *
+ *  @param route - the path
+ *  @param from - the start
+ *  @param to - the end
+ *  @param margin - how far a path facing the same way at both ends runs
+ *                  beyond them
+ *  @returns the connector geometry
+ */
+export const routeConnector = (route: Route, from: RouteEnd, to: RouteEnd, margin: number): ConnectorGeometry => {
+    const dx = to.point.x - from.point.x
+    const dy = to.point.y - from.point.y
+    const straight = { x: Math.min(from.point.x, to.point.x), y: Math.min(from.point.y, to.point.y), w: Math.abs(dx), h: Math.abs(dy),
+        rot: 0 as const, flipH: dx < 0, flipV: dy < 0 }
+    if (route === "straight")
+        return { prst: "straightConnector1", ...straight, adj: null }
+    const startH = from.dir !== null ? horizontal(from.dir) : to.dir !== null ? horizontal(to.dir) : Math.abs(dx) >= Math.abs(dy)
+    const endH = to.dir !== null ? horizontal(to.dir) : startH
+    const family = route === "elbow" ? "bentConnector" : "curvedConnector"
+
+    /*  a vertical start: the box turned by 90 degrees about the middle of
+        the ends, its x axis running down  */
+    const box = startH ? straight : { x: (from.point.x + to.point.x - Math.abs(dy)) / 2, y: (from.point.y + to.point.y - Math.abs(dx)) / 2,
+        w: Math.abs(dy), h: Math.abs(dx), rot: 90 as const, flipH: dy < 0, flipV: dx > 0 }
+    if (startH !== endH)
+        return { prst: `${family}2`, ...box, adj: null }
+    const along = startH ? "x" : "y"
+    const s = from.point[along]
+    const e = to.point[along]
+    const sign = (v: number): number => v < 0 ? -1 : 1
+    const out = from.dir !== null ? sign(from.dir[along]) : sign(e - s)
+    const back = to.dir !== null ? sign(to.dir[along]) : -sign(e - s)
+    const mid = out !== back ? (s + e) / 2 : out > 0 ? Math.max(s, e) + margin : Math.min(s, e) - margin
+    return { prst: `${family}3`, ...box, adj: e === s ? 50000 : Math.round((mid - s) / (e - s) * 100000) }
+}
+
+/**
+ *  The start and end point of a connector as its geometry draws them:
+ *  the box's top-left and bottom-right corner, flipped and rotated.
+ *
+ *  @param xf - the connector's transform
+ *  @returns its ends in the parent's coordinates
+ */
+export const connectorEnds = (xf: Xfrm): { from: Point, to: Point } => ({
+    from: localToParent(xf, { x: 0, y: 0 }),
+    to: localToParent(xf, { x: xf.w, y: xf.h })
+})

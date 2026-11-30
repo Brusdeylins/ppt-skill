@@ -20,12 +20,14 @@ import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp } from "../../schema/ops.js"
 import type { ElementSpec, Paragraph, RichText } from "../../schema/payloads.js"
 import type { DeckTableStyle } from "../table-styles.js"
-import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
+import type { Frame, ShapeInfo } from "../model.js"
 import { lintElementOverlap, lintFontSize, lintSlideBounds, richTextSizes, richTextToPlain } from "../lint.js"
 import { bandTag, entryLayout, resolveEntry } from "./fill-common.js"
-import { PROMPT_BOX_PREFIX, blank, coveringOverlaps, existingShapes, lintPlacement, nameMatches,
-    overlapObstacles, plainPanel, plannedAtBack, plannedFrame, rotatedBox, specFrame, tableStyleId, textless } from "./elements.js"
-import { fileStep, slideAddrOf, type ElementPatch, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
+import { PROMPT_BOX_PREFIX, blank, coveringOverlaps, lintPlacement, overlapObstacles, plainPanel, plannedAtBack, plannedFrame,
+    rotatedBox, specFrame, tableStyleId, textless } from "./elements.js"
+import { addressPath, checkRename, editableShapes, resolveElement } from "./address.js"
+import { planReroutes } from "./connectors.js"
+import { fileStep, keyPath, slideAddrOf, type ElementPatch, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
 import { applyTableEdit, patchTable, tableModel } from "./el-set-table.js"
 import { chartFacts, checkChartData, patchChart } from "./el-set-chart.js"
 
@@ -43,6 +45,7 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     transparency: [ "placeholder", "textbox", "shape" ],
     border: [ "placeholder", "textbox", "shape", "picture", "connector" ],
     borderPt: [ "placeholder", "textbox", "shape", "picture", "connector" ],
+    dash: [ "placeholder", "textbox", "shape", "picture", "connector" ],
     fontColor: [ "placeholder", "textbox", "shape" ],
     altText: ALL,
     title: ALL,
@@ -56,7 +59,8 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     style: [ "table" ],
     banding: [ "table" ],
     data: [ "chart" ],
-    zOrder: ALL
+    zOrder: ALL,
+    rename: ALL
 }
 
 /**  the planned element types each el.set field applies to  */
@@ -67,6 +71,7 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     transparency: [ "textbox", "shape" ],
     border: [ "textbox", "shape", "connector" ],
     borderPt: [ "textbox", "shape", "connector" ],
+    dash: [ "textbox", "shape", "connector" ],
     fontColor: [ "textbox", "shape" ],
     altText: [ "textbox", "shape", "table", "chart", "image", "connector" ],
     title: [ "textbox", "shape", "table", "chart", "image", "connector" ],
@@ -80,7 +85,8 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     style: [ "table" ],
     banding: [ "table" ],
     data: [ "chart" ],
-    zOrder: [ "textbox", "shape", "table", "chart", "image", "connector" ]
+    zOrder: [ "textbox", "shape", "table", "chart", "image", "connector" ],
+    rename: [ "textbox", "shape", "table", "chart", "image", "connector" ]
 }
 
 /**  preset geometries of lines and connectors (el.add draws a connector
@@ -142,6 +148,11 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
                 spec.border = set.border
             if (set.borderPt !== undefined)
                 spec.borderPt = set.borderPt
+            if (set.dash !== undefined) {
+                if (spec.border === undefined && !(spec.type === "shape" && spec.shape === "line"))
+                    throw new PptcError("E_SCHEMA", `element '${name}' has no border -- give 'border' with 'dash'`)
+                spec.dash = set.dash
+            }
             if (set.fontColor !== undefined && spec.type === "shape")
                 spec.fontColor = set.fontColor
             else if (set.fontColor !== undefined && spec.type === "textbox")
@@ -152,6 +163,8 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
                 spec.color = set.border
             if (set.borderPt !== undefined)
                 spec.widthPt = set.borderPt
+            if (set.dash !== undefined)
+                spec.dash = set.dash
             break
         case "image":
             if (set.image !== undefined)
@@ -175,7 +188,7 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
      the engine then writes into the slide. An element with a transform
      of its own (even a zero-height line) or one an earlier el.set gave
      takes the patch as it is.  */
-const completeFrame = (ctx: PlanContext, entry: SlidePlanEntry, shape: ShapeInfo,
+const completeFrame = (ctx: PlanContext, entry: SlidePlanEntry, shape: ShapeInfo, label: string,
     patch: NonNullable<ElementPatch["frame"]>): NonNullable<ElementPatch["frame"]> => {
     if (shape.frame !== null || entry.edits.some((e) => e.name === shape.name && e.set.frame !== undefined))
         return patch
@@ -184,19 +197,10 @@ const completeFrame = (ctx: PlanContext, entry: SlidePlanEntry, shape: ShapeInfo
     const base: Partial<Frame> = inherited ?? {}
     const full = { x: patch.x ?? base.x, y: patch.y ?? base.y, w: patch.w ?? base.w, h: patch.h ?? base.h }
     if (full.x === undefined || full.y === undefined || full.w === undefined || full.h === undefined)
-        throw new PptcError("E_SCHEMA", `element '${shape.name}' inherits its frame and the layout gives none -- `
+        throw new PptcError("E_SCHEMA", `element '${label}' inherits its frame and the layout gives none -- `
             + "set x, y, w and h")
     return { ...patch, x: full.x, y: full.y, w: full.w, h: full.h }
 }
-
-/**  the shapes el.set can address on a slide: those of a kept slide, the
-     placeholders of a slide added in this document (`PptcPh-<idx>`)  */
-const editableShapes = (ctx: PlanContext, entry: SlidePlanEntry): ShapeInfo[] =>
-    entry.source.kind === "self" ? existingShapes(ctx, entry)
-        : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
-            name: seedPlaceholderName(ph.idx), id: 0, type: "placeholder", placeholderIdx: ph.idx,
-            placeholderKind: ph.kind, frame: null, text: null
-        }))
 
 /**  op handler: el.set  */
 export const elSet: OpHandler<ElSetOp> = {
@@ -206,26 +210,37 @@ export const elSet: OpHandler<ElSetOp> = {
         const set = Object.fromEntries(Object.entries(op)
             .filter(([ key ]) => ![ "op", "slide", "name" ].includes(key))) as ElementPatch
         const slideAddr = slideAddrOf(ctx, entry)
-        const prompt = op.name.startsWith(PROMPT_BOX_PREFIX)
+        const path = addressPath(op.name)
+        const prompt = path.length === 1 && (path[0] as string).startsWith(PROMPT_BOX_PREFIX)
+        const shapes = editableShapes(ctx, entry)
 
         /*  the new text is rendered verbatim, so it gets the same
             readability lint as el.add (prompt boxes stay exempt)  */
         if (!prompt && op.text !== undefined) {
-            const tooSmall = lintFontSize({ element: op.name }, richTextSizes(op.text), ctx.minFontPt, slideAddr)
+            const tooSmall = lintFontSize({ element: path.join(" / ") }, richTextSizes(op.text), ctx.minFontPt, slideAddr)
             if (tooSmall !== null)
                 ctx.plan.warnings.push(tooSmall)
         }
 
         /*  an element generated earlier in the same run: patch its spec  */
-        const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, op.name))
-        if (planned !== undefined) {
+        const resolved = resolveElement(entry, shapes, op.name)
+        if (set.rename !== undefined)
+            checkRename(entry, shapes, resolved, set.rename)
+        if (resolved.kind === "planned") {
+            const planned = resolved.element
+            const label = planned.name ?? planned.spec.type
             const panel = plainPanel(planned.spec)
-            patchSpec(planned.spec, set, op.name, ctx.deck.tableStyles ?? [])
+            patchSpec(planned.spec, set, label, ctx.deck.tableStyles ?? [])
             if (set.zOrder !== undefined)
                 fileStep(entry, { kind: "zOrder", target: planned, zOrder: set.zOrder })
+            if (set.rename !== undefined) {
+                planned.name = set.rename
+                planned.rename = set.rename
+                planned.spec.name = set.rename
+            }
             const frame = specFrame(planned.spec)
             if (set.frame !== undefined && !prompt && frame !== null && set.zOrder !== "back") {
-                const overlap = lintElementOverlap(op.name, frame, overlapObstacles(ctx, entry, planned.name), slideAddr)
+                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, planned.name), slideAddr)
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
             }
@@ -233,46 +248,49 @@ export const elSet: OpHandler<ElSetOp> = {
                 (a planned connector takes no frame)  */
             if (set.frame !== undefined && !prompt && planned.spec.type !== "connector"
                 && !(planned.spec.type === "shape" && planned.spec.shape === "line") && !plannedAtBack(entry, planned))
-                lintPlacement(ctx, op.name, planned.spec.frame, slideAddr)
+                lintPlacement(ctx, label, planned.spec.frame, slideAddr)
             /*  a panel that gets text: what lies over it hides that text  */
             if (panel && !prompt && frame !== null && !blank((planned.spec as { text?: RichText }).text)
                 && !plannedAtBack(entry, planned))
-                ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, planned, op.name, frame, slideAddr))
+                ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, planned, label, frame, slideAddr))
             return
         }
 
-        /*  otherwise the element must already exist on the slide  */
-        const shapes = editableShapes(ctx, entry).filter((sh) => !entry.removeNames.includes(sh.name))
-        const matches = shapes.filter((sh) => nameMatches(sh.name, op.name))
-        if (matches.length === 0)
-            throw new PptcError("E_ADDR_NOTFOUND",
-                `slide has no element named '${op.name}'`,
-                { available: shapes.map((sh) => sh.name) })
-        if (matches.length > 1)
-            throw new PptcError("E_ADDR_AMBIGUOUS",
-                `'${op.name}' matches ${matches.length} elements`,
-                { candidates: matches.map((sh) => sh.name) })
-        const target = matches[0] as ShapeInfo
+        /*  otherwise the element exists on the slide: the planner's model
+            names it by its key (a group's child by its path)  */
+        const found = resolved.found
+        const key = found.key
+        const label = found.label
+        const target: ShapeInfo = { ...found.shape, name: key }
         /*  a slide number or date an earlier op turned off is gone  */
         if ((target.placeholderKind === "slideNumber" && entry.slideNumber === false)
             || (target.placeholderKind === "date" && entry.date === false))
-            throw new PptcError("E_ADDR_NOTFOUND", `element '${target.name}' was removed by an earlier op `
+            throw new PptcError("E_ADDR_NOTFOUND", `element '${label}' was removed by an earlier op `
                 + `(slide.fill ${target.placeholderKind}: false)`)
 
         /*  a picture placeholder filled in this document is a picture  */
-        const imageFill = entry.fills.find((f) => f.image !== undefined && f.phName === target.name)
+        const imageFill = entry.fills.find((f) => f.image !== undefined && f.phName === key)
         const type: EditType = imageFill !== undefined ? "picture"
             : target.type === "shape" && LINE_GEOMETRY.test(target.shape ?? "") ? "connector" : target.type
         if (set.image !== undefined && type === "placeholder" && target.placeholderKind === "picture")
             throw new PptcError("E_SCHEMA",
-                `element '${target.name}' is an empty picture placeholder -- fill it with slide.fill 'image'`)
-        checkFields(target.name, type, fieldsOf(set), EXISTING_TYPES)
+                `element '${label}' is an empty picture placeholder -- fill it with slide.fill 'image'`)
+        checkFields(label, type, fieldsOf(set), EXISTING_TYPES)
         if (set.frame?.rotation !== undefined && [ "table", "chart", "other" ].includes(type))
-            throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- it cannot be rotated`)
+            throw new PptcError("E_SCHEMA", `element '${label}' is a ${type} -- it cannot be rotated`)
         /*  only a line or connector may be flat (a horizontal or vertical one)  */
         if ((set.frame?.w === 0 || set.frame?.h === 0) && type !== "connector")
-            throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- a zero 'w' or 'h' `
+            throw new PptcError("E_SCHEMA", `element '${label}' is a ${type} -- a zero 'w' or 'h' `
                 + "applies to lines and connectors only")
+        /*  a glued connector follows its ends; a group's child takes a
+            frame in slide coordinates, which a turned or mirrored group
+            does not map back plainly  */
+        if (set.frame !== undefined && (target.from !== undefined || target.to !== undefined))
+            throw new PptcError("E_SCHEMA", `connector '${label}' is glued to elements -- it follows them: move them `
+                + "(el.set frame), or rebuild the connector (el.rm + el.add)")
+        if (set.frame !== undefined && found.groups.some((g) => (g.rotation ?? 0) !== 0 || g.flipH === true || g.flipV === true))
+            throw new PptcError("E_SCHEMA", `element '${label}' lies in a rotated or mirrored group -- its frame cannot be set; `
+                + "move the group itself")
 
         /*  the image of a placeholder filled in this document is the fill's  */
         if (imageFill !== undefined && set.image !== undefined) {
@@ -283,75 +301,83 @@ export const elSet: OpHandler<ElSetOp> = {
             frame is linted below, once  */
         const resized = type === "table"
             && [ set.addRows, set.removeRows, set.addCols, set.removeCols ].some((f) => f !== undefined)
+        /*  a group's child lies in its group: the group is no obstacle  */
+        const self = found.groups.length > 0 ? keyPath(key)[0] as string : key
         if (set.frame !== undefined) {
-            set.frame = completeFrame(ctx, entry, target, set.frame)
-            const before = plannedFrame(entry, target.name, target.frame)
+            set.frame = completeFrame(ctx, entry, target, label, set.frame)
+            const before = plannedFrame(entry, key, target.frame)
             const f = { ...before, ...Object.fromEntries(Object.entries(set.frame).filter(([ , v ]) => v !== undefined)) }
             const frame = rotatedBox(f as Frame & { rotation?: number })
             if (!prompt && frame !== null && set.zOrder !== "back" && !resized) {
-                const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr)
+                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self), slideAddr)
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
             }
             /*  the moved element's edges against the template's guides --
                 not a line or connector, nor one at the back  */
             if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number"
-                && set.zOrder !== "back" && !plannedAtBack(entry, target.name) && !resized)
-                lintPlacement(ctx, target.name, f as Frame & { rotation?: number }, slideAddr)
+                && set.zOrder !== "back" && !plannedAtBack(entry, key) && !resized)
+                lintPlacement(ctx, label, f as Frame & { rotation?: number }, slideAddr)
         }
         /*  a transparency applies to a solid fill: the new one, one an
             earlier el.set gave, or the element's own  */
         if (set.transparency !== undefined && set.fill === undefined && target.fill === undefined
-            && !entry.edits.some((e) => e.name === target.name && e.set.fill !== undefined))
-            throw new PptcError("E_SCHEMA", `element '${target.name}' has no solid fill of its own -- `
+            && !entry.edits.some((e) => e.name === key && e.set.fill !== undefined))
+            throw new PptcError("E_SCHEMA", `element '${label}' has no solid fill of its own -- `
                 + "give 'fill' with 'transparency'")
         if (type === "table") {
             const model = tableModel(target, entry.edits)
-            applyTableEdit(model, set, target.name)
-            const at = plannedFrame(entry, target.name, target.frame)
+            applyTableEdit(model, set, label)
+            const at = plannedFrame(entry, key, target.frame)
             if (resized && at !== null) {
                 /*  the frame follows the rows and columns: the placement
                     lints of a moved element, and the slide's bounds  */
                 const sum = (sizes: number[]): number => sizes.reduce((a, b) => a + b, 0)
                 const frame = { x: set.frame?.x ?? at.x, y: set.frame?.y ?? at.y, w: sum(model.widths), h: sum(model.heights) }
-                const back = set.zOrder === "back" || (set.zOrder === undefined && plannedAtBack(entry, target.name))
+                const back = set.zOrder === "back" || (set.zOrder === undefined && plannedAtBack(entry, key))
                 if (!back) {
-                    const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr)
+                    const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self), slideAddr)
                     if (overlap !== null)
                         ctx.plan.warnings.push(overlap)
-                    lintPlacement(ctx, target.name, frame, slideAddr)
+                    lintPlacement(ctx, label, frame, slideAddr)
                 }
-                const outside = lintSlideBounds(target.name, frame, ctx.deck.slideSize, slideAddr)
+                const outside = lintSlideBounds(label, frame, ctx.deck.slideSize, slideAddr)
                 if (outside !== null)
                     ctx.plan.warnings.push(outside)
             }
         }
         if (set.style !== undefined)
-            set.style = tableStyleId(set.style, target.name, ctx.deck.tableStyles ?? [])
+            set.style = tableStyleId(set.style, label, ctx.deck.tableStyles ?? [])
         if (set.data !== undefined) {
             const facts = chartFacts(target, entry.edits)
             if (facts === null)
-                throw new PptcError("E_SCHEMA", `chart '${target.name}' has no data pptc can read (a missing or `
+                throw new PptcError("E_SCHEMA", `chart '${label}' has no data pptc can read (a missing or `
                     + "malformed chart part) -- rebuild it (el.rm + el.add)")
-            checkChartData(target.name, facts, set.data)
+            checkChartData(label, facts, set.data)
         }
-        if (set.text !== undefined && (target.placeholderKind === "title" || target.placeholderIdx === 0))
+        if (set.text !== undefined && found.groups.length === 0 && (target.placeholderKind === "title" || target.placeholderIdx === 0))
             entry.title = richTextToPlain(set.text).join(" ")
         /*  a footer-band placeholder set anew in the document: what that
             step left  */
         const band = bandTag(entry, target)
         if (set.zOrder !== undefined) {
-            fileStep(entry, { kind: "zOrder", target: target.name, zOrder: set.zOrder, ...band !== undefined && { band } })
+            fileStep(entry, { kind: "zOrder", target: key, zOrder: set.zOrder, ...band !== undefined && { band } })
             delete set.zOrder
         }
+        if (set.rename !== undefined)
+            entry.renamed.set(key, set.rename)
         const panel = textless(entry, target)
         if (fieldsOf(set).length > 0)
-            fileStep(entry, { kind: "edit", edit: { name: target.name, set, ...band !== undefined && { band } } })
+            fileStep(entry, { kind: "edit", edit: { name: key, set, ...band !== undefined && { band },
+                ...entry.source.kind === "self" && { id: target.id } } })
+        /*  the connectors glued to the moved element follow it  */
+        if (set.frame !== undefined)
+            planReroutes(ctx, entry, key, slideAddr)
         /*  a panel that gets text: what lies over it hides that text  */
-        if (panel && !prompt && !textless(entry, target) && !plannedAtBack(entry, target.name)) {
-            const frame = plannedFrame(entry, target.name, target.frame)
+        if (panel && !prompt && !textless(entry, target) && !plannedAtBack(entry, key)) {
+            const frame = plannedFrame(entry, key, target.frame)
             if (frame !== null)
-                ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, target.name, target.name, frame, slideAddr))
+                ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, key, label, frame, slideAddr))
         }
     }
 }

@@ -4085,8 +4085,8 @@ var require_common = __commonJS({
         return [].concat.apply([], chunks);
       }
     };
-    exports.setTyped = function(on2) {
-      if (on2) {
+    exports.setTyped = function(on3) {
+      if (on3) {
         exports.Buf8 = Uint8Array;
         exports.Buf16 = Uint16Array;
         exports.Buf32 = Int32Array;
@@ -16287,7 +16287,13 @@ Options:
                    border/font, textDirection, valign and margin of a
                    text body, rotation, altText and title, the click
                    target (hyperlink: URL or slide:id:N), connector
-                   startArrow/endArrow, the text language (lang), a
+                   startArrow/endArrow, the outline's dash (when not
+                   solid), a connector's glue (from/to: { el, side },
+                   el a name or a group child's path) and path (route:
+                   straight|elbow|curved), a group's children (children:
+                   each with its path ["Group","Child"] and its frame on
+                   the slide; text level: their texts with the path),
+                   the text language (lang), a
                    picture's media file name (image), a chart's data
                    (chart: type, categories, series with name and
                    values -- x/y/size on scatter/bubble), and -- for a body
@@ -16365,8 +16371,14 @@ Options:
                     on a contentArea edge -- snap the named edge to the
                     given position; see 'pptc help ops'), W_OFF_SLIDE
                     (el.set rows or columns push a table past the
-                    slide's edge -- narrow it, remove some, or move it).
-                    Not escalated, as
+                    slide's edge -- narrow it, remove some, or move it),
+                    W_CONNECTOR_UNGLUED (el.rm removed an element
+                    connectors are glued to: they keep their place,
+                    unglued at that end -- remove or rebuild them),
+                    W_CONNECTOR_UNROUTED (an end of a glued connector
+                    moved, but it is glued to a geometry whose
+                    connection sites pptc does not know: it keeps its
+                    place -- tell the user). Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -16384,6 +16396,9 @@ Options:
                     placeholders and prompt boxes are always exempt.
                     A pure legibility backstop -- sizes themselves come
                     from the template ('tpl inspect'), never from pptc
+                    The result names the glued connectors routed anew
+                    because an end moved (result.rerouted: per slide,
+                    also on --dry-run)
   --rev R           optimistic lock: fail with exit 6 unless the deck
                     still has revision R (from 'pptc state')
   --out F           write the result to a new file, keep the input
@@ -16540,7 +16555,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                connector -- all positioned via "frame": {x,y,w,h} inches
                { "op": "el.add", "slide": SEL, "elements": [ ... ] }
                textbox/shape: "text", "fill", "transparency" (of the
-                 fill, 0-100 %), "border", "borderPt",
+                 fill, 0-100 %), "border", "borderPt", "dash" (of the
+                 border: solid|dash|dot|dashDot|longDash|longDashDot|
+                 longDashDotDot|sysDash|sysDot|sysDashDot|sysDashDotDot;
+                 needs "border", but on a "line"),
                  "valign": top|middle|bottom, "margin": 0.1 | [l,t,r,b],
                  "textDirection": horizontal|rotate90|rotate270|stacked
                  (shape also "shape", "fontColor", "fontSize")
@@ -16580,8 +16598,22 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  frame stays, the whole image fits inside it), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
                  whole element (URL or slide link, e.g. a back button)
-               connector: "from": [x,y], "to": [x,y], "color", "widthPt",
-                 "dash": solid|dash|dot|dashDot|longDash,
+               connector: "from"/"to": a point [x,y] or glued to an
+                 element { "el": name | ["Group","Child"], "side":
+                 top|right|bottom|left|auto (default auto: the side
+                 facing the other end) } -- rectangles (rect, roundRect,
+                 round1Rect, round2SameRect, snip1Rect, plus), ellipse,
+                 diamond, triangle, flowchart process/alternate process/
+                 decision/terminator/document/predefined process/
+                 connector shapes, textboxes, pictures and placeholders,
+                 existing or added before it in the document (not a
+                 group, table, chart or line: E_SCHEMA); "route":
+                 straight (default) | elbow | curved -- a glued or
+                 elbow/curved connector is a real connector (p:cxnSp),
+                 follows its ends when an el.set frame moves them (also
+                 in later applies, also one glued in PowerPoint), and
+                 sides on different axes give a two-segment path;
+                 "color", "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval
                every element also takes "altText", "title" and
@@ -16611,17 +16643,25 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   el.set       change an element in place (at least one field, each
                checked against the element's type):
                { "op": "el.set", "slide": SEL, "name": "Box1", ... }
+               "name": a top-level element's name, or a group child's
+                 path ["Group","Child"] (nested groups: one name per
+                 level; read the paths with 'state --level full')
                  "text" (placeholder/textbox/shape; in the first
                    paragraph's and run's format, merged with the fields
                    a paragraph or run sets),
                  "frame": { "x", "y", "w", "h", "rotation" } (given keys
                    change; not rotation on table/chart; "w"/"h" 0 only
-                   on a line/connector),
+                   on a line/connector; a group child's frame is on the
+                   slide -- not in a rotated or mirrored group --, its
+                   group fits its children again; not on a glued
+                   connector: it follows its ends -- the connectors
+                   glued to the moved element (or lying in a moved
+                   group) are routed anew),
                  "fill", "fontColor" (placeholder/textbox/shape),
                  "transparency" (placeholder/textbox/shape: 0-100 % of
                    the new fill, else of the element's own solid fill;
                    a new fill keeps it),
-                 "border", "borderPt" (also picture/connector),
+                 "border", "borderPt", "dash" (also picture/connector),
                  "altText", "title" (any element; "" removes),
                  "hyperlink" (placeholder/textbox/shape/picture: URL or
                    slide link; "" removes),
@@ -16654,7 +16694,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    ones go; read the data first ('state --level full'),
                    wrong shapes: E_SCHEMA,
                  "zOrder": front|back|forward|backward (any element; in
-                   op order, after the document's new elements)
+                   op order, after the document's new elements; a group
+                   child within its group),
+                 "rename": "New Name" (any element: its name in the
+                   selection pane; later ops address the new name; a
+                   name another element beside it -- on the slide or in
+                   the group -- is addressed by: E_ADDR_AMBIGUOUS; pptc
+                   never renames on its own)
                -- also on elements planned earlier in the document (a
                   planned connector takes no frame and no hyperlink, a
                   planned image no border). Ops on one element compose
@@ -16663,7 +16709,11 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                   append to it: E_SCHEMA), an el.set on a footer, slide-
                   number or date placeholder holds when slide.fill sets
                   that field in the document (false removes it)
-  el.rm        remove an element by name
+  el.rm        remove an element by name, a group child by its path
+               ["Group","Child"] (not the last one of a group: remove
+               the group); connectors glued to it stay, unglued at that
+               end (W_CONNECTOR_UNGLUED) -- one the same document adds
+               fails (E_SCHEMA)
   img.prompts  overlay picture placeholders with visible prompt boxes
                { "op": "img.prompts", "slide": SEL, "prompts": "..." }
   meta.props   document properties: core fields (title, author, subject,
@@ -16803,6 +16853,10 @@ var VERSION = true ? "1.2.0" : "0.0.0-dev";
 import path8 from "node:path";
 
 // src/core/ops/registry.ts
+var KEY_SEP = "";
+var elementKey = (path11) => path11.join(KEY_SEP);
+var keyPath = (key) => key.split(KEY_SEP);
+var keyWithin = (key, of) => key === of || key.startsWith(`${of}${KEY_SEP}`);
 var BAND_TYPES = ["ftr", "sldNum", "dt"];
 var SlidePlanEntry = class _SlidePlanEntry {
   /**
@@ -16841,6 +16895,9 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  the read model of a kept slide after its layout changes
        (slide.fill `layout`), null when the slide keeps its layout  */
   relayout = null;
+  /**  the names el.set `rename` gave existing elements, by key: later
+       ops address them by the new name  */
+  renamed = /* @__PURE__ */ new Map();
   /**  the steps of one kind, in list order  */
   stepsOf(kind) {
     return this.steps.filter((s) => s.kind === kind);
@@ -16864,6 +16921,15 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  existing elements to remove, by shape name  */
   get removeNames() {
     return this.stepsOf("remove").map((s) => s.name);
+  }
+  /**  whether an existing element is removed (or lies in a removed
+       group), by key  */
+  removed(key) {
+    return this.stepsOf("remove").some((s) => keyWithin(key, s.name));
+  }
+  /**  the names of the connectors routed anew, each once  */
+  get rerouted() {
+    return [...new Set(this.stepsOf("route").map((s) => s.name))];
   }
   /**  text.replace ops on the slide's existing content, in op order  */
   get replaces() {
@@ -16911,10 +16977,11 @@ var SlidePlanEntry = class _SlidePlanEntry {
    */
   copy(virtualId) {
     const copy = new _SlidePlanEntry(this.source, virtualId, this.title, this.layoutIndex, this.hidden);
-    const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced });
+    const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed });
     copy.steps = work.steps;
     copy.relayout = work.relayout;
     copy.replaced = work.replaced;
+    copy.renamed = work.renamed;
     copy.section = this.section;
     return copy;
   }
@@ -16930,6 +16997,7 @@ var stepTarget = (step) => {
     case "edit":
       return step.edit.name;
     case "zOrder":
+    case "route":
       return typeof step.target === "string" ? step.target : null;
     default:
       return null;
@@ -16985,7 +17053,7 @@ var dropSteps = (entry, drop) => {
   entry.steps = entry.steps.filter((s) => !drop(s));
 };
 var dropEdits = (entry, name) => {
-  dropSteps(entry, (s) => (s.kind === "edit" || s.kind === "zOrder") && stepTarget(s) === name);
+  dropSteps(entry, (s) => (s.kind === "edit" || s.kind === "zOrder" || s.kind === "route") && keyWithin(stepTarget(s) ?? "", name) && stepTarget(s) !== null);
 };
 var supersedeText = (entry, name) => {
   let dropped = false;
@@ -17150,14 +17218,14 @@ var lintGuides = (name, frame, grid, slide) => {
   const outer = (lines, from, to) => from !== null && to !== null ? [from, to] : lines.length === 0 ? [] : [lines[0], lines[lines.length - 1]];
   const band = guideBand(frame.y, bottom, grid);
   const vertical = outer(grid.vertical, ca?.x ?? null, ca === null ? null : ca.x + ca.w);
-  const horizontal = band !== null ? [] : outer(grid.horizontal, ca?.y ?? null, ca === null ? null : ca.y + ca.h);
+  const horizontal2 = band !== null ? [] : outer(grid.horizontal, ca?.y ?? null, ca === null ? null : ca.y + ca.h);
   const ceiling = band?.[0] ?? ca?.y ?? null;
   const floor = band?.[1] ?? (ca === null ? null : ca.y + ca.h);
   const checks = [
     ["left", frame.x, vertical, ca?.x ?? null, null, right],
     ["right", right, vertical, null, ca === null ? null : ca.x + ca.w, frame.x],
-    ["top", frame.y, horizontal, ceiling, null, bottom],
-    ["bottom", bottom, horizontal, null, floor, frame.y]
+    ["top", frame.y, horizontal2, ceiling, null, bottom],
+    ["bottom", bottom, horizontal2, null, floor, frame.y]
   ];
   const round = (v) => Math.round(v * 100) / 100;
   const edges = [];
@@ -17653,6 +17721,388 @@ var slideAdd = {
   }
 };
 
+// src/core/ops/address.ts
+var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
+var addressPath = (address) => typeof address === "string" ? [address] : address;
+var addressText = (address) => addressPath(address).join(" / ");
+var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
+  name: seedPlaceholderName(ph.idx),
+  id: 0,
+  type: "placeholder",
+  placeholderIdx: ph.idx,
+  placeholderKind: ph.kind,
+  frame: null,
+  text: null
+}));
+var foundOf = (entry, shape, parent) => {
+  const key = parent === null ? shape.name : elementKey([...keyPath(parent.key), shape.name]);
+  const name = entry.renamed.get(key) ?? shape.name;
+  return {
+    key,
+    name,
+    shape,
+    groups: parent === null ? [] : [...parent.groups, parent.shape],
+    parent,
+    label: parent === null ? name : `${parent.label} / ${name}`
+  };
+};
+var siblings = (entry, shapes, parent) => (parent === null ? shapes : parent.shape.children ?? []).map((sh) => foundOf(entry, sh, parent)).filter((f) => !entry.removed(f.key));
+var candidates = (entry, shapes, address) => {
+  const path11 = addressPath(address);
+  let parent = null;
+  let list = siblings(entry, shapes, null);
+  for (const name of path11.slice(0, -1)) {
+    const matches = list.filter((f) => nameMatches(f.name, name));
+    const where = parent === null ? "slide has" : `group '${parent.label}' has`;
+    if (matches.length === 0)
+      throw new PptcError("E_ADDR_NOTFOUND", `${where} no element named '${name}'`, { available: list.map((f) => f.name) });
+    if (matches.length > 1)
+      throw new PptcError(
+        "E_ADDR_AMBIGUOUS",
+        `'${name}' matches ${matches.length} elements`,
+        { candidates: matches.map((f) => f.name) }
+      );
+    const group = matches[0];
+    if (group.shape.type !== "group")
+      throw new PptcError("E_ADDR_NOTFOUND", `element '${group.label}' is a ${group.shape.type}, not a group -- '${addressText(address)}' addresses a group's child`);
+    parent = group;
+    list = siblings(entry, shapes, group);
+  }
+  return { list, parent };
+};
+var resolveElement = (entry, shapes, address) => {
+  const path11 = addressPath(address);
+  const last = path11[path11.length - 1];
+  if (path11.length === 1) {
+    const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, last));
+    if (planned !== void 0)
+      return { kind: "planned", element: planned };
+  }
+  const { list, parent } = candidates(entry, shapes, address);
+  const matches = list.filter((f) => nameMatches(f.name, last));
+  if (matches.length === 0)
+    throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
+  if (matches.length > 1)
+    throw new PptcError(
+      "E_ADDR_AMBIGUOUS",
+      `'${addressText(address)}' matches ${matches.length} elements`,
+      { candidates: matches.map((f) => f.name) }
+    );
+  return { kind: "existing", found: matches[0] };
+};
+var allElements = (entry, shapes) => {
+  const out = [];
+  const walk = (parent) => {
+    for (const f of siblings(entry, shapes, parent)) {
+      out.push(f);
+      if (f.shape.type === "group")
+        walk(f);
+    }
+  };
+  walk(null);
+  return out;
+};
+var checkRename = (entry, shapes, target, name) => {
+  const parent = target.kind === "existing" ? target.found.parent : null;
+  const others = [
+    ...siblings(entry, shapes, parent).filter((f) => target.kind !== "existing" || f.key !== target.found.key).map((f) => f.name),
+    ...parent !== null ? [] : entry.elements.filter((e) => e.name !== null && (target.kind !== "planned" || e !== target.element)).map((e) => e.name)
+  ];
+  const taken = others.filter((other) => nameMatches(other, name) || nameMatches(name, other));
+  if (taken.length > 0)
+    throw new PptcError(
+      "E_ADDR_AMBIGUOUS",
+      `cannot rename to '${name}': ${parent === null ? "the slide" : `group '${parent.label}'`} has ${taken.length === 1 ? "an element" : "elements"} named ${taken.map((t) => `'${t}'`).join(", ")} -- choose another name`,
+      { conflicts: taken }
+    );
+};
+
+// src/core/geometry.ts
+var turn = (v, deg) => {
+  if (deg === 0)
+    return v;
+  const rad = deg * Math.PI / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { x: v.x * cos - v.y * sin, y: v.x * sin + v.y * cos };
+};
+var centerOf = (xf) => ({ x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 });
+var orient = (xf, p) => {
+  const c = centerOf(xf);
+  const v = turn({ x: (p.x - c.x) * (xf.flipH ? -1 : 1), y: (p.y - c.y) * (xf.flipV ? -1 : 1) }, xf.rot);
+  return { x: c.x + v.x, y: c.y + v.y };
+};
+var unorient = (xf, p) => {
+  const c = centerOf(xf);
+  const v = turn({ x: p.x - c.x, y: p.y - c.y }, -xf.rot);
+  return { x: c.x + v.x * (xf.flipH ? -1 : 1), y: c.y + v.y * (xf.flipV ? -1 : 1) };
+};
+var scaleOf = (g) => ({
+  x: g.ch !== void 0 && g.ch.w !== 0 && g.w !== 0 ? g.w / g.ch.w : 1,
+  y: g.ch !== void 0 && g.ch.h !== 0 && g.h !== 0 ? g.h / g.ch.h : 1
+});
+var localToParent = (xf, p) => orient(xf, { x: xf.x + p.x, y: xf.y + p.y });
+var childToParent = (g, p) => {
+  const s = scaleOf(g);
+  const ch = g.ch ?? g;
+  return orient(g, { x: g.x + (p.x - ch.x) * s.x, y: g.y + (p.y - ch.y) * s.y });
+};
+var parentToChild = (g, p) => {
+  const s = scaleOf(g);
+  const ch = g.ch ?? g;
+  const q = unorient(g, p);
+  return { x: ch.x + (q.x - g.x) / s.x, y: ch.y + (q.y - g.y) / s.y };
+};
+var unit = (d) => {
+  const len = Math.hypot(d.x, d.y);
+  return len === 0 ? d : { x: d.x / len, y: d.y / len };
+};
+var dirOfShape = (xf, d) => unit(turn({ x: d.x * (xf.flipH ? -1 : 1), y: d.y * (xf.flipV ? -1 : 1) }, xf.rot));
+var dirToParent = (g, d) => {
+  const s = scaleOf(g);
+  return unit(turn({ x: d.x * s.x * (g.flipH ? -1 : 1), y: d.y * s.y * (g.flipV ? -1 : 1) }, g.rot));
+};
+var dirToChild = (g, d) => {
+  const s = scaleOf(g);
+  const v = turn(d, -g.rot);
+  return unit({ x: v.x * (g.flipH ? -1 : 1) / s.x, y: v.y * (g.flipV ? -1 : 1) / s.y });
+};
+var toSlide = (chain, p) => chain.reduceRight((q, g) => childToParent(g, q), p);
+var fromSlide = (chain, p) => chain.reduce((q, g) => parentToChild(g, q), p);
+var dirToSlide = (chain, d) => chain.reduceRight((v, g) => dirToParent(g, v), unit(d));
+var dirFromSlide = (chain, d) => chain.reduce((v, g) => dirToChild(g, v), unit(d));
+var slideFrame = (chain, xf) => {
+  const c = toSlide(chain, centerOf(xf));
+  let w = xf.w;
+  let h = xf.h;
+  let rot = xf.rot;
+  for (const g of chain) {
+    const s = scaleOf(g);
+    w *= s.x;
+    h *= s.y;
+    rot += g.rot;
+  }
+  return { x: c.x - w / 2, y: c.y - h / 2, w, h, rot: (rot % 360 + 360) % 360 };
+};
+var SIDE_DIRS = {
+  top: { x: 0, y: -1 },
+  right: { x: 1, y: 0 },
+  bottom: { x: 0, y: 1 },
+  left: { x: -1, y: 0 }
+};
+var RECT = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 1, y: 0.5, side: "right" }
+  ],
+  sides: { top: 0, left: 1, bottom: 2, right: 3 }
+};
+var IL = (1 - Math.SQRT1_2) / 2;
+var ELLIPSE = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: IL, y: IL, side: "top" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: IL, y: 1 - IL, side: "bottom" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 1 - IL, y: 1 - IL, side: "bottom" },
+    { x: 1, y: 0.5, side: "right" },
+    { x: 1 - IL, y: IL, side: "top" }
+  ],
+  sides: { top: 0, left: 2, bottom: 4, right: 6 }
+};
+var TRIANGLE = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: 0.25, y: 0.5, side: "left" },
+    { x: 0, y: 1, side: "bottom" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 1, y: 1, side: "bottom" },
+    { x: 0.75, y: 0.5, side: "right" }
+  ],
+  sides: { top: 0, left: 1, bottom: 3, right: 5 }
+};
+var DOCUMENT = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: 0.5, y: 20172 / 21600, side: "bottom" },
+    { x: 1, y: 0.5, side: "right" }
+  ],
+  sides: RECT.sides
+};
+var SITE_SETS = {
+  rect: RECT,
+  roundRect: RECT,
+  round1Rect: RECT,
+  round2SameRect: RECT,
+  snip1Rect: RECT,
+  diamond: RECT,
+  plus: RECT,
+  flowChartProcess: RECT,
+  flowChartAlternateProcess: RECT,
+  flowChartDecision: RECT,
+  flowChartTerminator: RECT,
+  flowChartPredefinedProcess: RECT,
+  flowChartDocument: DOCUMENT,
+  ellipse: ELLIPSE,
+  flowChartConnector: ELLIPSE,
+  triangle: TRIANGLE
+};
+var GLUE_PRESETS = Object.keys(SITE_SETS);
+var siteSet = (preset) => preset === null ? RECT : SITE_SETS[preset] ?? null;
+var gluable = (preset) => siteSet(preset) !== null;
+var siteIndex = (preset, side) => siteSet(preset)?.sides[side] ?? null;
+var siteAt = (preset, idx) => siteSet(preset)?.sites[idx] ?? null;
+var sideOfSite = (preset, idx) => {
+  const set2 = siteSet(preset);
+  return set2 === null ? null : Object.keys(set2.sides).find((side) => set2.sides[side] === idx) ?? null;
+};
+var facingSide = (from, to) => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy))
+    return dx >= 0 ? "right" : "left";
+  return dy >= 0 ? "bottom" : "top";
+};
+var routeOf = (preset) => {
+  if (preset === null)
+    return null;
+  if (/^straightConnector\d$/.test(preset))
+    return "straight";
+  if (/^bentConnector\d$/.test(preset))
+    return "elbow";
+  return /^curvedConnector\d$/.test(preset) ? "curved" : null;
+};
+var horizontal = (d) => Math.abs(d.x) >= Math.abs(d.y);
+var routeConnector = (route, from, to, margin) => {
+  const dx = to.point.x - from.point.x;
+  const dy = to.point.y - from.point.y;
+  const straight = {
+    x: Math.min(from.point.x, to.point.x),
+    y: Math.min(from.point.y, to.point.y),
+    w: Math.abs(dx),
+    h: Math.abs(dy),
+    rot: 0,
+    flipH: dx < 0,
+    flipV: dy < 0
+  };
+  if (route === "straight")
+    return { prst: "straightConnector1", ...straight, adj: null };
+  const startH = from.dir !== null ? horizontal(from.dir) : to.dir !== null ? horizontal(to.dir) : Math.abs(dx) >= Math.abs(dy);
+  const endH = to.dir !== null ? horizontal(to.dir) : startH;
+  const family2 = route === "elbow" ? "bentConnector" : "curvedConnector";
+  const box = startH ? straight : {
+    x: (from.point.x + to.point.x - Math.abs(dy)) / 2,
+    y: (from.point.y + to.point.y - Math.abs(dx)) / 2,
+    w: Math.abs(dy),
+    h: Math.abs(dx),
+    rot: 90,
+    flipH: dy < 0,
+    flipV: dx > 0
+  };
+  if (startH !== endH)
+    return { prst: `${family2}2`, ...box, adj: null };
+  const along = startH ? "x" : "y";
+  const s = from.point[along];
+  const e = to.point[along];
+  const sign = (v) => v < 0 ? -1 : 1;
+  const out = from.dir !== null ? sign(from.dir[along]) : sign(e - s);
+  const back = to.dir !== null ? sign(to.dir[along]) : -sign(e - s);
+  const mid = out !== back ? (s + e) / 2 : out > 0 ? Math.max(s, e) + margin : Math.min(s, e) - margin;
+  return { prst: `${family2}3`, ...box, adj: e === s ? 5e4 : Math.round((mid - s) / (e - s) * 1e5) };
+};
+var connectorEnds = (xf) => ({
+  from: localToParent(xf, { x: 0, y: 0 }),
+  to: localToParent(xf, { x: xf.w, y: xf.h })
+});
+
+// src/core/ops/connectors.ts
+var GLUE_TYPES = "shapes (" + GLUE_PRESETS.join(", ") + "), textboxes, pictures and placeholders";
+var gluableShape = (shape) => ["placeholder", "textbox", "picture"].includes(shape.type) || shape.type === "shape" && gluable(shape.shape ?? null);
+var gluableSpec = (spec) => spec.type === "textbox" || spec.type === "image" || spec.type === "shape" && gluable(spec.shape);
+var planGlue = (ctx, entry, name, ends) => {
+  const glue = {};
+  for (const key of ["from", "to"]) {
+    const end = ends[key];
+    if (Array.isArray(end))
+      continue;
+    const found = resolveElement(entry, editableShapes(ctx, entry), end.el);
+    const side = end.side ?? "auto";
+    if (found.kind === "planned") {
+      if (!gluableSpec(found.element.spec))
+        throw new PptcError("E_SCHEMA", `connector '${name}': '${found.element.name ?? ""}' is a ${found.element.spec.type === "shape" ? found.element.spec.shape : found.element.spec.type} -- a connector glues to ${GLUE_TYPES}; give the ${key} end as a point [x, y]`);
+      glue[key] = { target: found.element, side };
+    } else {
+      const shape = found.found.shape;
+      if (!gluableShape(shape))
+        throw new PptcError("E_SCHEMA", `connector '${name}': '${found.found.label}' is a ${shape.type === "shape" ? shape.shape ?? "shape" : shape.type} -- a connector glues to ${GLUE_TYPES}; give the ${key} end as a point [x, y]`);
+      glue[key] = { target: found.found.key, side };
+    }
+  }
+  return glue.from === void 0 && glue.to === void 0 ? void 0 : glue;
+};
+var gluedConnectors = (ctx, entry) => {
+  const glued = [];
+  for (const f of allElements(entry, existingShapes(ctx, entry))) {
+    const ends = [f.shape.from, f.shape.to].flatMap((g) => g === void 0 ? [] : [elementKey(addressPath(g.el))]).filter((key) => !entry.removed(key));
+    if (f.shape.type === "connector" && ends.length > 0)
+      glued.push({ target: f.key, name: f.name, id: f.shape.id, ends });
+  }
+  for (const planned of entry.elements)
+    if (planned.glue !== void 0)
+      glued.push({
+        target: planned,
+        name: planned.name ?? "connector",
+        id: null,
+        ends: [planned.glue.from, planned.glue.to].flatMap((g) => g === void 0 ? [] : [g.target])
+      });
+  return glued;
+};
+var planReroutes = (ctx, entry, moved, slide) => {
+  const elements2 = allElements(entry, existingShapes(ctx, entry));
+  for (const c of gluedConnectors(ctx, entry)) {
+    const inside2 = typeof c.target === "string" && c.target !== moved && keyWithin(c.target, moved);
+    const ends = c.ends.map((end) => typeof end === "string" && keyWithin(end, moved));
+    if (inside2 ? ends.every((end) => end) : !ends.some((end) => end))
+      continue;
+    const unknown2 = c.ends.flatMap((end) => {
+      const shape = typeof end === "string" ? elements2.find((f) => f.key === end)?.shape : void 0;
+      return shape !== void 0 && shape.type === "shape" && !gluable(shape.shape ?? null) ? [shape.shape ?? "shape"] : [];
+    });
+    if (unknown2.length > 0) {
+      ctx.plan.warnings.push({
+        code: "W_CONNECTOR_UNROUTED",
+        slide,
+        element: c.name,
+        message: `connector '${c.name}' keeps its place: it is glued to a ${unknown2.join(", ")}, whose connection sites pptc does not know -- route it in PowerPoint (move the shape there once), or rebuild it (el.rm + el.add)`
+      });
+      continue;
+    }
+    fileStep(entry, { kind: "route", target: c.target, name: c.name, id: c.id });
+  }
+};
+var planUnglue = (ctx, entry, removed, slide) => {
+  const gone = (end) => typeof end === "string" ? removed.keys.some((key) => keyWithin(end, key)) : removed.planned.includes(end);
+  const unglued = [];
+  for (const c of gluedConnectors(ctx, entry)) {
+    if (typeof c.target === "string" && removed.keys.some((key) => keyWithin(c.target, key)) || typeof c.target !== "string" && removed.planned.includes(c.target) || !c.ends.some(gone))
+      continue;
+    if (typeof c.target !== "string")
+      throw new PptcError("E_SCHEMA", `connector '${c.name}' added in this document is glued to the element removed -- remove the connector first, or glue it to another element`);
+    unglued.push(c.name);
+  }
+  if (unglued.length > 0)
+    ctx.plan.warnings.push({
+      code: "W_CONNECTOR_UNGLUED",
+      slide,
+      element: unglued.join(", "),
+      message: `connector${unglued.length === 1 ? "" : "s"} ${unglued.map((n) => `'${n}'`).join(", ")} glued to the removed element keep their place, unglued at that end -- remove or re-route them (el.rm + el.add)`
+    });
+};
+
 // src/core/describe/position.ts
 var horizontalBand = (frame, slideW) => {
   const rel = frame.w / slideW;
@@ -18113,30 +18563,38 @@ var elAdd = {
         if (tooSmall !== null)
           ctx.plan.warnings.push(tooSmall);
       }
-      fileStep(entry, { kind: "add", element: { name: spec.name ?? null, spec }, zOrder: spec.zOrder ?? "front" });
+      const glue = spec.type === "connector" ? planGlue(ctx, entry, name, spec) : void 0;
+      fileStep(entry, {
+        kind: "add",
+        element: { name: spec.name ?? null, spec, ...glue !== void 0 && { glue } },
+        zOrder: spec.zOrder ?? "front"
+      });
     }
   }
 };
-var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
 var elRm = {
   name: "el.rm",
   plan(ctx, op) {
     const entry = resolveEntry(ctx, op.slide);
-    const cancel = entry.elements.filter((e) => e.name !== null && nameMatches(e.name, op.name));
-    dropSteps(entry, (s) => s.kind === "add" && cancel.includes(s.element) || s.kind === "zOrder" && typeof s.target !== "string" && cancel.includes(s.target));
-    const cancelled = cancel.length;
-    const matches = existingShapes(ctx, entry).filter((sh) => nameMatches(sh.name, op.name));
-    for (const shape of matches) {
-      const band = bandTag(entry, shape);
-      fileStep(entry, { kind: "remove", name: shape.name, ...band !== void 0 && { band } });
-      dropEdits(entry, shape.name);
+    const path11 = addressPath(op.name);
+    const last = path11[path11.length - 1];
+    const cancel = path11.length > 1 ? [] : entry.elements.filter((e) => e.name !== null && nameMatches(e.name, last));
+    const { list, parent } = path11.length > 1 ? candidates(entry, existingShapes(ctx, entry), op.name) : {
+      list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
+      parent: null
+    };
+    const matches = list.filter((f) => nameMatches(f.name, last));
+    if (cancel.length === 0 && matches.length === 0)
+      throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
+    if (parent !== null && matches.length === list.length && matches.length > 0)
+      throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- remove the group itself (el.rm '${parent.name}')`);
+    planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry));
+    dropSteps(entry, (s) => s.kind === "add" && cancel.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target));
+    for (const found of matches) {
+      const band = parent === null ? bandTag(entry, found.shape) : void 0;
+      fileStep(entry, { kind: "remove", name: found.key, ...band !== void 0 && { band } });
+      dropEdits(entry, found.key);
     }
-    if (cancelled === 0 && matches.length === 0)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `slide has no element named '${op.name}'`,
-        { available: existingShapes(ctx, entry).map((sh) => sh.name) }
-      );
   }
 };
 var PROMPT_FILL = "FFFBE6";
@@ -18282,6 +18740,7 @@ var renameSeeded = (entry, actions) => {
     shape.name = to(shape.name);
   for (const slot of plan.slots)
     slot.name = to(slot.name);
+  entry.renamed = new Map([...entry.renamed].map(([key, name]) => [to(key), name]));
   for (const step of entry.steps)
     switch (step.kind) {
       case "fill":
@@ -24507,8 +24966,8 @@ var error3 = () => {
         const sizing = getSizing(issue2.origin);
         if (sizing) {
           const maxValue = Number(issue2.maximum);
-          const unit = getBelarusianPlural(maxValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
-          return `\u0417\u0430\u043D\u0430\u0434\u0442\u0430 \u0432\u044F\u043B\u0456\u043A\u0456: \u0447\u0430\u043A\u0430\u043B\u0430\u0441\u044F, \u0448\u0442\u043E ${issue2.origin ?? "\u0437\u043D\u0430\u0447\u044D\u043D\u043D\u0435"} \u043F\u0430\u0432\u0456\u043D\u043D\u0430 ${sizing.verb} ${adj}${issue2.maximum.toString()} ${unit}`;
+          const unit2 = getBelarusianPlural(maxValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
+          return `\u0417\u0430\u043D\u0430\u0434\u0442\u0430 \u0432\u044F\u043B\u0456\u043A\u0456: \u0447\u0430\u043A\u0430\u043B\u0430\u0441\u044F, \u0448\u0442\u043E ${issue2.origin ?? "\u0437\u043D\u0430\u0447\u044D\u043D\u043D\u0435"} \u043F\u0430\u0432\u0456\u043D\u043D\u0430 ${sizing.verb} ${adj}${issue2.maximum.toString()} ${unit2}`;
         }
         return `\u0417\u0430\u043D\u0430\u0434\u0442\u0430 \u0432\u044F\u043B\u0456\u043A\u0456: \u0447\u0430\u043A\u0430\u043B\u0430\u0441\u044F, \u0448\u0442\u043E ${issue2.origin ?? "\u0437\u043D\u0430\u0447\u044D\u043D\u043D\u0435"} \u043F\u0430\u0432\u0456\u043D\u043D\u0430 \u0431\u044B\u0446\u044C ${adj}${issue2.maximum.toString()}`;
       }
@@ -24517,8 +24976,8 @@ var error3 = () => {
         const sizing = getSizing(issue2.origin);
         if (sizing) {
           const minValue = Number(issue2.minimum);
-          const unit = getBelarusianPlural(minValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
-          return `\u0417\u0430\u043D\u0430\u0434\u0442\u0430 \u043C\u0430\u043B\u044B: \u0447\u0430\u043A\u0430\u043B\u0430\u0441\u044F, \u0448\u0442\u043E ${issue2.origin} \u043F\u0430\u0432\u0456\u043D\u043D\u0430 ${sizing.verb} ${adj}${issue2.minimum.toString()} ${unit}`;
+          const unit2 = getBelarusianPlural(minValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
+          return `\u0417\u0430\u043D\u0430\u0434\u0442\u0430 \u043C\u0430\u043B\u044B: \u0447\u0430\u043A\u0430\u043B\u0430\u0441\u044F, \u0448\u0442\u043E ${issue2.origin} \u043F\u0430\u0432\u0456\u043D\u043D\u0430 ${sizing.verb} ${adj}${issue2.minimum.toString()} ${unit2}`;
         }
         return `\u0417\u0430\u043D\u0430\u0434\u0442\u0430 \u043C\u0430\u043B\u044B: \u0447\u0430\u043A\u0430\u043B\u0430\u0441\u044F, \u0448\u0442\u043E ${issue2.origin} \u043F\u0430\u0432\u0456\u043D\u043D\u0430 \u0431\u044B\u0446\u044C ${adj}${issue2.minimum.toString()}`;
       }
@@ -27145,8 +27604,8 @@ var error24 = () => {
         const sizing = getSizing(issue2.origin);
         if (sizing) {
           const maxValue = Number(issue2.maximum);
-          const unit = getArmenianPlural(maxValue, sizing.unit.one, sizing.unit.many);
-          return `\u0549\u0561\u0583\u0561\u0566\u0561\u0576\u0581 \u0574\u0565\u056E \u0561\u0580\u056A\u0565\u0584\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567, \u0578\u0580 ${withDefiniteArticle(issue2.origin ?? "\u0561\u0580\u056A\u0565\u0584")} \u056F\u0578\u0582\u0576\u0565\u0576\u0561 ${adj}${issue2.maximum.toString()} ${unit}`;
+          const unit2 = getArmenianPlural(maxValue, sizing.unit.one, sizing.unit.many);
+          return `\u0549\u0561\u0583\u0561\u0566\u0561\u0576\u0581 \u0574\u0565\u056E \u0561\u0580\u056A\u0565\u0584\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567, \u0578\u0580 ${withDefiniteArticle(issue2.origin ?? "\u0561\u0580\u056A\u0565\u0584")} \u056F\u0578\u0582\u0576\u0565\u0576\u0561 ${adj}${issue2.maximum.toString()} ${unit2}`;
         }
         return `\u0549\u0561\u0583\u0561\u0566\u0561\u0576\u0581 \u0574\u0565\u056E \u0561\u0580\u056A\u0565\u0584\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567, \u0578\u0580 ${withDefiniteArticle(issue2.origin ?? "\u0561\u0580\u056A\u0565\u0584")} \u056C\u056B\u0576\u056B ${adj}${issue2.maximum.toString()}`;
       }
@@ -27155,8 +27614,8 @@ var error24 = () => {
         const sizing = getSizing(issue2.origin);
         if (sizing) {
           const minValue = Number(issue2.minimum);
-          const unit = getArmenianPlural(minValue, sizing.unit.one, sizing.unit.many);
-          return `\u0549\u0561\u0583\u0561\u0566\u0561\u0576\u0581 \u0583\u0578\u0584\u0580 \u0561\u0580\u056A\u0565\u0584\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567, \u0578\u0580 ${withDefiniteArticle(issue2.origin)} \u056F\u0578\u0582\u0576\u0565\u0576\u0561 ${adj}${issue2.minimum.toString()} ${unit}`;
+          const unit2 = getArmenianPlural(minValue, sizing.unit.one, sizing.unit.many);
+          return `\u0549\u0561\u0583\u0561\u0566\u0561\u0576\u0581 \u0583\u0578\u0584\u0580 \u0561\u0580\u056A\u0565\u0584\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567, \u0578\u0580 ${withDefiniteArticle(issue2.origin)} \u056F\u0578\u0582\u0576\u0565\u0576\u0561 ${adj}${issue2.minimum.toString()} ${unit2}`;
         }
         return `\u0549\u0561\u0583\u0561\u0566\u0561\u0576\u0581 \u0583\u0578\u0584\u0580 \u0561\u0580\u056A\u0565\u0584\u2024 \u057D\u057A\u0561\u057D\u057E\u0578\u0582\u0574 \u0567, \u0578\u0580 ${withDefiniteArticle(issue2.origin)} \u056C\u056B\u0576\u056B ${adj}${issue2.minimum.toString()}`;
       }
@@ -28070,18 +28529,18 @@ var error32 = () => {
         const adj = issue2.inclusive ? "\uC774\uD558" : "\uBBF8\uB9CC";
         const suffix = adj === "\uBBF8\uB9CC" ? "\uC774\uC5B4\uC57C \uD569\uB2C8\uB2E4" : "\uC5EC\uC57C \uD569\uB2C8\uB2E4";
         const sizing = getSizing(issue2.origin);
-        const unit = sizing?.unit ?? "\uC694\uC18C";
+        const unit2 = sizing?.unit ?? "\uC694\uC18C";
         if (sizing)
-          return `${issue2.origin ?? "\uAC12"}\uC774 \uB108\uBB34 \uD07D\uB2C8\uB2E4: ${issue2.maximum.toString()}${unit} ${adj}${suffix}`;
+          return `${issue2.origin ?? "\uAC12"}\uC774 \uB108\uBB34 \uD07D\uB2C8\uB2E4: ${issue2.maximum.toString()}${unit2} ${adj}${suffix}`;
         return `${issue2.origin ?? "\uAC12"}\uC774 \uB108\uBB34 \uD07D\uB2C8\uB2E4: ${issue2.maximum.toString()} ${adj}${suffix}`;
       }
       case "too_small": {
         const adj = issue2.inclusive ? "\uC774\uC0C1" : "\uCD08\uACFC";
         const suffix = adj === "\uC774\uC0C1" ? "\uC774\uC5B4\uC57C \uD569\uB2C8\uB2E4" : "\uC5EC\uC57C \uD569\uB2C8\uB2E4";
         const sizing = getSizing(issue2.origin);
-        const unit = sizing?.unit ?? "\uC694\uC18C";
+        const unit2 = sizing?.unit ?? "\uC694\uC18C";
         if (sizing) {
-          return `${issue2.origin ?? "\uAC12"}\uC774 \uB108\uBB34 \uC791\uC2B5\uB2C8\uB2E4: ${issue2.minimum.toString()}${unit} ${adj}${suffix}`;
+          return `${issue2.origin ?? "\uAC12"}\uC774 \uB108\uBB34 \uC791\uC2B5\uB2C8\uB2E4: ${issue2.minimum.toString()}${unit2} ${adj}${suffix}`;
         }
         return `${issue2.origin ?? "\uAC12"}\uC774 \uB108\uBB34 \uC791\uC2B5\uB2C8\uB2E4: ${issue2.minimum.toString()} ${adj}${suffix}`;
       }
@@ -29894,8 +30353,8 @@ var error46 = () => {
         const sizing = getSizing(issue2.origin);
         if (sizing) {
           const maxValue = Number(issue2.maximum);
-          const unit = getRussianPlural(maxValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
-          return `\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0431\u043E\u043B\u044C\u0448\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C, \u0447\u0442\u043E ${issue2.origin ?? "\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435"} \u0431\u0443\u0434\u0435\u0442 \u0438\u043C\u0435\u0442\u044C ${adj}${issue2.maximum.toString()} ${unit}`;
+          const unit2 = getRussianPlural(maxValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
+          return `\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0431\u043E\u043B\u044C\u0448\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C, \u0447\u0442\u043E ${issue2.origin ?? "\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435"} \u0431\u0443\u0434\u0435\u0442 \u0438\u043C\u0435\u0442\u044C ${adj}${issue2.maximum.toString()} ${unit2}`;
         }
         return `\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0431\u043E\u043B\u044C\u0448\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C, \u0447\u0442\u043E ${issue2.origin ?? "\u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435"} \u0431\u0443\u0434\u0435\u0442 ${adj}${issue2.maximum.toString()}`;
       }
@@ -29904,8 +30363,8 @@ var error46 = () => {
         const sizing = getSizing(issue2.origin);
         if (sizing) {
           const minValue = Number(issue2.minimum);
-          const unit = getRussianPlural(minValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
-          return `\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u0430\u043B\u0435\u043D\u044C\u043A\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C, \u0447\u0442\u043E ${issue2.origin} \u0431\u0443\u0434\u0435\u0442 \u0438\u043C\u0435\u0442\u044C ${adj}${issue2.minimum.toString()} ${unit}`;
+          const unit2 = getRussianPlural(minValue, sizing.unit.one, sizing.unit.few, sizing.unit.many);
+          return `\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u0430\u043B\u0435\u043D\u044C\u043A\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C, \u0447\u0442\u043E ${issue2.origin} \u0431\u0443\u0434\u0435\u0442 \u0438\u043C\u0435\u0442\u044C ${adj}${issue2.minimum.toString()} ${unit2}`;
         }
         return `\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u0430\u043B\u0435\u043D\u044C\u043A\u043E\u0435 \u0437\u043D\u0430\u0447\u0435\u043D\u0438\u0435: \u043E\u0436\u0438\u0434\u0430\u043B\u043E\u0441\u044C, \u0447\u0442\u043E ${issue2.origin} \u0431\u0443\u0434\u0435\u0442 ${adj}${issue2.minimum.toString()}`;
       }
@@ -38856,6 +39315,31 @@ var ShapeTypeSchema = external_exports.enum([
   "flowChartConnector"
 ]);
 var ArrowSchema = external_exports.enum(["none", "arrow", "triangle", "stealth", "diamond", "oval"]);
+var DashSchema = external_exports.enum([
+  "solid",
+  "dash",
+  "dot",
+  "dashDot",
+  "longDash",
+  "longDashDot",
+  "longDashDotDot",
+  "sysDash",
+  "sysDot",
+  "sysDashDot",
+  "sysDashDotDot"
+]);
+var ElementAddressSchema = external_exports.union([external_exports.string().min(1), external_exports.array(external_exports.string().min(1)).min(1)]);
+var ConnectorSideSchema = external_exports.enum(["top", "right", "bottom", "left", "auto"]);
+var ConnectorEndSchema = external_exports.union([
+  external_exports.tuple([external_exports.number(), external_exports.number()]),
+  external_exports.object({
+    el: ElementAddressSchema,
+    side: ConnectorSideSchema.optional()
+  }).strict()
+]);
+var ConnectorRouteSchema = external_exports.enum(["straight", "elbow", "curved"]);
+var borderForDash = (e) => e.dash === void 0 || e.border !== void 0 || e.shape === "line";
+var DASH_NEEDS_BORDER = { message: "'dash' needs a 'border'", path: ["dash"] };
 var boxTextProps = {
   valign: ValignSchema.optional(),
   margin: MarginSchema.optional(),
@@ -38879,6 +39363,8 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     transparency: TransparencySchema.optional(),
     border: ColorSchema.optional(),
     borderPt: external_exports.number().positive().optional(),
+    /**  dash style of the border  */
+    dash: DashSchema.optional(),
     ...boxTextProps,
     /**  text language of the element (paragraphs and runs may override)  */
     lang: LangSchema.optional(),
@@ -38887,7 +39373,7 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     ...describedProps,
     ...orderedProps,
     name: XmlStringSchema.optional()
-  }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL),
+  }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER),
   external_exports.object({
     type: external_exports.literal("table"),
     frame: FrameSchema,
@@ -38930,6 +39416,8 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     transparency: TransparencySchema.optional(),
     border: ColorSchema.optional(),
     borderPt: external_exports.number().positive().optional(),
+    /**  dash style of the border (of a `line`: its stroke)  */
+    dash: DashSchema.optional(),
     fontColor: ColorSchema.optional(),
     fontSize: external_exports.number().positive().optional(),
     ...boxTextProps,
@@ -38941,7 +39429,7 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     ...describedProps,
     ...orderedProps,
     name: XmlStringSchema.optional()
-  }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL),
+  }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER),
   external_exports.object({
     type: external_exports.literal("image"),
     frame: FrameSchema,
@@ -38959,11 +39447,15 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
   }).strict(),
   external_exports.object({
     type: external_exports.literal("connector"),
-    from: external_exports.tuple([external_exports.number(), external_exports.number()]),
-    to: external_exports.tuple([external_exports.number(), external_exports.number()]),
+    /**  the start and the end: a point `[x, y]` in inches, or glued
+         to an element (`{el, side}`)  */
+    from: ConnectorEndSchema,
+    to: ConnectorEndSchema,
+    /**  the path between the ends (default `straight`)  */
+    route: ConnectorRouteSchema.optional(),
     color: ColorSchema.optional(),
     widthPt: external_exports.number().positive().optional(),
-    dash: external_exports.enum(["solid", "dash", "dot", "dashDot", "longDash"]).optional(),
+    dash: DashSchema.optional(),
     /**  decoration at the `from` / `to` end  */
     startArrow: ArrowSchema.optional(),
     endArrow: ArrowSchema.optional(),
@@ -39053,6 +39545,7 @@ var EXISTING_TYPES = {
   transparency: ["placeholder", "textbox", "shape"],
   border: ["placeholder", "textbox", "shape", "picture", "connector"],
   borderPt: ["placeholder", "textbox", "shape", "picture", "connector"],
+  dash: ["placeholder", "textbox", "shape", "picture", "connector"],
   fontColor: ["placeholder", "textbox", "shape"],
   altText: ALL,
   title: ALL,
@@ -39066,7 +39559,8 @@ var EXISTING_TYPES = {
   style: ["table"],
   banding: ["table"],
   data: ["chart"],
-  zOrder: ALL
+  zOrder: ALL,
+  rename: ALL
 };
 var PLANNED_TYPES = {
   text: ["textbox", "shape"],
@@ -39075,6 +39569,7 @@ var PLANNED_TYPES = {
   transparency: ["textbox", "shape"],
   border: ["textbox", "shape", "connector"],
   borderPt: ["textbox", "shape", "connector"],
+  dash: ["textbox", "shape", "connector"],
   fontColor: ["textbox", "shape"],
   altText: ["textbox", "shape", "table", "chart", "image", "connector"],
   title: ["textbox", "shape", "table", "chart", "image", "connector"],
@@ -39088,7 +39583,8 @@ var PLANNED_TYPES = {
   style: ["table"],
   banding: ["table"],
   data: ["chart"],
-  zOrder: ["textbox", "shape", "table", "chart", "image", "connector"]
+  zOrder: ["textbox", "shape", "table", "chart", "image", "connector"],
+  rename: ["textbox", "shape", "table", "chart", "image", "connector"]
 };
 var LINE_GEOMETRY = /^(line|straightConnector\d|bentConnector\d|curvedConnector\d)$/;
 var fieldsOf = (patch) => Object.keys(patch).filter((k) => patch[k] !== void 0);
@@ -39133,6 +39629,11 @@ var patchSpec = (spec, set2, name, styles) => {
         spec.border = set2.border;
       if (set2.borderPt !== void 0)
         spec.borderPt = set2.borderPt;
+      if (set2.dash !== void 0) {
+        if (spec.border === void 0 && !(spec.type === "shape" && spec.shape === "line"))
+          throw new PptcError("E_SCHEMA", `element '${name}' has no border -- give 'border' with 'dash'`);
+        spec.dash = set2.dash;
+      }
       if (set2.fontColor !== void 0 && spec.type === "shape")
         spec.fontColor = set2.fontColor;
       else if (set2.fontColor !== void 0 && spec.type === "textbox")
@@ -39143,6 +39644,8 @@ var patchSpec = (spec, set2, name, styles) => {
         spec.color = set2.border;
       if (set2.borderPt !== void 0)
         spec.widthPt = set2.borderPt;
+      if (set2.dash !== void 0)
+        spec.dash = set2.dash;
       break;
     case "image":
       if (set2.image !== void 0)
@@ -39160,145 +39663,150 @@ var patchSpec = (spec, set2, name, styles) => {
       break;
   }
 };
-var completeFrame = (ctx, entry, shape, patch) => {
+var completeFrame = (ctx, entry, shape, label, patch) => {
   if (shape.frame !== null || entry.edits.some((e) => e.name === shape.name && e.set.frame !== void 0))
     return patch;
   const inherited = shape.placeholderIdx === null ? null : entryLayout(ctx, entry)?.placeholders.find((p) => p.idx === shape.placeholderIdx)?.frame ?? null;
   const base = inherited ?? {};
   const full = { x: patch.x ?? base.x, y: patch.y ?? base.y, w: patch.w ?? base.w, h: patch.h ?? base.h };
   if (full.x === void 0 || full.y === void 0 || full.w === void 0 || full.h === void 0)
-    throw new PptcError("E_SCHEMA", `element '${shape.name}' inherits its frame and the layout gives none -- set x, y, w and h`);
+    throw new PptcError("E_SCHEMA", `element '${label}' inherits its frame and the layout gives none -- set x, y, w and h`);
   return { ...patch, x: full.x, y: full.y, w: full.w, h: full.h };
 };
-var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
-  name: seedPlaceholderName(ph.idx),
-  id: 0,
-  type: "placeholder",
-  placeholderIdx: ph.idx,
-  placeholderKind: ph.kind,
-  frame: null,
-  text: null
-}));
 var elSet = {
   name: "el.set",
   plan(ctx, op) {
     const entry = resolveEntry(ctx, op.slide);
-    const set2 = Object.fromEntries(Object.entries(op).filter(([key]) => !["op", "slide", "name"].includes(key)));
+    const set2 = Object.fromEntries(Object.entries(op).filter(([key2]) => !["op", "slide", "name"].includes(key2)));
     const slideAddr = slideAddrOf(ctx, entry);
-    const prompt = op.name.startsWith(PROMPT_BOX_PREFIX);
+    const path11 = addressPath(op.name);
+    const prompt = path11.length === 1 && path11[0].startsWith(PROMPT_BOX_PREFIX);
+    const shapes = editableShapes(ctx, entry);
     if (!prompt && op.text !== void 0) {
-      const tooSmall = lintFontSize({ element: op.name }, richTextSizes(op.text), ctx.minFontPt, slideAddr);
+      const tooSmall = lintFontSize({ element: path11.join(" / ") }, richTextSizes(op.text), ctx.minFontPt, slideAddr);
       if (tooSmall !== null)
         ctx.plan.warnings.push(tooSmall);
     }
-    const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, op.name));
-    if (planned !== void 0) {
+    const resolved = resolveElement(entry, shapes, op.name);
+    if (set2.rename !== void 0)
+      checkRename(entry, shapes, resolved, set2.rename);
+    if (resolved.kind === "planned") {
+      const planned = resolved.element;
+      const label2 = planned.name ?? planned.spec.type;
       const panel2 = plainPanel(planned.spec);
-      patchSpec(planned.spec, set2, op.name, ctx.deck.tableStyles ?? []);
+      patchSpec(planned.spec, set2, label2, ctx.deck.tableStyles ?? []);
       if (set2.zOrder !== void 0)
         fileStep(entry, { kind: "zOrder", target: planned, zOrder: set2.zOrder });
+      if (set2.rename !== void 0) {
+        planned.name = set2.rename;
+        planned.rename = set2.rename;
+        planned.spec.name = set2.rename;
+      }
       const frame = specFrame(planned.spec);
       if (set2.frame !== void 0 && !prompt && frame !== null && set2.zOrder !== "back") {
-        const overlap = lintElementOverlap(op.name, frame, overlapObstacles(ctx, entry, planned.name), slideAddr);
+        const overlap = lintElementOverlap(label2, frame, overlapObstacles(ctx, entry, planned.name), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
       if (set2.frame !== void 0 && !prompt && planned.spec.type !== "connector" && !(planned.spec.type === "shape" && planned.spec.shape === "line") && !plannedAtBack(entry, planned))
-        lintPlacement(ctx, op.name, planned.spec.frame, slideAddr);
+        lintPlacement(ctx, label2, planned.spec.frame, slideAddr);
       if (panel2 && !prompt && frame !== null && !blank(planned.spec.text) && !plannedAtBack(entry, planned))
-        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, planned, op.name, frame, slideAddr));
+        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, planned, label2, frame, slideAddr));
       return;
     }
-    const shapes = editableShapes(ctx, entry).filter((sh) => !entry.removeNames.includes(sh.name));
-    const matches = shapes.filter((sh) => nameMatches(sh.name, op.name));
-    if (matches.length === 0)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `slide has no element named '${op.name}'`,
-        { available: shapes.map((sh) => sh.name) }
-      );
-    if (matches.length > 1)
-      throw new PptcError(
-        "E_ADDR_AMBIGUOUS",
-        `'${op.name}' matches ${matches.length} elements`,
-        { candidates: matches.map((sh) => sh.name) }
-      );
-    const target = matches[0];
+    const found = resolved.found;
+    const key = found.key;
+    const label = found.label;
+    const target = { ...found.shape, name: key };
     if (target.placeholderKind === "slideNumber" && entry.slideNumber === false || target.placeholderKind === "date" && entry.date === false)
-      throw new PptcError("E_ADDR_NOTFOUND", `element '${target.name}' was removed by an earlier op (slide.fill ${target.placeholderKind}: false)`);
-    const imageFill = entry.fills.find((f) => f.image !== void 0 && f.phName === target.name);
+      throw new PptcError("E_ADDR_NOTFOUND", `element '${label}' was removed by an earlier op (slide.fill ${target.placeholderKind}: false)`);
+    const imageFill = entry.fills.find((f) => f.image !== void 0 && f.phName === key);
     const type = imageFill !== void 0 ? "picture" : target.type === "shape" && LINE_GEOMETRY.test(target.shape ?? "") ? "connector" : target.type;
     if (set2.image !== void 0 && type === "placeholder" && target.placeholderKind === "picture")
       throw new PptcError(
         "E_SCHEMA",
-        `element '${target.name}' is an empty picture placeholder -- fill it with slide.fill 'image'`
+        `element '${label}' is an empty picture placeholder -- fill it with slide.fill 'image'`
       );
-    checkFields(target.name, type, fieldsOf(set2), EXISTING_TYPES);
+    checkFields(label, type, fieldsOf(set2), EXISTING_TYPES);
     if (set2.frame?.rotation !== void 0 && ["table", "chart", "other"].includes(type))
-      throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- it cannot be rotated`);
+      throw new PptcError("E_SCHEMA", `element '${label}' is a ${type} -- it cannot be rotated`);
     if ((set2.frame?.w === 0 || set2.frame?.h === 0) && type !== "connector")
-      throw new PptcError("E_SCHEMA", `element '${target.name}' is a ${type} -- a zero 'w' or 'h' applies to lines and connectors only`);
+      throw new PptcError("E_SCHEMA", `element '${label}' is a ${type} -- a zero 'w' or 'h' applies to lines and connectors only`);
+    if (set2.frame !== void 0 && (target.from !== void 0 || target.to !== void 0))
+      throw new PptcError("E_SCHEMA", `connector '${label}' is glued to elements -- it follows them: move them (el.set frame), or rebuild the connector (el.rm + el.add)`);
+    if (set2.frame !== void 0 && found.groups.some((g) => (g.rotation ?? 0) !== 0 || g.flipH === true || g.flipV === true))
+      throw new PptcError("E_SCHEMA", `element '${label}' lies in a rotated or mirrored group -- its frame cannot be set; move the group itself`);
     if (imageFill !== void 0 && set2.image !== void 0) {
       imageFill.image = set2.image;
       delete set2.image;
     }
     const resized = type === "table" && [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
+    const self2 = found.groups.length > 0 ? keyPath(key)[0] : key;
     if (set2.frame !== void 0) {
-      set2.frame = completeFrame(ctx, entry, target, set2.frame);
-      const before = plannedFrame(entry, target.name, target.frame);
+      set2.frame = completeFrame(ctx, entry, target, label, set2.frame);
+      const before = plannedFrame(entry, key, target.frame);
       const f = { ...before, ...Object.fromEntries(Object.entries(set2.frame).filter(([, v]) => v !== void 0)) };
       const frame = rotatedBox(f);
       if (!prompt && frame !== null && set2.zOrder !== "back" && !resized) {
-        const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr);
+        const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
-      if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, target.name) && !resized)
-        lintPlacement(ctx, target.name, f, slideAddr);
+      if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, key) && !resized)
+        lintPlacement(ctx, label, f, slideAddr);
     }
-    if (set2.transparency !== void 0 && set2.fill === void 0 && target.fill === void 0 && !entry.edits.some((e) => e.name === target.name && e.set.fill !== void 0))
-      throw new PptcError("E_SCHEMA", `element '${target.name}' has no solid fill of its own -- give 'fill' with 'transparency'`);
+    if (set2.transparency !== void 0 && set2.fill === void 0 && target.fill === void 0 && !entry.edits.some((e) => e.name === key && e.set.fill !== void 0))
+      throw new PptcError("E_SCHEMA", `element '${label}' has no solid fill of its own -- give 'fill' with 'transparency'`);
     if (type === "table") {
       const model = tableModel(target, entry.edits);
-      applyTableEdit(model, set2, target.name);
-      const at = plannedFrame(entry, target.name, target.frame);
+      applyTableEdit(model, set2, label);
+      const at = plannedFrame(entry, key, target.frame);
       if (resized && at !== null) {
         const sum = (sizes) => sizes.reduce((a, b) => a + b, 0);
         const frame = { x: set2.frame?.x ?? at.x, y: set2.frame?.y ?? at.y, w: sum(model.widths), h: sum(model.heights) };
-        const back = set2.zOrder === "back" || set2.zOrder === void 0 && plannedAtBack(entry, target.name);
+        const back = set2.zOrder === "back" || set2.zOrder === void 0 && plannedAtBack(entry, key);
         if (!back) {
-          const overlap = lintElementOverlap(target.name, frame, overlapObstacles(ctx, entry, target.name), slideAddr);
+          const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2), slideAddr);
           if (overlap !== null)
             ctx.plan.warnings.push(overlap);
-          lintPlacement(ctx, target.name, frame, slideAddr);
+          lintPlacement(ctx, label, frame, slideAddr);
         }
-        const outside = lintSlideBounds(target.name, frame, ctx.deck.slideSize, slideAddr);
+        const outside = lintSlideBounds(label, frame, ctx.deck.slideSize, slideAddr);
         if (outside !== null)
           ctx.plan.warnings.push(outside);
       }
     }
     if (set2.style !== void 0)
-      set2.style = tableStyleId(set2.style, target.name, ctx.deck.tableStyles ?? []);
+      set2.style = tableStyleId(set2.style, label, ctx.deck.tableStyles ?? []);
     if (set2.data !== void 0) {
       const facts = chartFacts(target, entry.edits);
       if (facts === null)
-        throw new PptcError("E_SCHEMA", `chart '${target.name}' has no data pptc can read (a missing or malformed chart part) -- rebuild it (el.rm + el.add)`);
-      checkChartData(target.name, facts, set2.data);
+        throw new PptcError("E_SCHEMA", `chart '${label}' has no data pptc can read (a missing or malformed chart part) -- rebuild it (el.rm + el.add)`);
+      checkChartData(label, facts, set2.data);
     }
-    if (set2.text !== void 0 && (target.placeholderKind === "title" || target.placeholderIdx === 0))
+    if (set2.text !== void 0 && found.groups.length === 0 && (target.placeholderKind === "title" || target.placeholderIdx === 0))
       entry.title = richTextToPlain(set2.text).join(" ");
     const band = bandTag(entry, target);
     if (set2.zOrder !== void 0) {
-      fileStep(entry, { kind: "zOrder", target: target.name, zOrder: set2.zOrder, ...band !== void 0 && { band } });
+      fileStep(entry, { kind: "zOrder", target: key, zOrder: set2.zOrder, ...band !== void 0 && { band } });
       delete set2.zOrder;
     }
+    if (set2.rename !== void 0)
+      entry.renamed.set(key, set2.rename);
     const panel = textless(entry, target);
     if (fieldsOf(set2).length > 0)
-      fileStep(entry, { kind: "edit", edit: { name: target.name, set: set2, ...band !== void 0 && { band } } });
-    if (panel && !prompt && !textless(entry, target) && !plannedAtBack(entry, target.name)) {
-      const frame = plannedFrame(entry, target.name, target.frame);
+      fileStep(entry, { kind: "edit", edit: {
+        name: key,
+        set: set2,
+        ...band !== void 0 && { band },
+        ...entry.source.kind === "self" && { id: target.id }
+      } });
+    if (set2.frame !== void 0)
+      planReroutes(ctx, entry, key, slideAddr);
+    if (panel && !prompt && !textless(entry, target) && !plannedAtBack(entry, key)) {
+      const frame = plannedFrame(entry, key, target.frame);
       if (frame !== null)
-        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, target.name, target.name, frame, slideAddr));
+        ctx.plan.warnings.push(...coveringOverlaps(ctx, entry, key, label, frame, slideAddr));
     }
   }
 };
@@ -39642,7 +40150,7 @@ var ElAddSchema = external_exports.object({
 var ElRmSchema = external_exports.object({
   op: external_exports.literal("el.rm"),
   slide: SlideSelectorSchema,
-  name: external_exports.string().min(1)
+  name: ElementAddressSchema
 }).strict();
 var RowCellSchema = external_exports.union([RichTextSchema, external_exports.number(), external_exports.boolean()]);
 var EL_SET_FIELDS = [
@@ -39652,6 +40160,7 @@ var EL_SET_FIELDS = [
   "transparency",
   "border",
   "borderPt",
+  "dash",
   "fontColor",
   "altText",
   "title",
@@ -39665,13 +40174,14 @@ var EL_SET_FIELDS = [
   "style",
   "banding",
   "data",
-  "zOrder"
+  "zOrder",
+  "rename"
 ];
 var CELL_FIELDS = ["text", "fill", "color", "bold", "align"];
 var ElSetSchema = external_exports.object({
   op: external_exports.literal("el.set"),
   slide: SlideSelectorSchema,
-  name: external_exports.string().min(1),
+  name: ElementAddressSchema,
   /**  new text (placeholders, textboxes, shapes); keeps the first
        paragraph's and run's format where the new text sets none  */
   text: RichTextSchema.optional(),
@@ -39686,6 +40196,8 @@ var ElSetSchema = external_exports.object({
   /**  outline color and width in pt (also pictures and connectors)  */
   border: ColorSchema.optional(),
   borderPt: external_exports.number().positive().optional(),
+  /**  dash style of the outline (also pictures and connectors)  */
+  dash: DashSchema.optional(),
   /**  color of every text run (placeholders, textboxes, shapes)  */
   fontColor: ColorSchema.optional(),
   /**  alt text (`cNvPr@descr`) and title (`cNvPr@title`) of any element;
@@ -39757,7 +40269,11 @@ var ElSetSchema = external_exports.object({
   data: ChartDataPatchSchema.optional(),
   /**  stacking order of any element: `front`/`back` to the top/bottom,
        `forward`/`backward` one element up/down (op order counts)  */
-  zOrder: ZOrderSchema.optional()
+  zOrder: ZOrderSchema.optional(),
+  /**  a new name of the element (`cNvPr@name`, as the selection pane
+       shows it): later ops address it by this name; a name another
+       element of the slide (or of the group) is addressed by fails  */
+  rename: XmlStringSchema.min(1).max(255).optional()
 }).strict().refine(
   (op) => EL_SET_FIELDS.some((f) => op[f] !== void 0),
   `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`
@@ -40619,6 +41135,58 @@ var readChart = (doc) => {
   return out;
 };
 
+// src/engine/xfrm.ts
+var SHAPE_NODES = ["p:sp", "p:pic", "p:graphicFrame", "p:cxnSp", "p:grpSp"];
+var xfrmElement = (shape) => shape.nodeName === "p:graphicFrame" ? childOf(shape, ["p:xfrm"]) : childOf(childOf(shape, ["p:spPr", "p:grpSpPr"]), ["a:xfrm"]);
+var on = (el, attr) => ["1", "true", "on"].includes(el.getAttribute(attr) ?? "");
+var boxOf = (xfrm, offName, extName) => {
+  const off = childOf(xfrm, [offName]);
+  const ext = childOf(xfrm, [extName]);
+  if (off === null || ext === null)
+    return null;
+  const box = {
+    x: Number(off.getAttribute("x")),
+    y: Number(off.getAttribute("y")),
+    w: Number(ext.getAttribute("cx")),
+    h: Number(ext.getAttribute("cy"))
+  };
+  return Object.values(box).every(Number.isFinite) ? box : null;
+};
+var xfrmOf = (shape) => {
+  const xfrm = xfrmElement(shape);
+  const box = xfrm === null ? null : boxOf(xfrm, "a:off", "a:ext");
+  if (xfrm === null || box === null)
+    return null;
+  const rot = Number(xfrm.getAttribute("rot") ?? "0");
+  const ch = shape.nodeName === "p:grpSp" ? boxOf(xfrm, "a:chOff", "a:chExt") : null;
+  return {
+    ...box,
+    rot: Number.isFinite(rot) ? rot / 6e4 : 0,
+    flipH: on(xfrm, "flipH"),
+    flipV: on(xfrm, "flipV"),
+    ...ch !== null && { ch }
+  };
+};
+var groupXfrm = (group) => xfrmOf(group) ?? { x: 0, y: 0, w: 0, h: 0, rot: 0, flipH: false, flipV: false };
+var chainOf = (shape) => {
+  const chain = [];
+  for (let up = shape.parentNode; up !== null && up.nodeName === "p:grpSp"; up = up.parentNode)
+    chain.unshift(groupXfrm(up));
+  return chain;
+};
+var slideBoxOf = (shape, chain = chainOf(shape)) => {
+  const xf = xfrmOf(shape);
+  return xf === null ? null : slideFrame(chain, xf);
+};
+var childChain = (chain, group) => [...chain, groupXfrm(group)];
+var shapeChildren = (parent) => {
+  const out = [];
+  for (let n = parent.firstChild; n !== null; n = n.nextSibling)
+    if (n.nodeType === 1 && SHAPE_NODES.includes(n.nodeName))
+      out.push(n);
+  return out;
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -41025,7 +41593,7 @@ var chartData = async (archive, part) => {
 var tableCells = (frame) => elements(frame, "a:tr").map((tr) => elements(tr, "a:tc").map((tc) => drawingText(tc)));
 var textDirectionOf = (vert) => ({ vert: "rotate90", vert270: "rotate270", wordArtVert: "stacked" })[vert ?? ""];
 var BANDING = ["firstRow", "lastRow", "firstCol", "lastCol", "bandRow", "bandCol"];
-var on = (value) => value === "1" || value === "true" || value === "on";
+var on2 = (value) => value === "1" || value === "true" || value === "on";
 var tableLayout = (frame, colors, styles) => {
   const merges = [];
   const directions = [];
@@ -41040,7 +41608,7 @@ var tableLayout = (frame, colors, styles) => {
       const textDirection = textDirectionOf(tcPr?.getAttribute("vert"));
       if (textDirection !== void 0)
         directions.push({ row, col, textDirection });
-      const solid = on(tc.getAttribute("hMerge")) || on(tc.getAttribute("vMerge")) ? null : childOf(tcPr, ["a:solidFill"]);
+      const solid = on2(tc.getAttribute("hMerge")) || on2(tc.getAttribute("vMerge")) ? null : childOf(tcPr, ["a:solidFill"]);
       const fill = colorOf(solid, colors);
       if (fill !== void 0) {
         const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN);
@@ -41050,7 +41618,7 @@ var tableLayout = (frame, colors, styles) => {
   });
   const tblPr = firstElement(frame, "a:tblPr");
   const styleId = firstElement(tblPr ?? frame, "a:tableStyleId")?.textContent?.trim() ?? "";
-  const banding = Object.fromEntries(BANDING.filter((flag) => on(tblPr?.getAttribute(flag))).map((flag) => [flag, true]));
+  const banding = Object.fromEntries(BANDING.filter((flag) => on2(tblPr?.getAttribute(flag))).map((flag) => [flag, true]));
   return {
     ...merges.length > 0 && { merges },
     ...directions.length > 0 && { cellTextDirections: directions },
@@ -41136,12 +41704,23 @@ var shapeStyle = (sp, colors) => {
     out.fontFace = face;
   return out;
 };
-var description = (node2) => {
+var childFrame = (node2, chain) => {
+  const box = slideBoxOf(node2, chain);
+  return box === null ? null : { x: emuToInch(box.x), y: emuToInch(box.y), w: emuToInch(box.w), h: emuToInch(box.h) };
+};
+var presetOf = (node2) => childOf(childOf(node2, ["p:spPr"]), ["a:prstGeom"])?.getAttribute("prst") ?? null;
+var DASH_OF = { lgDash: "longDash", lgDashDot: "longDashDot", lgDashDotDot: "longDashDotDot" };
+var dashOf = (node2) => {
+  const val = childOf(childOf(childOf(node2, ["p:spPr"]), ["a:ln"]), ["a:prstDash"])?.getAttribute("val") ?? "";
+  return val === "" || val === "solid" ? {} : { dash: DASH_OF[val] ?? val };
+};
+var description = (node2, chain = []) => {
   const cNvPr = firstElement(node2, "p:cNvPr");
   const descr = cNvPr?.getAttribute("descr") ?? "";
   const title = cNvPr?.getAttribute("title") ?? "";
   const rot = Number((firstElement(node2, "a:xfrm") ?? firstElement(node2, "p:xfrm"))?.getAttribute("rot") ?? "0");
-  const rotation = Number.isFinite(rot) ? Math.round(rot / 600) / 100 : 0;
+  const turned = (Number.isFinite(rot) ? rot / 6e4 : 0) + chain.reduce((sum, g) => sum + g.rot, 0);
+  const rotation = chain.length === 0 ? Number.isFinite(rot) ? Math.round(rot / 600) / 100 : 0 : Math.round((turned % 360 + 360) % 360 * 100) / 100;
   return {
     ...rotation !== 0 && { rotation },
     ...descr !== "" && { altText: descr },
@@ -41223,11 +41802,11 @@ var paragraphRuns = (p, colors, linkOf) => {
     runs.push({ text: pending });
   return runs;
 };
-var spacingOf = (pPr, tag2, unit) => {
-  const val = childOf(childOf(pPr, [tag2]), [unit])?.getAttribute("val");
+var spacingOf = (pPr, tag2, unit2) => {
+  const val = childOf(childOf(pPr, [tag2]), [unit2])?.getAttribute("val");
   if (val === null || val === void 0 || val === "" || !Number.isFinite(Number(val)))
     return void 0;
-  return unit === "a:spcPts" ? Number(val) / 100 : Number(val) / 1e5;
+  return unit2 === "a:spcPts" ? Number(val) / 100 : Number(val) / 1e5;
 };
 var richParagraphs = (txBody, colors, linkOf) => {
   const paras = [];
@@ -41322,76 +41901,112 @@ var readDeckState = async (archive) => {
     const shapes = [];
     const slots = [];
     let title = null;
-    const spTree = firstElement(doc, "p:spTree");
-    if (spTree !== null && spTree.childNodes !== null)
-      for (let i = 0; i < spTree.childNodes.length; i++) {
-        const node2 = spTree.childNodes.item(i);
-        if (node2.nodeType !== 1)
-          continue;
-        if (!["p:sp", "p:pic", "p:graphicFrame", "p:cxnSp", "p:grpSp"].includes(node2.nodeName))
-          continue;
-        const cNvPr = firstElement(node2, "p:cNvPr");
-        const ph = node2.nodeName === "p:sp" || node2.nodeName === "p:pic" ? phFacts(node2) : null;
-        const txBody = node2.nodeName === "p:sp" ? firstElement(node2, "p:txBody") : null;
-        const text = txBody === null ? null : drawingText(txBody) || null;
-        if (ph !== null && (ph.kind === "title" || ph.idx === 0))
-          title = text;
-        const shape = {
-          name: cNvPr?.getAttribute("name") ?? "",
-          id: Number(cNvPr?.getAttribute("id") ?? "0"),
-          type: node2.nodeName === "p:sp" ? ph !== null ? "placeholder" : firstElement(node2, "a:prstGeom") !== null ? "shape" : "textbox" : shapeType(node2),
-          placeholderIdx: ph?.idx ?? null,
-          placeholderKind: ph?.kind ?? null,
-          frame: shapeFrame(node2),
-          text
-        };
+    const addresses = /* @__PURE__ */ new Map();
+    const connectors = [];
+    const readNode = async (node2, chain, parents) => {
+      const top = parents.length === 0;
+      const cNvPr = firstElement(node2, "p:cNvPr");
+      const ph = node2.nodeName === "p:sp" || node2.nodeName === "p:pic" ? phFacts(node2) : null;
+      const txBody = node2.nodeName === "p:sp" ? firstElement(node2, "p:txBody") : null;
+      const text = txBody === null ? null : drawingText(txBody) || null;
+      if (top && ph !== null && (ph.kind === "title" || ph.idx === 0))
+        title = text;
+      const shape = {
+        name: cNvPr?.getAttribute("name") ?? "",
+        id: Number(cNvPr?.getAttribute("id") ?? "0"),
+        type: node2.nodeName === "p:sp" ? ph !== null ? "placeholder" : firstElement(node2, "a:prstGeom") !== null ? "shape" : "textbox" : shapeType(node2),
+        placeholderIdx: ph?.idx ?? null,
+        placeholderKind: ph?.kind ?? null,
+        frame: top ? shapeFrame(node2) : childFrame(node2, chain),
+        text
+      };
+      if (top) {
         const slot = slideSlot(node2, shape.name, text);
         if (slot !== null)
           slots.push(slot);
-        Object.assign(shape, description(node2));
-        const hyperlink = linkOf(childOf(cNvPr, ["a:hlinkClick"]));
-        if (hyperlink !== void 0)
-          shape.hyperlink = hyperlink;
-        if (node2.nodeName === "p:sp")
-          Object.assign(shape, shapeStyle(node2, colors));
-        if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp")
-          Object.assign(shape, lineEnds(node2));
-        const textDirection = txBody === null ? void 0 : textDirectionOf(childOf(txBody, ["a:bodyPr"])?.getAttribute("vert"));
-        if (textDirection !== void 0)
-          shape.textDirection = textDirection;
-        if (txBody !== null)
-          Object.assign(shape, bodyLayout(childOf(txBody, ["a:bodyPr"])));
-        if (node2.nodeName === "p:sp" || shape.type === "table") {
-          const lang = firstElement(node2, "a:rPr")?.getAttribute("lang");
-          if (lang !== null && lang !== void 0 && lang !== "")
-            shape.lang = lang;
-        }
-        if (txBody !== null) {
-          const paras = richParagraphs(txBody, colors, linkOf);
-          if (paras !== void 0)
-            shape.paragraphs = paras;
-        }
-        if (node2.nodeName === "p:pic") {
-          const embed = firstElement(node2, "a:blip")?.getAttribute("r:embed");
-          const tgt = embed === null || embed === void 0 ? null : slideRelMap.get(embed)?.target ?? null;
-          if (tgt !== null)
-            shape.image = path3.posix.basename(tgt);
-        }
-        if (shape.type === "table") {
-          shape.table = tableCells(node2);
-          const grid = firstElement(node2, "a:tblGrid");
-          if (grid !== null)
-            shape.colWidths = elements(grid, "a:gridCol").map((c) => emuToInch(Number(c.getAttribute("w"))));
-          Object.assign(shape, tableLayout(node2, colors, tableStyles2.styles));
-        }
-        if (shape.type === "chart") {
-          const rid = firstElement(node2, "c:chart")?.getAttribute("r:id") ?? "";
-          const chart = await chartData(archive, slideRelMap.get(rid)?.target ?? null);
-          if (chart !== null)
-            shape.chart = chart;
-        }
-        shapes.push(shape);
+      } else
+        shape.path = [...parents, shape.name];
+      Object.assign(shape, description(node2, chain));
+      const hyperlink = linkOf(childOf(cNvPr, ["a:hlinkClick"]));
+      if (hyperlink !== void 0)
+        shape.hyperlink = hyperlink;
+      if (node2.nodeName === "p:sp")
+        Object.assign(shape, shapeStyle(node2, colors));
+      if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp")
+        Object.assign(shape, lineEnds(node2));
+      if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp" || node2.nodeName === "p:pic")
+        Object.assign(shape, dashOf(node2));
+      const textDirection = txBody === null ? void 0 : textDirectionOf(childOf(txBody, ["a:bodyPr"])?.getAttribute("vert"));
+      if (textDirection !== void 0)
+        shape.textDirection = textDirection;
+      if (txBody !== null)
+        Object.assign(shape, bodyLayout(childOf(txBody, ["a:bodyPr"])));
+      if (node2.nodeName === "p:sp" || shape.type === "table") {
+        const lang = firstElement(node2, "a:rPr")?.getAttribute("lang");
+        if (lang !== null && lang !== void 0 && lang !== "")
+          shape.lang = lang;
       }
+      if (txBody !== null) {
+        const paras = richParagraphs(txBody, colors, linkOf);
+        if (paras !== void 0)
+          shape.paragraphs = paras;
+      }
+      if (node2.nodeName === "p:pic") {
+        const embed = firstElement(node2, "a:blip")?.getAttribute("r:embed");
+        const tgt = embed === null || embed === void 0 ? null : slideRelMap.get(embed)?.target ?? null;
+        if (tgt !== null)
+          shape.image = path3.posix.basename(tgt);
+      }
+      if (shape.type === "table") {
+        shape.table = tableCells(node2);
+        const grid = firstElement(node2, "a:tblGrid");
+        if (grid !== null)
+          shape.colWidths = elements(grid, "a:gridCol").map((c) => emuToInch(Number(c.getAttribute("w"))));
+        Object.assign(shape, tableLayout(node2, colors, tableStyles2.styles));
+      }
+      if (shape.type === "chart") {
+        const rid = firstElement(node2, "c:chart")?.getAttribute("r:id") ?? "";
+        const chart = await chartData(archive, slideRelMap.get(rid)?.target ?? null);
+        if (chart !== null)
+          shape.chart = chart;
+      }
+      const id2 = cNvPr?.getAttribute("id") ?? "";
+      if (!addresses.has(id2))
+        addresses.set(id2, { el: top ? shape.name : shape.path ?? [], preset: presetOf(node2) });
+      if (node2.nodeName === "p:cxnSp")
+        connectors.push({ shape, node: node2 });
+      if (node2.nodeName === "p:grpSp") {
+        const xf = xfrmOf(node2);
+        if (xf?.flipH === true)
+          shape.flipH = true;
+        if (xf?.flipV === true)
+          shape.flipV = true;
+        const inner = childChain(chain, node2);
+        const children = [];
+        for (const child of shapeChildren(node2))
+          children.push(await readNode(child, inner, [...parents, shape.name]));
+        shape.children = children;
+      }
+      return shape;
+    };
+    const spTree = firstElement(doc, "p:spTree");
+    for (const node2 of spTree === null ? [] : shapeChildren(spTree))
+      shapes.push(await readNode(node2, [], []));
+    for (const { shape, node: node2 } of connectors) {
+      const cNvCxnSpPr = firstElement(node2, "p:cNvCxnSpPr");
+      for (const [key, tag2] of [["from", "a:stCxn"], ["to", "a:endCxn"]]) {
+        const cxn = childOf(cNvCxnSpPr, [tag2]);
+        const end = cxn === null ? void 0 : addresses.get(cxn.getAttribute("id") ?? "");
+        if (cxn === null || end === void 0)
+          continue;
+        const idx = Number(cxn.getAttribute("idx") ?? "0");
+        const side = sideOfSite(end.preset, idx);
+        shape[key] = { el: end.el, ...side !== null ? { side } : { site: idx } };
+      }
+      const route = routeOf(presetOf(node2));
+      if (route !== null)
+        shape.route = route;
+    }
     const notesPart = slideRels.find((r) => r.kind === "notesSlide")?.target ?? null;
     let notes = null;
     if (notesPart !== null) {
@@ -41596,6 +42211,61 @@ var slidePrint = async (zip, slidePart, skip = [], repaired = [], released = [],
     assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts)
   };
 };
+var connectorPrints = (xml) => {
+  const connectors = /* @__PURE__ */ new Map();
+  const ids = /* @__PURE__ */ new Map();
+  if (!xml.includes("cxnSp"))
+    return { ids, connectors };
+  let doc;
+  try {
+    doc = parseXml(xml);
+  } catch {
+    return { ids, connectors };
+  }
+  const count = /* @__PURE__ */ new Map();
+  for (const cNvPr of elements(doc, "p:cNvPr")) {
+    const id = cNvPr.getAttribute("id") ?? "";
+    if (!ids.has(id))
+      ids.set(id, cNvPr.getAttribute("name") ?? "");
+    count.set(id, (count.get(id) ?? 0) + 1);
+  }
+  for (const cxn of elements(doc, "p:cxnSp")) {
+    const cNvPr = firstElement(cxn, "p:cNvPr");
+    const id = cNvPr?.getAttribute("id") ?? "";
+    if (count.get(id) !== 1)
+      continue;
+    const spPr = childOf(cxn, ["p:spPr"]);
+    const geometry = ["a:xfrm", "a:prstGeom", "a:custGeom"].map((tag2) => {
+      const el = childOf(spPr, [tag2]);
+      return el === null ? "" : serializeElement(el);
+    }).join("|");
+    const props = firstElement(cxn, "p:cNvCxnSpPr");
+    const glue = ["a:stCxn", "a:endCxn"].flatMap((tag2) => {
+      const el = childOf(props, [tag2]);
+      return el === null ? [] : [{ end: tag2, id: el.getAttribute("id") ?? "", idx: el.getAttribute("idx") ?? "" }];
+    });
+    connectors.set(id, { name: cNvPr?.getAttribute("name") ?? "", geometry, glue });
+  }
+  return { ids, connectors };
+};
+var changedConnectors = (before, after, allowed) => {
+  const was = connectorPrints(before);
+  if (was.connectors.size === 0)
+    return [];
+  const now = connectorPrints(after);
+  const changed = [];
+  const key = (g) => `${g.end}:${g.id}:${g.idx}`;
+  for (const [id, c] of was.connectors) {
+    const d = now.connectors.get(id);
+    if (d === void 0 || allowed.includes(Number(id)))
+      continue;
+    const added = d.glue.filter((g) => !c.glue.some((o) => key(o) === key(g)));
+    const dropped = c.glue.filter((g) => !d.glue.some((o) => key(o) === key(g)));
+    if (d.geometry !== c.geometry || added.length > 0 || dropped.some((g) => now.ids.has(g.id) && now.ids.get(g.id) === was.ids.get(g.id)))
+      changed.push(c.name);
+  }
+  return changed;
+};
 var slideParts = async (zip) => {
   const pres = await canonText(zip, "ppt/presentation.xml");
   return pres === null ? [] : slideList(zip, parseXml(pres), await readRels(zip, "ppt/presentation.xml")).map((s) => s.part ?? "");
@@ -41629,6 +42299,12 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
       else
         blocked.push(`slide ${exp.label}: speaker notes would change although no op set them`);
     }
+    for (const name of changedConnectors(
+      await canonText(before, exp.source) ?? "",
+      await canonText(after, outPart) ?? "",
+      exp.connectors ?? []
+    ))
+      blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`);
     if (exp.assets === "any")
       continue;
     const image = (hash2) => `image:${hash2}[]`;
@@ -42536,19 +43212,19 @@ var removeAnimations = (timing, units, dead) => {
   const removed = [];
   const keys = /* @__PURE__ */ new Set();
   const clicked = /* @__PURE__ */ new Set();
-  for (const unit of units) {
-    if (!attached(unit, timing))
+  for (const unit2 of units) {
+    if (!attached(unit2, timing))
       continue;
-    effectKeys(unit).forEach((key) => keys.add(key));
-    const group = clickGroupOf(unit);
-    if (group !== null && [unit, ...elements(unit, "p:par")].some((par) => isEffect(par) && nodeTypeOf(par) === "clickEffect"))
+    effectKeys(unit2).forEach((key) => keys.add(key));
+    const group = clickGroupOf(unit2);
+    if (group !== null && [unit2, ...elements(unit2, "p:par")].some((par) => isEffect(par) && nodeTypeOf(par) === "clickEffect"))
       clicked.add(group);
-    removed.push(unit);
-    if (unit === timing) {
+    removed.push(unit2);
+    if (unit2 === timing) {
       timing.parentNode?.removeChild(timing);
       return removed;
     }
-    removeTimeNode(unit);
+    removeTimeNode(unit2);
   }
   for (const group of clicked) {
     const first = attached(group, timing) ? elements(group, "p:par").find(isEffect) : void 0;
@@ -42588,11 +43264,11 @@ var SCOPES = [
       its effect, its interactive sequence, else the whole timing  */
   (el) => {
     const timing = closest(el, ["p:timing"]);
-    const unit = timing === null ? null : animationUnit(el);
-    return timing === null || unit === null ? null : {
-      doomed: unit,
-      what: unit === timing ? "the animations" : "an animation",
-      remove: () => void removeAnimations(timing, [unit], () => false)
+    const unit2 = timing === null ? null : animationUnit(el);
+    return timing === null || unit2 === null ? null : {
+      doomed: unit2,
+      what: unit2 === timing ? "the animations" : "an animation",
+      remove: () => void removeAnimations(timing, [unit2], () => false)
     };
   },
   /*  a dead fallback goes, its choice stays  */
@@ -42645,11 +43321,11 @@ var dropDangling = (doc, rels) => {
     return { actions: [], released: [] };
   const ids = new Set(elements(rels, "Relationship").map((r) => r.getAttribute("Id") ?? ""));
   const dropped = [];
-  const candidates = /* @__PURE__ */ new Set();
+  const candidates2 = /* @__PURE__ */ new Set();
   const take = (doomed) => {
     for (const ref of relRefs(doomed))
       if (ids.has(ref.attr.value))
-        candidates.add(ref.attr.value);
+        candidates2.add(ref.attr.value);
   };
   for (const { el, attr } of relRefs(root).filter((ref) => ref.attr.value !== "" && !ids.has(ref.attr.value))) {
     if (!attached(el, root))
@@ -42684,7 +43360,7 @@ var dropDangling = (doc, rels) => {
     }
   }
   const still = new Set(relRefs(root).map((ref) => ref.attr.value));
-  return { actions: dropped, released: [...candidates].filter((id) => !still.has(id)) };
+  return { actions: dropped, released: [...candidates2].filter((id) => !still.has(id)) };
 };
 var uniquifyShapeIds = (slide) => {
   const nextId = PartAllocator.shapeIds(slide);
@@ -42836,8 +43512,8 @@ var jpegSize = (b) => {
 var SVG_UNITS = { "": 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
 var svgLength = (value) => {
   const m = /^\s*([0-9]*\.?[0-9]+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(value ?? "");
-  const unit = SVG_UNITS[(m?.[2] ?? "").toLowerCase()];
-  return m === null || unit === void 0 ? null : Number(m[1]) * unit;
+  const unit2 = SVG_UNITS[(m?.[2] ?? "").toLowerCase()];
+  return m === null || unit2 === void 0 ? null : Number(m[1]) * unit2;
 };
 var svgSize = (b) => {
   const root = /<svg\b([^>]*)>/i.exec(b.toString("utf8", 0, Math.min(b.length, 65536)));
@@ -43144,9 +43820,9 @@ var buildRun = (doc, run, lang, kept = null, own2) => {
   });
   return out;
 };
-var spacing = (doc, tag2, unit, val) => {
+var spacing = (doc, tag2, unit2, val) => {
   const el = doc.createElementNS(NS_A, tag2);
-  const v = doc.createElementNS(NS_A, unit);
+  const v = doc.createElementNS(NS_A, unit2);
   v.setAttribute("val", String(Math.round(val)));
   el.appendChild(v);
   return el;
@@ -43752,22 +44428,25 @@ var finishShape = (shape, el) => {
     blipFill.removeChild(old);
   blipFill.insertBefore(srcRect, firstElement(blipFill, "a:stretch") ?? firstElement(blipFill, "a:tile"));
 };
+var ooxmlDash = (dash) => dash.startsWith("long") ? `lg${dash.slice(4)}` : dash;
 var addElement = (slide, gen, el, lang, colors) => {
   if (el.type === "connector") {
-    const x = Math.min(el.from[0], el.to[0]);
-    const y = Math.min(el.from[1], el.to[1]);
+    const from = Array.isArray(el.from) ? el.from : [0, 0];
+    const to = Array.isArray(el.to) ? el.to : [0, 0];
+    const x = Math.min(from[0], to[0]);
+    const y = Math.min(from[1], to[1]);
     const arrow = (a) => a === void 0 || a === "none" ? null : a;
     slide.addShape(gen.ShapeType["line"], {
       x,
       y,
-      w: Math.abs(el.to[0] - el.from[0]),
-      h: Math.abs(el.to[1] - el.from[1]),
-      flipH: el.to[0] < el.from[0],
-      flipV: el.to[1] < el.from[1],
+      w: Math.abs(to[0] - from[0]),
+      h: Math.abs(to[1] - from[1]),
+      flipH: to[0] < from[0],
+      flipV: to[1] < from[1],
       line: {
         color: colors.gen(el.color ?? "4A4A4A"),
         width: el.widthPt ?? 1.5,
-        ...el.dash !== void 0 && el.dash !== "solid" && { dashType: el.dash === "longDash" ? "lgDash" : el.dash },
+        ...el.dash !== void 0 && el.dash !== "solid" && { dashType: ooxmlDash(el.dash) },
         /*  the flips keep the path start at `from`: head = start  */
         ...arrow(el.startArrow) !== null && { beginArrowType: arrow(el.startArrow) },
         ...arrow(el.endArrow) !== null && { endArrowType: arrow(el.endArrow) }
@@ -43795,7 +44474,11 @@ var addElement = (slide, gen, el, lang, colors) => {
           color: colors.gen(el.fill),
           ...el.transparency !== void 0 && { transparency: el.transparency }
         } },
-        ...el.border !== void 0 && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } }
+        ...el.border !== void 0 && { line: {
+          color: colors.gen(el.border),
+          width: el.borderPt ?? 1,
+          ...el.dash !== void 0 && { dashType: ooxmlDash(el.dash) }
+        } }
       });
       break;
     case "table": {
@@ -43862,10 +44545,18 @@ var addElement = (slide, gen, el, lang, colors) => {
           color: colors.gen(el.fill),
           ...el.transparency !== void 0 && { transparency: el.transparency }
         } },
-        ...el.border !== void 0 && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1 } },
+        ...el.border !== void 0 && { line: {
+          color: colors.gen(el.border),
+          width: el.borderPt ?? 1,
+          ...el.dash !== void 0 && { dashType: ooxmlDash(el.dash) }
+        } },
         /*  a line is nothing but its outline (PptxGenJS needs one):
             without a border, the connector's default stroke  */
-        ...el.border === void 0 && el.shape === "line" && { line: { color: colors.gen("4A4A4A"), width: el.borderPt ?? 1.5 } },
+        ...el.border === void 0 && el.shape === "line" && { line: {
+          color: colors.gen("4A4A4A"),
+          width: el.borderPt ?? 1.5,
+          ...el.dash !== void 0 && { dashType: ooxmlDash(el.dash) }
+        } },
         color: el.fontColor !== void 0 ? colors.gen(el.fontColor) : el.fill !== void 0 ? colors.onFill(el.fill, el.transparency) : colors.inherit,
         ...el.fontSize !== void 0 && { fontSize: el.fontSize }
       });
@@ -43916,7 +44607,7 @@ var setAlpha = (color, transparency) => {
 };
 var shapeProps = (shape) => childrenOf(shape, ["p:spPr", "p:grpSpPr"])[0] ?? null;
 var transformOf = (shape) => shape.nodeName === "p:graphicFrame" ? childrenOf(shape, ["p:xfrm"])[0] ?? null : childrenOf(shapeProps(shape), ["a:xfrm"])[0] ?? null;
-var boxOf = (xfrm) => {
+var boxOf2 = (xfrm) => {
   const off = childrenOf(xfrm, ["a:off"])[0];
   const ext = childrenOf(xfrm, ["a:ext"])[0];
   if (off === void 0 || ext === void 0)
@@ -44310,7 +45001,7 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
 };
 var fitToFrame = (shape, size, fit) => {
   const blipFill = childrenOf(shape, ["p:blipFill"])[0] ?? null;
-  const box = boxOf(transformOf(shape));
+  const box = boxOf2(transformOf(shape));
   if (blipFill === null || box === null || childrenOf(blipFill, ["a:tile"]).length > 0)
     return;
   let srcRect = childrenOf(blipFill, ["a:srcRect"])[0];
@@ -44357,6 +45048,16 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
     ]);
   if (set2.borderPt !== void 0)
     outlineOf(shape).setAttribute("w", String(Math.round(set2.borderPt * 12700)));
+  if (set2.dash !== void 0) {
+    const ln = outlineOf(shape);
+    for (const old of childrenOf(ln, ["a:prstDash", "a:custDash"]))
+      ln.removeChild(old);
+    const dash = shape.ownerDocument.createElementNS(NS_A, "a:prstDash");
+    dash.setAttribute("val", ooxmlDash(set2.dash));
+    insertOrdered(ln, dash, ["a:round", "a:bevel", "a:miter", "a:headEnd", "a:tailEnd", "a:extLst"]);
+  }
+  if (set2.rename !== void 0)
+    firstElement(shape, "p:cNvPr")?.setAttribute("name", set2.rename);
   if (set2.altText !== void 0)
     setDescription(shape, "descr", set2.altText);
   if (set2.title !== void 0)
@@ -44376,6 +45077,26 @@ var replaceExisting = (slide, replace) => {
     for (const run of done.dropped)
       refs.push(...relRefs(run).map((ref) => ref.attr.value));
   };
+  const replaceIn = (shape, key) => {
+    if (shape.nodeName === "p:grpSp") {
+      for (const child of childrenOf(shape).filter((c) => c.nodeName !== "p:nvGrpSpPr" && c.nodeName !== "p:grpSpPr")) {
+        const childKey = elementKey([...keyPath(key), firstElement(child, "p:cNvPr")?.getAttribute("name") ?? ""]);
+        if (!replace.skip.includes(childKey))
+          replaceIn(child, childKey);
+      }
+      return;
+    }
+    for (const txBody of elements(shape, "p:txBody"))
+      take(replaceInBody(txBody, replace));
+    for (const tbl of elements(shape, "a:tbl"))
+      rowsOf(tbl).forEach((tr, row) => {
+        cellsOf(tr).forEach((tc, col) => {
+          const body = childrenOf(tc, ["a:txBody"])[0];
+          if (body !== void 0 && !replace.skipCells.some((c) => c.name === key && (c.row === row || c.row === -1) && (c.col === col || c.col === -1)))
+            take(replaceInBody(body, replace));
+        });
+      });
+  };
   for (let n = spTree?.firstChild ?? null; n !== null; n = n.nextSibling) {
     if (n.nodeType !== 1)
       continue;
@@ -44384,16 +45105,7 @@ var replaceExisting = (slide, replace) => {
     const phType = shape.nodeName === "p:sp" ? firstElement(shape, "p:ph")?.getAttribute("type") ?? null : null;
     if (replace.skip.includes(name) || phType !== null && replace.skip.includes(`@${phType}`))
       continue;
-    for (const txBody of elements(shape, "p:txBody"))
-      take(replaceInBody(txBody, replace));
-    for (const tbl of elements(shape, "a:tbl"))
-      rowsOf(tbl).forEach((tr, row) => {
-        cellsOf(tr).forEach((tc, col) => {
-          const body = childrenOf(tc, ["a:txBody"])[0];
-          if (body !== void 0 && !replace.skipCells.some((c) => c.name === name && (c.row === row || c.row === -1) && (c.col === col || c.col === -1)))
-            take(replaceInBody(body, replace));
-        });
-      });
+    replaceIn(shape, name);
   }
   return { count, refs };
 };
@@ -44425,7 +45137,7 @@ var fitOf = (pic, size) => {
     return "contain";
   if (insets.some((v) => v > 0))
     return "crop";
-  const box = boxOf(transformOf(pic));
+  const box = boxOf2(transformOf(pic));
   return box !== null && fitImage(box, size, "crop") !== null ? "stretch" : "crop";
 };
 var pictureSize = async (pkg, part, rels, pic) => {
@@ -45288,6 +46000,213 @@ var setChartData = async (pkg, slidePart, rels, shape, data) => {
   return { relId, warning: null };
 };
 
+// src/engine/inplace/connectors.ts
+var MARGIN = EMU_PER_INCH / 4;
+var presetOf2 = (shape) => childOf(childOf(shape, ["p:spPr"]), ["a:prstGeom"])?.getAttribute("prst") ?? null;
+var sitePreset = (shape) => {
+  const preset = presetOf2(shape);
+  return gluable(preset) ? preset : null;
+};
+var shapeById = (slide, id) => {
+  const cNvPr = elements(slide, "p:cNvPr").find((el) => el.getAttribute("id") === id);
+  return cNvPr === void 0 ? null : cNvPr.parentNode?.parentNode;
+};
+var frameOf = (shape, inherited) => xfrmOf(shape) ?? inherited(shape);
+var centerOf2 = (shape, inherited) => {
+  const xf = frameOf(shape, inherited);
+  return xf === null ? null : toSlide(chainOf(shape), { x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 });
+};
+var siteOf = (shape, idx, inherited) => {
+  const site = siteAt(sitePreset(shape), idx);
+  const xf = frameOf(shape, inherited);
+  if (site === null || xf === null)
+    return null;
+  const chain = chainOf(shape);
+  return {
+    point: toSlide(chain, localToParent(xf, { x: site.x * xf.w, y: site.y * xf.h })),
+    dir: dirToSlide(chain, dirOfShape(xf, SIDE_DIRS[site.side]))
+  };
+};
+var GLUE = ["a:stCxn", "a:endCxn"];
+var routeGlued = (slide, cxn, inherited) => {
+  const xf = xfrmOf(cxn);
+  if (xf === null)
+    return;
+  const chain = chainOf(cxn);
+  const now = connectorEnds(xf);
+  const current = [toSlide(chain, now.from), toSlide(chain, now.to)];
+  const props = firstElement(cxn, "p:cNvCxnSpPr");
+  const [from, to] = GLUE.map((tag2, i) => {
+    const glue = childOf(props, [tag2]);
+    const end = glue === null ? null : shapeById(slide, glue.getAttribute("id") ?? "");
+    const site = end === null || end === cxn ? null : siteOf(end, Number(glue?.getAttribute("idx") ?? "0"), inherited);
+    return site ?? { point: current[i], dir: null };
+  });
+  writeRoute(cxn, routeOf(presetOf2(cxn)) ?? "straight", from, to);
+};
+var writeRoute = (cxn, route, from, to) => {
+  const chain = chainOf(cxn);
+  const local = (end) => ({
+    point: fromSlide(chain, end.point),
+    dir: end.dir === null ? null : dirFromSlide(chain, end.dir)
+  });
+  const o = fromSlide(chain, { x: 0, y: 0 });
+  const m = fromSlide(chain, { x: MARGIN, y: 0 });
+  const geo = routeConnector(route, local(from), local(to), Math.hypot(m.x - o.x, m.y - o.y));
+  const doc = cxn.ownerDocument;
+  const xfrm = xfrmElement(cxn);
+  if (xfrm === null)
+    return;
+  for (const attr of ["rot", "flipH", "flipV"])
+    xfrm.removeAttribute(attr);
+  if (geo.rot !== 0)
+    xfrm.setAttribute("rot", String(geo.rot * 6e4));
+  if (geo.flipH)
+    xfrm.setAttribute("flipH", "1");
+  if (geo.flipV)
+    xfrm.setAttribute("flipV", "1");
+  const off = childOf(xfrm, ["a:off"]);
+  const ext = childOf(xfrm, ["a:ext"]);
+  off?.setAttribute("x", String(Math.round(geo.x)));
+  off?.setAttribute("y", String(Math.round(geo.y)));
+  ext?.setAttribute("cx", String(Math.round(geo.w)));
+  ext?.setAttribute("cy", String(Math.round(geo.h)));
+  const spPr = childOf(cxn, ["p:spPr"]);
+  const old = childrenOf(spPr, ["a:prstGeom", "a:custGeom"])[0] ?? null;
+  const prstGeom = doc.createElementNS(NS_A, "a:prstGeom");
+  prstGeom.setAttribute("prst", geo.prst);
+  const avLst = doc.createElementNS(NS_A, "a:avLst");
+  if (geo.adj !== null) {
+    const gd = doc.createElementNS(NS_A, "a:gd");
+    gd.setAttribute("name", "adj1");
+    gd.setAttribute("fmla", `val ${geo.adj}`);
+    avLst.appendChild(gd);
+  }
+  prstGeom.appendChild(avLst);
+  if (old !== null)
+    spPr?.replaceChild(prstGeom, old);
+  else
+    spPr?.insertBefore(prstGeom, xfrm.nextSibling);
+};
+var makeConnector = (sp) => {
+  const doc = sp.ownerDocument;
+  const cxn = doc.createElementNS(NS_P, "p:cxnSp");
+  const nv = doc.createElementNS(NS_P, "p:nvCxnSpPr");
+  const nvSpPr = childOf(sp, ["p:nvSpPr"]);
+  const cNvPr = childOf(nvSpPr, ["p:cNvPr"]);
+  const nvPr = childOf(nvSpPr, ["p:nvPr"]);
+  if (cNvPr !== null)
+    nv.appendChild(cNvPr);
+  nv.appendChild(doc.createElementNS(NS_P, "p:cNvCxnSpPr"));
+  nv.appendChild(nvPr ?? doc.createElementNS(NS_P, "p:nvPr"));
+  cxn.appendChild(nv);
+  for (const part of childrenOf(sp, ["p:spPr", "p:style", "p:extLst"]))
+    cxn.appendChild(part);
+  sp.parentNode?.replaceChild(cxn, sp);
+  return cxn;
+};
+var glueConnector = (slide, cxn, ends, inherited) => {
+  const xf = xfrmOf(cxn);
+  const now = xf === null ? null : connectorEnds(xf);
+  const props = firstElement(cxn, "p:cNvCxnSpPr");
+  const at = (end, free) => end !== void 0 ? centerOf2(end.shape, inherited) : free ?? null;
+  const points = [at(ends.from, now?.from), at(ends.to, now?.to)];
+  GLUE.forEach((tag2, i) => {
+    const end = i === 0 ? ends.from : ends.to;
+    const self2 = points[i];
+    const other = points[1 - i];
+    if (end === void 0 || props === null)
+      return;
+    const side = end.side !== "auto" ? end.side : self2 !== null && self2 !== void 0 && other !== null && other !== void 0 ? facingSide(self2, other) : "right";
+    const glue = cxn.ownerDocument.createElementNS(NS_A, tag2);
+    glue.setAttribute("id", firstElement(end.shape, "p:cNvPr")?.getAttribute("id") ?? "");
+    glue.setAttribute("idx", String(siteIndex(sitePreset(end.shape), side) ?? 0));
+    for (const old of childrenOf(props, [tag2]))
+      props.removeChild(old);
+    props.insertBefore(glue, i === 0 ? childOf(props, ["a:endCxn", "a:extLst"]) : childOf(props, ["a:extLst"]));
+  });
+  routeGlued(slide, cxn, inherited);
+};
+var dropGlue = (slide, ids) => {
+  const gone = new Set(ids);
+  if (gone.size === 0)
+    return;
+  for (const props of elements(slide, "p:cNvCxnSpPr"))
+    for (const glue of childrenOf(props, GLUE))
+      if (gone.has(glue.getAttribute("id") ?? ""))
+        props.removeChild(glue);
+};
+var childFramePatch = (shape, frame) => {
+  const out = { ...frame };
+  for (const g of chainOf(shape)) {
+    const s = scaleOf(g);
+    const ch = g.ch ?? g;
+    if (out.x !== void 0)
+      out.x = (ch.x + (inchToEmu(out.x) - g.x) / s.x) / EMU_PER_INCH;
+    if (out.y !== void 0)
+      out.y = (ch.y + (inchToEmu(out.y) - g.y) / s.y) / EMU_PER_INCH;
+    if (out.w !== void 0)
+      out.w = out.w / s.x;
+    if (out.h !== void 0)
+      out.h = out.h / s.y;
+  }
+  return out;
+};
+var coverOf = (shape) => {
+  const xf = xfrmOf(shape);
+  if (xf === null)
+    return null;
+  const corners = [{ x: 0, y: 0 }, { x: xf.w, y: 0 }, { x: 0, y: xf.h }, { x: xf.w, y: xf.h }].map((p) => localToParent(xf, p));
+  return {
+    x0: Math.min(...corners.map((p) => p.x)),
+    y0: Math.min(...corners.map((p) => p.y)),
+    x1: Math.max(...corners.map((p) => p.x)),
+    y1: Math.max(...corners.map((p) => p.y))
+  };
+};
+var refitGroups = (group) => {
+  for (let g = group; g !== null && g.nodeName === "p:grpSp"; g = g.parentNode) {
+    const xf = xfrmOf(g);
+    const xfrm = xfrmElement(g);
+    if (xf === null || xfrm === null || xf.ch === void 0 || xf.rot !== 0 || xf.flipH || xf.flipV)
+      return;
+    const covers = childrenOf(g).filter((c) => c.nodeName !== "p:nvGrpSpPr" && c.nodeName !== "p:grpSpPr").map(coverOf).filter((c) => c !== null);
+    if (covers.length === 0)
+      return;
+    const s = scaleOf(xf);
+    const ch = { x: Math.min(...covers.map((c) => c.x0)), y: Math.min(...covers.map((c) => c.y0)) };
+    const chW = Math.max(...covers.map((c) => c.x1)) - ch.x;
+    const chH = Math.max(...covers.map((c) => c.y1)) - ch.y;
+    const set2 = (name, a, b, va, vb) => {
+      const el = childOf(xfrm, [name]);
+      el?.setAttribute(a, String(Math.round(va)));
+      el?.setAttribute(b, String(Math.round(vb)));
+    };
+    set2("a:off", "x", "y", xf.x + (ch.x - xf.ch.x) * s.x, xf.y + (ch.y - xf.ch.y) * s.y);
+    set2("a:ext", "cx", "cy", chW * s.x, chH * s.y);
+    set2("a:chOff", "x", "y", ch.x, ch.y);
+    set2("a:chExt", "cx", "cy", chW, chH);
+  }
+};
+var placeholderIn = (doc, type, idx) => {
+  const sps = doc === null ? [] : elements(doc, "p:sp");
+  const phOf = (sp) => firstElement(sp, "p:ph");
+  return sps.find((sp) => idx !== null && phOf(sp)?.getAttribute("idx") === idx) ?? sps.find((sp) => phOf(sp) !== null && (phOf(sp)?.getAttribute("type") ?? "body") === type) ?? null;
+};
+var inheritedXfrm = (layout, master) => (shape) => {
+  const ph = firstElement(shape, "p:ph");
+  if (ph === null)
+    return null;
+  const type = ph.getAttribute("type") ?? "body";
+  const typed = type === "ctrTitle" ? "title" : type === "subTitle" || type === "obj" ? "body" : type;
+  const own2 = placeholderIn(layout, type, ph.getAttribute("idx"));
+  const xf = own2 === null ? null : xfrmOf(own2);
+  return xf ?? (() => {
+    const base = placeholderIn(master, typed, null);
+    return base === null ? null : xfrmOf(base);
+  })();
+};
+
 // src/engine/inplace/slides.ts
 var isPlaceholder = (idx) => (shape) => {
   const ph = firstElement(shape, "p:ph");
@@ -45657,7 +46576,30 @@ var listStyleOf = async (pass, shape) => {
   const { layoutDoc, masterDoc } = await contextOf(pass);
   return placeholderListStyle(shape, layoutDoc, masterDoc);
 };
-var shapeNamed = (pass, name, band) => (band === void 0 ? void 0 : pass.copies.get(band)) ?? findShape(pass.slide, name, isTopLevel);
+var nameOf = (shape) => firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? "";
+var shapeNamed = (pass, name, band) => {
+  const copy = band === void 0 ? void 0 : pass.copies.get(band);
+  if (copy !== void 0)
+    return copy;
+  const path11 = keyPath(name);
+  let shape = null;
+  for (let i = 0; i < path11.length; i++) {
+    const renamed = pass.renamed.get(elementKey(path11.slice(0, i + 1)));
+    if (renamed !== void 0)
+      shape = renamed.parentNode === null ? null : renamed;
+    else if (i === 0)
+      shape = findShape(pass.slide, path11[0], isTopLevel);
+    else
+      shape = shape === null || shape.nodeName !== "p:grpSp" ? null : shapeChildren(shape).find((child) => nameOf(child) === path11[i]) ?? null;
+    if (shape === null)
+      return null;
+  }
+  return shape;
+};
+var leave = (pass, ids) => {
+  ids.forEach((id) => pass.gone.add(id));
+  dropGlue(pass.slide, ids);
+};
 var release = (pass, shape) => {
   for (const ref of relRefs(shape))
     pass.unused.add(ref.attr.value);
@@ -45675,7 +46617,7 @@ var REPLAY = {
       for (const ref of relRefs(shape))
         pass.relaid.refs.add(ref.attr.value);
     }
-    goneIds(slide, done.removed).forEach((id) => pass.gone.add(id));
+    leave(pass, goneIds(slide, done.removed));
     for (const { shape, layout } of done.created)
       pass.relaid.images.push(...await adoptLayoutRels(pkg, part, rels, layout, shape));
   },
@@ -45706,10 +46648,13 @@ var REPLAY = {
       if (relId !== void 0)
         pass.forced.add(relId);
     }
+    const group = shape.parentNode;
     removeShape(shape);
     if (step.band !== void 0 && pass.copies.get(step.band) === shape)
       pass.copies.delete(step.band);
-    goneIds(slide, [shape]).forEach((id) => pass.gone.add(id));
+    leave(pass, goneIds(slide, [shape]));
+    if (group?.nodeName === "p:grpSp")
+      refitGroups(group);
   },
   /*  a placeholder's text (its references may go unless appended to),
       or a picture into a picture placeholder  */
@@ -45743,16 +46688,23 @@ var REPLAY = {
     if (shape === null)
       throw missing(pass, `element '${edit.name}'`);
     release(pass, shape);
+    const group = shape.parentNode?.nodeName === "p:grpSp" ? shape.parentNode : null;
+    const frame = edit.set.frame;
+    const applied = group === null || frame === void 0 ? edit : { ...edit, set: { ...edit.set, frame: childFramePatch(shape, frame) } };
     const swap = await applyEdit(
       pass.pkg,
       pass.part,
       pass.rels,
       shape,
-      edit,
+      applied,
       pass.work.lang,
       await listStyleOf(pass, shape),
       pass.work.palette
     );
+    if (group !== null && frame !== void 0)
+      refitGroups(group);
+    if (edit.set.rename !== void 0)
+      pass.renamed.set(edit.name, shape);
     if (swap !== null)
       pass.swaps.push(swap);
     if (edit.set.data !== void 0)
@@ -45779,7 +46731,7 @@ var REPLAY = {
     pass.bands.push(band);
     for (const id of band.refs)
       pass.unused.add(id);
-    band.gone.forEach((id) => pass.gone.add(id));
+    leave(pass, band.gone);
     if (band.clone !== null)
       pass.copies.set(step.band, band.clone);
     else if (step.content === false)
@@ -45797,10 +46749,31 @@ var REPLAY = {
   add: async (pass, step) => {
     if (pass.placed === null)
       pass.placed = pass.work.generated === null ? /* @__PURE__ */ new Map() : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part);
-    const shape = pass.placed.get(step.element);
+    let shape = pass.placed.get(step.element);
     if (shape === void 0)
       return;
     enter(pass.slide, shape);
+    if (step.element.rename !== void 0)
+      firstElement(shape, "p:cNvPr")?.setAttribute("name", step.element.rename);
+    const spec = step.element.spec;
+    if (spec.type === "connector" && (step.element.glue !== void 0 || (spec.route ?? "straight") !== "straight")) {
+      shape = makeConnector(shape);
+      pass.placed.set(step.element, shape);
+      const ends = {};
+      for (const key of ["from", "to"]) {
+        const glue = step.element.glue?.[key];
+        const end = glue === void 0 ? null : typeof glue.target === "string" ? shapeNamed(pass, glue.target) : pass.placed.get(glue.target) ?? null;
+        if (glue !== void 0 && end === null)
+          throw missing(pass, `element the connector '${step.element.name ?? ""}' is glued to`);
+        if (glue !== void 0 && end !== null)
+          ends[key] = { shape: end, side: glue.side };
+      }
+      if (spec.route !== void 0 && spec.route !== "straight")
+        setPreset(shape, spec.route === "elbow" ? "bentConnector3" : "curvedConnector3");
+      else
+        setPreset(shape, "straightConnector1");
+      glueConnector(pass.slide, shape, ends, await inheritedOf(pass));
+    }
     moveShape(shape, "front");
     moveShape(shape, step.zOrder);
   },
@@ -45808,7 +46781,21 @@ var REPLAY = {
     const shape = typeof step.target === "string" ? shapeNamed(pass, step.target, step.band) : pass.placed?.get(step.target) ?? null;
     if (shape !== null)
       moveShape(shape, step.zOrder);
+  },
+  /*  a glued connector routed anew between its ends as they lie now  */
+  route: async (pass, step) => {
+    const shape = typeof step.target === "string" ? shapeNamed(pass, step.target) : pass.placed?.get(step.target) ?? null;
+    if (shape !== null && shape.parentNode !== null && shape.nodeName === "p:cxnSp")
+      routeGlued(pass.slide, shape, await inheritedOf(pass));
   }
+};
+var inheritedOf = async (pass) => {
+  const { layoutDoc, masterDoc } = await contextOf(pass);
+  return inheritedXfrm(layoutDoc, masterDoc);
+};
+var setPreset = (cxn, prst) => {
+  for (const geom of elements(cxn, "a:prstGeom"))
+    geom.setAttribute("prst", prst);
 };
 var enter = (slide, shape) => {
   const spTree = firstElement(slide, "p:spTree");
@@ -45839,7 +46826,8 @@ var editSlide = async (pkg, work) => {
     notesReplaces: [],
     notesSet: false,
     placed: null,
-    context: null
+    context: null,
+    renamed: /* @__PURE__ */ new Map()
   };
   for (const step of entry.steps)
     await REPLAY[step.kind](pass, step);
@@ -51623,6 +52611,11 @@ var expectations = (states) => states.map(({ entry, touched, released, repairs, 
   textReplaced: entry.edits.some((e) => e.set.text !== void 0 || e.set.cells !== void 0 || e.set.removeRows !== void 0 || e.set.removeCols !== void 0) || entry.fills.some((f) => f.text !== void 0 && !f.append) || runImages,
   replaced: replacedImages,
   charts,
+  /*  the connectors routed anew, and those an el.set gives a frame  */
+  connectors: [
+    ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [r.id]),
+    ...entry.edits.flatMap((e) => e.id !== void 0 && e.set.frame !== void 0 ? [e.id] : [])
+  ],
   released,
   repaired: { before: sourceRepairs, after: repairs, released: partReleased }
 }));
@@ -51707,18 +52700,18 @@ var replaceSkipped = (states, warnings) => {
       return;
     const slide = s.closure[0];
     const target = new Map((slide?.rels ?? []).map((r) => [r.id, r.target]));
-    const frameOf = /* @__PURE__ */ new Map();
+    const frameOf2 = /* @__PURE__ */ new Map();
     for (const frame of slide?.doc === null || slide === void 0 ? [] : elements(slide.doc, "p:graphicFrame"))
       for (const ref of relRefs(frame)) {
         const part = target.get(ref.attr.value) ?? null;
         if (part !== null)
-          frameOf.set(part, firstElement(frame, "p:cNvPr")?.getAttribute("name") ?? "");
+          frameOf2.set(part, firstElement(frame, "p:cNvPr")?.getAttribute("name") ?? "");
       }
     for (const replace of s.entry.replaces) {
       const found = /* @__PURE__ */ new Map();
       for (const view of s.closure) {
         const kind = UNREPLACED_PARTS.find(([re]) => re.test(view.part))?.[1];
-        const frame = frameOf.get(view.part);
+        const frame = frameOf2.get(view.part);
         if (kind === void 0 || view.doc === null || frame !== void 0 && replace.skip.includes(frame))
           continue;
         const texts = [...elements(view.doc, "a:t"), ...elements(view.doc, "c:v").filter(inStringCache)].map((t) => t.textContent ?? "");
@@ -51928,12 +52921,23 @@ var executeOps = async (deckFile, rawDoc, opts) => {
       `${plan.warnings.length} lint finding(s) under --strict`,
       { warnings: plan.warnings }
     );
+  const rerouted = (ids) => plan.entries.flatMap((entry, index) => entry.rerouted.length === 0 ? [] : [{ index, id: ids(index), connectors: entry.rerouted }]);
   if (opts.dryRun) {
     await preflight(plan, archive);
+    const moved2 = rerouted((index) => {
+      const id = plan.entries[index]?.virtualId ?? 0;
+      return id > 0 ? id : null;
+    });
     return {
       file: deck.file,
       rev: { before: deck.rev, after: null },
-      result: { applied: doc.ops.length, slideCount: plan.entries.length, dryRun: true, slides: {} },
+      result: {
+        applied: doc.ops.length,
+        slideCount: plan.entries.length,
+        dryRun: true,
+        slides: {},
+        ...moved2.length > 0 && { rerouted: moved2 }
+      },
       warnings: plan.warnings
     };
   }
@@ -51967,6 +52971,7 @@ var executeOps = async (deckFile, rawDoc, opts) => {
       slides: hits.map(([index, count]) => ({ id: finalState.slides[index]?.id ?? 0, index, count }))
     };
   });
+  const moved = rerouted((index) => finalState.slides[index]?.id ?? null);
   return {
     file: finalState.file,
     rev: { before: deck.rev, after: finalState.rev },
@@ -51975,7 +52980,8 @@ var executeOps = async (deckFile, rawDoc, opts) => {
       slideCount: session.slideCount,
       dryRun: false,
       slides,
-      ...replacements.length > 0 && { replacements }
+      ...replacements.length > 0 && { replacements },
+      ...moved.length > 0 && { rerouted: moved }
     },
     warnings: [...plan.warnings, ...session.warnings]
   };
@@ -52069,6 +53075,7 @@ var cmdSchema = (argv) => {
 };
 
 // src/commands/state.ts
+var withChildren = (shapes) => shapes.flatMap((s) => [s, ...withChildren(s.children ?? [])]);
 var renderSlide = (slide, level) => {
   const base = {
     id: slide.id,
@@ -52085,8 +53092,9 @@ var renderSlide = (slide, level) => {
     return {
       ...base,
       ...section,
-      texts: slide.shapes.filter((s) => s.text !== null || s.table !== void 0).map((s) => ({
+      texts: withChildren(slide.shapes).filter((s) => s.text !== null || s.table !== void 0).map((s) => ({
         name: s.name,
+        ...s.path !== void 0 && { path: s.path },
         ...s.placeholderIdx !== null && { placeholder: s.placeholderIdx },
         ...s.text !== null && { text: s.text },
         ...s.table !== void 0 && { table: s.table }

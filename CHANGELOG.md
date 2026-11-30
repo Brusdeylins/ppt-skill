@@ -2,6 +2,59 @@
 
 ## 1.3.0
 
+- **Group children by path.** `el.set` and `el.rm` address a child of a
+  group by its path of names, `"name": ["Gruppe", "Kind"]` (nested
+  groups one name per level; a plain name stays a top-level element).
+  `state --level full` lists a group's `children`, each with its `path`
+  and its `frame` on the slide (the groups' scaling and offsets applied;
+  a mirrored group reads `flipH`/`flipV`); `--level text` lists their
+  texts with the path. An `el.set` frame of a child is given on the slide
+  and converted into its group's coordinates, the group fitted to its
+  children again as PowerPoint does (not inside a rotated or mirrored
+  group: `E_SCHEMA`); an `el.rm` of a child removes it from its group
+  (not the last one: remove the group). An unknown path fails with
+  `E_ADDR_NOTFOUND` at plan time. `text.replace` leaves out a child an
+  earlier op of the document changed, as it does for top-level elements.
+- **Glued connectors.** An `el.add` connector end is a point `[x, y]` or
+  glued to an element, `{"el": "Box", "side": "right"}` (`side` `top`,
+  `right`, `bottom`, `left`, or `auto` -- the default: the side facing
+  the other end; `el` a name or a group child's path), and `route` gives
+  its path: `straight` (default), `elbow`, `curved`. A glued or
+  elbow/curved connector is written as PowerPoint writes one: a
+  `p:cxnSp` with `a:stCxn`/`a:endCxn` (the shape id and the connection
+  site of the side) and the preset geometry of its path
+  (`straightConnector1`, `bentConnector3`/`curvedConnector3` with the
+  middle segment's adjustment, `bentConnector2`/`curvedConnector2` for
+  sides on different axes, turned by 90 degrees for a vertical start,
+  flipped as needed). pptc glues to rectangles and their kin, ellipses,
+  diamonds, triangles, the common flowchart shapes, textboxes, pictures
+  and placeholders; a group, table, chart or line fails with `E_SCHEMA`.
+  An `el.set` frame of an element routes every connector glued to it
+  anew -- in the same apply and in later ones, connectors glued in
+  PowerPoint as well, and those glued to the children of a moved group
+  -- and the apply names them in `result.rerouted` (also on `--dry-run`);
+  one glued to a geometry pptc knows no connection sites of keeps its
+  place (`W_CONNECTOR_UNROUTED`). A glued connector takes no `el.set`
+  frame (it follows its ends). An `el.rm` of an element unglues the
+  connectors glued to it: they keep their place, unglued at that end
+  (`W_CONNECTOR_UNGLUED`); removing an element a connector of the same
+  document is glued to fails. `state` reads a connector's `from`/`to`
+  (`{el, side}`) and `route` back.
+- **Connector guard.** The content guard compares every connector of a
+  touched slide: its geometry and glue change only where the plan routes
+  it anew or gives it a frame; it may only lose the glue to a shape that
+  left the slide -- anything else fails with `E_INTEGRITY`.
+- **Border dash on shapes.** Textboxes and shapes take `dash` (the
+  connector's vocabulary, now complete: `solid`, `dash`, `dot`,
+  `dashDot`, `longDash`, `longDashDot`, `longDashDotDot`, `sysDash`,
+  `sysDot`, `sysDashDot`, `sysDashDotDot`) with their `border`; `el.set`
+  takes `dash` on placeholders, textboxes, shapes, pictures and
+  connectors; `state` reads a dash that is not solid back.
+- **el.set rename.** `el.set` `rename` gives an element a new name
+  (`cNvPr@name`); later ops of the document address it by the new name,
+  an element of the same document gets exactly that name. A name another
+  element beside it (on the slide, or in its group) is addressed by fails
+  with `E_ADDR_AMBIGUOUS`. pptc never renames an element on its own.
 - **One step list per slide (internal).** The work on a slide is no
   longer applied kind by kind (layout change, text.replace, removals,
   fills, edits, background, footer band, notes, elements, stacking

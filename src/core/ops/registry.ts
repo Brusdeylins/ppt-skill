@@ -13,7 +13,7 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp, Op } from "../../schema/ops.js"
-import type { ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
+import type { ConnectorSide, ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
 import type { BandType, DeckState, Frame, Layout, ShapeInfo, SlideSlot, TemplateInfo } from "../model.js"
 import type { GuideGrid, LintWarning, SlideAddr } from "../lint.js"
 import type { SelectableSlide } from "../selector.js"
@@ -37,13 +37,62 @@ export interface PlannedFill {
     append: boolean
 }
 
+/**  one end of a connector planned in the document, glued to an element:
+     an existing one (its key) or one planned before it  */
+export interface PlannedGlue {
+    /**  the element: the key of an existing shape (`elementKey`) or the
+         planned element itself  */
+    target: string | PlannedElement
+    /**  the side of its connection site (`auto`: the side facing the
+         other end, chosen by the engine)  */
+    side: ConnectorSide
+}
+
 /**  one element to generate on a slide, optionally named  */
 export interface PlannedElement {
     /**  shape name assigned to the generated object, null for default  */
     name: string | null
     /**  validated element payload  */
     spec: ElementSpec
+    /**  a connector's glued ends  */
+    glue?: { from?: PlannedGlue, to?: PlannedGlue }
+    /**  the exact shape name an el.set `rename` gave it (no generated
+         suffix)  */
+    rename?: string
 }
+
+/**  the separator of the names in the key of a group's child: no shape
+     name holds it (XML cannot store it)  */
+const KEY_SEP = "\u0001"
+
+/**
+ *  The key of an existing element in the step list: a top-level shape's
+ *  full name, a group child's path of full names (from the top-level
+ *  group down) joined. Keys keep the names the slide had before the
+ *  document: a renamed element keeps its key (`SlidePlanEntry.renamed`).
+ *
+ *  @param path - the full names from the top level down
+ *  @returns the key
+ */
+export const elementKey = (path: readonly string[]): string => path.join(KEY_SEP)
+
+/**
+ *  The path of full names of an element key.
+ *
+ *  @param key - the key
+ *  @returns the names from the top level down
+ */
+export const keyPath = (key: string): string[] => key.split(KEY_SEP)
+
+/**
+ *  Whether a key is an element's own or one of its descendants' (a group
+ *  and what lies in it).
+ *
+ *  @param key - the key
+ *  @param of - the element's key
+ *  @returns true for the element and the elements in it
+ */
+export const keyWithin = (key: string, of: string): boolean => key === of || key.startsWith(`${of}${KEY_SEP}`)
 
 export type { BandType }
 
@@ -69,8 +118,12 @@ export type ElementPatch = Omit<ElSetOp, "op" | "slide" | "name">
 
 /**  one el.set on an existing element  */
 export interface PlannedEdit {
-    /**  full shape name of the element  */
+    /**  the element's key (`elementKey`: the full shape name of a
+         top-level element)  */
     name: string
+    /**  the element's shape id before the apply (the content guard lets
+         a connector's geometry change by it), absent on a new slide  */
+    id?: number
     /**  what changes  */
     set: ElementPatch
     /**  a footer-band placeholder after a `band` step of its type: the
@@ -127,6 +180,10 @@ export type SlideStep =
     /**  a stacking move (el.set `zOrder`) of an existing top-level shape
          (by full name) or an element planned in the document  */
     | { kind: "zOrder", target: string | PlannedElement, zOrder: ZOrder, band?: BandType }
+    /**  a glued connector routed anew between its ends (an end moved): an
+         existing one by key, with its name and shape id before the
+         apply, or one planned in the document  */
+    | { kind: "route", target: string | PlannedElement, name: string, id: number | null }
 
 /**  a step of one kind  */
 export type StepOf<K extends SlideStep["kind"]> = Extract<SlideStep, { kind: K }>
@@ -227,6 +284,9 @@ export class SlidePlanEntry {
     /**  the read model of a kept slide after its layout changes
          (slide.fill `layout`), null when the slide keeps its layout  */
     relayout: RelayoutPlan | null = null
+    /**  the names el.set `rename` gave existing elements, by key: later
+         ops address them by the new name  */
+    renamed = new Map<string, string>()
 
     /**
      *  Create a plan entry with an empty step list.
@@ -278,6 +338,17 @@ export class SlidePlanEntry {
     /**  existing elements to remove, by shape name  */
     get removeNames(): string[] {
         return this.stepsOf("remove").map((s) => s.name)
+    }
+
+    /**  whether an existing element is removed (or lies in a removed
+         group), by key  */
+    removed(key: string): boolean {
+        return this.stepsOf("remove").some((s) => keyWithin(key, s.name))
+    }
+
+    /**  the names of the connectors routed anew, each once  */
+    get rerouted(): string[] {
+        return [ ...new Set(this.stepsOf("route").map((s) => s.name)) ]
     }
 
     /**  text.replace ops on the slide's existing content, in op order  */
@@ -334,10 +405,11 @@ export class SlidePlanEntry {
      */
     copy(virtualId: number): SlidePlanEntry {
         const copy = new SlidePlanEntry(this.source, virtualId, this.title, this.layoutIndex, this.hidden)
-        const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced })
+        const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed })
         copy.steps = work.steps
         copy.relayout = work.relayout
         copy.replaced = work.replaced
+        copy.renamed = work.renamed
         copy.section = this.section
         return copy
     }
@@ -372,7 +444,8 @@ export const stepTarget = (step: SlideStep): string | null => {
         case "remove": return step.name
         case "fill": return step.fill.phName
         case "edit": return step.edit.name
-        case "zOrder": return typeof step.target === "string" ? step.target : null
+        case "zOrder":
+        case "route": return typeof step.target === "string" ? step.target : null
         default: return null
     }
 }
@@ -458,15 +531,17 @@ export const dropSteps = (entry: SlidePlanEntry, drop: (step: SlideStep) => bool
 }
 
 /**
- *  Drop every el.set edit and stacking move planned so far for an
- *  existing element (it is removed: el.rm, a footer-band placeholder
- *  turned off, a layout change).
+ *  Drop every el.set edit, stacking move and route planned so far for an
+ *  existing element and the elements in it (it is removed: el.rm, a
+ *  footer-band placeholder turned off, a layout change).
  *
  *  @param entry - the plan entry
- *  @param name - the full shape name
+ *  @param name - the element's key (the full shape name of a top-level
+ *                element)
  */
 export const dropEdits = (entry: SlidePlanEntry, name: string): void => {
-    dropSteps(entry, (s) => (s.kind === "edit" || s.kind === "zOrder") && stepTarget(s) === name)
+    dropSteps(entry, (s) => (s.kind === "edit" || s.kind === "zOrder" || s.kind === "route")
+        && keyWithin(stepTarget(s) ?? "", name) && stepTarget(s) !== null)
 }
 
 /**

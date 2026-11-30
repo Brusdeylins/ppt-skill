@@ -78,7 +78,13 @@ Execution Rules
   W_OFF_GUIDE -> snap the named edge to the position it gives,
   W_OFF_SLIDE (rows or columns pushed a table past the slide's edge) ->
   narrow its columns (el.set frame w), remove rows/columns or split the
-  table. A
+  table, W_CONNECTOR_UNGLUED (an el.rm removed an element connectors are
+  glued to; they stay, unglued at that end) -> remove those connectors or
+  glue them anew (el.rm + el.add) -- ask the user which, if the intent is
+  unclear. A W_CONNECTOR_UNROUTED warning means an end of a connector
+  glued in PowerPoint moved, but it is glued to a shape whose connection
+  sites pptc does not know: the connector kept its place -- tell the user
+  (moving the shape once in PowerPoint re-routes it). A
   W_REPAIRED warning on a successful apply means the deck carried
   PowerPoint repair triggers on that slide and pptc repaired them -- tell
   the user which slide and what the message says was removed, do not hide
@@ -185,11 +191,13 @@ language (`pptcDeckLang`). There is NO shrink-to-fit.
 `el.add` element fields (authoritative: `schema el.add`):
 
 ```text
-textbox   frame, text, fill, transparency, border, borderPt, lang, hyperlink,
+textbox   frame, text, fill, transparency, border, borderPt, dash, lang, hyperlink,
           valign top|middle|bottom, margin 0.1|[l,t,r,b] (in),
           textDirection horizontal|rotate90|rotate270|stacked
 shape     shape (preset), text (rich), fill, transparency, border, borderPt,
-          fontColor, fontSize, lang, valign, margin, textDirection, hyperlink
+          dash, fontColor, fontSize, lang, valign, margin, textDirection,
+          hyperlink -- dash (with a border): solid dash dot dashDot longDash
+          longDashDot longDashDotDot sysDash sysDot sysDashDot sysDashDotDot
           presets: rect roundRect round1Rect round2SameRect snip1Rect
           ellipse diamond triangle parallelogram trapezoid pentagon
           hexagon octagon plus donut pie blockArc can frame star5 cloud
@@ -214,8 +222,11 @@ chart     frame, data {type, categories, series, title, colors, fontSize,
           stacked "percent", smooth (line), holeSize (doughnut)};
           scatter/bubble series share the same x
 image     frame, path, fit stretch|crop|contain, hyperlink
-connector from, to, color, widthPt, dash solid|dash|dot|dashDot|longDash,
+connector from, to: a point [x, y] OR glued {el: name | [group, child],
+          side: top|right|bottom|left|auto (default)}; route straight
+          (default)|elbow|curved; color, widthPt, dash,
           startArrow/endArrow none|arrow|triangle|stealth|diamond|oval
+          (see "Diagrams, groups and connectors")
 every     name, altText, title (accessibility: give images and charts an
           altText in <deck-lang/>), zOrder front (default)|back|forward|
           backward (a background panel: back -- it covers nothing)
@@ -253,13 +264,15 @@ text         placeholder, textbox, shape -- in the first paragraph's and
              run's format; fields a paragraph or run sets change only those
 frame        {x, y, w, h, rotation}: given keys change (any element; no
              rotation on table/chart; w or h 0 only on a line/connector);
-             inherited placeholder frames work
+             inherited placeholder frames work; a group child's frame is
+             on the slide (as state reports it); the connectors glued
+             to the element follow it; a glued connector takes none
 fill, fontColor              placeholder, textbox, shape (a new fill
                              keeps the text color: give fontColor too)
 transparency                 placeholder, textbox, shape: 0-100 % of the
                              new fill, else of the element's own solid
                              fill (a new fill keeps it)
-border, borderPt             + picture, connector
+border, borderPt, dash       + picture, connector
 altText, title               any element ("" removes)
 hyperlink    placeholder, textbox, shape, picture: click target, URL or
              slide link ("" removes)
@@ -288,8 +301,52 @@ data         chart: {categories, series: [{name, values}]} -- scatter/bubble
              {series: [{name, x, y, size}]}, one x for all; without
              categories the chart keeps its own; null = an empty point
              (see "Chart data" below)
-zOrder       any element: front|back|forward|backward, in op order
+zOrder       any element: front|back|forward|backward, in op order (a
+             group child within its group)
+rename       any element: a new name -- ONLY when the user asks for it
+             (or a later feature needs a given name); later ops use it
 ```
+
+`name` is the element's name -- or, for a child of a group, its path
+`["Group", "Child"]` (nested groups one name per level), as `state
+--level full` lists it in the group's `children[].path`.
+
+**Diagrams, groups and connectors.** Flow and process diagrams (boxes
+joined by arrows) use connectors GLUED to their boxes: `from`/`to`
+`{"el": "Box A", "side": "right"}` instead of coordinates -- the
+connector then sits exactly on the boxes' connection sites, and when a
+box moves later (`el.set` `frame`, also in a later apply, also for
+connectors the user drew in PowerPoint) pptc routes every connector glued
+to it anew; `result.rerouted` names them -- mention it to the user when
+you moved boxes. Add the boxes first (same `el.add` or earlier), give
+them names, then the connectors. Choose the `route` by the diagram:
+`straight` for a simple chain, `elbow` for orthogonal flowcharts and org
+charts, `curved` sparingly (cycles). `side: "auto"` picks the side facing
+the other box -- give the side explicitly when the flow must leave at a
+fixed side (a decision's yes/no branches). Glue works on rectangles and
+their kin, ellipses, diamonds, triangles, the common flowchart shapes,
+textboxes, pictures and placeholders; for other shapes give a point. A
+glued connector cannot be moved by itself (E_SCHEMA): move its boxes, or
+rebuild it (el.rm + el.add).
+Existing diagrams: ALWAYS read `state <deck> --slide SEL --level full`
+first. A group lists its `children` with their `path` and their frame on
+the slide; address a child with that path (`"name": ["Gruppe",
+"Schritt 2"]`) -- `el.set` text, fill, border, dash, frame (in slide
+coordinates; the group refits) or `el.rm` (not the last child: remove the
+group). Connectors show `from`/`to` (`{el, side}`) and `route`: before you
+remove a box, check which connectors are glued to it -- they stay
+unglued (W_CONNECTOR_UNGLUED), so ask the user whether to remove them too
+or to connect them to another box; never guess the new wiring. A
+connector glued to a box added in the same ops document blocks removing
+that box (E_SCHEMA): remove or re-glue the connector first. What stays
+unchanged: every other element, the groups' other children, the
+connectors not glued to a moved box (the content guard refuses anything
+else). Renaming (`el.set` `rename`) changes only the name in PowerPoint's
+selection pane; pptc never renames on its own and neither do you, unless
+the user asks for it -- a name another element on the slide (or in the
+group) is addressed by fails with E_ADDR_AMBIGUOUS. Dashes (`dash` on a
+border or connector) mark secondary or optional flows; keep one meaning
+per dash style across the deck.
 
 **Chart data.** When the user brings new numbers for a chart that is
 already in the deck ("update the chart to Q4", "revenue was 4.2 not 3.9",
@@ -416,7 +473,9 @@ with `E_TEMPLATE`; then drop `--template`.
         `state <deck> --slide SEL --level full` when you need a
         slide's shapes and overlays -- `full` also returns table geometry +
         cells + column widths + table style/banding/cell fills (and the
-        deck's `tableStyles`), autoshape preset/fill/border/font and links,
+        deck's `tableStyles`), autoshape preset/fill/border/dash/font and
+        links, a group's `children` with their `path`, a connector's glue
+        (`from`/`to`) and `route`,
         so you can recreate or edit an existing table or native diagram
         faithfully WITHOUT reading raw XML. The deck's OWN setup memory now travels
         INSIDE the file: the `state` you read carries `customProps` (image
@@ -719,7 +778,9 @@ with `E_TEMPLATE`; then drop `--template`.
         -- show values with the chart's `labels` and name the axes with
         `axes`, not with textboxes laid over the chart.
         Reserve drawn SVG shapes for NON-numeric diagrams (flow, hierarchy,
-        cycle, timeline, structure).
+        cycle, timeline, structure); join their boxes with connectors
+        glued to them (see "Diagrams, groups and connectors"), never with
+        free lines.
     -   New slides get `$ref`s so later ops in the document can address
         them.
 

@@ -1,0 +1,135 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  Unit: the plane geometry of groups and connectors -- a point mapped
+**  through a group's child space (scaled, rotated, mirrored) and back,
+**  the frame a group's child shows on the slide, the connection sites,
+**  and the routes: every routed connector starts and ends at its ends,
+**  an elbow leaves its start along the start site's direction and enters
+**  its end against the end site's direction.
+*/
+
+import { describe, expect, it } from "vitest"
+import { SIDE_DIRS, childToParent, connectorEnds, facingSide, fromSlide, localToParent, parentToChild, routeConnector,
+    routeOf, sideOfSite, siteAt, siteIndex, slideFrame, toSlide, type Point, type Side, type Xfrm } from "../../src/core/geometry.js"
+
+/**  a transform  */
+const xf = (x: number, y: number, w: number, h: number, more: Partial<Xfrm> = {}): Xfrm =>
+    ({ x, y, w, h, rot: 0, flipH: false, flipV: false, ...more })
+
+/**  a point rounded to 1/1000  */
+const r = (p: Point): Point => ({ x: Math.round(p.x * 1000) / 1000 + 0, y: Math.round(p.y * 1000) / 1000 + 0 })
+
+/**  the points of a routed connector's path on the slide: a straight
+     line, an elbow of two or three segments  */
+const pathOf = (geo: ReturnType<typeof routeConnector>): Point[] => {
+    const box = xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV })
+    const local: Point[] = geo.prst.endsWith("1") ? [ { x: 0, y: 0 }, { x: geo.w, y: geo.h } ]
+        : geo.prst.endsWith("2") ? [ { x: 0, y: 0 }, { x: geo.w, y: 0 }, { x: geo.w, y: geo.h } ]
+            : [ { x: 0, y: 0 }, { x: (geo.adj ?? 50000) / 100000 * geo.w, y: 0 }, { x: (geo.adj ?? 50000) / 100000 * geo.w, y: geo.h },
+                { x: geo.w, y: geo.h } ]
+    return local.map((p) => r(localToParent(box, p)))
+}
+
+/**  the unit direction from one point to another  */
+const dir = (a: Point, b: Point): Point => {
+    const len = Math.hypot(b.x - a.x, b.y - a.y)
+    return r({ x: (b.x - a.x) / len, y: (b.y - a.y) / len })
+}
+
+describe("group transforms", () => {
+    it("maps a child point through a scaled group and back", () => {
+        const g = xf(100, 100, 300, 150, { ch: { x: 0, y: 0, w: 600, h: 300 } })
+        expect(childToParent(g, { x: 400, y: 0 })).toEqual({ x: 300, y: 100 })
+        expect(r(parentToChild(g, { x: 300, y: 100 }))).toEqual({ x: 400, y: 0 })
+    })
+
+    it("maps through a rotated and mirrored group and back", () => {
+        const g = xf(0, 0, 200, 100, { rot: 90, flipH: true, ch: { x: 50, y: 50, w: 200, h: 100 } })
+        for (const p of [ { x: 50, y: 50 }, { x: 250, y: 150 }, { x: 120, y: 70 } ])
+            expect(r(parentToChild(g, childToParent(g, p)))).toEqual(r(p))
+        /*  the child space's top-left corner: mirrored to the top-right,
+            turned by 90 degrees to the bottom-right  */
+        expect(r(childToParent(g, { x: 50, y: 50 }))).toEqual({ x: 150, y: 150 })
+    })
+
+    it("gives a nested child its frame on the slide", () => {
+        const chain = [ xf(10, 10, 30, 15, { ch: { x: 0, y: 0, w: 60, h: 30 } }), xf(0, 25, 20, 5, { ch: { x: 0, y: 0, w: 20, h: 5 } }) ]
+        expect(slideFrame(chain, xf(0, 0, 20, 5))).toEqual({ x: 10, y: 22.5, w: 10, h: 2.5, rot: 0 })
+        expect(r(fromSlide(chain, toSlide(chain, { x: 3, y: 4 })))).toEqual({ x: 3, y: 4 })
+    })
+})
+
+describe("connection sites", () => {
+    it("knows the sides of rectangles, ellipses and triangles", () => {
+        expect([ "top", "left", "bottom", "right" ].map((s) => siteIndex("rect", s as Side))).toEqual([ 0, 1, 2, 3 ])
+        expect([ "top", "left", "bottom", "right" ].map((s) => siteIndex("ellipse", s as Side))).toEqual([ 0, 2, 4, 6 ])
+        expect([ "top", "left", "bottom", "right" ].map((s) => siteIndex("triangle", s as Side))).toEqual([ 0, 1, 3, 5 ])
+        expect(siteIndex(null, "right")).toBe(3)
+        expect(siteIndex("cloud", "right")).toBeNull()
+        expect(siteAt("triangle", 1)).toEqual({ x: 0.25, y: 0.5, side: "left" })
+        expect(sideOfSite("ellipse", 1)).toBeNull()
+        expect(sideOfSite("ellipse", 6)).toBe("right")
+    })
+
+    it("faces the other end along the dominant axis", () => {
+        expect(facingSide({ x: 0, y: 0 }, { x: 5, y: 2 })).toBe("right")
+        expect(facingSide({ x: 0, y: 0 }, { x: -1, y: -3 })).toBe("top")
+    })
+
+    it("names the path of the connector presets", () => {
+        expect([ "straightConnector1", "bentConnector3", "curvedConnector2", "line", null ].map(routeOf))
+            .toEqual([ "straight", "elbow", "curved", null, null ])
+    })
+})
+
+describe("routes", () => {
+    const sides: Side[] = [ "top", "right", "bottom", "left" ]
+    const points: Point[] = [ { x: 0, y: 0 }, { x: 400, y: 100 }, { x: -300, y: 250 }, { x: 50, y: -400 }, { x: -200, y: -150 } ]
+
+    it("draws a straight connector between its ends, flipped as needed", () => {
+        for (const a of points)
+            for (const b of points.filter((p) => p !== a)) {
+                const path = pathOf(routeConnector("straight", { point: a, dir: null }, { point: b, dir: null }, 25))
+                expect(path).toEqual([ r(a), r(b) ])
+            }
+    })
+
+    it("leaves and enters an elbow along the sites' directions", () => {
+        for (const a of points)
+            for (const b of points.filter((p) => p !== a && p.x !== a.x && p.y !== a.y))
+                for (const sa of sides)
+                    for (const sb of sides) {
+                        const geo = routeConnector("elbow", { point: a, dir: SIDE_DIRS[sa] }, { point: b, dir: SIDE_DIRS[sb] }, 25)
+                        const path = pathOf(geo)
+                        expect(path[0]).toEqual(r(a))
+                        expect(path.at(-1)).toEqual(r(b))
+                        const horizontal = (s: Side): boolean => s === "left" || s === "right"
+                        expect(geo.prst).toBe(horizontal(sa) === horizontal(sb) ? "bentConnector3" : "bentConnector2")
+                        /*  the first segment runs along the start's axis, away
+                            from the shape when the path faces that way  */
+                        const first = dir(path[0] as Point, path[1] as Point)
+                        expect(Math.abs(first.x * SIDE_DIRS[sa].x + first.y * SIDE_DIRS[sa].y)).toBe(1)
+                        if (geo.prst === "bentConnector3" && sa === sb)
+                            expect(first).toEqual(r(SIDE_DIRS[sa]))
+                    }
+    })
+
+    it("puts a facing elbow's middle segment halfway, a same-way one beyond both ends", () => {
+        const facing = routeConnector("elbow", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.right }, { point: { x: 400, y: 200 }, dir: SIDE_DIRS.left }, 25)
+        expect([ facing.prst, facing.adj, facing.rot ]).toEqual([ "bentConnector3", 50000, 0 ])
+        const same = routeConnector("elbow", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.right }, { point: { x: 400, y: 200 }, dir: SIDE_DIRS.right }, 100)
+        expect(pathOf(same)[1]).toEqual({ x: 500, y: 0 })
+        const down = routeConnector("curved", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.bottom }, { point: { x: -300, y: 400 }, dir: SIDE_DIRS.top }, 25)
+        expect([ down.prst, down.rot ]).toEqual([ "curvedConnector3", 90 ])
+        expect(pathOf(down)).toEqual([ { x: 0, y: 0 }, { x: 0, y: 200 }, { x: -300, y: 200 }, { x: -300, y: 400 } ])
+    })
+
+    it("reads a connector's ends back from its transform", () => {
+        const geo = routeConnector("elbow", { point: { x: 10, y: 500 }, dir: SIDE_DIRS.top }, { point: { x: 300, y: 20 }, dir: SIDE_DIRS.left }, 25)
+        const ends = connectorEnds(xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV }))
+        expect([ r(ends.from), r(ends.to) ]).toEqual([ { x: 10, y: 500 }, { x: 300, y: 20 } ])
+    })
+})

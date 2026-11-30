@@ -63,8 +63,22 @@ export interface ExecuteResult {
              ops document, the replacements it made in the output slides
              and the slides they are on  */
         replacements?: Replacement[]
+        /**  the glued connectors the apply routes anew because an end
+             moved (el.set frame), per output slide by name (also on
+             --dry-run)  */
+        rerouted?: Rerouted[]
     }
     warnings: LintWarning[]
+}
+
+/**  the connectors routed anew on one output slide  */
+export interface Rerouted {
+    /**  the output slide: its position and sldId (null on --dry-run for a
+         slide the apply creates)  */
+    index: number
+    id: number | null
+    /**  the connectors by name  */
+    connectors: string[]
 }
 
 /**  the outcome of one text.replace op  */
@@ -157,12 +171,20 @@ export const executeOps = async (
             `${plan.warnings.length} lint finding(s) under --strict`,
             { warnings: plan.warnings })
 
+    /*  the glued connectors routed anew, per output slide  */
+    const rerouted = (ids: (index: number) => number | null): Rerouted[] => plan.entries.flatMap((entry, index) =>
+        entry.rerouted.length === 0 ? [] : [ { index, id: ids(index), connectors: entry.rerouted } ])
     if (opts.dryRun) {
         await preflight(plan, archive)
+        const moved = rerouted((index) => {
+            const id = plan.entries[index]?.virtualId ?? 0
+            return id > 0 ? id : null
+        })
         return {
             file: deck.file,
             rev: { before: deck.rev, after: null },
-            result: { applied: doc.ops.length, slideCount: plan.entries.length, dryRun: true, slides: {} },
+            result: { applied: doc.ops.length, slideCount: plan.entries.length, dryRun: true, slides: {},
+                ...(moved.length > 0 && { rerouted: moved }) },
             warnings: plan.warnings
         }
     }
@@ -201,11 +223,12 @@ export const executeOps = async (
             slides: hits.map(([ index, count ]) => ({ id: finalState.slides[index]?.id ?? 0, index, count }))
         }
     })
+    const moved = rerouted((index) => finalState.slides[index]?.id ?? null)
     return {
         file: finalState.file,
         rev: { before: deck.rev, after: finalState.rev },
         result: { applied: doc.ops.length, slideCount: session.slideCount, dryRun: false, slides,
-            ...(replacements.length > 0 && { replacements }) },
+            ...(replacements.length > 0 && { replacements }), ...(moved.length > 0 && { rerouted: moved }) },
         warnings: [ ...plan.warnings, ...session.warnings ]
     }
 }

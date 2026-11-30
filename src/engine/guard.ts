@@ -18,7 +18,7 @@
 import JSZip from "jszip"
 import { createHash } from "node:crypto"
 import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
-import { decodeXml, elements, parseXml, serializeXml } from "./xml.js"
+import { childOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
 
 /**  what the plan allows to change on one output slide  */
 export interface SlideExpect {
@@ -49,6 +49,11 @@ export interface SlideExpect {
          embedded workbook may change, its other parts (style, colors,
          images) not  */
     charts?: string[]
+    /**  shape ids (of the source slide) of the connectors an op routes
+         anew or gives a frame: only their geometry and glue may change;
+         any other connector keeps both -- but the glue to a shape that
+         left the slide  */
+    connectors?: number[]
     /**  relationship ids of the source slide whose content a named repair
          removed (W_REPAIRED) -- left out of its fingerprint  */
     released?: string[]
@@ -182,6 +187,88 @@ const slidePrint = async (zip: JSZip, slidePart: string, skip: string[] = [],
         assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts) }
 }
 
+/**  one connector of a slide: its name, its geometry (transform, preset
+     or custom geometry with adjustments) and its glue (`st`/`end`, shape
+     id, site)  */
+interface ConnectorPrint {
+    name: string
+    geometry: string
+    glue: { end: string, id: string, idx: string }[]
+}
+
+/**  the connectors of a slide by shape id -- only ids the slide gives
+     one shape --, and the name of every shape id on it  */
+const connectorPrints = (xml: string): { ids: Map<string, string>, connectors: Map<string, ConnectorPrint> } => {
+    const connectors = new Map<string, ConnectorPrint>()
+    const ids = new Map<string, string>()
+    if (!xml.includes("cxnSp"))
+        return { ids, connectors }
+    let doc
+    try {
+        doc = parseXml(xml)
+    }
+    catch {
+        return { ids, connectors }
+    }
+    const count = new Map<string, number>()
+    for (const cNvPr of elements(doc, "p:cNvPr")) {
+        const id = cNvPr.getAttribute("id") ?? ""
+        if (!ids.has(id))
+            ids.set(id, cNvPr.getAttribute("name") ?? "")
+        count.set(id, (count.get(id) ?? 0) + 1)
+    }
+    for (const cxn of elements(doc, "p:cxnSp")) {
+        const cNvPr = firstElement(cxn, "p:cNvPr")
+        const id = cNvPr?.getAttribute("id") ?? ""
+        if (count.get(id) !== 1)
+            continue
+        const spPr = childOf(cxn, [ "p:spPr" ])
+        const geometry = [ "a:xfrm", "a:prstGeom", "a:custGeom" ].map((tag) => {
+            const el = childOf(spPr, [ tag ])
+            return el === null ? "" : serializeElement(el)
+        }).join("|")
+        const props = firstElement(cxn, "p:cNvCxnSpPr")
+        const glue = [ "a:stCxn", "a:endCxn" ].flatMap((tag) => {
+            const el = childOf(props, [ tag ])
+            return el === null ? [] : [ { end: tag, id: el.getAttribute("id") ?? "", idx: el.getAttribute("idx") ?? "" } ]
+        })
+        connectors.set(id, { name: cNvPr?.getAttribute("name") ?? "", geometry, glue })
+    }
+    return { ids, connectors }
+}
+
+/**
+ *  The connectors of a touched slide that changed although the plan did
+ *  not ask for it: a connector keeps its geometry and glue unless an op
+ *  routes it anew or gives it a frame (`SlideExpect.connectors`); it may
+ *  only lose the glue to a shape that left the slide.
+ *
+ *  @param before - the source slide's XML
+ *  @param after - the output slide's XML
+ *  @param allowed - the shape ids of the connectors that may change
+ *  @returns the names of the connectors that changed unasked
+ */
+const changedConnectors = (before: string, after: string, allowed: number[]): string[] => {
+    const was = connectorPrints(before)
+    if (was.connectors.size === 0)
+        return []
+    const now = connectorPrints(after)
+    const changed: string[] = []
+    const key = (g: ConnectorPrint["glue"][number]): string => `${g.end}:${g.id}:${g.idx}`
+    for (const [ id, c ] of was.connectors) {
+        const d = now.connectors.get(id)
+        if (d === undefined || allowed.includes(Number(id)))
+            continue
+        const added = d.glue.filter((g) => !c.glue.some((o) => key(o) === key(g)))
+        const dropped = c.glue.filter((g) => !d.glue.some((o) => key(o) === key(g)))
+        /*  a glued shape still there (an id a new shape took names
+            another one)  */
+        if (d.geometry !== c.geometry || added.length > 0 || dropped.some((g) => now.ids.has(g.id) && now.ids.get(g.id) === was.ids.get(g.id)))
+            changed.push(c.name)
+    }
+    return changed
+}
+
 /**  slide part paths in presentation order  */
 const slideParts = async (zip: JSZip): Promise<string[]> => {
     const pres = await canonText(zip, "ppt/presentation.xml")
@@ -243,6 +330,9 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
             else
                 blocked.push(`slide ${exp.label}: speaker notes would change although no op set them`)
         }
+        for (const name of changedConnectors(await canonText(before, exp.source) ?? "", await canonText(after, outPart) ?? "",
+            exp.connectors ?? []))
+            blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`)
         if (exp.assets === "any")
             continue
 

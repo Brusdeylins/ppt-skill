@@ -40,7 +40,13 @@ Options:
                    border/font, textDirection, valign and margin of a
                    text body, rotation, altText and title, the click
                    target (hyperlink: URL or slide:id:N), connector
-                   startArrow/endArrow, the text language (lang), a
+                   startArrow/endArrow, the outline's dash (when not
+                   solid), a connector's glue (from/to: { el, side },
+                   el a name or a group child's path) and path (route:
+                   straight|elbow|curved), a group's children (children:
+                   each with its path ["Group","Child"] and its frame on
+                   the slide; text level: their texts with the path),
+                   the text language (lang), a
                    picture's media file name (image), a chart's data
                    (chart: type, categories, series with name and
                    values -- x/y/size on scatter/bubble), and -- for a body
@@ -121,8 +127,14 @@ Options:
                     on a contentArea edge -- snap the named edge to the
                     given position; see 'pptc help ops'), W_OFF_SLIDE
                     (el.set rows or columns push a table past the
-                    slide's edge -- narrow it, remove some, or move it).
-                    Not escalated, as
+                    slide's edge -- narrow it, remove some, or move it),
+                    W_CONNECTOR_UNGLUED (el.rm removed an element
+                    connectors are glued to: they keep their place,
+                    unglued at that end -- remove or rebuild them),
+                    W_CONNECTOR_UNROUTED (an end of a glued connector
+                    moved, but it is glued to a geometry whose
+                    connection sites pptc does not know: it keeps its
+                    place -- tell the user). Not escalated, as
                     they are found during the write: W_REPAIRED (the input
                     deck carried PowerPoint repair triggers, which pptc
                     repaired -- tell the user), W_INPUT_DEFECT (the input
@@ -140,6 +152,9 @@ Options:
                     placeholders and prompt boxes are always exempt.
                     A pure legibility backstop -- sizes themselves come
                     from the template ('tpl inspect'), never from pptc
+                    The result names the glued connectors routed anew
+                    because an end moved (result.rerouted: per slide,
+                    also on --dry-run)
   --rev R           optimistic lock: fail with exit 6 unless the deck
                     still has revision R (from 'pptc state')
   --out F           write the result to a new file, keep the input
@@ -308,7 +323,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                connector -- all positioned via "frame": {x,y,w,h} inches
                { "op": "el.add", "slide": SEL, "elements": [ ... ] }
                textbox/shape: "text", "fill", "transparency" (of the
-                 fill, 0-100 %), "border", "borderPt",
+                 fill, 0-100 %), "border", "borderPt", "dash" (of the
+                 border: solid|dash|dot|dashDot|longDash|longDashDot|
+                 longDashDotDot|sysDash|sysDot|sysDashDot|sysDashDotDot;
+                 needs "border", but on a "line"),
                  "valign": top|middle|bottom, "margin": 0.1 | [l,t,r,b],
                  "textDirection": horizontal|rotate90|rotate270|stacked
                  (shape also "shape", "fontColor", "fontSize")
@@ -348,8 +366,22 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  frame stays, the whole image fits inside it), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
                  whole element (URL or slide link, e.g. a back button)
-               connector: "from": [x,y], "to": [x,y], "color", "widthPt",
-                 "dash": solid|dash|dot|dashDot|longDash,
+               connector: "from"/"to": a point [x,y] or glued to an
+                 element { "el": name | ["Group","Child"], "side":
+                 top|right|bottom|left|auto (default auto: the side
+                 facing the other end) } -- rectangles (rect, roundRect,
+                 round1Rect, round2SameRect, snip1Rect, plus), ellipse,
+                 diamond, triangle, flowchart process/alternate process/
+                 decision/terminator/document/predefined process/
+                 connector shapes, textboxes, pictures and placeholders,
+                 existing or added before it in the document (not a
+                 group, table, chart or line: E_SCHEMA); "route":
+                 straight (default) | elbow | curved -- a glued or
+                 elbow/curved connector is a real connector (p:cxnSp),
+                 follows its ends when an el.set frame moves them (also
+                 in later applies, also one glued in PowerPoint), and
+                 sides on different axes give a two-segment path;
+                 "color", "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval
                every element also takes "altText", "title" and
@@ -379,17 +411,25 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   el.set       change an element in place (at least one field, each
                checked against the element's type):
                { "op": "el.set", "slide": SEL, "name": "Box1", ... }
+               "name": a top-level element's name, or a group child's
+                 path ["Group","Child"] (nested groups: one name per
+                 level; read the paths with 'state --level full')
                  "text" (placeholder/textbox/shape; in the first
                    paragraph's and run's format, merged with the fields
                    a paragraph or run sets),
                  "frame": { "x", "y", "w", "h", "rotation" } (given keys
                    change; not rotation on table/chart; "w"/"h" 0 only
-                   on a line/connector),
+                   on a line/connector; a group child's frame is on the
+                   slide -- not in a rotated or mirrored group --, its
+                   group fits its children again; not on a glued
+                   connector: it follows its ends -- the connectors
+                   glued to the moved element (or lying in a moved
+                   group) are routed anew),
                  "fill", "fontColor" (placeholder/textbox/shape),
                  "transparency" (placeholder/textbox/shape: 0-100 % of
                    the new fill, else of the element's own solid fill;
                    a new fill keeps it),
-                 "border", "borderPt" (also picture/connector),
+                 "border", "borderPt", "dash" (also picture/connector),
                  "altText", "title" (any element; "" removes),
                  "hyperlink" (placeholder/textbox/shape/picture: URL or
                    slide link; "" removes),
@@ -422,7 +462,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    ones go; read the data first ('state --level full'),
                    wrong shapes: E_SCHEMA,
                  "zOrder": front|back|forward|backward (any element; in
-                   op order, after the document's new elements)
+                   op order, after the document's new elements; a group
+                   child within its group),
+                 "rename": "New Name" (any element: its name in the
+                   selection pane; later ops address the new name; a
+                   name another element beside it -- on the slide or in
+                   the group -- is addressed by: E_ADDR_AMBIGUOUS; pptc
+                   never renames on its own)
                -- also on elements planned earlier in the document (a
                   planned connector takes no frame and no hyperlink, a
                   planned image no border). Ops on one element compose
@@ -431,7 +477,11 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                   append to it: E_SCHEMA), an el.set on a footer, slide-
                   number or date placeholder holds when slide.fill sets
                   that field in the document (false removes it)
-  el.rm        remove an element by name
+  el.rm        remove an element by name, a group child by its path
+               ["Group","Child"] (not the last one of a group: remove
+               the group); connectors glued to it stay, unglued at that
+               end (W_CONNECTOR_UNGLUED) -- one the same document adds
+               fails (E_SCHEMA)
   img.prompts  overlay picture placeholders with visible prompt boxes
                { "op": "img.prompts", "slide": SEL, "prompts": "..." }
   meta.props   document properties: core fields (title, author, subject,

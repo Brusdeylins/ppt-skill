@@ -462,6 +462,9 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             || entry.fills.some((f) => f.text !== undefined && !f.append) || runImages,
         replaced: replacedImages,
         charts,
+        /*  the connectors routed anew, and those an el.set gives a frame  */
+        connectors: [ ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [ r.id ]),
+            ...entry.edits.flatMap((e) => e.id !== undefined && e.set.frame !== undefined ? [ e.id ] : []) ],
         released,
         repaired: { before: sourceRepairs, after: repairs, released: partReleased }
     }))

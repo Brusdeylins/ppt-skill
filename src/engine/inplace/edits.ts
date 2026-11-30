@@ -17,9 +17,9 @@ import path from "node:path"
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import { inchToEmu } from "../../core/model.js"
-import type { PlannedEdit, PlannedReplace } from "../../core/ops/registry.js"
+import { elementKey, keyPath, type PlannedEdit, type PlannedReplace } from "../../core/ops/registry.js"
 import type { RichText, SchemeColor } from "../../schema/payloads.js"
-import { contrastSlot } from "../elements.js"
+import { contrastSlot, ooxmlDash } from "../elements.js"
 import { digestBytes } from "../guard.js"
 import { fitImage, imageSize, type ImageFit, type ImageSize } from "../image-size.js"
 import { REL } from "../parts.js"
@@ -663,6 +663,16 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
             "a:headEnd", "a:tailEnd", "a:extLst" ])
     if (set.borderPt !== undefined)
         outlineOf(shape).setAttribute("w", String(Math.round(set.borderPt * 12700)))
+    if (set.dash !== undefined) {
+        const ln = outlineOf(shape)
+        for (const old of childrenOf(ln, [ "a:prstDash", "a:custDash" ]))
+            ln.removeChild(old)
+        const dash = (shape.ownerDocument as Document).createElementNS(NS_A, "a:prstDash")
+        dash.setAttribute("val", ooxmlDash(set.dash))
+        insertOrdered(ln, dash, [ "a:round", "a:bevel", "a:miter", "a:headEnd", "a:tailEnd", "a:extLst" ])
+    }
+    if (set.rename !== undefined)
+        firstElement(shape, "p:cNvPr")?.setAttribute("name", set.rename)
     if (set.altText !== undefined)
         setDescription(shape, "descr", set.altText)
     if (set.title !== undefined)
@@ -693,6 +703,30 @@ export const replaceExisting = (slide: Document, replace: PlannedReplace): { cou
         for (const run of done.dropped)
             refs.push(...relRefs(run).map((ref) => ref.attr.value))
     }
+    /*  the text bodies and table cells of one element by its key (a
+        group's child by its path); a group's children each by theirs --
+        one an earlier op changed is left out  */
+    const replaceIn = (shape: Element, key: string): void => {
+        if (shape.nodeName === "p:grpSp") {
+            for (const child of childrenOf(shape).filter((c) => c.nodeName !== "p:nvGrpSpPr" && c.nodeName !== "p:grpSpPr")) {
+                const childKey = elementKey([ ...keyPath(key), firstElement(child, "p:cNvPr")?.getAttribute("name") ?? "" ])
+                if (!replace.skip.includes(childKey))
+                    replaceIn(child, childKey)
+            }
+            return
+        }
+        for (const txBody of elements(shape, "p:txBody"))
+            take(replaceInBody(txBody, replace))
+        for (const tbl of elements(shape, "a:tbl"))
+            rowsOf(tbl).forEach((tr, row) => {
+                cellsOf(tr).forEach((tc, col) => {
+                    const body = childrenOf(tc, [ "a:txBody" ])[0]
+                    if (body !== undefined && !replace.skipCells.some((c) => c.name === key && (c.row === row || c.row === -1)
+                        && (c.col === col || c.col === -1)))
+                        take(replaceInBody(body, replace))
+                })
+            })
+    }
     for (let n = spTree?.firstChild ?? null; n !== null; n = n.nextSibling) {
         if (n.nodeType !== 1)
             continue
@@ -701,17 +735,7 @@ export const replaceExisting = (slide: Document, replace: PlannedReplace): { cou
         const phType = shape.nodeName === "p:sp" ? firstElement(shape, "p:ph")?.getAttribute("type") ?? null : null
         if (replace.skip.includes(name) || (phType !== null && replace.skip.includes(`@${phType}`)))
             continue
-        for (const txBody of elements(shape, "p:txBody"))
-            take(replaceInBody(txBody, replace))
-        for (const tbl of elements(shape, "a:tbl"))
-            rowsOf(tbl).forEach((tr, row) => {
-                cellsOf(tr).forEach((tc, col) => {
-                    const body = childrenOf(tc, [ "a:txBody" ])[0]
-                    if (body !== undefined && !replace.skipCells.some((c) => c.name === name && (c.row === row || c.row === -1)
-                        && (c.col === col || c.col === -1)))
-                        take(replaceInBody(body, replace))
-                })
-            })
+        replaceIn(shape, name)
     }
     return { count, refs }
 }

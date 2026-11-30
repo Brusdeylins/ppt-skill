@@ -226,7 +226,10 @@ Work slide by slide, the message kept visible as the yardstick.
     free `el.add` textbox -- it is placeholder text, not an exhibit.
   - **SVG graphic** -- a custom-drawn diagram for any other visual shape:
     sequence/flow, cycle, hierarchy/pyramid, timeline, two/three-column
-    comparison, or a structure diagram.
+    comparison, or a structure diagram. `ppt` draws it from native,
+    editable shapes; the arrows of a flow or hierarchy are connectors
+    glued to the boxes, so plan the boxes (their labels) and which box
+    leads to which -- not coordinates.
 
   Tables, charts and SVG graphics go on a BLANK layout (title + footer only,
   no text placeholder) so the element never collides with body text --

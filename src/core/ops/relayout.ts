@@ -142,6 +142,7 @@ const renameSeeded = (entry: SlidePlanEntry, actions: RelayoutAction[]): void =>
         shape.name = to(shape.name)
     for (const slot of plan.slots)
         slot.name = to(slot.name)
+    entry.renamed = new Map([ ...entry.renamed ].map(([ key, name ]) => [ to(key), name ]))
     for (const step of entry.steps)
         switch (step.kind) {
             case "fill":

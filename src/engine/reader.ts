@@ -20,6 +20,8 @@ import { childOf, elements, firstElement, drawingText, parseXml } from "./xml.js
 import { normalizeRelTargets, optText, relMap, relTargets, relsPartOf, slideList } from "./parts.js"
 import { ThemeResolver, schemeColors } from "./theme.js"
 import { readChart } from "./chart.js"
+import { childChain, shapeChildren, slideBoxOf, xfrmOf } from "./xfrm.js"
+import { routeOf, sideOfSite, type Chain } from "../core/geometry.js"
 import { emuToInch, isFooterKind } from "../core/model.js"
 import { tableStyleName, type DeckTableStyle } from "../core/table-styles.js"
 import type {
@@ -657,13 +659,37 @@ const shapeStyle = (sp: Element, colors: Record<string, string>): Partial<ShapeI
     return out
 }
 
-/**  rotation, alt text and title of a shape (cNvPr, its transform)  */
-const description = (node: Element): Pick<ShapeInfo, "rotation" | "altText" | "title"> => {
+/**  the frame of a group's child on the slide (its groups' transforms
+     applied), null when it has no transform of its own  */
+const childFrame = (node: Element, chain: Chain): Frame | null => {
+    const box = slideBoxOf(node, chain)
+    return box === null ? null : { x: emuToInch(box.x), y: emuToInch(box.y), w: emuToInch(box.w), h: emuToInch(box.h) }
+}
+
+/**  the preset geometry of a shape, picture or connector, null when it
+     has none of its own  */
+const presetOf = (node: Element): string | null =>
+    childOf(childOf(node, ["p:spPr"]), ["a:prstGeom"])?.getAttribute("prst") ?? null
+
+/**  OOXML preset dashes and their el.add names where they differ  */
+const DASH_OF: Record<string, string> = { lgDash: "longDash", lgDashDot: "longDashDot", lgDashDotDot: "longDashDotDot" }
+
+/**  the dash style of a shape's outline when it is not solid  */
+const dashOf = (node: Element): Pick<ShapeInfo, "dash"> => {
+    const val = childOf(childOf(childOf(node, ["p:spPr"]), ["a:ln"]), ["a:prstDash"])?.getAttribute("val") ?? ""
+    return val === "" || val === "solid" ? {} : { dash: DASH_OF[val] ?? val }
+}
+
+/**  rotation, alt text and title of a shape (cNvPr, its transform); a
+     group's child turns with its groups  */
+const description = (node: Element, chain: Chain = []): Pick<ShapeInfo, "rotation" | "altText" | "title"> => {
     const cNvPr = firstElement(node, "p:cNvPr")
     const descr = cNvPr?.getAttribute("descr") ?? ""
     const title = cNvPr?.getAttribute("title") ?? ""
     const rot = Number((firstElement(node, "a:xfrm") ?? firstElement(node, "p:xfrm"))?.getAttribute("rot") ?? "0")
-    const rotation = Number.isFinite(rot) ? Math.round(rot / 600) / 100 : 0
+    const turned = (Number.isFinite(rot) ? rot / 60000 : 0) + chain.reduce((sum, g) => sum + g.rot, 0)
+    const rotation = chain.length === 0 ? (Number.isFinite(rot) ? Math.round(rot / 600) / 100 : 0)
+        : Math.round((((turned % 360) + 360) % 360) * 100) / 100
     return {
         ...(rotation !== 0 && { rotation }),
         ...(descr !== "" && { altText: descr }),
@@ -887,80 +913,121 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         const shapes: ShapeInfo[] = []
         const slots: SlideSlot[] = []
         let title: string | null = null
-        const spTree = firstElement(doc, "p:spTree")
-        if (spTree !== null && spTree.childNodes !== null)
-            for (let i = 0; i < spTree.childNodes.length; i++) {
-                const node = spTree.childNodes.item(i) as Element
-                if (node.nodeType !== 1)
-                    continue
-                if (!["p:sp", "p:pic", "p:graphicFrame", "p:cxnSp", "p:grpSp"].includes(node.nodeName))
-                    continue
-                const cNvPr = firstElement(node, "p:cNvPr")
-                const ph = node.nodeName === "p:sp" || node.nodeName === "p:pic" ? phFacts(node) : null
-                const txBody = node.nodeName === "p:sp" ? firstElement(node, "p:txBody") : null
-                const text = txBody === null ? null : drawingText(txBody) || null
-                if (ph !== null && (ph.kind === "title" || ph.idx === 0))
-                    title = text
-                const shape: ShapeInfo = {
-                    name: cNvPr?.getAttribute("name") ?? "",
-                    id: Number(cNvPr?.getAttribute("id") ?? "0"),
-                    type: node.nodeName === "p:sp"
-                        ? (ph !== null ? "placeholder" : (firstElement(node, "a:prstGeom") !== null ? "shape" : "textbox"))
-                        : shapeType(node),
-                    placeholderIdx: ph?.idx ?? null,
-                    placeholderKind: ph?.kind ?? null,
-                    frame: shapeFrame(node),
-                    text
-                }
+        /*  the address and preset geometry of every element by its id
+            (the first of an id), for the glue of connectors  */
+        const addresses = new Map<string, { el: string | string[], preset: string | null }>()
+        const connectors: { shape: ShapeInfo, node: Element }[] = []
+        const readNode = async (node: Element, chain: Chain, parents: string[]): Promise<ShapeInfo> => {
+            const top = parents.length === 0
+            const cNvPr = firstElement(node, "p:cNvPr")
+            const ph = node.nodeName === "p:sp" || node.nodeName === "p:pic" ? phFacts(node) : null
+            const txBody = node.nodeName === "p:sp" ? firstElement(node, "p:txBody") : null
+            const text = txBody === null ? null : drawingText(txBody) || null
+            if (top && ph !== null && (ph.kind === "title" || ph.idx === 0))
+                title = text
+            const shape: ShapeInfo = {
+                name: cNvPr?.getAttribute("name") ?? "",
+                id: Number(cNvPr?.getAttribute("id") ?? "0"),
+                type: node.nodeName === "p:sp"
+                    ? (ph !== null ? "placeholder" : (firstElement(node, "a:prstGeom") !== null ? "shape" : "textbox"))
+                    : shapeType(node),
+                placeholderIdx: ph?.idx ?? null,
+                placeholderKind: ph?.kind ?? null,
+                frame: top ? shapeFrame(node) : childFrame(node, chain),
+                text
+            }
+            if (top) {
                 const slot = slideSlot(node, shape.name, text)
                 if (slot !== null)
                     slots.push(slot)
-                Object.assign(shape, description(node))
-                const hyperlink = linkOf(childOf(cNvPr, ["a:hlinkClick"]))
-                if (hyperlink !== undefined)
-                    shape.hyperlink = hyperlink
-                if (node.nodeName === "p:sp")
-                    Object.assign(shape, shapeStyle(node, colors))
-                if (node.nodeName === "p:sp" || node.nodeName === "p:cxnSp")
-                    Object.assign(shape, lineEnds(node))
-                const textDirection = txBody === null ? undefined
-                    : textDirectionOf(childOf(txBody, ["a:bodyPr"])?.getAttribute("vert"))
-                if (textDirection !== undefined)
-                    shape.textDirection = textDirection
-                if (txBody !== null)
-                    Object.assign(shape, bodyLayout(childOf(txBody, ["a:bodyPr"])))
-                if (node.nodeName === "p:sp" || shape.type === "table") {
-                    const lang = firstElement(node, "a:rPr")?.getAttribute("lang")
-                    if (lang !== null && lang !== undefined && lang !== "")
-                        shape.lang = lang
-                }
-                if (txBody !== null) {
-                    const paras = richParagraphs(txBody, colors, linkOf)
-                    if (paras !== undefined)
-                        shape.paragraphs = paras
-                }
-                if (node.nodeName === "p:pic") {
-                    const embed = firstElement(node, "a:blip")?.getAttribute("r:embed")
-                    const tgt = embed === null || embed === undefined ? null : slideRelMap.get(embed)?.target ?? null
-                    if (tgt !== null)
-                        shape.image = path.posix.basename(tgt)
-                }
-                if (shape.type === "table") {
-                    shape.table = tableCells(node)
-                    const grid = firstElement(node, "a:tblGrid")
-                    if (grid !== null)
-                        shape.colWidths = elements(grid, "a:gridCol")
-                            .map((c) => emuToInch(Number(c.getAttribute("w"))))
-                    Object.assign(shape, tableLayout(node, colors, tableStyles.styles))
-                }
-                if (shape.type === "chart") {
-                    const rid = firstElement(node, "c:chart")?.getAttribute("r:id") ?? ""
-                    const chart = await chartData(archive, slideRelMap.get(rid)?.target ?? null)
-                    if (chart !== null)
-                        shape.chart = chart
-                }
-                shapes.push(shape)
             }
+            else
+                shape.path = [ ...parents, shape.name ]
+            Object.assign(shape, description(node, chain))
+            const hyperlink = linkOf(childOf(cNvPr, ["a:hlinkClick"]))
+            if (hyperlink !== undefined)
+                shape.hyperlink = hyperlink
+            if (node.nodeName === "p:sp")
+                Object.assign(shape, shapeStyle(node, colors))
+            if (node.nodeName === "p:sp" || node.nodeName === "p:cxnSp")
+                Object.assign(shape, lineEnds(node))
+            if (node.nodeName === "p:sp" || node.nodeName === "p:cxnSp" || node.nodeName === "p:pic")
+                Object.assign(shape, dashOf(node))
+            const textDirection = txBody === null ? undefined
+                : textDirectionOf(childOf(txBody, ["a:bodyPr"])?.getAttribute("vert"))
+            if (textDirection !== undefined)
+                shape.textDirection = textDirection
+            if (txBody !== null)
+                Object.assign(shape, bodyLayout(childOf(txBody, ["a:bodyPr"])))
+            if (node.nodeName === "p:sp" || shape.type === "table") {
+                const lang = firstElement(node, "a:rPr")?.getAttribute("lang")
+                if (lang !== null && lang !== undefined && lang !== "")
+                    shape.lang = lang
+            }
+            if (txBody !== null) {
+                const paras = richParagraphs(txBody, colors, linkOf)
+                if (paras !== undefined)
+                    shape.paragraphs = paras
+            }
+            if (node.nodeName === "p:pic") {
+                const embed = firstElement(node, "a:blip")?.getAttribute("r:embed")
+                const tgt = embed === null || embed === undefined ? null : slideRelMap.get(embed)?.target ?? null
+                if (tgt !== null)
+                    shape.image = path.posix.basename(tgt)
+            }
+            if (shape.type === "table") {
+                shape.table = tableCells(node)
+                const grid = firstElement(node, "a:tblGrid")
+                if (grid !== null)
+                    shape.colWidths = elements(grid, "a:gridCol")
+                        .map((c) => emuToInch(Number(c.getAttribute("w"))))
+                Object.assign(shape, tableLayout(node, colors, tableStyles.styles))
+            }
+            if (shape.type === "chart") {
+                const rid = firstElement(node, "c:chart")?.getAttribute("r:id") ?? ""
+                const chart = await chartData(archive, slideRelMap.get(rid)?.target ?? null)
+                if (chart !== null)
+                    shape.chart = chart
+            }
+            const id = cNvPr?.getAttribute("id") ?? ""
+            if (!addresses.has(id))
+                addresses.set(id, { el: top ? shape.name : shape.path ?? [], preset: presetOf(node) })
+            if (node.nodeName === "p:cxnSp")
+                connectors.push({ shape, node })
+            if (node.nodeName === "p:grpSp") {
+                const xf = xfrmOf(node)
+                if (xf?.flipH === true)
+                    shape.flipH = true
+                if (xf?.flipV === true)
+                    shape.flipV = true
+                const inner = childChain(chain, node)
+                const children: ShapeInfo[] = []
+                for (const child of shapeChildren(node))
+                    children.push(await readNode(child, inner, [ ...parents, shape.name ]))
+                shape.children = children
+            }
+            return shape
+        }
+        const spTree = firstElement(doc, "p:spTree")
+        for (const node of spTree === null ? [] : shapeChildren(spTree))
+            shapes.push(await readNode(node, [], []))
+
+        /*  the glue and path of the connectors  */
+        for (const { shape, node } of connectors) {
+            const cNvCxnSpPr = firstElement(node, "p:cNvCxnSpPr")
+            for (const [ key, tag ] of [ [ "from", "a:stCxn" ], [ "to", "a:endCxn" ] ] as const) {
+                const cxn = childOf(cNvCxnSpPr, [ tag ])
+                const end = cxn === null ? undefined : addresses.get(cxn.getAttribute("id") ?? "")
+                if (cxn === null || end === undefined)
+                    continue
+                const idx = Number(cxn.getAttribute("idx") ?? "0")
+                const side = sideOfSite(end.preset, idx)
+                shape[key] = { el: end.el, ...(side !== null ? { side } : { site: idx }) }
+            }
+            const route = routeOf(presetOf(node))
+            if (route !== null)
+                shape.route = route
+        }
 
         /*  speaker notes  */
         const notesPart = slideRels.find((r) => r.kind === "notesSlide")?.target ?? null

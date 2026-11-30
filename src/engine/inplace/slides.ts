@@ -17,8 +17,8 @@ import path from "node:path"
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import { inchToEmu, type Frame } from "../../core/model.js"
-import { BAND_TYPES, type BandType, type PlannedElement, type PlannedReplace, type SlidePlanEntry, type SlideStep,
-    type StepOf } from "../../core/ops/registry.js"
+import { BAND_TYPES, elementKey, keyPath, type BandType, type PlannedElement, type PlannedReplace, type SlidePlanEntry,
+    type SlideStep, type StepOf } from "../../core/ops/registry.js"
 import type { SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
 import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.js"
@@ -33,6 +33,9 @@ import type { Generated } from "./transplant.js"
 import { applyEdit, replaceExisting, replaceNotes, type ImageSwap } from "./edits.js"
 import { applyRelayout } from "./relayout.js"
 import { setChartData, type ChartDataDone } from "./chart-data.js"
+import { childFramePatch, dropGlue, glueConnector, inheritedXfrm, makeConnector, refitGroups, routeGlued, type GlueEnd,
+    type Inherited } from "./connectors.js"
+import { shapeChildren } from "../xfrm.js"
 
 /**  is the shape the placeholder with the given idx  */
 const isPlaceholder = (idx: number) => (shape: Element): boolean => {
@@ -639,6 +642,9 @@ interface Pass {
     /**  the slide's layout and master (list styles, footer band), read
          when a step first needs them -- after the layout changes  */
     context: { layoutPart: string | null, layoutDoc: Document | null, masterDoc: Document | null } | null
+    /**  the elements an el.set renamed, by their key (later steps
+         address them by it)  */
+    renamed: Map<string, Element>
 }
 
 /**  the error of an addressed shape the slide lacks  */
@@ -665,11 +671,40 @@ const listStyleOf = async (pass: Pass, shape: Element): Promise<ListStyle> => {
     return placeholderListStyle(shape, layoutDoc, masterDoc)
 }
 
-/**  a top-level shape by name -- a footer-band placeholder of a step
-     tagged with its type is what the band step left (the layout's copy,
-     else the slide's own by name)  */
-const shapeNamed = (pass: Pass, name: string, band?: BandType): Element | null =>
-    (band === undefined ? undefined : pass.copies.get(band)) ?? findShape(pass.slide, name, isTopLevel)
+/**  the name of a shape  */
+const nameOf = (shape: Element): string => firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""
+
+/**  an element by its key: a top-level shape by name, a group's child
+     by its path, an element an earlier step renamed by its key -- a
+     footer-band placeholder of a step tagged with its type is what the
+     band step left (the layout's copy, else the slide's own by name)  */
+const shapeNamed = (pass: Pass, name: string, band?: BandType): Element | null => {
+    const copy = band === undefined ? undefined : pass.copies.get(band)
+    if (copy !== undefined)
+        return copy
+    const path = keyPath(name)
+    let shape: Element | null = null
+    for (let i = 0; i < path.length; i++) {
+        const renamed = pass.renamed.get(elementKey(path.slice(0, i + 1)))
+        if (renamed !== undefined)
+            shape = renamed.parentNode === null ? null : renamed
+        else if (i === 0)
+            shape = findShape(pass.slide, path[0] as string, isTopLevel)
+        else
+            shape = shape === null || shape.nodeName !== "p:grpSp" ? null
+                : shapeChildren(shape).find((child) => nameOf(child) === path[i]) ?? null
+        if (shape === null)
+            return null
+    }
+    return shape
+}
+
+/**  shapes left the slide: their glued connectors keep their place,
+     their animations go at the end of the pass  */
+const leave = (pass: Pass, ids: string[]): void => {
+    ids.forEach((id) => pass.gone.add(id))
+    dropGlue(pass.slide, ids)
+}
 
 /**  the relationship ids a shape references are candidates to go  */
 const release = (pass: Pass, shape: Element): void => {
@@ -697,7 +732,7 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             for (const ref of relRefs(shape))
                 pass.relaid.refs.add(ref.attr.value)
         }
-        goneIds(slide, done.removed).forEach((id) => pass.gone.add(id))
+        leave(pass, goneIds(slide, done.removed))
         for (const { shape, layout } of done.created)
             pass.relaid.images.push(...await adoptLayoutRels(pkg, part, rels, layout, shape))
     },
@@ -731,10 +766,14 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             if (relId !== undefined)
                 pass.forced.add(relId)
         }
+        const group = shape.parentNode as Element | null
         removeShape(shape)
         if (step.band !== undefined && pass.copies.get(step.band) === shape)
             pass.copies.delete(step.band)
-        goneIds(slide, [ shape ]).forEach((id) => pass.gone.add(id))
+        leave(pass, goneIds(slide, [ shape ]))
+        /*  a group's child: the group takes its children's bounds  */
+        if (group?.nodeName === "p:grpSp")
+            refitGroups(group)
     },
 
     /*  a placeholder's text (its references may go unless appended to),
@@ -770,8 +809,17 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         if (shape === null)
             throw missing(pass, `element '${edit.name}'`)
         release(pass, shape)
-        const swap = await applyEdit(pass.pkg, pass.part, pass.rels, shape, edit, pass.work.lang, await listStyleOf(pass, shape),
+        /*  a group's child takes its frame on the slide: in its group's
+            child space, the group fitted to its children again  */
+        const group = (shape.parentNode as Element | null)?.nodeName === "p:grpSp" ? shape.parentNode as Element : null
+        const frame = edit.set.frame
+        const applied = group === null || frame === undefined ? edit : { ...edit, set: { ...edit.set, frame: childFramePatch(shape, frame) } }
+        const swap = await applyEdit(pass.pkg, pass.part, pass.rels, shape, applied, pass.work.lang, await listStyleOf(pass, shape),
             pass.work.palette)
+        if (group !== null && frame !== undefined)
+            refitGroups(group)
+        if (edit.set.rename !== undefined)
+            pass.renamed.set(edit.name, shape)
         if (swap !== null)
             pass.swaps.push(swap)
         if (edit.set.data !== undefined)
@@ -791,7 +839,7 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         pass.bands.push(band)
         for (const id of band.refs)
             pass.unused.add(id)
-        band.gone.forEach((id) => pass.gone.add(id))
+        leave(pass, band.gone)
         if (band.clone !== null)
             pass.copies.set(step.band, band.clone)
         else if (step.content === false)
@@ -812,10 +860,33 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         if (pass.placed === null)
             pass.placed = pass.work.generated === null ? new Map()
                 : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part)
-        const shape = pass.placed.get(step.element)
+        let shape = pass.placed.get(step.element)
         if (shape === undefined)
             return
         enter(pass.slide, shape)
+        if (step.element.rename !== undefined)
+            firstElement(shape, "p:cNvPr")?.setAttribute("name", step.element.rename)
+        /*  a glued or elbow/curved connector: a real connector, routed  */
+        const spec = step.element.spec
+        if (spec.type === "connector" && (step.element.glue !== undefined || (spec.route ?? "straight") !== "straight")) {
+            shape = makeConnector(shape)
+            pass.placed.set(step.element, shape)
+            const ends: { from?: GlueEnd, to?: GlueEnd } = {}
+            for (const key of [ "from", "to" ] as const) {
+                const glue = step.element.glue?.[key]
+                const end = glue === undefined ? null : typeof glue.target === "string" ? shapeNamed(pass, glue.target)
+                    : pass.placed.get(glue.target) ?? null
+                if (glue !== undefined && end === null)
+                    throw missing(pass, `element the connector '${step.element.name ?? ""}' is glued to`)
+                if (glue !== undefined && end !== null)
+                    ends[key] = { shape: end, side: glue.side }
+            }
+            if (spec.route !== undefined && spec.route !== "straight")
+                setPreset(shape, spec.route === "elbow" ? "bentConnector3" : "curvedConnector3")
+            else
+                setPreset(shape, "straightConnector1")
+            glueConnector(pass.slide, shape, ends, await inheritedOf(pass))
+        }
         moveShape(shape, "front")
         moveShape(shape, step.zOrder)
     },
@@ -825,7 +896,27 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             : pass.placed?.get(step.target) ?? null
         if (shape !== null)
             moveShape(shape, step.zOrder)
+    },
+
+    /*  a glued connector routed anew between its ends as they lie now  */
+    route: async (pass, step) => {
+        const shape = typeof step.target === "string" ? shapeNamed(pass, step.target) : pass.placed?.get(step.target) ?? null
+        if (shape !== null && shape.parentNode !== null && shape.nodeName === "p:cxnSp")
+            routeGlued(pass.slide, shape, await inheritedOf(pass))
     }
+}
+
+/**  the frames the slide's placeholders without one of their own
+     inherit (from its layout and master, as they are at this step)  */
+const inheritedOf = async (pass: Pass): Promise<Inherited> => {
+    const { layoutDoc, masterDoc } = await contextOf(pass)
+    return inheritedXfrm(layoutDoc, masterDoc)
+}
+
+/**  set the preset geometry of a connector (its path before routing)  */
+const setPreset = (cxn: Element, prst: string): void => {
+    for (const geom of elements(cxn, "a:prstGeom"))
+        geom.setAttribute("prst", prst)
 }
 
 /**  put a shape into the slide's shape tree, in front (before the tree's
@@ -857,7 +948,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         pkg, work, part, slide, rels, unused: new Set(), forced: new Set(), gone: new Set(),
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
         swaps: [], charts: [], relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
-        notesReplaces: [], notesSet: false, placed: null, context: null
+        notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map()
     }
     for (const step of entry.steps)
         await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)
