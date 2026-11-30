@@ -1125,6 +1125,10 @@ dictionary, plus durations and advances), then
 `test/fixtures/anim/transitions-oracle.json`). PowerPoint runs
 sandboxed: it saves and opens only in folders it was granted, so the
 scripts work in `demo/render/anim-gen/` and move the files afterwards.
+`node scripts/dev/trans-check.mjs <out-dir>` builds the transition and
+Morph check decks, `node scripts/dev/video-check.mjs <deck>...` has
+PowerPoint export them as movies into `demo/render/video/` and extracts
+frames for a look (macOS only).
 
 The animation effect catalogue (`src/core/anim/catalogue.ts`) is
 generated, never edited: on macOS with Microsoft PowerPoint, a

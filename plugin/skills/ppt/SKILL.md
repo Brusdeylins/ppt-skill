@@ -83,7 +83,11 @@ Execution Rules
   glue them anew (el.rm + el.add) -- ask the user which, if the intent is
   unclear, W_ANIM_STATIC (an element an exit effect hides lies over text:
   the static picture -- print, PDF -- shows it, not the text) -> move it
-  off the text, or let the text enter instead of the cover leaving. A
+  off the text, or let the text enter instead of the cover leaving,
+  W_MORPH_UNMATCHED (on a Morph slide an element meant to morph has no
+  partner on the slide before it: it fades instead) -> give both elements
+  the same `!!name` with `el.set rename` (pptc never renames on its own),
+  or accept the fade if it is wanted. A
   W_CONNECTOR_UNROUTED warning means an end of a connector
   glued in PowerPoint moved, but it is glued to a shape whose connection
   sites pptc does not know: the connector kept its place -- tell the user
@@ -155,18 +159,18 @@ footer <deck> ["text"] [--number] [--date]        # footer (+ slide number/date)
 ```
 
 Ops (in one JSON document, applied atomically): `slide.add`, `slide.fill`,
-`slide.rm`, `slide.move`, `slide.copy`, `el.add`, `el.rm`, `el.set`,
-`img.prompts`, `meta.props`, `text.replace`, `section.rename`,
-`section.rm`, `anim.add`, `anim.set`, `anim.clear` (see "Animations"
-below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
+`slide.rm`, `slide.move`, `slide.copy`, `slide.morph`, `el.add`,
+`el.rm`, `el.set`, `img.prompts`, `meta.props`, `text.replace`,
+`section.rename`, `section.rm`, `anim.add`, `anim.set`, `anim.clear` (see
+"Animations" and "Transitions and Morph" below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
 `$ref` (doc-local), or `index:N` (escape hatch only). The fill payload of
 `slide.add`/`slide.fill` takes `placeholders` (a picture fill takes `fit`:
 `crop` -- the default --, `contain`, `stretch`), `notes`, `footer`,
 `slideNumber` and `date` (`true` shows the layout's slide-number / date
 field with its layout content -- on a layout without that placeholder
 the slide keeps its own, if any --, `false` removes it), `background`,
-`hidden` and `section`; `slide.fill` also `layout` (layout change, see
-below).
+`hidden`, `section` and `transition` (see "Transitions and Morph");
+`slide.fill` also `layout` (layout change, see below).
 
 Text and colors (every op that writes text or color): rich text paragraphs
 take `level`, `alignment`, `bullet` (`true`, `"number"`, `false`),
@@ -433,6 +437,41 @@ bullet build, `{el, series: n}` for a chart series; `on: {click:
 E_SCHEMA naming the valid ones -- pick from them, never guess. Report
 what the slide does per click to the user ("click 1: the title fades
 in, click 2: the bullets fly in one by one").
+
+**Transitions and Morph.** A transition is how a slide enters in the
+slide show. Restraint: one consistent, subtle transition for the whole
+deck (`fade`, or `push`/`wipe` for a sequence) -- or none, the default;
+never a different effect per slide, no `vortex`/`curtains`/`origami`
+show-pieces unless the user asks. Existing transitions: read `state`
+first (`transition` per slide: `{type, dir?, by?, duration?, advance?}`,
+on the summary level its type) and ASK before changing or removing ones
+someone set (Asking the User procedure) -- name the slides; a
+`transition` field replaces the slide's whole transition, `"none"`
+removes it; a slide no op addresses keeps its own byte for byte. Field:
+`{type, dir?, duration?, advance?: {click?, after?}}` on `slide.add` /
+`slide.fill`; `advance.after` only for a self-running deck (kiosk) or on
+request. Unknown types/options fail with E_SCHEMA naming the valid ones.
+Read `references/transitions.md` before the first transition or Morph
+(catalogue, slide.morph examples).
+**Morph** (`{type: "morph", by: object|word|char}`) animates the CHANGE
+from one slide to the next: elements both slides share move, resize,
+recolour or change text smoothly; the others fade. Use Morph for a
+re-arrangement, a state change (before/after, step 1 -> step 2) or a
+zoom into a detail; use timeline animations (`anim.*`) for a build-up or
+a highlight on ONE slide. Build a Morph series with `slide.morph {from,
+ref?, changes: [el.set|el.add|el.rm payloads without slide], by?,
+duration?}`: it copies the slide right after it (its animations dropped),
+applies the changes, sets Morph (1 s). Pairing: same name and type pairs
+(a copy keeps its names); to pair two DIFFERENT elements (another
+shape, a renamed one, an element added separately on each slide) give
+both the same `!!name` (`el.set rename`, or `el.add` name `!!...` --
+written as given). `result.morph` (also on `--dry-run`) lists per Morph
+slide `pairs`, `fadeOut`, `fadeIn` -- check it says what you intend;
+W_MORPH_UNMATCHED marks an element meant to morph without a partner.
+Charts cross-fade, they do not morph. Each slide of a series must read
+on its own (print, PDF show only the states). Report to the user what
+the audience sees ("slide 4 -> 5: the boxes move into a row, the hint
+fades out").
 
 It also patches elements and picture fills planned earlier in the SAME
 ops document (a planned connector takes no frame -- give its from/to --

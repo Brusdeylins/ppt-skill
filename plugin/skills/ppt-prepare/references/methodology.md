@@ -250,6 +250,11 @@ Work slide by slide, the message kept visible as the yardstick.
   highlights -- one idea per click, the speaker's order -- and keep every
   slide complete without animation (it is printed and shared as PDF);
   `ppt` builds the plan with native PowerPoint animations.
+- **Transitions and Morph (presented decks only, on request):** none by
+  default; if wanted, one subtle transition for the whole deck. A change
+  of state (before/after, a re-arrangement, a zoom into a detail) can be
+  planned as a Morph series -- consecutive slides that differ only in what
+  changes, each slide readable on its own.
 - **Pacing / section time-boxing:** assign minutes per section; the total
   must equal available time minus ~20% Q and A buffer. Over-built analysis
   and under-built recommendation/next-steps is the usual failure -- move

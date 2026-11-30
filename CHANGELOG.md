@@ -113,6 +113,16 @@
   transition, in schema order, that its `mc:AlternateContent` has a
   transition in each branch and declares the prefixes its choice
   requires, and that a slide's `mc:Ignorable` prefixes are declared.
+- **Skill: transitions and Morph.** The `ppt` skill sets one consistent,
+  subtle transition per deck (or none) only on request, reads `state`
+  first and asks before changing existing ones; it uses Morph for a
+  re-arrangement, a state change or a zoom and timeline animations for a
+  build-up or a highlight, pairs elements with `!!name` via
+  `el.set rename`, checks `result.morph` and reacts to
+  `W_MORPH_UNMATCHED`; `references/transitions.md` lists the catalogue
+  and slide.morph patterns. `scripts/dev/trans-check.mjs` builds the
+  maintainer's check decks, `scripts/dev/video-check.mjs` has PowerPoint
+  export them as movies and extracts frames for a look.
 - **Group children by path.** `el.set` and `el.rm` address a child of a
   group by its path of names, `"name": ["Gruppe", "Kind"]` (nested
   groups one name per level; a plain name stays a top-level element).
