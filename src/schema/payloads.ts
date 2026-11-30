@@ -635,6 +635,69 @@ export const ElementSchema = z.discriminatedUnion("type", [
     }).strict()
 ])
 
+/**  The target of an animation step: an element by its address, or a part
+     of it -- paragraphs of its text (`paragraph`: a 0-based index, a range
+     `[first, last]`, or `"each"`: one effect per paragraph, the first at
+     the step's start, the others on click), or one series or category of
+     a chart.  */
+export const AnimTargetSchema = z.union([
+    ElementAddressSchema,
+    z.object({
+        el: ElementAddressSchema,
+        paragraph: z.union([ z.number().int().min(0), z.tuple([ z.number().int().min(0), z.number().int().min(0) ])
+            .refine(([ a, b ]) => a <= b, "a paragraph range [first, last] needs first <= last"), z.literal("each") ])
+    }).strict(),
+    z.object({ el: ElementAddressSchema, series: z.number().int().min(0) }).strict(),
+    z.object({ el: ElementAddressSchema, category: z.number().int().min(0) }).strict()
+])
+
+/**  the classes of animation effects  */
+export const AnimTypeSchema = z.enum([ "entrance", "emphasis", "exit", "path" ])
+
+/**  One effect of a slide's animation sequence (an Animation Pane entry).
+     `effect` and `dir` come from the effect catalogue (`pptc help anim`,
+     the skill's references/animations.md); times in seconds.  */
+export const AnimStepSchema = z.object({
+    /**  the element (or part of it) the effect animates  */
+    target: AnimTargetSchema,
+    type: AnimTypeSchema,
+    /**  the effect's name, e.g. `fade`, `fly`, `wipe`, `growShrink`  */
+    effect: z.string().min(1),
+    /**  the option of an effect that has some (the side it comes from or
+         goes to, `in`/`out`, ...); default: PowerPoint's  */
+    dir: z.string().min(1).optional(),
+    /**  `click` (default) starts a new click, `with` plays with the
+         previous effect, `after` after it  */
+    start: z.enum([ "click", "with", "after" ]).optional(),
+    /**  duration in seconds (default: the effect's own)  */
+    duration: z.number().positive().max(3600).optional(),
+    /**  delay after the start in seconds  */
+    delay: z.number().min(0).max(3600).optional(),
+    /**  how often it plays (e.g. 2, 2.5), or `indefinite` (until the
+         slide ends)  */
+    repeat: z.union([ z.number().positive().max(1000), z.literal("indefinite") ]).optional(),
+    /**  return to the state before the effect when done  */
+    rewind: z.boolean().optional(),
+    /**  play forward, then backward  */
+    autoReverse: z.boolean().optional(),
+    /**  the target colour of a colour effect (changeFillColor,
+         changeLineColor, changeFontColor, ...)  */
+    color: ColorSchema.optional(),
+    /**  the amount of growShrink (size in percent, e.g. 150), spin
+         (degrees, e.g. 360) or transparency (percent, 0-100)  */
+    amount: z.number().positive().max(100000).optional(),
+    /**  a motion path of its own (type `path`): PowerPoint's path syntax
+         relative to the slide size, from the element's position --
+         `M 0 0 L 0.25 0 E` moves a quarter slide width to the right  */
+    path: z.string().regex(/^M(\s+-?\d*\.?\d+(e-?\d+)?){2}(\s+([MLC](\s+-?\d*\.?\d+(e-?\d+)?){2,6}|Z))*\s+E$/i,
+        "expected a path like 'M 0 0 L 0.25 0 E' (M, L, C with x y pairs relative to the slide size, Z, ending in E)").optional()
+}).strict()
+
+/**  The sequence an animation op works on: the main sequence (default),
+     or the interactive sequence an element starts when clicked
+     (`{click: "Button"}`, a trigger).  */
+export const AnimSequenceSchema = z.union([ z.literal("main"), z.object({ click: ElementAddressSchema }).strict() ])
+
 /**  Inferred payload types (single source of truth: the schemas above).  */
 export type RichText = z.infer<typeof RichTextSchema>
 export type Paragraph = z.infer<typeof ParagraphSchema>
@@ -652,3 +715,7 @@ export type ElementAddress = z.infer<typeof ElementAddressSchema>
 export type ConnectorEnd = z.infer<typeof ConnectorEndSchema>
 export type ConnectorSide = z.infer<typeof ConnectorSideSchema>
 export type ConnectorRoute = z.infer<typeof ConnectorRouteSchema>
+export type AnimTarget = z.infer<typeof AnimTargetSchema>
+export type AnimType = z.infer<typeof AnimTypeSchema>
+export type AnimStep = z.infer<typeof AnimStepSchema>
+export type AnimSequence = z.infer<typeof AnimSequenceSchema>

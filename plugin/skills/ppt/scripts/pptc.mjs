@@ -39473,6 +39473,54 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     name: XmlStringSchema.optional()
   }).strict()
 ]);
+var AnimTargetSchema = external_exports.union([
+  ElementAddressSchema,
+  external_exports.object({
+    el: ElementAddressSchema,
+    paragraph: external_exports.union([external_exports.number().int().min(0), external_exports.tuple([external_exports.number().int().min(0), external_exports.number().int().min(0)]).refine(([a, b]) => a <= b, "a paragraph range [first, last] needs first <= last"), external_exports.literal("each")])
+  }).strict(),
+  external_exports.object({ el: ElementAddressSchema, series: external_exports.number().int().min(0) }).strict(),
+  external_exports.object({ el: ElementAddressSchema, category: external_exports.number().int().min(0) }).strict()
+]);
+var AnimTypeSchema = external_exports.enum(["entrance", "emphasis", "exit", "path"]);
+var AnimStepSchema = external_exports.object({
+  /**  the element (or part of it) the effect animates  */
+  target: AnimTargetSchema,
+  type: AnimTypeSchema,
+  /**  the effect's name, e.g. `fade`, `fly`, `wipe`, `growShrink`  */
+  effect: external_exports.string().min(1),
+  /**  the option of an effect that has some (the side it comes from or
+       goes to, `in`/`out`, ...); default: PowerPoint's  */
+  dir: external_exports.string().min(1).optional(),
+  /**  `click` (default) starts a new click, `with` plays with the
+       previous effect, `after` after it  */
+  start: external_exports.enum(["click", "with", "after"]).optional(),
+  /**  duration in seconds (default: the effect's own)  */
+  duration: external_exports.number().positive().max(3600).optional(),
+  /**  delay after the start in seconds  */
+  delay: external_exports.number().min(0).max(3600).optional(),
+  /**  how often it plays (e.g. 2, 2.5), or `indefinite` (until the
+       slide ends)  */
+  repeat: external_exports.union([external_exports.number().positive().max(1e3), external_exports.literal("indefinite")]).optional(),
+  /**  return to the state before the effect when done  */
+  rewind: external_exports.boolean().optional(),
+  /**  play forward, then backward  */
+  autoReverse: external_exports.boolean().optional(),
+  /**  the target colour of a colour effect (changeFillColor,
+       changeLineColor, changeFontColor, ...)  */
+  color: ColorSchema.optional(),
+  /**  the amount of growShrink (size in percent, e.g. 150), spin
+       (degrees, e.g. 360) or transparency (percent, 0-100)  */
+  amount: external_exports.number().positive().max(1e5).optional(),
+  /**  a motion path of its own (type `path`): PowerPoint's path syntax
+       relative to the slide size, from the element's position --
+       `M 0 0 L 0.25 0 E` moves a quarter slide width to the right  */
+  path: external_exports.string().regex(
+    /^M(\s+-?\d*\.?\d+(e-?\d+)?){2}(\s+([MLC](\s+-?\d*\.?\d+(e-?\d+)?){2,6}|Z))*\s+E$/i,
+    "expected a path like 'M 0 0 L 0.25 0 E' (M, L, C with x y pairs relative to the slide size, Z, ending in E)"
+  ).optional()
+}).strict();
+var AnimSequenceSchema = external_exports.union([external_exports.literal("main"), external_exports.object({ click: ElementAddressSchema }).strict()]);
 
 // src/core/ops/el-set-chart.ts
 var checkChartData = (name, chart, data) => {
