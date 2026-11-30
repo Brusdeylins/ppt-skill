@@ -81,7 +81,10 @@ Execution Rules
   table, W_CONNECTOR_UNGLUED (an el.rm removed an element connectors are
   glued to; they stay, unglued at that end) -> remove those connectors or
   glue them anew (el.rm + el.add) -- ask the user which, if the intent is
-  unclear. A W_CONNECTOR_UNROUTED warning means an end of a connector
+  unclear, W_ANIM_STATIC (an element an exit effect hides lies over text:
+  the static picture -- print, PDF -- shows it, not the text) -> move it
+  off the text, or let the text enter instead of the cover leaving. A
+  W_CONNECTOR_UNROUTED warning means an end of a connector
   glued in PowerPoint moved, but it is glued to a shape whose connection
   sites pptc does not know: the connector kept its place -- tell the user
   (moving the shape once in PowerPoint re-routes it). A
@@ -154,7 +157,8 @@ footer <deck> ["text"] [--number] [--date]        # footer (+ slide number/date)
 Ops (in one JSON document, applied atomically): `slide.add`, `slide.fill`,
 `slide.rm`, `slide.move`, `slide.copy`, `el.add`, `el.rm`, `el.set`,
 `img.prompts`, `meta.props`, `text.replace`, `section.rename`,
-`section.rm`. Slides are addressed by `id:<sldId>`, `title:<exact>`,
+`section.rm`, `anim.add`, `anim.set`, `anim.clear` (see "Animations"
+below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
 `$ref` (doc-local), or `index:N` (escape hatch only). The fill payload of
 `slide.add`/`slide.fill` takes `placeholders` (a picture fill takes `fit`:
 `crop` -- the default --, `contain`, `stretch`), `notes`, `footer`,
@@ -398,6 +402,37 @@ automatically; `bold`/`align` for emphasis and number columns. What stays:
 the table's frame position, row heights, fonts, other cells' formats and
 the style of everything you do not name. Rows added to a table banded by
 its own fills are banded again automatically.
+
+**Animations.** Animate only when it explains something -- a build-up
+the presenter talks through, a highlight of the point being made, a
+before/after -- and only when the user asks for animations or the
+approved plan names them. Restraint: one idea per click, a few effects
+per slide (fade, wipe, fly, appear for entrances; growShrink, spin or a
+colour change sparingly for emphasis), the same effect for the same role
+across the deck, no decoration. The slide must read completely WITHOUT
+animation (print, PDF, handout): the end picture is complete -- exit
+effects only for helper elements (a cue, a cover that reveals something
+underneath and lies over nothing that matters); an element that leaves
+over text warns (W_ANIM_STATIC). Read `references/animations.md` before
+the first animation op (effect names and options, examples).
+Existing animations: ALWAYS read `state <deck> --slide SEL --level full`
+first -- `animations` lists `main` (the click sequence) and `triggers`
+(`click` element + `steps`) in the exact form `anim.set` takes. Adding
+to them: `anim.add` (one effect) or `anim.set` `mode: "append"` -- every
+existing effect stays byte for byte, yours follow at the end. Changing
+or removing existing effects (`anim.set` `mode: "replace"`, `anim.clear`)
+discards what someone built: ASK the user first (Asking the User
+procedure), naming what would go; remove only one element's effects
+(`anim.clear` `target`) when that is all the user wants. An `el.rm`
+takes the element's effects (and a click sequence it triggers) along --
+mention it. Steps: `{target, type, effect, dir?, start?, duration?,
+delay?, ...}`; `start` `click` (default) / `with` / `after`; `target` a
+name, a group child's path, `{el, paragraph: "each"}` for a bullet-by-
+bullet build, `{el, series: n}` for a chart series; `on: {click:
+"Button"}` for an interactive trigger. Unknown effects fail with
+E_SCHEMA naming the valid ones -- pick from them, never guess. Report
+what the slide does per click to the user ("click 1: the title fades
+in, click 2: the bullets fly in one by one").
 
 It also patches elements and picture fills planned earlier in the SAME
 ops document (a planned connector takes no frame -- give its from/to --

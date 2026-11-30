@@ -245,6 +245,11 @@ Work slide by slide, the message kept visible as the yardstick.
   confusable pair its own moment -- a short disambiguation slide (term A vs
   term B) or an inline **clarification callout** on the slide where the
   mix-up would otherwise happen. Resolve the confusion before it forms.
+- **Animations (presented decks only, on request):** none by default.
+  When the user wants them, plan per slide what each click reveals or
+  highlights -- one idea per click, the speaker's order -- and keep every
+  slide complete without animation (it is printed and shared as PDF);
+  `ppt` builds the plan with native PowerPoint animations.
 - **Pacing / section time-boxing:** assign minutes per section; the total
   must equal available time minus ~20% Q and A buffer. Over-built analysis
   and under-built recommendation/next-steps is the usual failure -- move

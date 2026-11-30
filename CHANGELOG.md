@@ -47,6 +47,15 @@
   effect hides lies over text -- the static picture (print, PDF, a viewer
   without animations) shows the element, not the text; the end picture
   of a slide must be complete.
+- **Skill: animations.** The `ppt` skill animates only on request or
+  when the approved plan names it -- with restraint, one idea per click,
+  the slide complete without animation --, reads `state --level full`
+  first, asks before replacing or clearing existing effects, and
+  reports what each click shows; `references/animations.md` lists the
+  effects with PowerPoint's menu names, options and patterns
+  (`THIRD-PARTY-NOTICES.md` packaged with the skill). `ppt-prepare`
+  plans animations per click only on request.
+  `scripts/dev/anim-check.mjs` builds the maintainer's check decks.
 - **Timing guard and verify.** The content guard compares the
   animations of every touched slide: an effect of the input keeps its
   XML, its sequence and its order among the effects that stay, and its
