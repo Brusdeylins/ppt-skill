@@ -29,6 +29,12 @@ const PRIVATE = path.join(here, "..", "..", "private-templates")
 const LOCAL = path.join(PRIVATE, "golden")
 const TMP = path.join(here, "..", "tmp", "golden")
 
+/**  the ops with the temp directory of their files masked as `<tmp>`, the
+     path after it with forward slashes (the same snapshot on every OS)  */
+const maskTmp = (ops: unknown): unknown =>
+    JSON.parse(JSON.stringify(ops, (_, v: unknown) => typeof v === "string" && v.startsWith(TMP)
+        ? `<tmp>${v.slice(TMP.length).split(path.sep).join("/")}` : v)) as unknown
+
 const opts: ExecuteOptions = { templatePath: null, dryRun: false, strict: false, expectRev: null, outFile: null, minFontPt: 8 }
 
 /**  run the steps on a copy of a deck, fingerprinting after every apply  */
@@ -41,7 +47,7 @@ const run = async (start: string, tag: string, steps: Step[]): Promise<unknown[]
         const ops = step(await readDeckState(await DeckArchive.open(deck)))
         await executeOps(deck, { ops } as never, opts)
         await expectIntact(deck)
-        prints.push({ ops: JSON.parse(JSON.stringify(ops).split(TMP).join("<tmp>")) as unknown,
+        prints.push({ ops: maskTmp(ops),
             slides: await fingerprint(deck), props: await propsOf(deck) })
     }
     return prints

@@ -41,6 +41,12 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE = path.join(here, "..", "fixtures", "neutral-template.pptx")
 const TMP = path.join(here, "..", "tmp", "golden-1-2")
 
+/**  the ops with the temp directory of their files masked as `<tmp>`, the
+     path after it with forward slashes (the same snapshot on every OS)  */
+const maskTmp = (ops: unknown): unknown =>
+    JSON.parse(JSON.stringify(ops, (_, v: unknown) => typeof v === "string" && v.startsWith(TMP)
+        ? `<tmp>${v.slice(TMP.length).split(path.sep).join("/")}` : v)) as unknown
+
 const opts: ExecuteOptions = { templatePath: null, dryRun: false, strict: false, expectRev: null, outFile: null, minFontPt: 8 }
 
 /**  a PNG header of the given size (the engine reads only the header)  */
@@ -463,7 +469,7 @@ describe("golden 1.2 features", () => {
             }
             expect(error).toBe(step.fails ?? null)
             await expectIntact(deck)
-            prints.push({ ops: JSON.parse(JSON.stringify(step.ops).split(TMP).join("<tmp>")) as unknown, error,
+            prints.push({ ops: maskTmp(step.ops), error,
                 slides: await fingerprint(deck), features: await featurePrint(deck) })
         }
         expect(prints).toMatchSnapshot()
