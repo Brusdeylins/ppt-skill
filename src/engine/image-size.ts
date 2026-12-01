@@ -199,10 +199,13 @@ export interface SrcRect {
  *  @param box - the frame the image is to take
  *  @param size - the image's pixel size, null when unknown (stretches)
  *  @param fit - the fit mode
+ *  @param focus - a crop's focus: the point of the image (0..1) whose
+ *                 share of the overhang is cut before it (null: the
+ *                 centre, both sides alike)
  *  @returns the picture's `a:srcRect` insets, null when the image fills
  *           the frame as it is (stretched, unknown size, same aspect)
  */
-export const fitImage = (box: Box, size: ImageSize | null, fit: ImageFit): SrcRect | null => {
+export const fitImage = (box: Box, size: ImageSize | null, fit: ImageFit, focus: { x: number, y: number } | null = null): SrcRect | null => {
     if (size === null || fit === "stretch" || box.w <= 0 || box.h <= 0)
         return null
     const image = size.w / size.h
@@ -210,8 +213,32 @@ export const fitImage = (box: Box, size: ImageSize | null, fit: ImageFit): SrcRe
     /*  crop cuts the long side of a wider (taller) image, contain pads the
         short side: both are (1 - ratio) / 2 of the image per side  */
     const sides = image > frame === (fit === "crop")
-    const side = Math.round((1 - (sides ? frame / image : image / frame)) / 2 * 100000)
+    const cut = 1 - (sides ? frame / image : image / frame)
+    const side = Math.round(cut / 2 * 100000)
     if (side === 0)
         return null
-    return sides ? { l: side, t: 0, r: side, b: 0 } : { l: 0, t: side, r: 0, b: side }
+    /*  a crop's focus: the overhang cut before it by its share  */
+    const at = fit !== "crop" || focus === null ? 0.5 : sides ? focus.x : focus.y
+    const [ a, b ] = at === 0.5 ? [ side, side ] : [ Math.round(cut * at * 100000), Math.round(cut * (1 - at) * 100000) ]
+    return sides ? { l: a, t: 0, r: b, b: 0 } : { l: 0, t: a, r: 0, b: b }
+}
+
+/**
+ *  The focus of a crop as `fitImage` cuts one: the point of the image
+ *  (0..1, two decimals) whose share of the overhang lies before it --
+ *  read only from a crop that cuts one axis (positive insets) and is
+ *  off the centre.
+ *
+ *  @param crop - the `a:srcRect` insets (1/1000 %)
+ *  @returns the focus, null for a centred, two-axis or letterboxed crop
+ */
+export const focusOf = (crop: SrcRect): { x: number, y: number } | null => {
+    const { l, t, r, b } = crop
+    const across = l + r > 0
+    const down = t + b > 0
+    if ([ l, t, r, b ].some((v) => v < 0) || across === down)
+        return null
+    const share = (v: number, w: number): number => Math.round(v / (v + w) * 100) / 100
+    const focus = { x: across ? share(l, r) : 0.5, y: down ? share(t, b) : 0.5 }
+    return focus.x === 0.5 && focus.y === 0.5 ? null : focus
 }

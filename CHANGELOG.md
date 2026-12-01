@@ -387,6 +387,29 @@
   SmartArt parts change and keeps every drawing shape on its node's
   text. Checked on a SmartArt PowerPoint laid out: PowerPoint opens the
   result without repair and shows the new text.
+- **Slide backgrounds: pictures and gradients.** `background` (slide.add,
+  slide.fill) takes a picture `{image, fit: crop|stretch|tile, focus}`
+  (crop -- the default -- covers the slide, cut at the focus; a media
+  part of its own, a replaced picture goes when nothing else shows it),
+  a gradient `{gradient: {stops: [{color, pos}], type: linear|radial,
+  angle}}` (theme colours; positions evenly spaced where left out) and
+  `"layout"` (the slide's own background goes, the layout's shows),
+  besides `{color}`. `state --level full` reads a slide's own
+  `background` in that form (a fill pptc does not write as `{other}`).
+  Plan-time `E_SCHEMA`: an SVG picture, a focus without a crop, a
+  radial angle, falling stop positions, fewer than two stops.
+- **Crop focus.** A cropped image keeps the part `focus` names visible:
+  a keyword (`center`, `top`, `bottom`, `left`, `right`, the corners) or
+  a point `{x, y}` of the image (0..1) -- on picture placeholder fills,
+  `el.add` images with `fit: "crop"`, `el.set` `image`, `el.set` `focus`
+  alone (the picture's own image cut anew) and picture backgrounds; a
+  layout change re-cuts a picture at its focus. `state` reads an
+  off-centre crop's `focus` back (from a crop that cuts one axis; a
+  centred crop reads none). A crop without a focus is written as before.
+- **Capacity of text in columns.** `W_TEXT_OVERFLOW` counts a
+  placeholder's text columns -- its own (`numCol`) or an `el.set
+  columns` of the document: as many columns of lines, each line as wide
+  as a column (minus the gaps).
 - **Group and ungroup.** `el.group {slide, els, name}` groups elements
   of one level (the slide's, or one group's children; existing ones and
   ones added earlier in the document) where the frontmost one lay, its

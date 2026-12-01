@@ -18,7 +18,7 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp } from "../../schema/ops.js"
-import type { ElementSpec, Paragraph, RichText } from "../../schema/payloads.js"
+import { focusPoint, type ElementSpec, type Paragraph, type RichText } from "../../schema/payloads.js"
 import type { DeckTableStyle } from "../table-styles.js"
 import type { Frame, ShapeInfo } from "../model.js"
 import { lintElementOverlap, lintFontSize, lintSlideBounds, richTextSizes, richTextToPlain } from "../lint.js"
@@ -62,7 +62,8 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     zOrder: ALL,
     rename: ALL,
     columns: [ "placeholder", "textbox", "shape" ],
-    columnGap: [ "placeholder", "textbox", "shape" ]
+    columnGap: [ "placeholder", "textbox", "shape" ],
+    focus: [ "picture" ]
 }
 
 /**  the planned element types each el.set field applies to  */
@@ -90,7 +91,8 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     zOrder: [ "textbox", "shape", "table", "chart", "image", "connector" ],
     rename: [ "textbox", "shape", "table", "chart", "image", "connector" ],
     columns: [ "textbox", "shape" ],
-    columnGap: [ "textbox", "shape" ]
+    columnGap: [ "textbox", "shape" ],
+    focus: [ "image" ]
 }
 
 /**  preset geometries of lines and connectors (el.add draws a connector
@@ -177,6 +179,11 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
         case "image":
             if (set.image !== undefined)
                 spec.path = set.image
+            /*  a focus: the image covers the frame, cut at it  */
+            if (set.focus !== undefined) {
+                spec.fit = "crop"
+                spec.focus = set.focus
+            }
             break
         case "table":
             if ([ set.cells, set.addRows, set.removeRows, set.addCols, set.removeCols, set.style, set.banding ].some((f) => f !== undefined))
@@ -284,7 +291,7 @@ export const elSet: OpHandler<ElSetOp> = {
         const imageFill = entry.fills.find((f) => f.image !== undefined && f.phName === key)
         const type: EditType = imageFill !== undefined ? "picture"
             : target.type === "shape" && LINE_GEOMETRY.test(target.shape ?? "") ? "connector" : target.type
-        if (set.image !== undefined && type === "placeholder" && target.placeholderKind === "picture")
+        if ((set.image !== undefined || set.focus !== undefined) && type === "placeholder" && target.placeholderKind === "picture")
             throw new PptcError("E_SCHEMA",
                 `element '${label}' is an empty picture placeholder -- fill it with slide.fill 'image'`)
         checkFields(label, type, fieldsOf(set), EXISTING_TYPES)
@@ -308,6 +315,11 @@ export const elSet: OpHandler<ElSetOp> = {
         if (imageFill !== undefined && set.image !== undefined) {
             imageFill.image = set.image
             delete set.image
+        }
+        if (imageFill !== undefined && set.focus !== undefined) {
+            imageFill.fit = "crop"
+            imageFill.focus = focusPoint(set.focus)
+            delete set.focus
         }
         /*  rows or columns added or removed resize the table: its new
             frame is linted below, once  */

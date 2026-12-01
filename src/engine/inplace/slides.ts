@@ -30,7 +30,7 @@ import { fitImage, imageSize, type Box, type ImageFit, type ImageSize } from "..
 import { slideFromLayout } from "../seed.js"
 import { digestBytes, type PictureShown } from "../guard.js"
 import { HLINK_ATTR, notesListStyle, placeholderListStyle, setBodyText, setDateField, setShapeText, type ListStyle } from "../text.js"
-import { NS_A, NS_P, NS_R, childrenOf, colorElement, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
+import { NS_A, NS_P, NS_R, childrenOf, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
 import type { Package } from "./package.js"
 import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, type Repair } from "./repair.js"
 import type { Generated } from "./transplant.js"
@@ -44,6 +44,7 @@ import { slideFrame } from "../../core/geometry.js"
 import { PROMPT_BOX_PREFIX } from "../../core/ops/elements.js"
 import { motionPath, type Offsets } from "./motion.js"
 import { groupShapes, ungroupShape } from "./groups.js"
+import { backgroundRefs, writeBackground } from "../background.js"
 
 /**  is the shape the placeholder with the given idx  */
 const isPlaceholder = (idx: number) => (shape: Element): boolean => {
@@ -121,24 +122,6 @@ const setSlideVisibility = (slide: Document, hidden: boolean): void => {
         root.setAttribute("show", "0")
     else if (!hidden && root.hasAttribute("show"))
         root.removeAttribute("show")
-}
-
-/**  set a solid background color (hex or theme color) on a slide  */
-const setBackground = (slide: Document, color: string): void => {
-    const cSld = firstElement(slide, "p:cSld")
-    if (cSld === null)
-        return
-    const old = firstElement(slide, "p:bg")
-    if (old !== null)
-        cSld.removeChild(old)
-    const bg = slide.createElementNS(NS_P, "p:bg")
-    const bgPr = slide.createElementNS(NS_P, "p:bgPr")
-    const fill = slide.createElementNS(NS_A, "a:solidFill")
-    fill.appendChild(colorElement(slide, color))
-    bgPr.appendChild(fill)
-    bgPr.appendChild(slide.createElementNS(NS_A, "a:effectLst"))
-    bg.appendChild(bgPr)
-    cSld.insertBefore(bg, cSld.firstChild)
 }
 
 /**
@@ -287,10 +270,12 @@ const xfrmBox = (xfrm: Element | null): Box | null => {
  *  @param frame - the layout's placeholder frame in inches, if known
  *  @param size - the image's pixel size, null when unknown
  *  @param fit - how the image takes the frame
+ *  @param focus - a crop's focus (the point of the image kept visible),
+ *                 null for the centre
  *  @returns false when the slide has no such empty placeholder
  */
 const fillPicturePlaceholder = (slide: Document, rid: string, phIdx: number, frame: Frame | undefined,
-    size: ImageSize | null, fit: ImageFit): boolean => {
+    size: ImageSize | null, fit: ImageFit, focus: { x: number, y: number } | null = null): boolean => {
     /*  a content placeholder takes a picture too (a layout change may
         have made the picture placeholder one)  */
     const sp = elements(slide, "p:sp").find((s) => {
@@ -306,7 +291,7 @@ const fillPicturePlaceholder = (slide: Document, rid: string, phIdx: number, fra
     const box = frame !== undefined
         ? { x: inchToEmu(frame.x), y: inchToEmu(frame.y), w: inchToEmu(frame.w), h: inchToEmu(frame.h) }
         : xfrmBox(xfrm)
-    const crop = box === null ? null : fitImage(box, size, fit)
+    const crop = box === null ? null : fitImage(box, size, fit, focus)
 
     const pic = slide.createElementNS(NS_P, "p:pic")
     const nvPicPr = slide.createElementNS(NS_P, "p:nvPicPr")
@@ -854,7 +839,7 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         pkg.write(media, bytes)
         await pkg.typePart(media, "", media)
         const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path.posix.basename(media)}`)
-        if (!fillPicturePlaceholder(slide, rid, fill.phIdx, fill.frame, imageSize(bytes), fill.fit ?? "crop"))
+        if (!fillPicturePlaceholder(slide, rid, fill.phIdx, fill.frame, imageSize(bytes), fill.fit ?? "crop", fill.focus ?? null))
             throw missing(pass, `empty picture placeholder idx ${fill.phIdx}`)
     },
 
@@ -886,8 +871,27 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             pass.charts.push(await setChartData(pass.pkg, pass.part, pass.rels, shape, edit.set.data))
     },
 
-    background: async (pass, step) => {
-        setBackground(pass.slide, step.color)
+    /*  the slide's own background: a picture in a media part of its own
+        (cropped to the slide's aspect at its focus), the old one's
+        picture may go  */
+    background: async (pass, { background }) => {
+        const { pkg, slide, rels } = pass
+        for (const id of backgroundRefs(slide))
+            pass.unused.add(id)
+        if (background.kind !== "image") {
+            writeBackground(slide, background)
+            return
+        }
+        const ext = path.extname(background.image).slice(1).toLowerCase() || "png"
+        const media = pkg.alloc.part("ppt/media", "image", `.${ext}`)
+        const bytes = readFileSync(background.image)
+        pkg.write(media, bytes)
+        await pkg.typePart(media, "", media)
+        const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path.posix.basename(media)}`)
+        const size = await slideSizeOf(pkg)
+        const crop = background.fit === "crop" ? fitImage({ x: 0, y: 0, w: size.w, h: size.h }, imageSize(bytes), "crop", background.focus)
+            : null
+        writeBackground(slide, background, rid, crop)
     },
 
     /*  a footer-band placeholder set anew: the slide's own goes (its

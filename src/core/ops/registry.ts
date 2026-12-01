@@ -33,11 +33,22 @@ export interface PlannedFill {
     /**  how the image takes the placeholder frame (default `crop`); the
          frame itself never changes  */
     fit?: "crop" | "contain" | "stretch"
+    /**  a crop's focus: the point of the image (0..1) that stays visible  */
+    focus?: { x: number, y: number }
     /**  geometry of the placeholder (for image insertion), inches  */
     frame?: { x: number, y: number, w: number, h: number }
     /**  append to existing content instead of replacing  */
     append: boolean
 }
+
+/**  a slide's own background as an op sets it: a colour, a picture (its
+     fit and crop focus -- null: the centre), a gradient (stops with
+     their positions in percent), or none (`layout`: the layout's shows) */
+export type PlannedBackground =
+    | { kind: "color", color: string }
+    | { kind: "image", image: string, fit: "crop" | "stretch" | "tile", focus: { x: number, y: number } | null }
+    | { kind: "gradient", stops: { color: string, pos: number }[], type: "linear" | "radial", angle: number }
+    | { kind: "layout" }
 
 /**  one end of a connector planned in the document, glued to an element:
      an existing one (its key) or one planned before it  */
@@ -289,8 +300,8 @@ export type SlideStep =
     | { kind: "fill", fill: PlannedFill }
     /**  an el.set on an existing element  */
     | { kind: "edit", edit: PlannedEdit }
-    /**  a solid background colour  */
-    | { kind: "background", color: string }
+    /**  the slide's own background (colour, picture, gradient) or none  */
+    | { kind: "background", background: PlannedBackground }
     /**  a footer-band placeholder set anew: the footer text, `true` to
          show the layout's copy, `false` to remove it; a date's format or
          fixed text (`date`)  */
@@ -506,10 +517,9 @@ export class SlidePlanEntry {
         return this.stepsOf("notes").at(-1)?.text ?? null
     }
 
-    /**  solid background color (RRGGBB or theme color), null = leave
-         untouched  */
-    get background(): string | null {
-        return this.stepsOf("background").at(-1)?.color ?? null
+    /**  the slide's own background to set, null = leave untouched  */
+    get background(): PlannedBackground | null {
+        return this.stepsOf("background").at(-1)?.background ?? null
     }
 
     /**  footer text to set, null = leave untouched  */

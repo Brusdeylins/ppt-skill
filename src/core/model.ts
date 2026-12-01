@@ -300,6 +300,11 @@ export interface ShapeInfo {
     /**  language of the first text run (shape or table cell) when set, e.g.
          "de-DE"; mirrors el.add `lang`  */
     lang?: string
+    /**  the focus of a picture's crop when it is off the centre: the
+         point of the image (0..1) its crop keeps visible, read from a
+         crop that cuts one axis (as el.add `fit: "crop"` and picture
+         placeholders cut); mirrors el.add / el.set / slide.fill `focus`  */
+    focus?: { x: number, y: number }
     /**  media file name under ppt/media for a picture shape, e.g.
          "image11.png", resolved from the blip r:embed relationship; absent
          for non-picture shapes and for placeholders with no image filled  */
@@ -320,6 +325,18 @@ export interface ShapeInfo {
          changes them  */
     smartArt?: { layout?: string, nodes: { text: string, level: number }[] }
 }
+
+/**  A slide's own background (read model), in the form slide.fill
+     `background` takes, colours as RRGGBB: a colour, a picture (its media
+     file name, fit and an off-centre crop's focus), a gradient (stops
+     with positions in percent; `type` radial, a linear one's `angle`
+     when not 90); `other` names a fill pptc does not write (`theme`: a
+     theme background style, `pattFill`, ...)  */
+export type BackgroundInfo =
+    | { color: string }
+    | { image?: string, fit: "crop" | "stretch" | "tile", focus?: { x: number, y: number } }
+    | { gradient: { stops: { color: string, pos: number }[], type?: "radial", angle?: number } }
+    | { other: string }
 
 /**  One glued end of a connector (read model): the element and the side
      (or site) it is glued to.  */
@@ -437,6 +454,8 @@ export interface SlideInfo {
     animations?: SlideAnimations
     /**  the slide's transition, absent when it has none  */
     transition?: TransitionInfo
+    /**  the slide's own background, absent when it shows its layout's  */
+    background?: BackgroundInfo
     /**  the slide's review comments in their order (comment.add `replyTo`
          counts in it), absent when it has none  */
     comments?: CommentInfo[]

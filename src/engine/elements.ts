@@ -18,7 +18,7 @@ import type { Document, Element } from "@xmldom/xmldom"
 import type JSZip from "jszip"
 import { inchToEmu } from "../core/model.js"
 import { layoutTable } from "../core/table-grid.js"
-import { SCHEME_COLORS, isSchemeColor, seriesTypeOf, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
+import { SCHEME_COLORS, focusPoint, isSchemeColor, seriesTypeOf, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
     type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
 import { fitImage, imageSize, type ImageSize } from "./image-size.js"
 import { seriesOf } from "./chart.js"
@@ -577,8 +577,9 @@ const finishTable = (shape: Element, el: Extract<ElementSpec, { type: "table" }>
  *  write of its text (indents, tab stops, character spacing, capitals,
  *  columns), a table with headers
  *  its header row, and a picture with `fit: crop` or `contain` its
- *  centered `a:srcRect` in the unchanged frame (the same fit as picture
- *  placeholders: positive insets crop, negative ones letterbox).
+ *  `a:srcRect` in the unchanged frame (the same fit as picture
+ *  placeholders: positive insets crop -- centred, or at the `focus` --,
+ *  negative ones letterbox).
  *
  *  @param shape - the moved shape element (changed in place)
  *  @param el - the element payload it was generated from
@@ -610,7 +611,7 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
     if (el.type !== "image" || (el.fit !== "crop" && el.fit !== "contain"))
         return
     const box = imageBox(el)
-    const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit)
+    const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit, el.focus === undefined ? null : focusPoint(el.focus))
     const blipFill = firstElement(shape, "p:blipFill")
     if (crop === null || blipFill === null)
         return

@@ -15,11 +15,11 @@
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import type { PlannedRelayout, RelayoutAction } from "../../core/ops/registry.js"
-import { fitImage, imageSize, type ImageFit, type ImageSize } from "../image-size.js"
+import { fitImage, focusOf, type ImageFit, type ImageSize } from "../image-size.js"
 import { PartAllocator, relTarget } from "../parts.js"
 import { emptyPlaceholder } from "../seed.js"
-import { NS_R, elements, firstElement } from "../xml.js"
-import { boxOf, fitToFrame, setFrame, transformOf } from "./edits.js"
+import { elements, firstElement } from "../xml.js"
+import { boxOf, cropOf, fitToFrame, pictureSize, setFrame, transformOf } from "./edits.js"
 import type { Package } from "./package.js"
 
 /**  the top-level placeholders of a slide in document order (shapes,
@@ -52,14 +52,6 @@ const fitOf = (pic: Element, size: ImageSize | null): ImageFit => {
         return "crop"
     const box = boxOf(transformOf(pic))
     return box !== null && fitImage(box, size, "crop") !== null ? "stretch" : "crop"
-}
-
-/**  the pixel size of a picture's image, null when unknown  */
-const pictureSize = async (pkg: Package, part: string, rels: Document, pic: Element): Promise<ImageSize | null> => {
-    const embed = firstElement(pic, "a:blip")?.getAttributeNS(NS_R, "embed") ?? ""
-    const target = pkg.targets(part, rels).find((t) => t.id === embed)?.target ?? null
-    const file = target === null ? null : pkg.zip.file(target)
-    return file === null || file === undefined ? null : imageSize(await file.async("nodebuffer"))
 }
 
 /**  give a placeholder the type and idx of the action, and -- when it
@@ -143,8 +135,9 @@ export const applyRelayout = async (pkg: Package, part: string, slide: Document,
                 /*  the picture keeps how it took its frame, cut anew  */
                 const size = await pictureSize(pkg, part, rels, shape)
                 const fit = fitOf(shape, size)
+                const crop = cropOf(shape)
                 setFrame(shape, action.frame)
-                fitToFrame(shape, size, fit)
+                fitToFrame(shape, size, fit, crop === null ? null : focusOf(crop))
             }
             else if (action.frame !== null)
                 setFrame(shape, action.frame)

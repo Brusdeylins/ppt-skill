@@ -15,10 +15,10 @@ import { lintFontSize, lintPlaceholderText, richTextSizes, richTextToPlain } fro
 import { isFooterKind, seedPlaceholderName, type BandType, type Layout, type Placeholder, type PlaceholderKind,
     type ShapeInfo } from "../model.js"
 import type { PlaceholderFill } from "../../schema/ops.js"
-import type { DateField, RichText, Transition } from "../../schema/payloads.js"
+import { focusPoint, type Background, type DateField, type RichText, type Transition } from "../../schema/payloads.js"
 import { planTransition } from "./transition.js"
 import { dropEdits, fileBand, fileStep, selectableEntries, slideAddrOf, stepTarget, supersedeText, type PlanContext,
-    type DateSetting, type SlidePlanEntry, type SlideStep } from "./registry.js"
+    type DateSetting, type PlannedBackground, type SlidePlanEntry, type SlideStep } from "./registry.js"
 import { startSection } from "./sections.js"
 
 /**
@@ -103,12 +103,33 @@ export const resolvePlaceholderKey = (layout: Layout, key: string): Placeholder 
     return matches[0] as Placeholder
 }
 
+/**
+ *  The text columns of a slide's placeholder as the document leaves them
+ *  so far: the slide's own (as read), an el.set of the document.
+ *
+ *  @param ctx - planning context
+ *  @param entry - the plan entry
+ *  @param idx - the placeholder idx
+ *  @returns the column count and the gap in inches
+ */
+export const columnsOf = (ctx: PlanContext, entry: SlidePlanEntry, idx: number): { count: number, gap: number } => {
+    const own = existingShapes(ctx, entry).find((sh) => sh.placeholderIdx === idx)
+    const name = own?.name ?? seedPlaceholderName(idx)
+    let count = own?.columns ?? 1
+    let gap = own?.columnGap ?? 0
+    for (const edit of entry.edits.filter((e) => e.name === name)) {
+        count = edit.set.columns ?? count
+        gap = edit.set.columnGap ?? gap
+    }
+    return { count, gap }
+}
+
 /**  the fill-capable fields shared by slide.add and slide.fill payloads  */
 export interface FillProps {
     placeholders?: Record<string, PlaceholderFill> | undefined
     notes?: RichText | undefined
     footer?: string | undefined
-    background?: { color: string } | undefined
+    background?: Background | undefined
     hidden?: boolean | undefined
     slideNumber?: boolean | undefined
     date?: DateField | undefined
@@ -277,6 +298,38 @@ const planBand = (ctx: PlanContext, entry: SlidePlanEntry, band: BandType, conte
 }
 
 /**
+ *  A background as the engine writes it: a picture's fit (default
+ *  `crop`) and focus, a gradient's stops at their positions (evenly
+ *  spaced where none is given, between the given ones), type and angle
+ *  (default linear at 90 degrees, top to bottom).
+ *
+ *  @param bg - the background of the op
+ *  @returns the planned background
+ */
+const plannedBackground = (bg: Background): PlannedBackground => {
+    if (bg === "layout")
+        return { kind: "layout" }
+    if ("color" in bg)
+        return { kind: "color", color: bg.color }
+    if ("image" in bg)
+        return { kind: "image", image: bg.image, fit: bg.fit ?? "crop", focus: bg.focus === undefined ? null : focusPoint(bg.focus) }
+    const stops = bg.gradient.stops
+    const pos = stops.map((s) => s.pos ?? null)
+    pos[0] ??= 0
+    pos[pos.length - 1] ??= 100
+    /*  the stops without a position spread between their neighbours  */
+    for (let i = 1; i < pos.length - 1; i++)
+        if (pos[i] === null) {
+            const next = pos.findIndex((p, k) => k > i && p !== null)
+            const a = pos[i - 1] as number
+            const b = pos[next] as number
+            pos[i] = Math.round((a + (b - a) / (next - i + 1)) * 100) / 100
+        }
+    return { kind: "gradient", stops: stops.map((s, i) => ({ color: s.color, pos: pos[i] as number })), type: bg.gradient.type ?? "linear",
+        angle: bg.gradient.angle ?? 90 }
+}
+
+/**
  *  Plan the fill portion of an op onto an entry: resolve placeholder keys,
  *  lint text capacity, track the slide title.
  *
@@ -308,7 +361,7 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
                 + "(state shows what each placeholder holds)")
         if (content.text !== undefined) {
             const slideAddr = slideAddrOf(ctx, entry)
-            const warning = lintPlaceholderText(content.text, ph, slideAddr)
+            const warning = lintPlaceholderText(content.text, ph, slideAddr, columnsOf(ctx, entry, ph.idx))
             if (warning !== null)
                 ctx.plan.warnings.push(warning)
             /*  warn on runs that override the template size below the readability
@@ -338,6 +391,7 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
             append: content.append ?? false,
             ...(content.text !== undefined && { text: content.text }),
             ...(content.image !== undefined && { image: content.image, fit: content.fit ?? "crop" }),
+            ...(content.focus !== undefined && { focus: focusPoint(content.focus) }),
             ...(ph.frame !== null && { frame: ph.frame })
         } })
     }
@@ -351,7 +405,7 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
     if (fill.footer !== undefined)
         planBand(ctx, entry, "ftr", fill.footer)
     if (fill.background !== undefined)
-        fileStep(entry, { kind: "background", color: fill.background.color })
+        fileStep(entry, { kind: "background", background: plannedBackground(fill.background) })
     if (fill.hidden !== undefined)
         entry.hidden = fill.hidden
     if (fill.slideNumber !== undefined)

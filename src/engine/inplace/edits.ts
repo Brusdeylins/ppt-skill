@@ -18,10 +18,10 @@ import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import { inchToEmu } from "../../core/model.js"
 import { elementKey, keyPath, type PlannedEdit, type PlannedReplace } from "../../core/ops/registry.js"
-import type { RichText, SchemeColor } from "../../schema/payloads.js"
+import { focusPoint, type RichText, type SchemeColor } from "../../schema/payloads.js"
 import { contrastSlot, ooxmlDash } from "../elements.js"
 import { digestBytes } from "../guard.js"
-import { fitImage, imageSize, type ImageFit, type ImageSize } from "../image-size.js"
+import { fitImage, imageSize, type ImageFit, type ImageSize, type SrcRect } from "../image-size.js"
 import { REL } from "../parts.js"
 import { replaceInBody, setBodyText, setClickLink, setColumns, setShapeText, textBodyOf, type ListStyle } from "../text.js"
 import { NS_A, NS_R, childrenOf, colorElement, elements, firstElement, relRefs } from "../xml.js"
@@ -537,7 +537,8 @@ export interface ImageSwap {
 /**  replace the image of a picture: a new media part, the blip (and an SVG
      extension) pointing at it, a crop cut to fit the frame centered -- or,
      for a contained picture (a negative inset), the new image contained  */
-const replaceImage = async (pkg: Package, slidePart: string, rels: Document, shape: Element, file: string): Promise<ImageSwap> => {
+const replaceImage = async (pkg: Package, slidePart: string, rels: Document, shape: Element, file: string,
+    focus: { x: number, y: number } | null): Promise<ImageSwap> => {
     const doc = shape.ownerDocument as Document
     const blipFill = childrenOf(shape, [ "p:blipFill" ])[0] ?? null
     const blip = childrenOf(blipFill, [ "a:blip" ])[0] ?? null
@@ -587,8 +588,30 @@ const replaceImage = async (pkg: Package, slidePart: string, rels: Document, sha
         a tiled fill stays as it is  */
     const srcRect = childrenOf(blipFill, [ "a:srcRect" ])[0]
     const contained = srcRect !== undefined && [ "l", "t", "r", "b" ].some((a) => Number(srcRect.getAttribute(a) ?? "0") < 0)
-    fitToFrame(shape, imageSize(bytes), contained ? "contain" : "crop")
+    fitToFrame(shape, imageSize(bytes), contained && focus === null ? "contain" : "crop", focus)
     return { from, to: digestBytes(bytes) }
+}
+
+/**  the pixel size of a picture's image, null when unknown  */
+export const pictureSize = async (pkg: Package, part: string, rels: Document, pic: Element): Promise<ImageSize | null> => {
+    const embed = firstElement(pic, "a:blip")?.getAttributeNS(NS_R, "embed") ?? ""
+    const target = pkg.targets(part, rels).find((t) => t.id === embed)?.target ?? null
+    const file = target === null ? null : pkg.zip.file(target)
+    return file === null || file === undefined ? null : imageSize(await file.async("nodebuffer"))
+}
+
+/**
+ *  The crop of a picture (`a:srcRect` insets, 1/1000 %), null without one.
+ *
+ *  @param pic - the picture
+ *  @returns the insets
+ */
+export const cropOf = (pic: Element): SrcRect | null => {
+    const src = childrenOf(childrenOf(pic, [ "p:blipFill" ])[0] ?? null, [ "a:srcRect" ])[0]
+    if (src === undefined)
+        return null
+    const [ l, t, r, b ] = [ "l", "t", "r", "b" ].map((a) => Number(src.getAttribute(a) ?? "0") || 0) as [ number, number, number, number ]
+    return { l, t, r, b }
 }
 
 /**
@@ -598,14 +621,16 @@ const replaceImage = async (pkg: Package, slidePart: string, rels: Document, sha
  *  @param shape - the picture
  *  @param size - the image's pixel size, null when unknown
  *  @param fit - how the image takes the frame
+ *  @param focus - a crop's focus (the point of the image kept visible),
+ *                 null for the centre
  */
-export const fitToFrame = (shape: Element, size: ImageSize | null, fit: ImageFit): void => {
+export const fitToFrame = (shape: Element, size: ImageSize | null, fit: ImageFit, focus: { x: number, y: number } | null = null): void => {
     const blipFill = childrenOf(shape, [ "p:blipFill" ])[0] ?? null
     const box = boxOf(transformOf(shape))
     if (blipFill === null || box === null || childrenOf(blipFill, [ "a:tile" ]).length > 0)
         return
     let srcRect = childrenOf(blipFill, [ "a:srcRect" ])[0]
-    const crop = fitImage(box, size, fit)
+    const crop = fitImage(box, size, fit, focus)
     if (srcRect === undefined && crop !== null)
         srcRect = ensureChild(blipFill, "a:srcRect", [ "a:tile", "a:stretch" ])
     if (srcRect !== undefined) {
@@ -652,7 +677,11 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
     const table = [ set.addRows, set.removeRows, set.addCols, set.removeCols ].some((f) => f !== undefined)
     if (set.frame !== undefined && !table)
         setFrame(shape, set.frame)
-    const swap = set.image === undefined ? null : await replaceImage(pkg, slidePart, rels, shape, set.image)
+    const focus = set.focus === undefined ? null : focusPoint(set.focus)
+    const swap = set.image === undefined ? null : await replaceImage(pkg, slidePart, rels, shape, set.image, focus)
+    /*  a focus alone: the picture's image cut anew to cover its frame  */
+    if (set.image === undefined && focus !== null)
+        fitToFrame(shape, await pictureSize(pkg, slidePart, rels, shape), "crop", focus)
     if (set.fill !== undefined || set.transparency !== undefined) {
         const props = shapeProps(shape)
         const color = (): Element | null =>

@@ -7,7 +7,8 @@
 **  summary (deck overview, the transition by type, the number of
 **  comments), text (all text content, the review comments and the
 **  transitions), full (complete shape model with
-**  geometry, ids, the animations and the transitions). Always includes the
+**  geometry, ids, the slide's own background, the animations and the
+**  transitions). Always includes the
 **  rev token.
 */
 
@@ -64,8 +65,8 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
             ...comments,
             ...transition
         }
-    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...notes, ...comments,
-        ...slide.animations !== undefined && { animations: slide.animations }, ...transition }
+    return { ...base, ...section, ...slide.background !== undefined && { background: slide.background }, shapes: slide.shapes,
+        notes: slide.notes, ...notes, ...comments, ...slide.animations !== undefined && { animations: slide.animations }, ...transition }
 }
 
 /**  the deck's table styles (full level): the default style of new

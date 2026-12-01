@@ -493,9 +493,28 @@ Anatomy:
   empty (negative `a:srcRect` insets, PowerPoint's Crop > Fit), so the
   template's placeholder keeps its geometry; `"stretch"` distorts it to the frame (pixel
   sizes are read from PNG, JPEG, GIF, WebP, BMP and SVG; an unknown size
-  stretches). Plus optional `notes` (plain or rich text, see below),
+  stretches); with `"crop"`, `focus` names the part of the image that
+  stays visible: a keyword (`center` -- the default --, `top`, `bottom`,
+  `left`, `right`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`) or
+  a point `{x, y}` of the image (0..1 from its left and top edge) -- the
+  overhang is cut so that the point lies as centred as the image allows
+  (a face near the top of a portrait photo: `"top"` or `{x: 0.5, y:
+  0.2}`). Plus optional `notes` (plain or rich text, see below),
   `footer`,
-  `background` and `hidden` (`true` hides the slide -- "Hide Slide" --,
+  `background` -- the slide's own background: `{color}`; a picture
+  `{image, fit, focus}` (`fit`: `crop` -- the default -- covers the slide
+  and cuts the overhang off at the `focus`, `stretch` distorts it to the
+  slide, `tile` repeats it at its own size; a bitmap, not an SVG); a
+  gradient `{gradient: {stops: [{color, pos}], type, angle}}` (two to
+  ten stops, theme colours welcome, `pos` in percent -- evenly spaced
+  where left out --, `type` `linear` (default, `angle` in degrees, 90:
+  top to bottom) or `radial` (from the centre)); or `"layout"`: the
+  slide's own background goes and the layout's shows again; the last
+  one of a document counts, a replaced picture goes from the deck when
+  nothing else shows it; `state --level full` reads a slide's own
+  `background` in that form (colours as RRGGBB, a picture's media file
+  name, an off-centre crop's `focus`; a fill pptc does not write reads
+  `{other: "theme"}`, `{other: "pattFill"}`, ...) -- and `hidden` (`true` hides the slide -- "Hide Slide" --,
   `false` shows it; omitted keeps the current state), `slideNumber` and
   `date` (`true` clones the layout's slide-number / date placeholder with
   its field and layout content, a picture included -- on a layout
@@ -705,7 +724,9 @@ then one shape up/down) and -- except connectors -- a
   `axes.y2` without a secondary series and label positions a series type
   does not take fail with `E_SCHEMA`. A line series is drawn as pptc's
   line charts are (2 pt, circle markers).
-- **`image`**: `path`, `fit` (`stretch` -- the default --, `crop`:
+- **`image`**: `path`, `fit` (`stretch` -- the default --, `crop`
+  at the `focus` (as for picture placeholders, default the centre) --,
+  `crop`:
   centered cover, `contain`: the frame stays and the whole image fits
   inside it, centered, the rest of the frame empty),
   `hyperlink` (URL or slide link).
@@ -804,7 +825,8 @@ and needs at least one field; each is checked against the element's type
 | `fontColor` | placeholder, textbox, shape | color of every run |
 | `altText`, `title` | every element | alt text (`cNvPr@descr`) and title; `""` removes them |
 | `hyperlink` | placeholder, textbox, shape, picture | click target of the whole element: a URL or a slide link (`slide:SEL`); `""` removes it |
-| `image` | picture, filled picture placeholder | another image in place: the frame and animations stay, the image is cropped centered to fit the frame (like a picture placeholder fill; an image of unknown size stretches) -- a picture fitted with `contain` (a negative crop inset) gets the new image contained; an SVG shows through PowerPoint's SVG extension |
+| `image` | picture, filled picture placeholder | another image in place: the frame and animations stay, the image is cropped centered (or at `focus`) to fit the frame (like a picture placeholder fill; an image of unknown size stretches) -- a picture fitted with `contain` (a negative crop inset) gets the new image contained; an SVG shows through PowerPoint's SVG extension |
+| `focus` | picture, filled picture placeholder | which part of the image stays visible (a keyword or `{x, y}`, as for picture placeholders): the image -- the new one with `image`, else the picture's own -- is cut anew to cover the frame; `state` reads an off-centre crop's `focus` back (from a crop that cuts one axis, as pptc cuts; a centred crop reads none) |
 | `cells` | table | `[{row, col, text, fill, transparency, color, bold, align}]` -- 0-based grid position, header row 0; at least one field besides the position; the text keeps the cell's format, a `fill` replaces the cell's and its text takes `dk1`/`lt1` by contrast unless `color` is given; a cell covered by a merge fails |
 | `addRows` | table | `{at?, rows}` -- rows inserted at `at` (default: appended) in the format of the neighbouring body row (the row above; at 1, below the header row 0, the first body row; the first row at 0 -- not above a header row: `E_SCHEMA`); one value per column; the frame grows (checked like a moved element; past the slide's edge: `W_OFF_SLIDE` -- an automatic row counts as at least 0.3" high, also the rows earlier applies added) |
 | `removeRows` | table | `[indices]` -- rows taken out; a row of a vertical merge fails; removing row 0 of a table with a header row leaves it without one |

@@ -17,6 +17,7 @@ import type { Element } from "@xmldom/xmldom"
 import type { ShapeInfo } from "../../src/core/model.js"
 import { elements, firstElement } from "../../src/engine/xml.js"
 import { OpsDocumentSchema } from "../../src/schema/ops.js"
+import { DeckArchive, readTemplateInfo } from "../../src/engine/reader.js"
 import { apply, failure, freshDeck, shapeNamed, slideDoc, stateOf } from "../util/elements.js"
 
 /**  a shape of the first slide by its base name  */
@@ -177,3 +178,25 @@ describe("date format", () => {
     })
 })
 
+
+describe("capacity of text in columns", () => {
+    it("counts a placeholder's columns: short lines fit two columns that overflow one", async () => {
+        const deck = await freshDeck("text-gap-capacity.pptx")
+        await apply(deck, [ { op: "slide.add", layout: "CONTENT" } ])
+        const info = (await readTemplateInfo(await DeckArchive.open(deck))).layouts.find((l) => l.name === "CONTENT")
+        const body = info?.placeholders.find((p) => p.kind === "body")
+        const lines = body?.capacity?.lines ?? 0
+        expect(lines).toBeGreaterThan(2)
+        const text = Array.from({ length: lines + 2 }, (_, i) => `Punkt ${i}`).join("\n")
+        const fill = { op: "slide.fill", slide: "0", placeholders: { body: { text } } }
+        const codes = (warnings: unknown[]): string[] => warnings.map((w) => (w as { code: string }).code)
+        expect(codes(await apply(deck, [ fill ]))).toContain("W_TEXT_OVERFLOW")
+        /*  two columns set in the same document, then on the slide  */
+        const name = (await stateOf(deck)).slides[0]?.shapes.find((s) => s.placeholderIdx === body?.idx)?.name as string
+        expect(codes(await apply(deck, [ { op: "el.set", slide: "0", name, columns: 2 }, fill ]))).not.toContain("W_TEXT_OVERFLOW")
+        expect(codes(await apply(deck, [ fill ]))).not.toContain("W_TEXT_OVERFLOW")
+        /*  long paragraphs wrap in narrower columns: still too much  */
+        const long = Array.from({ length: lines + 2 }, () => "Ein sehr langer Absatz ".repeat(6)).join("\n")
+        expect(codes(await apply(deck, [ { op: "slide.fill", slide: "0", placeholders: { body: { text: long } } } ]))).toContain("W_TEXT_OVERFLOW")
+    })
+})

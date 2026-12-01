@@ -19653,7 +19653,9 @@ Options:
                    each with its path ["Group","Child"] and its frame on
                    the slide; text level: their texts with the path),
                    the text language (lang), a
-                   picture's media file name (image), a chart's data
+                   picture's media file name (image) and an off-centre
+                   crop's focus, the slide's own background (background:
+                   color, image/fit/focus, gradient), a chart's data
                    (chart: type, categories, series with name and
                    values -- x/y/size on scatter/bubble; a combination's
                    series their own type and axis: secondary), a SmartArt
@@ -19927,7 +19929,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "placeholders": { "title": { "text": "..." },
                                    "body":  { "text": "A\\nB" },
                                    "image": { "image": "photo.png",
-                                              "fit": "crop" } },  // crop|contain|stretch
+                                              "fit": "crop",  // crop|contain|stretch
+                                              "focus": "top" } },  // crop: the part
+                                            // kept -- center|top|bottom|left|
+                                            // right|topLeft|...|{ "x", "y" } (0..1)
                  "notes": "..." | [ paragraphs ],  // rich text as below
                  "footer": "...",
                  "slideNumber": true, "date": false,  // show/remove (true on
@@ -19936,7 +19941,12 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "date": { "format": "datetime4" }  // updating, in that
                                             // format (datetime, datetime1-13)
                  "date": { "fixed": "1 December 2026" }  // never changes
-                 "background": { "color": "1F4E79" },
+                 "background": { "color": "1F4E79" },  // or a picture
+                                            // { "image", "fit": crop|stretch|tile,
+                                            //   "focus" }, a gradient { "gradient":
+                                            //   { "stops": [{ "color", "pos" }],
+                                            //   "type": linear|radial, "angle" } },
+                                            // "layout": the layout's again
                  "hidden": true,            // optional: hide/show the slide
                  "section": "Teil 2",       // start a section at the slide
                  "transition": { "type": "fade" } }  // or "none" ('pptc
@@ -20013,7 +20023,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  primary|secondary (one group per type and axis, the
                  secondary axis on the right; >= 1 series primary)
                image: "path", "fit": stretch|crop|contain (contain: the
-                 frame stays, the whole image fits inside it), "hyperlink"
+                 frame stays, the whole image fits inside it), "focus"
+                 (crop: the part kept, as for picture fills), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
                  whole element (URL or slide link, e.g. a back button)
                connector: "from"/"to": a point [x,y] or glued to an
@@ -20089,6 +20100,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    and animations stay, the image is cropped centered to
                    fit the frame -- a contain-fitted picture gets the new
                    image contained -- only on explicit request),
+                 "focus" (picture: the part of the image kept -- a
+                   keyword or { "x", "y" }; the image, with "image" the
+                   new one, cut anew to cover the frame),
                  table: "cells": [{ "row", "col", "text", "fill",
                    "transparency", "color", "bold", "align" }] (0-based,
                    header row 0; text on a new fill by contrast unless
@@ -20290,7 +20304,8 @@ outside text) fail with E_SCHEMA naming the field.
 No shrink-to-fit: overflowing text is shortened or split (W_TEXT_OVERFLOW).
 Picture fills crop to the placeholder by default ("fit": "crop");
 "contain" keeps the frame and fits the whole image inside it (the rest
-of the frame stays empty), "stretch" distorts it.
+of the frame stays empty), "stretch" distorts it; "focus" (crop) keeps
+that part of the image visible (center by default).
 Text language: every run carries a "lang" -- the deck language
 (custom property pptcDeckLang, else the deck's default text language,
 else en-US) unless a textbox/shape/table, paragraph or run sets "lang".
@@ -20468,10 +20483,9 @@ var SlidePlanEntry = class _SlidePlanEntry {
   get notes() {
     return this.stepsOf("notes").at(-1)?.text ?? null;
   }
-  /**  solid background color (RRGGBB or theme color), null = leave
-       untouched  */
+  /**  the slide's own background to set, null = leave untouched  */
   get background() {
-    return this.stepsOf("background").at(-1)?.color ?? null;
+    return this.stepsOf("background").at(-1)?.background ?? null;
   }
   /**  footer text to set, null = leave untouched  */
   get footer() {
@@ -20856,10 +20870,10 @@ var richTextSizes = (text) => {
   }
   return sizes;
 };
-var lintPlaceholderText = (text, ph, slide) => {
+var lintPlaceholderText = (text, ph, slide, columns = { count: 1, gap: 0 }) => {
   if (ph.capacity === null)
     return null;
-  const capacity = ph.capacity;
+  const capacity = columnCapacity(ph, columns);
   const base = capacity.fontSizePt;
   const plain = richTextToPlain(text);
   const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p2) => p2.runs === void 0 || p2.runs.length === 0 ? p2.size ?? base : Math.max(...p2.runs.map((r) => r.size ?? p2.size ?? base)));
@@ -20868,16 +20882,24 @@ var lintPlaceholderText = (text, ph, slide) => {
     const lines = para.split("\v");
     return sum + (scale === 1 ? estimateUsedLines(lines, capacity) : estimateUsedLines(lines, { ...capacity, charsPerLine: Math.max(1, capacity.charsPerLine / scale) }) * scale);
   }, 0) - 1e-9);
-  if (used <= ph.capacity.lines)
+  if (used <= capacity.lines)
     return null;
   return {
     code: "W_TEXT_OVERFLOW",
     slide,
     placeholder: ph.idx,
     estimatedLines: used,
-    maxLines: ph.capacity.lines,
-    message: `text needs ~${used} lines but placeholder ${ph.idx} fits ~${ph.capacity.lines}`
+    maxLines: capacity.lines,
+    message: `text needs ~${used} lines but placeholder ${ph.idx} fits ~${capacity.lines}` + (columns.count > 1 ? ` (${columns.count} columns of ~${capacity.lines / columns.count})` : "")
   };
+};
+var columnCapacity = (ph, columns) => {
+  const capacity = ph.capacity;
+  if (columns.count <= 1)
+    return capacity;
+  const inner = ph.frame === null ? null : Math.max(ph.frame.w - 0.2, 0.1);
+  const share = inner === null ? 1 / columns.count : Math.max(0, inner - columns.gap * (columns.count - 1)) / columns.count / inner;
+  return { ...capacity, lines: capacity.lines * columns.count, charsPerLine: Math.max(1, Math.floor(capacity.charsPerLine * share)) };
 };
 var lintFontSize = (target, sizes, minPt, slide) => {
   if (minPt <= 0 || sizes.length === 0)
@@ -20902,2346 +20924,6 @@ var seedPlaceholderName = (idx) => `PptcPh-${idx}`;
 var EMU_PER_INCH = 914400;
 var emuToInch = (emu2) => Math.round(emu2 / EMU_PER_INCH * 100) / 100;
 var inchToEmu = (inch) => Math.round(inch * EMU_PER_INCH);
-
-// src/core/anim/transitions.ts
-var transitionNames = () => Object.keys(TRANSITIONS).sort();
-var findTransition = (type, dir) => {
-  const entry = TRANSITIONS[type];
-  if (entry === void 0)
-    return `unknown transition '${type}' -- valid: ${transitionNames().join(", ")}`;
-  const options = Object.keys(entry.options);
-  const option = dir ?? entry.default;
-  const template = entry.options[option];
-  if (template === void 0)
-    return options.length === 1 && options[0] === "" ? `transition '${type}' takes no ${type === "morph" ? "'by'" : "'dir'"}` : `transition '${type}' has no ${type === "morph" ? "by" : "dir"} '${option}' -- valid: ${options.join(", ")}`;
-  return { type, dir: option, template };
-};
-var transitionDuration = (type) => TRANSITIONS[type]?.dur ?? 0;
-var byEffect = null;
-var transitionOfEffect = (effect) => {
-  if (byEffect === null) {
-    byEffect = /* @__PURE__ */ new Map();
-    for (const [type, entry] of Object.entries(TRANSITIONS))
-      for (const [dir, template] of Object.entries(entry.options))
-        byEffect.set(effectKey(template.effect), { type, dir, template });
-  }
-  return byEffect.get(effectKey(effect)) ?? null;
-};
-var effectKey = (effect) => {
-  const m = /^<([\w:]+)((?:\s+[\w:]+="[^"]*")*)\s*\/?>/.exec(effect);
-  if (m === null)
-    return effect;
-  const attrs = [...(m[2] ?? "").matchAll(/([\w:]+)="([^"]*)"/g)].filter((a) => !(a[1] ?? "").startsWith("xmlns")).map((a) => `${a[1] ?? ""}=${a[2] ?? ""}`).sort();
-  return [m[1], ...attrs].join(" ");
-};
-
-// src/core/ops/transition.ts
-var planTransition = (t) => {
-  if (t === "none")
-    return { kind: "none" };
-  if (t.type === "morph" && t.dir !== void 0)
-    throw new PptcError("E_SCHEMA", "transition 'morph' takes 'by' (object, word, char), not 'dir'");
-  if (t.type !== "morph" && t.by !== void 0)
-    throw new PptcError("E_SCHEMA", `transition '${t.type}' takes no 'by' (only 'morph' does)`);
-  const ref = findTransition(t.type, t.type === "morph" ? t.by ?? "object" : t.dir);
-  if (typeof ref === "string")
-    throw new PptcError("E_SCHEMA", ref);
-  if (t.type === "none" && t.duration !== void 0)
-    throw new PptcError("E_SCHEMA", "transition 'none' has no duration (it shows the slide at once)");
-  const click = t.advance?.click ?? true;
-  const after = t.advance?.after ?? null;
-  if (t.type === "none" && click && after === null)
-    return { kind: "none" };
-  return { kind: "set", type: t.type, dir: ref.dir, duration: t.duration ?? null, click, after };
-};
-
-// src/core/ops/sections.ts
-var DEFAULT_SECTION = "Default Section";
-var planSections = (ctx) => {
-  if (ctx.plan.sections !== null)
-    return ctx.plan.sections;
-  const sections = ctx.deck.sections.map((s) => ({ name: s.name, id: s.id }));
-  const sectionOf = /* @__PURE__ */ new Map();
-  const oldPos = /* @__PURE__ */ new Map();
-  ctx.deck.sections.forEach((sec, k) => {
-    for (const id of sec.slideIds)
-      if (!sectionOf.has(id)) {
-        sectionOf.set(id, k);
-        oldPos.set(id, oldPos.size);
-      }
-  });
-  const entries = ctx.plan.entries;
-  const kept = entries.filter((e) => e.virtualId > 0 && oldPos.has(e.virtualId));
-  const pos = (e) => oldPos.get(e.virtualId);
-  const len = kept.map(() => 1);
-  const prev = kept.map(() => -1);
-  for (let i = 0; i < kept.length; i++)
-    for (let j = 0; j < i; j++)
-      if (pos(kept[j]) < pos(kept[i]) && len[j] + 1 > len[i]) {
-        len[i] = len[j] + 1;
-        prev[i] = j;
-      }
-  const stable = /* @__PURE__ */ new Set();
-  for (let i = len.indexOf(Math.max(0, ...len)); i >= 0; i = prev[i])
-    stable.add(kept[i]);
-  let current = 0;
-  for (const entry of entries) {
-    if (stable.has(entry))
-      current = sectionOf.get(entry.virtualId);
-    entry.section = sections[current] ?? null;
-  }
-  ctx.plan.sections = sections;
-  return sections;
-};
-var joinNeighbour = (ctx, entry) => {
-  const sections = ctx.plan.sections;
-  if (sections === null)
-    return;
-  const idx = ctx.plan.entries.indexOf(entry);
-  entry.section = idx > 0 ? ctx.plan.entries[idx - 1].section : sections[0] ?? null;
-};
-var sectionNamed = (sections, name) => {
-  const hits = sections.filter((s) => s.name === name);
-  if (hits.length === 0)
-    throw new PptcError(
-      "E_ADDR_NOTFOUND",
-      `no section named '${name}'`,
-      { sections: sections.map((s) => s.name) }
-    );
-  if (hits.length > 1)
-    throw new PptcError("E_ADDR_AMBIGUOUS", `the deck has ${hits.length} sections named '${name}'`);
-  return hits[0];
-};
-var checkFree = (sections, name) => {
-  if (sections.some((s) => s.name === name))
-    throw new PptcError(
-      "E_SCHEMA",
-      `a section named '${name}' exists already -- section names are unique`,
-      { sections: sections.map((s) => s.name) }
-    );
-};
-var startSection = (ctx, entry, name, added) => {
-  const sections = planSections(ctx);
-  const entries = ctx.plan.entries;
-  const idx = entries.indexOf(entry);
-  if (!added && entry.section?.name === name)
-    return;
-  checkFree(sections, name);
-  const fresh = { name, id: null };
-  if (sections.length === 0) {
-    const lead = { name: DEFAULT_SECTION, id: null };
-    if (idx > 0) {
-      checkFree([fresh], DEFAULT_SECTION);
-      sections.push(lead);
-    }
-    sections.push(fresh);
-    entries.forEach((e, i) => {
-      e.section = i < idx ? lead : fresh;
-    });
-    return;
-  }
-  const from = added ? idx > 0 ? entries[idx - 1].section : null : entry.section;
-  sections.splice(from === null ? 0 : sections.indexOf(from) + 1, 0, fresh);
-  entry.section = fresh;
-  for (let j = idx + 1; from !== null && j < entries.length && entries[j].section === from; j++)
-    entries[j].section = fresh;
-  if (from !== null && !entries.some((e) => e.section === from))
-    sections.splice(sections.indexOf(from), 1);
-};
-var sectionRename = {
-  name: "section.rename",
-  plan(ctx, op) {
-    const sections = planSections(ctx);
-    const section = sectionNamed(sections, op.from);
-    if (op.to === op.from)
-      return;
-    checkFree(sections, op.to);
-    section.name = op.to;
-  }
-};
-var sectionRm = {
-  name: "section.rm",
-  plan(ctx, op) {
-    const sections = planSections(ctx);
-    const section = sectionNamed(sections, op.name);
-    const k = sections.indexOf(section);
-    const into = (k > 0 ? sections[k - 1] : sections[k + 1]) ?? null;
-    for (const entry of ctx.plan.entries)
-      if (entry.section === section)
-        entry.section = into;
-    sections.splice(k, 1);
-  }
-};
-
-// src/core/ops/fill-common.ts
-var resolveEntry = (ctx, selector) => {
-  const view = selectableEntries(ctx);
-  const refs = new Map([...ctx.plan.refs].map(([name, entry]) => [name, entry.virtualId]));
-  const hit = resolveSlide(selector, view, refs);
-  return view.find((v) => v.id === hit.id).entry;
-};
-var entryLayout = (ctx, entry) => {
-  const layouts = entry.source.kind === "seed" ? ctx.template?.layouts ?? ctx.deckLayouts : ctx.deckLayouts;
-  return layouts[entry.layoutIndex] ?? null;
-};
-var resolvePlaceholderKey = (layout, key) => {
-  const all2 = layout.placeholders;
-  const byIdx = (idx) => {
-    const ph = all2.find((p2) => p2.idx === idx);
-    if (ph === void 0)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `layout '${layout.name}' has no placeholder idx ${idx}`,
-        { available: all2.map((p2) => ({ idx: p2.idx, kind: p2.kind, name: p2.name })) }
-      );
-    return ph;
-  };
-  if (/^\d+$/.test(key))
-    return byIdx(Number(key));
-  const m = /^(body|image|text):(\d+)$/.exec(key);
-  if (m !== null)
-    return byIdx(Number(m[2]));
-  if (key === "title") {
-    const ph = all2.find((p2) => p2.kind === "title");
-    if (ph === void 0)
-      throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no title placeholder`);
-    return ph;
-  }
-  if (key === "subtitle") {
-    const ph = all2.find((p2) => p2.kind === "subtitle") ?? all2.find((p2) => p2.kind === "body" && p2.frame !== null && p2.frame.h < 0.8);
-    if (ph === void 0)
-      throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no subtitle placeholder`);
-    return ph;
-  }
-  const kind = key === "image" ? "picture" : "body";
-  const matches = all2.filter((p2) => p2.kind === kind);
-  if (matches.length === 0)
-    throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no ${key} placeholder`);
-  if (matches.length > 1)
-    throw new PptcError(
-      "E_ADDR_AMBIGUOUS",
-      `layout '${layout.name}' has ${matches.length} ${key} placeholders, use '${key}:N'`,
-      { candidates: matches.map((p2) => p2.idx) }
-    );
-  return matches[0];
-};
-var placeholderShapeName = (ctx, entry, ph) => {
-  if (entry.source.kind === "seed")
-    return seedPlaceholderName(ph.idx);
-  const shapes = existingShapes(ctx, entry);
-  const shape = shapes.find((sh) => sh.placeholderIdx === ph.idx);
-  if (shape !== void 0)
-    return shape.name;
-  const relayout = entry.relayout;
-  const step = relayout?.steps[relayout.steps.length - 1];
-  if (relayout !== null && step !== void 0 && !relayout.slots.some((s) => s.idx === ph.idx && !entry.removeNames.includes(s.name))) {
-    let name = seedPlaceholderName(ph.idx);
-    for (let n = 2; shapes.some((sh) => sh.name === name); n++)
-      name = `${seedPlaceholderName(ph.idx)}.${n}`;
-    step.create.push({ idx: ph.idx, name });
-    const type = ctx.deck.layoutSlots?.[entry.layoutIndex]?.find((s) => s.idx === ph.idx)?.type ?? "obj";
-    relayout.slots.push({ name, type, idx: ph.idx, content: null });
-    relayout.shapes.push({
-      name,
-      id: 0,
-      type: "placeholder",
-      placeholderIdx: ph.idx,
-      placeholderKind: ph.kind,
-      frame: null,
-      text: null
-    });
-    return name;
-  }
-  throw new PptcError(
-    "E_ADDR_NOTFOUND",
-    `slide has no placeholder idx ${ph.idx} -- it may have been deleted in PowerPoint`,
-    { available: shapes.filter((sh) => sh.placeholderIdx !== null).map((sh) => ({ idx: sh.placeholderIdx, name: sh.name })) }
-  );
-};
-var existingShapes = (ctx, entry) => {
-  if (entry.source.kind !== "self")
-    return [];
-  if (entry.relayout !== null)
-    return entry.relayout.shapes;
-  const part = entry.source.part;
-  return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? [];
-};
-var heldGraphic = (ctx, entry, idx) => {
-  if (entry.source.kind !== "self")
-    return null;
-  const part = entry.source.part;
-  const shapes = existingShapes(ctx, entry);
-  const slots = entry.relayout?.slots ?? ctx.deck.slides.find((s) => s.part === part)?.slots ?? shapes.flatMap((sh) => sh.placeholderIdx === null ? [] : [{ name: sh.name, idx: sh.placeholderIdx }]);
-  for (const slot of slots.filter((s) => s.idx === idx && !entry.removeNames.includes(s.name))) {
-    const type = shapes.find((sh) => sh.name === slot.name)?.type;
-    if (type === "picture" || type === "table" || type === "chart")
-      return { name: slot.name, what: `a ${type}` };
-    if (type === "other")
-      return { name: slot.name, what: "a graphic" };
-    if (entry.fills.some((f) => f.phName === slot.name && f.image !== void 0))
-      return { name: slot.name, what: "a picture" };
-  }
-  return null;
-};
-var bandOfKind = (kind) => kind === "footer" ? "ftr" : kind === "slideNumber" ? "sldNum" : kind === "date" ? "dt" : null;
-var ownBand = (ctx, entry, band) => existingShapes(ctx, entry).filter((sh) => bandOfKind(sh.placeholderKind) === band);
-var layoutBand = (ctx, entry, band) => {
-  const slots = ctx.deck.layoutSlots?.[entry.layoutIndex];
-  return slots === void 0 || slots.some((s) => s.type === band);
-};
-var bandTag = (entry, shape) => {
-  const band = bandOfKind(shape.placeholderKind);
-  const content = band === null ? null : entry.bandContent(band);
-  return band === null || content === null || content === false ? void 0 : band;
-};
-var planBand = (ctx, entry, band, content, date5) => {
-  const names = ownBand(ctx, entry, band).map((sh) => sh.name);
-  const ours = (s) => {
-    const target = stepTarget(s);
-    return target !== null && names.includes(target) || (s.kind === "edit" ? s.edit.band === band : (s.kind === "zOrder" || s.kind === "remove") && s.band === band);
-  };
-  const addressing = (s) => (s.kind === "edit" || s.kind === "zOrder") && ours(s);
-  if (content === false)
-    names.forEach((name) => {
-      dropEdits(entry, name);
-    });
-  else {
-    if (typeof content === "string" || layoutBand(ctx, entry, band))
-      names.forEach((name) => supersedeText(entry, name));
-    for (const s of entry.steps.filter(addressing))
-      if (s.kind === "edit")
-        s.edit.band = band;
-      else if (s.kind === "zOrder")
-        s.band = band;
-  }
-  fileBand(entry, { kind: "band", band, content, ...date5 !== void 0 && { date: date5 } }, addressing, (s) => s.kind === "remove" && ours(s));
-};
-var planFill = (ctx, entry, fill, added = false) => {
-  const layout = entryLayout(ctx, entry);
-  for (const [key, content] of Object.entries(fill.placeholders ?? {})) {
-    if (layout === null)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        "cannot resolve placeholders: the slide's layout is unknown"
-      );
-    const ph = resolvePlaceholderKey(layout, key);
-    if (content.image !== void 0 && ph.kind !== "picture")
-      throw new PptcError(
-        "E_SCHEMA",
-        `placeholder ${ph.idx} ('${ph.name}') is a ${ph.kind} placeholder, not a picture`
-      );
-    if (content.text !== void 0 && ph.kind === "picture")
-      throw new PptcError(
-        "E_SCHEMA",
-        `placeholder ${ph.idx} ('${ph.name}') is a picture placeholder, cannot take text`
-      );
-    const held = content.text === void 0 ? null : heldGraphic(ctx, entry, ph.idx);
-    if (held !== null)
-      throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') holds ${held.what} ('${held.name}') -- it takes no text; put the text into a text placeholder or a textbox (state shows what each placeholder holds)`);
-    if (content.text !== void 0) {
-      const slideAddr = slideAddrOf(ctx, entry);
-      const warning = lintPlaceholderText(content.text, ph, slideAddr);
-      if (warning !== null)
-        ctx.plan.warnings.push(warning);
-      if (!isFooterKind(ph.kind)) {
-        const tooSmall = lintFontSize({ placeholder: ph.idx }, richTextSizes(content.text), ctx.minFontPt, slideAddr);
-        if (tooSmall !== null)
-          ctx.plan.warnings.push(tooSmall);
-      }
-      if (ph.kind === "title")
-        entry.title = richTextToPlain(content.text).join(" ");
-    }
-    const phName = placeholderShapeName(ctx, entry, ph);
-    if (content.text !== void 0 && entry.edits.some((e) => e.name === phName && e.set.text !== void 0)) {
-      if (content.append === true)
-        throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') gets its text from an earlier el.set of the document -- give the whole text there instead of appending`);
-      supersedeText(entry, phName);
-    }
-    fileStep(entry, { kind: "fill", fill: {
-      phIdx: ph.idx,
-      phName,
-      append: content.append ?? false,
-      ...content.text !== void 0 && { text: content.text },
-      ...content.image !== void 0 && { image: content.image, fit: content.fit ?? "crop" },
-      ...ph.frame !== null && { frame: ph.frame }
-    } });
-  }
-  if (fill.notes !== void 0) {
-    for (const { replace } of entry.stepsOf("replace"))
-      replace.notes = false;
-    fileStep(entry, { kind: "notes", text: fill.notes });
-  }
-  if (fill.footer !== void 0)
-    planBand(ctx, entry, "ftr", fill.footer);
-  if (fill.background !== void 0)
-    fileStep(entry, { kind: "background", color: fill.background.color });
-  if (fill.hidden !== void 0)
-    entry.hidden = fill.hidden;
-  if (fill.slideNumber !== void 0)
-    planBand(ctx, entry, "sldNum", fill.slideNumber);
-  if (fill.date !== void 0)
-    planBand(ctx, entry, "dt", fill.date !== false, typeof fill.date === "object" ? fill.date : void 0);
-  if (fill.section !== void 0)
-    startSection(ctx, entry, fill.section, added);
-  if (fill.transition !== void 0)
-    entry.transition = planTransition(fill.transition);
-};
-
-// src/core/ops/slide-add.ts
-var resolveLayout = (ctx, layout, layouts = ctx.template?.layouts ?? ctx.deckLayouts) => {
-  if (layouts.length === 0)
-    throw new PptcError(
-      "E_TEMPLATE",
-      "'slide.add' needs layouts: this deck carries none -- pass --template <file.potx>"
-    );
-  if (typeof layout === "number") {
-    if (layouts[layout] === void 0)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `layout index ${layout} out of range (0-${layouts.length - 1})`,
-        { layouts: layouts.map((l) => ({ index: l.index, name: l.name })) }
-      );
-    return layout;
-  }
-  const hit = layouts.find((l) => l.name === layout);
-  if (hit === void 0)
-    throw new PptcError(
-      "E_ADDR_NOTFOUND",
-      `no layout named '${layout}'`,
-      { layouts: layouts.map((l) => ({ index: l.index, name: l.name })) }
-    );
-  return hit.index;
-};
-var slideAdd = {
-  name: "slide.add",
-  plan(ctx, op) {
-    const layoutIndex = resolveLayout(ctx, op.layout);
-    const entry = newPlanEntry({ kind: "seed", layoutIndex }, ctx.nextVirtualId--, null, layoutIndex);
-    const at = Math.min(op.at ?? ctx.plan.entries.length, ctx.plan.entries.length);
-    ctx.plan.entries.splice(at, 0, entry);
-    registerRef(ctx, op.ref, entry);
-    joinNeighbour(ctx, entry);
-    planFill(ctx, entry, op, true);
-  }
-};
-
-// src/core/ops/address.ts
-var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
-var addressPath = (address) => typeof address === "string" ? [address] : address;
-var addressText = (address) => addressPath(address).join(" / ");
-var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
-  name: seedPlaceholderName(ph.idx),
-  id: 0,
-  type: "placeholder",
-  placeholderIdx: ph.idx,
-  placeholderKind: ph.kind,
-  frame: null,
-  text: null
-}));
-var foundOf = (entry, shape, parent) => {
-  const key = parent === null ? shape.name : elementKey([...keyPath(parent.key), shape.name]);
-  const name = entry.renamed.get(key) ?? shape.name;
-  return {
-    key,
-    name,
-    shape,
-    groups: parent === null ? [] : [...parent.groups, parent.shape],
-    parent,
-    label: parent === null ? name : `${parent.label} / ${name}`
-  };
-};
-var siblings = (entry, shapes, parent) => (parent === null ? shapes : parent.shape.children ?? []).map((sh) => foundOf(entry, sh, parent)).filter((f) => !entry.removed(f.key));
-var candidates = (entry, shapes, address) => {
-  const path11 = addressPath(address);
-  let parent = null;
-  let list = siblings(entry, shapes, null);
-  for (const name of path11.slice(0, -1)) {
-    const matches = list.filter((f) => nameMatches(f.name, name));
-    const where = parent === null ? "slide has" : `group '${parent.label}' has`;
-    if (matches.length === 0)
-      throw new PptcError("E_ADDR_NOTFOUND", `${where} no element named '${name}'`, { available: list.map((f) => f.name) });
-    if (matches.length > 1)
-      throw new PptcError(
-        "E_ADDR_AMBIGUOUS",
-        `'${name}' matches ${matches.length} elements`,
-        { candidates: matches.map((f) => f.name) }
-      );
-    const group = matches[0];
-    if (group.shape.type !== "group")
-      throw new PptcError("E_ADDR_NOTFOUND", `element '${group.label}' is a ${group.shape.type}, not a group -- '${addressText(address)}' addresses a group's child`);
-    parent = group;
-    list = siblings(entry, shapes, group);
-  }
-  return { list, parent };
-};
-var checkRegrouped = (entry, hit, address) => {
-  const first = addressPath(address)[0];
-  const by = entry.regrouped.find((r) => hit === null ? r.names.some((n) => nameMatches(n, first)) : hit.kind === "planned" ? r.planned.includes(hit.element) : r.keys.some((k) => keyWithin(hit.found.key, k)));
-  if (by !== void 0)
-    throw new PptcError("E_SCHEMA", `'${addressText(address)}' was regrouped by op ${by.op} (el.group / el.ungroup) of this document -- address the regrouped elements in the next apply, by the names and paths 'state' then lists`);
-};
-var resolveElement = (entry, shapes, address) => {
-  if (entry.regrouped.length === 0)
-    return resolveAddress(entry, shapes, address);
-  let hit;
-  try {
-    hit = resolveAddress(entry, shapes, address);
-  } catch (err) {
-    if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
-      checkRegrouped(entry, null, address);
-    throw err;
-  }
-  checkRegrouped(entry, hit, address);
-  return hit;
-};
-var resolveAddress = (entry, shapes, address) => {
-  const path11 = addressPath(address);
-  const last = path11[path11.length - 1];
-  if (path11.length === 1) {
-    const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, last));
-    if (planned !== void 0)
-      return { kind: "planned", element: planned };
-  }
-  const { list, parent } = candidates(entry, shapes, address);
-  const matches = list.filter((f) => nameMatches(f.name, last));
-  if (matches.length === 0)
-    throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
-  if (matches.length > 1)
-    throw new PptcError(
-      "E_ADDR_AMBIGUOUS",
-      `'${addressText(address)}' matches ${matches.length} elements`,
-      { candidates: matches.map((f) => f.name) }
-    );
-  return { kind: "existing", found: matches[0] };
-};
-var allElements = (entry, shapes) => {
-  const out = [];
-  const walk = (parent) => {
-    for (const f of siblings(entry, shapes, parent)) {
-      out.push(f);
-      if (f.shape.type === "group")
-        walk(f);
-    }
-  };
-  walk(null);
-  return out;
-};
-var checkRename = (entry, shapes, target, name) => {
-  const parent = target.kind === "existing" ? target.found.parent : null;
-  const others = [
-    ...siblings(entry, shapes, parent).filter((f) => target.kind !== "existing" || f.key !== target.found.key).map((f) => f.name),
-    ...parent !== null ? [] : entry.elements.filter((e) => e.name !== null && (target.kind !== "planned" || e !== target.element)).map((e) => e.name)
-  ];
-  const taken = others.filter((other) => nameMatches(other, name) || nameMatches(name, other));
-  if (taken.length > 0)
-    throw new PptcError(
-      "E_ADDR_AMBIGUOUS",
-      `cannot rename to '${name}': ${parent === null ? "the slide" : `group '${parent.label}'`} has ${taken.length === 1 ? "an element" : "elements"} named ${taken.map((t) => `'${t}'`).join(", ")} -- choose another name`,
-      { conflicts: taken }
-    );
-};
-
-// src/core/geometry.ts
-var turn = (v, deg) => {
-  if (deg === 0)
-    return v;
-  const rad = deg * Math.PI / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  return { x: v.x * cos - v.y * sin, y: v.x * sin + v.y * cos };
-};
-var centerOf = (xf) => ({ x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 });
-var orient = (xf, p2) => {
-  const c = centerOf(xf);
-  const v = turn({ x: (p2.x - c.x) * (xf.flipH ? -1 : 1), y: (p2.y - c.y) * (xf.flipV ? -1 : 1) }, xf.rot);
-  return { x: c.x + v.x, y: c.y + v.y };
-};
-var unorient = (xf, p2) => {
-  const c = centerOf(xf);
-  const v = turn({ x: p2.x - c.x, y: p2.y - c.y }, -xf.rot);
-  return { x: c.x + v.x * (xf.flipH ? -1 : 1), y: c.y + v.y * (xf.flipV ? -1 : 1) };
-};
-var scaleOf = (g) => ({
-  x: g.ch !== void 0 && g.ch.w !== 0 && g.w !== 0 ? g.w / g.ch.w : 1,
-  y: g.ch !== void 0 && g.ch.h !== 0 && g.h !== 0 ? g.h / g.ch.h : 1
-});
-var localToParent = (xf, p2) => orient(xf, { x: xf.x + p2.x, y: xf.y + p2.y });
-var childToParent = (g, p2) => {
-  const s = scaleOf(g);
-  const ch = g.ch ?? g;
-  return orient(g, { x: g.x + (p2.x - ch.x) * s.x, y: g.y + (p2.y - ch.y) * s.y });
-};
-var parentToChild = (g, p2) => {
-  const s = scaleOf(g);
-  const ch = g.ch ?? g;
-  const q = unorient(g, p2);
-  return { x: ch.x + (q.x - g.x) / s.x, y: ch.y + (q.y - g.y) / s.y };
-};
-var unit = (d) => {
-  const len = Math.hypot(d.x, d.y);
-  return len === 0 ? d : { x: d.x / len, y: d.y / len };
-};
-var dirOfShape = (xf, d) => unit(turn({ x: d.x * (xf.flipH ? -1 : 1), y: d.y * (xf.flipV ? -1 : 1) }, xf.rot));
-var dirToParent = (g, d) => {
-  const s = scaleOf(g);
-  return unit(turn({ x: d.x * s.x * (g.flipH ? -1 : 1), y: d.y * s.y * (g.flipV ? -1 : 1) }, g.rot));
-};
-var dirToChild = (g, d) => {
-  const s = scaleOf(g);
-  const v = turn(d, -g.rot);
-  return unit({ x: v.x * (g.flipH ? -1 : 1) / s.x, y: v.y * (g.flipV ? -1 : 1) / s.y });
-};
-var toSlide = (chain, p2) => chain.reduceRight((q, g) => childToParent(g, q), p2);
-var fromSlide = (chain, p2) => chain.reduce((q, g) => parentToChild(g, q), p2);
-var dirToSlide = (chain, d) => chain.reduceRight((v, g) => dirToParent(g, v), unit(d));
-var dirFromSlide = (chain, d) => chain.reduce((v, g) => dirToChild(g, v), unit(d));
-var slideFrame = (chain, xf) => {
-  const c = toSlide(chain, centerOf(xf));
-  let w = xf.w;
-  let h = xf.h;
-  for (const g of chain) {
-    const s = scaleOf(g);
-    w *= s.x;
-    h *= s.y;
-  }
-  const rot = chain.reduceRight((sum, g) => (g.flipH !== g.flipV ? -sum : sum) + g.rot, xf.rot);
-  return { x: c.x - w / 2, y: c.y - h / 2, w, h, rot: (rot % 360 + 360) % 360 };
-};
-var bakeChild = (g, xf) => {
-  const s = scaleOf(g);
-  const c = childToParent(g, centerOf(xf));
-  const turned = (xf.rot % 180 + 180) % 180;
-  const quarter = turned >= 45 && turned < 135;
-  const w = xf.w * (quarter ? s.y : s.x);
-  const h = xf.h * (quarter ? s.x : s.y);
-  const mirrored = g.flipH !== g.flipV;
-  const rot = (((mirrored ? -xf.rot : xf.rot) + g.rot) % 360 + 360) % 360;
-  return {
-    x: c.x - w / 2,
-    y: c.y - h / 2,
-    w,
-    h,
-    rot,
-    flipH: xf.flipH !== g.flipH,
-    flipV: xf.flipV !== g.flipV,
-    ...xf.ch !== void 0 && { ch: xf.ch }
-  };
-};
-var coverBox = (xf) => {
-  const corners = [{ x: 0, y: 0 }, { x: xf.w, y: 0 }, { x: 0, y: xf.h }, { x: xf.w, y: xf.h }].map((p2) => localToParent(xf, p2));
-  const x = Math.min(...corners.map((p2) => p2.x));
-  const y = Math.min(...corners.map((p2) => p2.y));
-  return { x, y, w: Math.max(...corners.map((p2) => p2.x)) - x, h: Math.max(...corners.map((p2) => p2.y)) - y };
-};
-var SIDE_DIRS = {
-  top: { x: 0, y: -1 },
-  right: { x: 1, y: 0 },
-  bottom: { x: 0, y: 1 },
-  left: { x: -1, y: 0 }
-};
-var RECT = {
-  sites: [
-    { x: 0.5, y: 0, side: "top" },
-    { x: 0, y: 0.5, side: "left" },
-    { x: 0.5, y: 1, side: "bottom" },
-    { x: 1, y: 0.5, side: "right" }
-  ],
-  sides: { top: 0, left: 1, bottom: 2, right: 3 }
-};
-var RECT_REV = {
-  sites: [
-    { x: 1, y: 0.5, side: "right" },
-    { x: 0.5, y: 1, side: "bottom" },
-    { x: 0, y: 0.5, side: "left" },
-    { x: 0.5, y: 0, side: "top" }
-  ],
-  sides: { right: 0, bottom: 1, left: 2, top: 3 }
-};
-var IL = (1 - Math.SQRT1_2) / 2;
-var ELLIPSE = {
-  sites: [
-    { x: 0.5, y: 0, side: "top" },
-    { x: IL, y: IL, side: "top" },
-    { x: 0, y: 0.5, side: "left" },
-    { x: IL, y: 1 - IL, side: "bottom" },
-    { x: 0.5, y: 1, side: "bottom" },
-    { x: 1 - IL, y: 1 - IL, side: "bottom" },
-    { x: 1, y: 0.5, side: "right" },
-    { x: 1 - IL, y: IL, side: "top" }
-  ],
-  sides: { top: 0, left: 2, bottom: 4, right: 6 }
-};
-var TRIANGLE = {
-  sites: [
-    { x: 0.5, y: 0, side: "top" },
-    { x: 0.25, y: 0.5, side: "left" },
-    { x: 0, y: 1, side: "bottom" },
-    { x: 0.5, y: 1, side: "bottom" },
-    { x: 1, y: 1, side: "bottom" },
-    { x: 0.75, y: 0.5, side: "right" }
-  ],
-  sides: { top: 0, left: 1, bottom: 3, right: 5 }
-};
-var DOCUMENT = {
-  sites: [
-    { x: 0.5, y: 0, side: "top" },
-    { x: 0, y: 0.5, side: "left" },
-    { x: 0.5, y: 20172 / 21600, side: "bottom" },
-    { x: 1, y: 0.5, side: "right" }
-  ],
-  sides: RECT.sides
-};
-var SITE_SETS = {
-  rect: RECT,
-  roundRect: RECT,
-  round1Rect: RECT,
-  round2SameRect: RECT_REV,
-  snip1Rect: RECT_REV,
-  diamond: RECT,
-  plus: RECT,
-  flowChartProcess: RECT,
-  flowChartAlternateProcess: RECT,
-  flowChartDecision: RECT,
-  flowChartTerminator: RECT,
-  flowChartPredefinedProcess: RECT,
-  flowChartDocument: DOCUMENT,
-  ellipse: ELLIPSE,
-  flowChartConnector: ELLIPSE,
-  triangle: TRIANGLE
-};
-var GLUE_PRESETS = Object.keys(SITE_SETS);
-var siteSet = (preset) => preset === null ? RECT : SITE_SETS[preset] ?? null;
-var gluable = (preset) => siteSet(preset) !== null;
-var siteIndex = (preset, side) => siteSet(preset)?.sides[side] ?? null;
-var siteAt = (preset, idx) => siteSet(preset)?.sites[idx] ?? null;
-var sideOfSite = (preset, idx) => {
-  const set2 = siteSet(preset);
-  return set2 === null ? null : Object.keys(set2.sides).find((side) => set2.sides[side] === idx) ?? null;
-};
-var facingSide = (from, to) => {
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
-  if (Math.abs(dx) >= Math.abs(dy))
-    return dx >= 0 ? "right" : "left";
-  return dy >= 0 ? "bottom" : "top";
-};
-var routeOf = (preset) => {
-  if (preset === null)
-    return null;
-  if (/^straightConnector\d$/.test(preset))
-    return "straight";
-  if (/^bentConnector\d$/.test(preset))
-    return "elbow";
-  return /^curvedConnector\d$/.test(preset) ? "curved" : null;
-};
-var horizontal = (d) => Math.abs(d.x) >= Math.abs(d.y);
-var routeConnector = (route, from, to, margin) => {
-  const dx = to.point.x - from.point.x;
-  const dy = to.point.y - from.point.y;
-  const straight = {
-    x: Math.min(from.point.x, to.point.x),
-    y: Math.min(from.point.y, to.point.y),
-    w: Math.abs(dx),
-    h: Math.abs(dy),
-    rot: 0,
-    flipH: dx < 0,
-    flipV: dy < 0
-  };
-  if (route === "straight")
-    return { prst: "straightConnector1", ...straight, adj: null };
-  const startH = from.dir !== null ? horizontal(from.dir) : to.dir !== null ? horizontal(to.dir) : Math.abs(dx) >= Math.abs(dy);
-  const endH = to.dir !== null ? horizontal(to.dir) : startH;
-  const family2 = route === "elbow" ? "bentConnector" : "curvedConnector";
-  const box = startH ? straight : {
-    x: (from.point.x + to.point.x - Math.abs(dy)) / 2,
-    y: (from.point.y + to.point.y - Math.abs(dx)) / 2,
-    w: Math.abs(dy),
-    h: Math.abs(dx),
-    rot: 90,
-    flipH: dy < 0,
-    flipV: dx > 0
-  };
-  if (startH !== endH)
-    return { prst: `${family2}2`, ...box, adj: null };
-  const along = startH ? "x" : "y";
-  const s = from.point[along];
-  const e = to.point[along];
-  const sign = (v) => v < 0 ? -1 : 1;
-  const out = from.dir !== null ? sign(from.dir[along]) : sign(e - s);
-  const back = to.dir !== null ? sign(to.dir[along]) : -sign(e - s);
-  const mid = out !== back ? (s + e) / 2 : out > 0 ? Math.max(s, e) + margin : Math.min(s, e) - margin;
-  return { prst: `${family2}3`, ...box, adj: e === s ? 5e4 : Math.round((mid - s) / (e - s) * 1e5) };
-};
-var connectorEnds = (xf) => ({
-  from: localToParent(xf, { x: 0, y: 0 }),
-  to: localToParent(xf, { x: xf.w, y: xf.h })
-});
-var BENT_ADJ = 5e4;
-var connectorPath = (xf, prst, adj) => {
-  const { w, h } = xf;
-  const a = (i, of) => of * (adj[i] ?? BENT_ADJ) / 1e5;
-  let local;
-  switch (prst) {
-    case "line":
-    case "straightConnector1":
-      local = [{ x: 0, y: 0 }, { x: w, y: h }];
-      break;
-    case "bentConnector2":
-      local = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }];
-      break;
-    case "bentConnector3":
-      local = [{ x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: h }, { x: w, y: h }];
-      break;
-    case "bentConnector4":
-      local = [{ x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: a(1, h) }, { x: w, y: a(1, h) }, { x: w, y: h }];
-      break;
-    case "bentConnector5":
-      local = [
-        { x: 0, y: 0 },
-        { x: a(0, w), y: 0 },
-        { x: a(0, w), y: a(1, h) },
-        { x: a(2, w), y: a(1, h) },
-        { x: a(2, w), y: h },
-        { x: w, y: h }
-      ];
-      break;
-    default:
-      return null;
-  }
-  return local.map((p2) => localToParent(xf, p2));
-};
-
-// src/core/ops/connectors.ts
-var GLUE_TYPES = "shapes (" + GLUE_PRESETS.join(", ") + "), textboxes, pictures and placeholders";
-var gluableShape = (shape) => ["placeholder", "textbox", "picture"].includes(shape.type) || shape.type === "shape" && gluable(shape.shape ?? null);
-var gluableSpec = (spec) => spec.type === "textbox" || spec.type === "image" || spec.type === "shape" && gluable(spec.shape);
-var planGlue = (ctx, entry, name, ends) => {
-  const glue = {};
-  for (const key of ["from", "to"]) {
-    const end = ends[key];
-    if (Array.isArray(end))
-      continue;
-    const found = resolveElement(entry, editableShapes(ctx, entry), end.el);
-    const side = end.side ?? "auto";
-    if (found.kind === "planned") {
-      if (!gluableSpec(found.element.spec))
-        throw new PptcError("E_SCHEMA", `connector '${name}': '${found.element.name ?? ""}' is a ${found.element.spec.type === "shape" ? found.element.spec.shape : found.element.spec.type} -- a connector glues to ${GLUE_TYPES}; give the ${key} end as a point [x, y]`);
-      glue[key] = { target: found.element, side };
-    } else {
-      const shape = found.found.shape;
-      if (!gluableShape(shape))
-        throw new PptcError("E_SCHEMA", `connector '${name}': '${found.found.label}' is a ${shape.type === "shape" ? shape.shape ?? "shape" : shape.type} -- a connector glues to ${GLUE_TYPES}; give the ${key} end as a point [x, y]`);
-      glue[key] = { target: found.found.key, side };
-    }
-  }
-  return glue.from === void 0 && glue.to === void 0 ? void 0 : glue;
-};
-var gluedConnectors = (ctx, entry) => {
-  const glued = [];
-  for (const f of allElements(entry, existingShapes(ctx, entry))) {
-    const ends = [f.shape.from, f.shape.to].flatMap((g) => g === void 0 ? [] : [elementKey(addressPath(g.el))]).filter((key) => !entry.removed(key));
-    if (f.shape.type === "connector" && ends.length > 0)
-      glued.push({ target: f.key, name: f.name, id: f.shape.id, ends });
-  }
-  for (const planned of entry.elements)
-    if (planned.glue !== void 0)
-      glued.push({
-        target: planned,
-        name: planned.name ?? "connector",
-        id: null,
-        ends: [planned.glue.from, planned.glue.to].flatMap((g) => g === void 0 ? [] : [g.target])
-      });
-  return glued;
-};
-var planReroutes = (ctx, entry, moved, slide) => {
-  const elements2 = allElements(entry, existingShapes(ctx, entry));
-  for (const c of gluedConnectors(ctx, entry)) {
-    const inside2 = typeof c.target === "string" && c.target !== moved && keyWithin(c.target, moved);
-    const ends = c.ends.map((end) => typeof end === "string" && keyWithin(end, moved));
-    if (inside2 ? ends.every((end) => end) : !ends.some((end) => end))
-      continue;
-    const unknown2 = c.ends.flatMap((end) => {
-      const shape = typeof end === "string" ? elements2.find((f) => f.key === end)?.shape : void 0;
-      return shape !== void 0 && shape.type === "shape" && !gluable(shape.shape ?? null) ? [shape.shape ?? "shape"] : [];
-    });
-    if (unknown2.length > 0) {
-      ctx.plan.warnings.push({
-        code: "W_CONNECTOR_UNROUTED",
-        slide,
-        element: c.name,
-        message: `connector '${c.name}' keeps its place: it is glued to a ${unknown2.join(", ")}, whose connection sites pptc does not know -- route it in PowerPoint (move the shape there once), or rebuild it (el.rm + el.add)`
-      });
-      continue;
-    }
-    fileStep(entry, { kind: "route", target: c.target, name: c.name, id: c.id });
-  }
-};
-var planUnglue = (ctx, entry, removed, slide) => {
-  const gone = (end) => typeof end === "string" ? removed.keys.some((key) => keyWithin(end, key)) : removed.planned.includes(end);
-  const unglued = [];
-  for (const c of gluedConnectors(ctx, entry)) {
-    if (typeof c.target === "string" && removed.keys.some((key) => keyWithin(c.target, key)) || typeof c.target !== "string" && removed.planned.includes(c.target) || !c.ends.some(gone))
-      continue;
-    if (typeof c.target !== "string")
-      throw new PptcError("E_SCHEMA", `connector '${c.name}' added in this document is glued to the element removed -- remove the connector first, or glue it to another element`);
-    unglued.push(c.name);
-  }
-  if (unglued.length > 0)
-    ctx.plan.warnings.push({
-      code: "W_CONNECTOR_UNGLUED",
-      slide,
-      element: unglued.join(", "),
-      message: `connector${unglued.length === 1 ? "" : "s"} ${unglued.map((n) => `'${n}'`).join(", ")} glued to the removed element keep their place, unglued at that end -- remove or re-route them (el.rm + el.add)`
-    });
-};
-
-// src/core/anim/effects.ts
-var PRESET_CLASS = { entrance: "entr", emphasis: "emph", exit: "exit", path: "path" };
-var effectNames = (type) => Object.keys(CATALOGUE[type]).sort();
-var findEffect = (type, effect, dir) => {
-  const entry = CATALOGUE[type][effect];
-  if (entry === void 0) {
-    const other = Object.keys(CATALOGUE).filter((t) => t !== type && CATALOGUE[t][effect] !== void 0);
-    return `unknown ${type} effect '${effect}'${other.length > 0 ? ` (it is a ${other.join("/")} effect)` : ""} -- valid: ${effectNames(type).join(", ")}`;
-  }
-  const options = Object.keys(entry.options);
-  const option = dir ?? entry.default;
-  const template = entry.options[option];
-  if (template === void 0)
-    return options.length === 1 && options[0] === "" ? `${type} effect '${effect}' takes no 'dir'` : `${type} effect '${effect}' has no dir '${option}' -- valid: ${options.join(", ")}`;
-  return { type, effect, dir: option, template };
-};
-var byPreset = null;
-var effectOfPreset = (cls, id, sub) => {
-  if (byPreset === null) {
-    byPreset = /* @__PURE__ */ new Map();
-    for (const type of Object.keys(CATALOGUE))
-      for (const [effect, entry] of Object.entries(CATALOGUE[type]))
-        for (const [dir, template] of Object.entries(entry.options))
-          byPreset.set(`${PRESET_CLASS[type]}|${template.id}|${template.sub}`, { type, effect, dir, template });
-  }
-  return byPreset.get(`${cls}|${id}|${sub}`) ?? null;
-};
-var templateBody = (template) => TOKENS.reduce((acc, [token, text]) => acc.split(token).join(text), template.body);
-var AMOUNTS = {
-  "emphasis growShrink": "scale",
-  "emphasis spin": "rotate",
-  "emphasis transparency": "opacity"
-};
-var effectParams = (ref) => {
-  const body = templateBody(ref.template);
-  return {
-    color: (body.match(/<p:animClr [^>]*>(?:(?!<\/p:animClr>).)*<p:to>/g) ?? []).length === 1,
-    amount: AMOUNTS[`${ref.type} ${ref.effect}`] ?? null,
-    path: ref.type === "path",
-    duration: ref.template.dur > 1
-  };
-};
-
-// src/core/ops/anim.ts
-var resolveAnim = (ctx, entry, address) => {
-  const hit = resolveElement(entry, editableShapes(ctx, entry), address);
-  return hit.kind === "planned" ? { el: hit.element, found: null, label: hit.element.name ?? hit.element.spec.type } : { el: hit.found.key, found: hit.found, label: hit.found.label };
-};
-var idOf = (found) => found !== null && found.shape.id > 0 ? { id: found.shape.id } : {};
-var sequenceOf = (ctx, entry, on3) => {
-  if (on3 === void 0 || on3 === "main")
-    return { kind: "main" };
-  const trigger = resolveAnim(ctx, entry, on3.click);
-  return { kind: "trigger", el: trigger.el, ...idOf(trigger.found), label: trigger.label };
-};
-var paragraphsOf = (entry, target) => {
-  if (typeof target.el !== "string") {
-    const spec = target.el.spec;
-    return (spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0 ? richTextToPlain(spec.text) : null;
-  }
-  const key = target.el;
-  const edit = entry.edits.findLast((e) => e.name === key && e.set.text !== void 0);
-  if (edit?.set.text !== void 0)
-    return richTextToPlain(edit.set.text);
-  const fill = entry.fills.findLast((f) => f.phName === key && f.text !== void 0 && !f.append);
-  if (fill?.text !== void 0)
-    return richTextToPlain(fill.text);
-  const text = target.found?.shape.text ?? null;
-  return text === null ? null : text.split("\n");
-};
-var chartOf = (entry, target) => {
-  if (typeof target.el !== "string") {
-    const spec = target.el.spec;
-    if (spec.type !== "chart")
-      return null;
-    const data2 = spec.data;
-    return { series: data2.series?.length ?? 0, categories: data2.categories?.length ?? null };
-  }
-  const chart = target.found?.shape.chart;
-  if (target.found?.shape.type !== "chart")
-    return null;
-  const key = target.el;
-  const data = entry.edits.findLast((e) => e.name === key && e.set.data !== void 0)?.set.data;
-  return {
-    series: data?.series?.length ?? chart?.series.length ?? 0,
-    categories: data?.categories?.length ?? chart?.categories?.length ?? null
-  };
-};
-var partOf = (entry, target, address) => {
-  if (typeof address === "string" || Array.isArray(address))
-    return null;
-  if ("paragraph" in address) {
-    const paras = paragraphsOf(entry, target);
-    const kind = typeof target.el === "string" ? target.found?.shape.type : target.el.spec.type;
-    if (kind !== void 0 && !["placeholder", "textbox", "shape"].includes(kind))
-      throw new PptcError("E_SCHEMA", `'${target.label}' is a ${kind}: only text animates by paragraph`);
-    const last = address.paragraph === "each" ? null : typeof address.paragraph === "number" ? address.paragraph : address.paragraph[1];
-    if (paras !== null && last !== null && last >= paras.length)
-      throw new PptcError("E_SCHEMA", `'${target.label}' has ${paras.length} paragraph(s) -- paragraph ${last} does not exist`);
-    if (paras !== null && address.paragraph === "each" && paras.every((t) => t.trim() === ""))
-      throw new PptcError("E_SCHEMA", `'${target.label}' has no text to animate by paragraph`);
-    return { paragraph: address.paragraph };
-  }
-  const chart = chartOf(entry, target);
-  if (chart === null)
-    throw new PptcError("E_SCHEMA", `'${target.label}' is no chart: only a chart animates by series or category`);
-  if ("series" in address) {
-    if (address.series >= chart.series)
-      throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.series} series -- series ${address.series} does not exist`);
-    return { series: address.series };
-  }
-  if (chart.categories !== null && address.category >= chart.categories)
-    throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.categories} categories -- category ${address.category} does not exist`);
-  return { category: address.category };
-};
-var elementOf = (target) => typeof target === "string" || Array.isArray(target) ? target : target.el;
-var planStep = (ctx, entry, step, at) => {
-  const where = at === null ? "" : `step ${at}: `;
-  try {
-    const ref = findEffect(step.type, step.effect, step.dir);
-    if (typeof ref === "string")
-      throw new PptcError("E_SCHEMA", ref);
-    const params = effectParams(ref);
-    if (step.color !== void 0 && !params.color)
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'color' (changeFillColor, changeLineColor and changeFontColor do)`);
-    if (step.amount !== void 0 && params.amount === null)
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' (growShrink, spin and transparency do)`);
-    if (step.amount !== void 0 && params.amount === "opacity" && step.amount > 100)
-      throw new PptcError("E_SCHEMA", "the amount of transparency is a percentage (0-100)");
-    if (step.path !== void 0 && !params.path)
-      throw new PptcError("E_SCHEMA", "only a motion path (type 'path') takes a 'path'");
-    if (step.duration !== void 0 && !params.duration)
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' has no duration of its own`);
-    const target = resolveAnim(ctx, entry, elementOf(step.target));
-    const part = partOf(entry, target, step.target);
-    return {
-      target: target.el,
-      ...idOf(target.found),
-      label: target.label,
-      part,
-      type: step.type,
-      effect: step.effect,
-      dir: ref.dir,
-      start: step.start ?? "click",
-      delay: step.delay ?? 0,
-      duration: step.duration ?? null,
-      repeat: step.repeat ?? null,
-      rewind: step.rewind ?? false,
-      autoReverse: step.autoReverse ?? false,
-      color: step.color ?? null,
-      amount: step.amount ?? null,
-      path: step.path ?? null
-    };
-  } catch (err) {
-    if (err instanceof PptcError && where !== "")
-      throw new PptcError(err.code, `${where}${err.message}`, err.details);
-    throw err;
-  }
-};
-var frameOf = (ctx, entry, step) => {
-  if (typeof step.target !== "string")
-    return specFrame(step.target.spec);
-  const key = step.target;
-  const shape = editableShapes(ctx, entry).find((sh) => sh.name === key);
-  const inherited = shape?.placeholderIdx === null || shape === void 0 ? null : entryLayout(ctx, entry)?.placeholders.find((ph) => ph.idx === shape.placeholderIdx)?.frame ?? null;
-  return shape === void 0 ? null : plannedFrame(entry, key, shape.frame ?? inherited);
-};
-var lintStatic = (ctx, entry, step) => {
-  if (step.type !== "exit" || step.part !== null || typeof step.target === "string" && step.target.includes(""))
-    return null;
-  const frame = frameOf(ctx, entry, step);
-  const covered2 = frame === null ? [] : coveredText(ctx, entry, step.target, frame);
-  if (covered2.length === 0)
-    return null;
-  return {
-    code: "W_ANIM_STATIC",
-    slide: slideAddrOf(ctx, entry),
-    element: step.label,
-    covers: covered2[0],
-    message: `'${step.label}' leaves by an exit effect but lies over the text of '${covered2.join("', '")}': the static picture (print, PDF, no animations) shows it, not the text -- keep the end picture complete (move it off the text, or let the text enter instead)`
-  };
-};
-var fileAdd = (ctx, entry, seq, steps) => {
-  for (const step of steps) {
-    const warning = lintStatic(ctx, entry, step);
-    if (warning !== null)
-      ctx.plan.warnings.push(warning);
-  }
-  fileStep(entry, { kind: "anim", anim: { action: "add", seq, steps } });
-};
-var animAdd = {
-  name: "anim.add",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const step = Object.fromEntries(Object.entries(op).filter(([k]) => k !== "op" && k !== "slide" && k !== "on"));
-    fileAdd(ctx, entry, sequenceOf(ctx, entry, op.on), [planStep(ctx, entry, step, null)]);
-  }
-};
-var animSet = {
-  name: "anim.set",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const seq = sequenceOf(ctx, entry, op.on);
-    const steps = op.steps.map((step, i) => planStep(ctx, entry, step, i));
-    if (op.mode === "replace")
-      fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } });
-    if (steps.length > 0)
-      fileAdd(ctx, entry, seq, steps);
-  }
-};
-var animClear = {
-  name: "anim.clear",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const seq = op.on === void 0 ? null : sequenceOf(ctx, entry, op.on);
-    const target = op.target === void 0 ? null : resolveAnim(ctx, entry, op.target);
-    fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: target?.el ?? null, ...idOf(target?.found ?? null) } });
-  }
-};
-var dropAnimsOf = (entry, gone) => {
-  for (const anim of entry.anims)
-    for (const step of anim.action === "add" ? anim.steps : [])
-      if (step.motion?.kind === "along" && gone(step.motion.connector) && !gone(step.target))
-        throw new PptcError("E_SCHEMA", `connector '${step.motion.label}' guides the move of '${step.label}' an anim.explain planned -- remove the move first (anim.explain again, mode replace), or keep the connector`);
-  entry.steps = entry.steps.flatMap((s) => {
-    if (s.kind !== "anim")
-      return [s];
-    const anim = s.anim;
-    if (anim.seq !== null && anim.seq.kind === "trigger" && gone(anim.seq.el))
-      return [];
-    if (anim.action === "clear")
-      return anim.target !== null && gone(anim.target) ? [] : [s];
-    const steps = anim.steps.filter((st) => !gone(st.target));
-    return steps.length === 0 ? [] : [{ ...s, anim: { ...anim, steps } }];
-  });
-};
-var removedBy = (keys, planned) => (el) => typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el);
-
-// src/core/describe/position.ts
-var horizontalBand = (frame, slideW) => {
-  const rel = frame.w / slideW;
-  const centerX = (frame.x + frame.w / 2) / slideW;
-  if (rel > 0.8)
-    return "full width";
-  if (rel > 0.42)
-    return centerX < 0.5 ? "left half" : "right half";
-  if (centerX < 0.37)
-    return "left column";
-  if (centerX > 0.63)
-    return "right column";
-  return "center column";
-};
-var verticalBand = (frame, slideH) => {
-  const rel = frame.h / slideH;
-  const centerY = (frame.y + frame.h / 2) / slideH;
-  if (rel > 0.8)
-    return "full height";
-  if (centerY < 0.33)
-    return "upper area";
-  if (centerY > 0.67)
-    return "lower area";
-  return "middle area";
-};
-var describePosition = (frame, slideW, slideH) => {
-  const area = Math.round(frame.w * frame.h / (slideW * slideH) * 100);
-  return `${horizontalBand(frame, slideW)}, ${verticalBand(frame, slideH)} (${area}% of slide)`;
-};
-var regionWithin = (outer, inner) => {
-  const x = Math.max(inner.x, outer.x);
-  const y = Math.max(inner.y, outer.y);
-  const r = Math.min(inner.x + inner.w, outer.x + outer.w);
-  const b = Math.min(inner.y + inner.h, outer.y + outer.h);
-  if (r <= x || b <= y)
-    return null;
-  const relW = (r - x) / outer.w;
-  const relH = (b - y) / outer.h;
-  const cx = ((x + r) / 2 - outer.x) / outer.w;
-  const cy = ((y + b) / 2 - outer.y) / outer.h;
-  const hBand = relW > 0.8 ? "full width" : cx < 0.37 ? "left part" : cx > 0.63 ? "right part" : "center";
-  const vBand = relH > 0.8 ? "full height" : cy < 0.37 ? "top area" : cy > 0.63 ? "bottom area" : "middle area";
-  if (hBand === "full width" && vBand === "full height")
-    return "entire image";
-  if (hBand === "full width")
-    return vBand;
-  if (vBand === "full height")
-    return hBand;
-  return `${vBand}, ${hBand}`;
-};
-var coverageFraction = (outer, inners) => {
-  const area = outer.w * outer.h;
-  if (area <= 0)
-    return 0;
-  const rects = [];
-  for (const f of inners) {
-    const x = Math.max(f.x, outer.x);
-    const y = Math.max(f.y, outer.y);
-    const r = Math.min(f.x + f.w, outer.x + outer.w);
-    const b = Math.min(f.y + f.h, outer.y + outer.h);
-    if (r > x && b > y)
-      rects.push({ x, y, w: r - x, h: b - y });
-  }
-  if (rects.length === 0)
-    return 0;
-  const xs = Array.from(new Set(rects.flatMap((f) => [f.x, f.x + f.w]))).sort((a, b) => a - b);
-  let covered2 = 0;
-  for (let i = 0; i + 1 < xs.length; i++) {
-    const x0 = xs[i];
-    const x1 = xs[i + 1];
-    const stripW = x1 - x0;
-    if (stripW <= 0)
-      continue;
-    const ivals = rects.filter((f) => f.x <= x0 && f.x + f.w >= x1).map((f) => [f.y, f.y + f.h]).sort((a, b) => a[0] - b[0]);
-    let yCov = 0;
-    let openS = Infinity;
-    let openE = -Infinity;
-    for (const [s, e] of ivals) {
-      if (s > openE) {
-        if (openE > openS)
-          yCov += openE - openS;
-        openS = s;
-        openE = e;
-      } else if (e > openE)
-        openE = e;
-    }
-    if (openE > openS)
-      yCov += openE - openS;
-    covered2 += stripW * yCov;
-  }
-  return Math.min(1, covered2 / area);
-};
-var nearestAspect = (frame) => {
-  if (frame.h === 0)
-    return "16:9";
-  const ratio = frame.w / frame.h;
-  const known = [
-    ["1:1", 1],
-    ["4:3", 4 / 3],
-    ["3:4", 3 / 4],
-    ["3:2", 3 / 2],
-    ["2:3", 2 / 3],
-    ["16:9", 16 / 9],
-    ["9:16", 9 / 16],
-    ["21:9", 21 / 9],
-    ["2:1", 2],
-    ["1:2", 0.5]
-  ];
-  let best = known[0];
-  for (const k of known)
-    if (Math.abs(k[1] - ratio) < Math.abs(best[1] - ratio))
-      best = k;
-  return best[0];
-};
-
-// src/core/table-grid.ts
-var spansOf = (cell) => {
-  const c = typeof cell === "object" && cell !== null ? cell : {};
-  return { colspan: c.colspan ?? 1, rowspan: c.rowspan ?? 1 };
-};
-var layoutTable = (rows) => {
-  const cols = (rows[0] ?? []).reduce((sum, cell) => sum + spansOf(cell).colspan, 0);
-  const taken = rows.map(() => new Array(cols).fill(false));
-  const cells = [];
-  for (const [r, row] of rows.entries()) {
-    const placed = [];
-    let col = 0;
-    for (const cell of row) {
-      while (col < cols && taken[r]?.[col] === true)
-        col++;
-      const { colspan, rowspan } = spansOf(cell);
-      if (col + colspan > cols)
-        return `row ${r} has more cells than the ${cols} column(s) of the first row`;
-      if (r + rowspan > rows.length)
-        return `the cell at row ${r}, column ${col} spans ${rowspan} rows, but the table ends at row ${rows.length - 1}`;
-      for (let dr = 0; dr < rowspan; dr++) {
-        const line = taken[r + dr];
-        for (let dc = 0; dc < colspan; dc++) {
-          if (line[col + dc] === true)
-            return `the cell at row ${r}, column ${col} overlaps a merged cell at row ${r + dr}, column ${col + dc}`;
-          line[col + dc] = true;
-        }
-      }
-      placed.push({ row: r, col, colspan, rowspan });
-      col += colspan;
-    }
-    const filled = taken[r].filter((t) => t).length;
-    if (filled < cols)
-      return `row ${r} fills ${filled} of the ${cols} column(s) of the first row`;
-    cells.push(placed);
-  }
-  return { cols, cells };
-};
-
-// src/core/table-styles.ts
-var BUILTIN_TABLE_STYLES = [
-  ["No Style, No Grid", "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"],
-  ["Themed Style 1 - Accent 1", "{3C2FFA5D-87B4-456A-9821-1D502468CF0F}"],
-  ["Themed Style 1 - Accent 2", "{284E427A-3D55-4303-BF80-6455036E1DE7}"],
-  ["Themed Style 1 - Accent 3", "{69C7853C-536D-4A76-A0AE-DD22124D55A5}"],
-  ["Themed Style 1 - Accent 4", "{775DCB02-9BB8-47FD-8907-85C794F793BA}"],
-  ["Themed Style 1 - Accent 5", "{35758FB7-9AC5-4552-8A53-C91805E547FA}"],
-  ["Themed Style 1 - Accent 6", "{08FB837D-C827-4EFA-A057-4D05807E0F7C}"],
-  ["No Style, Table Grid", "{5940675A-B579-460E-94D1-54222C63F5DA}"],
-  ["Themed Style 2 - Accent 1", "{D113A9D2-9D6B-4929-AA2D-F23B5EE8CBE7}"],
-  ["Themed Style 2 - Accent 2", "{18603FDC-E32A-4AB5-989C-0864C3EAD2B8}"],
-  ["Themed Style 2 - Accent 3", "{306799F8-075E-4A3A-A7F6-7FBC6576F1A4}"],
-  ["Themed Style 2 - Accent 4", "{E269D01E-BC32-4049-B463-5C60D7B0CCD2}"],
-  ["Themed Style 2 - Accent 5", "{327F97BB-C833-4FB7-BDE5-3F7075034690}"],
-  ["Themed Style 2 - Accent 6", "{638B1855-1B75-4FBE-930C-398BA8C253C6}"],
-  ["Light Style 1", "{9D7B26C5-4107-4FEC-AEDC-1716B250A1EF}"],
-  ["Light Style 1 - Accent 1", "{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}"],
-  ["Light Style 1 - Accent 2", "{0E3FDE45-AF77-4B5C-9715-49D594BDF05E}"],
-  ["Light Style 1 - Accent 3", "{C083E6E3-FA7D-4D7B-A595-EF9225AFEA82}"],
-  ["Light Style 1 - Accent 4", "{D27102A9-8310-4765-A935-A1911B00CA55}"],
-  ["Light Style 1 - Accent 5", "{5FD0F851-EC5A-4D38-B0AD-8093EC10F338}"],
-  ["Light Style 1 - Accent 6", "{68D230F3-CF80-4859-8CE7-A43EE81993B5}"],
-  ["Light Style 2", "{7E9639D4-E3E2-4D34-9284-5A2195B3D0D7}"],
-  ["Light Style 2 - Accent 1", "{69012ECD-51FC-41F1-AA8D-1B2483CD663E}"],
-  ["Light Style 2 - Accent 2", "{72833802-FEF1-4C79-8D5D-14CF1EAF98D9}"],
-  ["Light Style 2 - Accent 3", "{F2DE63D5-997A-4646-A377-4702673A728D}"],
-  ["Light Style 2 - Accent 4", "{17292A2E-F333-43FB-9621-5CBBE7FDCDCB}"],
-  ["Light Style 2 - Accent 5", "{5A111915-BE36-4E01-A7E5-04B1672EAD32}"],
-  ["Light Style 2 - Accent 6", "{912C8C85-51F0-491E-9774-3900AFEF0FD7}"],
-  ["Light Style 3", "{616DA210-FB5B-4158-B5E0-FEB733F419BA}"],
-  ["Light Style 3 - Accent 1", "{BC89EF96-8CEA-46FF-86C4-4CE0E7609802}"],
-  ["Light Style 3 - Accent 2", "{5DA37D80-6434-44D0-A028-1B22A696006F}"],
-  ["Light Style 3 - Accent 3", "{8799B23B-EC83-4686-B30A-512413B5E67A}"],
-  ["Light Style 3 - Accent 4", "{ED083AE6-46FA-4A59-8FB0-9F97EB10719F}"],
-  ["Light Style 3 - Accent 5", "{BDBED569-4797-4DF1-A0F4-6AAB3CD982D8}"],
-  ["Light Style 3 - Accent 6", "{E8B1032C-EA38-4F05-BA0D-38AFFFC7BED3}"],
-  ["Medium Style 1", "{793D81CF-94F2-401A-BA57-92F5A7B2D0C5}"],
-  ["Medium Style 1 - Accent 1", "{B301B821-A1FF-4177-AEE7-76D212191A09}"],
-  ["Medium Style 1 - Accent 2", "{9DCAF9ED-07DC-4A11-8D7F-57B35C25682E}"],
-  ["Medium Style 1 - Accent 3", "{1FECB4D8-DB02-4DC6-A0A2-4F2EBAE1DC90}"],
-  ["Medium Style 1 - Accent 4", "{1E171933-4619-4E11-9A3F-F7608DF75F80}"],
-  ["Medium Style 1 - Accent 5", "{FABFCF23-3B69-468F-B69F-88F6DE6A72F2}"],
-  ["Medium Style 1 - Accent 6", "{10A1B5D5-9B99-4C35-A422-299274C87663}"],
-  ["Medium Style 2", "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}"],
-  ["Medium Style 2 - Accent 1", "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"],
-  ["Medium Style 2 - Accent 2", "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}"],
-  ["Medium Style 2 - Accent 3", "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}"],
-  ["Medium Style 2 - Accent 4", "{00A15C55-8517-42AA-B614-E9B94910E393}"],
-  ["Medium Style 2 - Accent 5", "{7DF18680-E054-41AD-8BC1-D1AEF772440D}"],
-  ["Medium Style 2 - Accent 6", "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}"],
-  ["Medium Style 3", "{8EC20E35-A176-4012-BC5E-935CFFF8708E}"],
-  ["Medium Style 3 - Accent 1", "{6E25E649-3F16-4E02-A733-19D2CDBF48F0}"],
-  ["Medium Style 3 - Accent 2", "{85BE263C-DBD7-4A20-BB59-AAB30ACAA65A}"],
-  ["Medium Style 3 - Accent 3", "{EB344D84-9AFB-497E-A393-DC336BA19D2E}"],
-  ["Medium Style 3 - Accent 4", "{EB9631B5-78F2-41C9-869B-9F39066F8104}"],
-  ["Medium Style 3 - Accent 5", "{74C1A8A3-306A-4EB7-A6B1-4F7E0EB9C5D6}"],
-  ["Medium Style 3 - Accent 6", "{2A488322-F2BA-4B5B-9748-0D474271808F}"],
-  ["Medium Style 4", "{D7AC3CCA-C797-4891-BE02-D94E43425B78}"],
-  ["Medium Style 4 - Accent 1", "{69CF1AB2-1976-4502-BF36-3FF5EA218861}"],
-  ["Medium Style 4 - Accent 2", "{8A107856-5554-42FB-B03E-39F5DBC370BA}"],
-  ["Medium Style 4 - Accent 3", "{0505E3EF-67EA-436B-97B2-0124C06EBD24}"],
-  ["Medium Style 4 - Accent 4", "{C4B1156A-380E-4F78-BDF5-A606A8083BF9}"],
-  ["Medium Style 4 - Accent 5", "{22838BEF-8BB2-4498-84A7-C5851F593DF1}"],
-  ["Medium Style 4 - Accent 6", "{16D9F66E-5EB9-4882-86FB-DCBF35E3C3E4}"],
-  ["Dark Style 1", "{E8034E78-7F5D-4C2E-B375-FC64B27BC917}"],
-  ["Dark Style 1 - Accent 1", "{125E5076-3810-47DD-B79F-674D7AD40C01}"],
-  ["Dark Style 1 - Accent 2", "{37CE84F3-28C3-443E-9E96-99CF82512B78}"],
-  ["Dark Style 1 - Accent 3", "{D03447BB-5D67-496B-8E87-E561075AD55C}"],
-  ["Dark Style 1 - Accent 4", "{E929F9F4-4A8F-4326-A1B4-22849713DDAB}"],
-  ["Dark Style 1 - Accent 5", "{8FD4443E-F989-4FC4-A0C8-D5A2AF1F390B}"],
-  ["Dark Style 1 - Accent 6", "{AF606853-7671-496A-8E4F-DF71F8EC918B}"],
-  ["Dark Style 2", "{5202B0CA-FC54-4496-8BCA-5EF66A818D29}"],
-  ["Dark Style 2 - Accent 1/Accent 2", "{0660B408-B3CF-4A94-85FC-2B1E0A45F4A2}"],
-  ["Dark Style 2 - Accent 3/Accent 4", "{91EBBBCC-DAD2-459C-BE2E-F6DE35CF9A28}"],
-  ["Dark Style 2 - Accent 5/Accent 6", "{46F890A9-2807-4EBB-B81D-B2AA78EC7F39}"]
-];
-var GUID = /^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}$/;
-var ALIASES = {
-  "table grid": "No Style, Table Grid"
-};
-var nameKey = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
-var BUILTIN_BY_NAME = new Map(BUILTIN_TABLE_STYLES.map(([name, id]) => [nameKey(name), id]));
-var BUILTIN_BY_ID = new Map(BUILTIN_TABLE_STYLES.map(([name, id]) => [id, name]));
-var resolveTableStyle = (style, deck) => {
-  if (GUID.test(style.trim())) {
-    const id = style.trim().toUpperCase();
-    return BUILTIN_BY_ID.has(id) || deck.some((s) => s.id.toUpperCase() === id) ? id : null;
-  }
-  const key = nameKey(style);
-  const own2 = deck.find((s) => nameKey(s.name) === key);
-  if (own2 !== void 0)
-    return own2.id.toUpperCase();
-  return BUILTIN_BY_NAME.get(key) ?? BUILTIN_BY_NAME.get(nameKey(ALIASES[key] ?? "")) ?? null;
-};
-var tableStyleName = (id, deck) => {
-  const upper = id.trim().toUpperCase();
-  return deck.find((s) => s.id.toUpperCase() === upper)?.name ?? BUILTIN_BY_ID.get(upper) ?? id;
-};
-var unknownTableStyle = (style, deck) => `unknown table style '${style}' -- give a built-in PowerPoint style by name (Light Style 1-3, Medium Style 1-4, Dark Style 1, each plain or '- Accent 1' to '- Accent 6'; Themed Style 1-2 - Accent 1-6; Dark Style 2, 'Dark Style 2 - Accent 1/Accent 2' (3/4, 5/6); 'No Style, No Grid', 'No Style, Table Grid') or GUID` + (deck.length > 0 ? `, or a style of the deck (${deck.map((s) => `'${s.name}'`).join(", ")})` : "");
-
-// src/core/ops/elements.ts
-var PROMPT_BOX_PREFIX = "PptcPromptBox";
-var specFrame = (spec) => spec.type === "connector" ? null : rotatedBox(spec.frame);
-var rotatedBox = (f) => {
-  if (f.w === void 0 || f.h === void 0)
-    return null;
-  const rad = (f.rotation ?? 0) * Math.PI / 180;
-  const cos = Math.abs(Math.cos(rad));
-  const sin = Math.abs(Math.sin(rad));
-  const w = f.w * cos + f.h * sin;
-  const h = f.w * sin + f.h * cos;
-  return { x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) / 2, w, h };
-};
-var lintPlacement = (ctx, name, frame, slide) => {
-  if (ctx.grid === null)
-    return;
-  const box = rotatedBox(frame) ?? ((frame.rotation ?? 0) === 0 ? frame : null);
-  const warning = box === null ? null : lintGuides(name, box, ctx.grid, slide);
-  if (warning !== null)
-    ctx.plan.warnings.push(warning);
-};
-var checkTable = (spec, name) => {
-  const rows = [...spec.data.headers !== void 0 ? [spec.data.headers] : [], ...spec.data.rows];
-  const grid = layoutTable(rows);
-  if (typeof grid === "string")
-    throw new PptcError("E_SCHEMA", `table '${name}': ${grid}`);
-  for (const field of ["colWidths", "colAlign"]) {
-    const values = spec[field];
-    if (values !== void 0 && values.length !== grid.cols)
-      throw new PptcError(
-        "E_SCHEMA",
-        `table '${name}': '${field}' has ${values.length} value(s), the table has ${grid.cols} column(s)`
-      );
-  }
-};
-var tableStyleId = (style, name, styles) => {
-  const id = resolveTableStyle(style, styles);
-  if (id === null)
-    throw new PptcError("E_SCHEMA", `table '${name}': ${unknownTableStyle(style, styles)}`);
-  return id;
-};
-var collectElementSizes = (spec) => {
-  switch (spec.type) {
-    case "textbox":
-      return richTextSizes(spec.text);
-    case "shape":
-      return [
-        ...spec.fontSize !== void 0 ? [spec.fontSize] : [],
-        ...spec.text !== void 0 ? richTextSizes(spec.text) : []
-      ];
-    case "table":
-      return [
-        ...spec.data.style?.fontSize !== void 0 ? [spec.data.style.fontSize] : [],
-        ...[...spec.data.headers ?? [], ...spec.data.rows.flat()].flatMap((cell) => typeof cell === "object" ? richTextSizes(cell.text) : [])
-      ];
-    case "chart":
-      return spec.data.fontSize !== void 0 ? [spec.data.fontSize] : [];
-    default:
-      return [];
-  }
-};
-var plannedExtent = (entry, name, frame) => {
-  let f = frame;
-  for (const edit of entry.edits)
-    if (edit.name === name && edit.set.frame !== void 0) {
-      const patch = edit.set.frame;
-      const base = f ?? { x: patch.x ?? 0, y: patch.y ?? 0, w: patch.w ?? 0, h: patch.h ?? 0 };
-      f = {
-        x: patch.x ?? base.x,
-        y: patch.y ?? base.y,
-        w: patch.w ?? base.w,
-        h: patch.h ?? base.h,
-        ...(patch.rotation ?? base.rotation) !== void 0 && { rotation: patch.rotation ?? base.rotation }
-      };
-    }
-  return f;
-};
-var plannedFrame = (entry, name, frame) => {
-  const f = plannedExtent(entry, name, frame);
-  return f === null || f.w === 0 || f.h === 0 ? null : f.rotation === void 0 ? f : rotatedBox(f);
-};
-var plannedAtBack = (entry, target) => entry.zOrder.findLast((z2) => z2.target === target)?.zOrder === "back";
-var blank = (text) => text === void 0 || richTextToPlain(text).join("").trim() === "";
-var plainPanel = (spec) => (spec.type === "shape" || spec.type === "textbox") && blank(spec.text);
-var textless = (entry, shape) => {
-  if (shape.placeholderIdx !== null || shape.type !== "shape" && shape.type !== "textbox")
-    return false;
-  const edit = entry.edits.findLast((e) => e.name === shape.name && e.set.text !== void 0);
-  return edit !== void 0 ? blank(edit.set.text) : (shape.text ?? "").trim() === "";
-};
-var overlapObstacles = (ctx, entry, self2 = null) => {
-  const obstacles = [];
-  const layout = entryLayout(ctx, entry);
-  const shapes = existingShapes(ctx, entry);
-  if (layout !== null) {
-    for (const ph of layout.placeholders) {
-      const name = entry.source.kind === "seed" ? seedPlaceholderName(ph.idx) : shapes.find((sh) => sh.placeholderIdx === ph.idx)?.name ?? null;
-      const frame = name === null ? ph.frame : plannedFrame(entry, name, ph.frame);
-      if (ph.kind !== "picture" && frame !== null && (name === null || name !== self2 && !plannedAtBack(entry, name)))
-        obstacles.push({ name: ph.name, frame });
-    }
-    for (const frame of layout.reserved)
-      obstacles.push({ name: "footer/slide-number/date area", frame });
-  }
-  for (const sh of shapes) {
-    const frame = plannedFrame(entry, sh.name, sh.frame);
-    if (frame !== null && sh.name !== self2 && !sh.name.startsWith(PROMPT_BOX_PREFIX) && sh.placeholderKind !== "picture" && sh.type !== "picture" && sh.type !== "connector" && !plannedAtBack(entry, sh.name) && !textless(entry, sh) && !entry.removeNames.some((rm) => nameMatches(sh.name, rm)))
-      obstacles.push({ name: sh.name, frame });
-  }
-  for (const planned of entry.elements) {
-    const frame = specFrame(planned.spec);
-    if (frame !== null && !plainPanel(planned.spec) && planned.spec.type !== "image" && !plannedAtBack(entry, planned) && (planned.name === null || !planned.name.startsWith(PROMPT_BOX_PREFIX) && planned.name !== self2))
-      obstacles.push({ name: planned.name ?? planned.spec.type, frame });
-  }
-  return obstacles;
-};
-var plannedStack = (ctx, entry) => {
-  const shapes = existingShapes(ctx, entry);
-  const order = shapes.map((sh) => sh.name);
-  const bands = /* @__PURE__ */ new Map();
-  const find = (target, band) => order.indexOf(band !== void 0 ? bands.get(band) ?? target : target);
-  const move = (at, zOrder) => {
-    const item = order[at];
-    order.splice(at, 1);
-    const to = zOrder === "front" ? order.length : zOrder === "back" ? 0 : zOrder === "forward" ? Math.min(at + 1, order.length) : Math.max(at - 1, 0);
-    order.splice(to, 0, item);
-  };
-  for (const step of entry.steps)
-    switch (step.kind) {
-      case "remove": {
-        const at = find(step.name, step.band);
-        if (at >= 0)
-          order.splice(at, 1);
-        break;
-      }
-      case "band": {
-        const slot = ctx.deck.layoutBands?.[entry.layoutIndex]?.find((b) => b.type === step.band);
-        const copies = step.content !== false && slot !== void 0 && layoutBand(ctx, entry, step.band);
-        if (step.content !== false && !copies)
-          break;
-        const own2 = (item) => item === bands.get(step.band) || typeof item === "string" && bandOfKind(shapes.find((sh) => sh.name === item)?.placeholderKind ?? null) === step.band;
-        for (let at = order.findIndex(own2); at >= 0; at = order.findIndex(own2))
-          order.splice(at, 1);
-        bands.delete(step.band);
-        if (slot !== void 0 && copies) {
-          const copy = { band: step.band, name: slot.name, frame: slot.frame };
-          const later = order.findIndex((item) => [...bands].some(([type, b]) => b === item && BAND_TYPES.indexOf(type) > BAND_TYPES.indexOf(step.band)));
-          order.splice(later < 0 ? order.length : later, 0, copy);
-          bands.set(step.band, copy);
-        }
-        break;
-      }
-      case "add":
-        order.push(step.element);
-        move(order.length - 1, step.zOrder);
-        break;
-      case "zOrder": {
-        const at = find(step.target, step.band);
-        if (at >= 0)
-          move(at, step.zOrder);
-        break;
-      }
-      default:
-        break;
-    }
-  return order;
-};
-var coveringOverlaps = (ctx, entry, target, name, frame, slide) => {
-  const order = plannedStack(ctx, entry);
-  const at = order.indexOf(target);
-  const shapes = existingShapes(ctx, entry);
-  const warnings = [];
-  for (const above of at < 0 ? [] : order.slice(at + 1)) {
-    const sh = typeof above === "string" ? shapes.find((s) => s.name === above) : void 0;
-    const cover = typeof above === "string" ? sh === void 0 || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame) : "band" in above ? above.frame : specFrame(above.spec);
-    const coverName = typeof above === "string" ? above : "band" in above ? above.name : above.name ?? above.spec.type;
-    if (cover === null || coverName.startsWith(PROMPT_BOX_PREFIX))
-      continue;
-    const overlap = lintElementOverlap(coverName, cover, [{ name, frame }], slide);
-    if (overlap !== null)
-      warnings.push(overlap);
-  }
-  return warnings;
-};
-var emptyPlaceholder = (entry, sh) => {
-  const set2 = entry.steps.findLast((s) => s.kind === "fill" && s.fill.phName === sh.name && s.fill.text !== void 0 || s.kind === "edit" && s.edit.name === sh.name && s.edit.set.text !== void 0);
-  const text = set2?.kind === "fill" ? set2.fill.text : set2?.kind === "edit" ? set2.edit.set.text : void 0;
-  return text !== void 0 ? blank(text) : (sh.text ?? "").trim() === "";
-};
-var coveredText = (ctx, entry, target, frame) => {
-  const order = plannedStack(ctx, entry);
-  const at = order.indexOf(target);
-  const shapes = existingShapes(ctx, entry);
-  const layout = entryLayout(ctx, entry);
-  const covered2 = [];
-  for (const below of at < 0 ? [] : order.slice(0, at)) {
-    let name;
-    let box;
-    if (typeof below === "string") {
-      const sh = shapes.find((s) => s.name === below);
-      if (sh === void 0 || ["picture", "connector", "other"].includes(sh.type) || sh.placeholderKind === "picture" || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || sh.type === "placeholder" && emptyPlaceholder(entry, sh))
-        continue;
-      const inherited = sh.placeholderIdx === null ? null : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null;
-      name = entry.renamed.get(below) ?? below;
-      box = plannedFrame(entry, below, sh.frame ?? inherited);
-    } else if ("band" in below) {
-      name = below.name;
-      box = below.frame;
-    } else {
-      if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
-        continue;
-      name = below.name ?? below.spec.type;
-      box = specFrame(below.spec);
-    }
-    if (box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null)
-      covered2.push(name);
-  }
-  return covered2;
-};
-var elAdd = {
-  name: "el.add",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    for (const spec of op.elements) {
-      const frame = specFrame(spec);
-      const name = spec.name ?? spec.type;
-      if (spec.type === "table") {
-        checkTable(spec, name);
-        if (spec.style !== void 0)
-          spec.style = tableStyleId(spec.style, name, ctx.deck.tableStyles ?? []);
-      }
-      if (!name.startsWith(PROMPT_BOX_PREFIX)) {
-        const slideAddr = slideAddrOf(ctx, entry);
-        if (frame !== null && spec.zOrder !== "back") {
-          const overlap = lintElementOverlap(name, frame, overlapObstacles(ctx, entry), slideAddr);
-          if (overlap !== null)
-            ctx.plan.warnings.push(overlap);
-        }
-        if (spec.type !== "connector" && !(spec.type === "shape" && spec.shape === "line") && spec.zOrder !== "back")
-          lintPlacement(ctx, name, spec.frame, slideAddr);
-        const tooSmall = lintFontSize({ element: name }, collectElementSizes(spec), ctx.minFontPt, slideAddr);
-        if (tooSmall !== null)
-          ctx.plan.warnings.push(tooSmall);
-      }
-      if (spec.name?.startsWith("!!") === true) {
-        const taken = [
-          ...siblings(entry, editableShapes(ctx, entry), null).map((f) => f.name),
-          ...entry.elements.map((e) => e.rename ?? e.name ?? "")
-        ].filter((n) => n === spec.name);
-        if (taken.length > 0)
-          throw new PptcError("E_ADDR_AMBIGUOUS", `the slide has an element named '${spec.name}' already -- a Morph name (!!) is the slide's only element of its name: choose another one`, { conflicts: taken });
-      }
-      const glue = spec.type === "connector" ? planGlue(ctx, entry, name, spec) : void 0;
-      fileStep(entry, {
-        kind: "add",
-        element: { name: spec.name ?? null, spec, ...glue !== void 0 && { glue } },
-        zOrder: spec.zOrder ?? "front"
-      });
-    }
-  }
-};
-var elRm = {
-  name: "el.rm",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const path11 = addressPath(op.name);
-    const last = path11[path11.length - 1];
-    const cancel = path11.length > 1 ? [] : entry.elements.filter((e) => e.name !== null && nameMatches(e.name, last));
-    const level = () => {
-      try {
-        return candidates(entry, existingShapes(ctx, entry), op.name);
-      } catch (err) {
-        if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
-          checkRegrouped(entry, null, op.name);
-        throw err;
-      }
-    };
-    const { list, parent } = path11.length > 1 ? level() : {
-      list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
-      parent: null
-    };
-    const matches = list.filter((f) => nameMatches(f.name, last));
-    for (const element of cancel)
-      checkRegrouped(entry, { kind: "planned", element }, op.name);
-    for (const found of matches)
-      checkRegrouped(entry, { kind: "existing", found: { ...found, groups: [], parent: null, label: found.name } }, op.name);
-    if (cancel.length === 0 && matches.length === 0)
-      checkRegrouped(entry, null, op.name);
-    if (cancel.length === 0 && matches.length === 0)
-      throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
-    if (parent !== null && matches.length === list.length && matches.length > 0)
-      throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- remove the group itself (el.rm '${parent.name}')`);
-    planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry));
-    dropAnimsOf(entry, removedBy(matches.map((f) => f.key), cancel));
-    dropSteps(entry, (s) => s.kind === "add" && cancel.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target));
-    for (const found of matches) {
-      const band = parent === null ? bandTag(entry, found.shape) : void 0;
-      fileStep(entry, { kind: "remove", name: found.key, ...band !== void 0 && { band } });
-      dropEdits(entry, found.key);
-    }
-  }
-};
-var PROMPT_FILL = "FFFBE6";
-var PROMPT_BORDER = "C00000";
-var imgPrompts = {
-  name: "img.prompts",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const layout = entryLayout(ctx, entry);
-    if (layout === null)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        "cannot place prompt boxes: the slide's layout is unknown"
-      );
-    const pics = layout.placeholders.filter((p2) => p2.kind === "picture" && p2.frame !== null);
-    if (pics.length === 0)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `layout '${layout.name}' has no picture placeholders`
-      );
-    const promptFor = (idx) => typeof op.prompts === "string" ? op.prompts : op.prompts[String(idx)] ?? null;
-    for (const pic of pics) {
-      const text = promptFor(pic.idx);
-      if (text === null)
-        continue;
-      const frame = pic.frame;
-      const aspect = nearestAspect(frame);
-      const spec = {
-        type: "textbox",
-        frame: { x: frame.x, y: frame.y, w: Math.max(frame.w * 0.5, 2), h: Math.max(frame.h * 0.4, 0.8) },
-        text: [
-          { text: `IMAGE PROMPT \xB7 ${aspect}`, bold: true, size: 9, color: PROMPT_BORDER },
-          { text, size: 9, color: "4A4A4A" }
-        ],
-        fill: PROMPT_FILL,
-        border: PROMPT_BORDER,
-        borderPt: 1
-      };
-      fileStep(entry, { kind: "add", element: { name: `${PROMPT_BOX_PREFIX}-${pic.idx}`, spec }, zOrder: "front" });
-    }
-  }
-};
-var metaProps = {
-  name: "meta.props",
-  plan(ctx, op) {
-    const { custom: custom2, ...core } = op.set;
-    const coreEntries = Object.entries(core).filter(([, v]) => v !== void 0);
-    if (coreEntries.length > 0) {
-      const patch = { ...ctx.plan.props ?? {} };
-      for (const [key, value] of coreEntries)
-        patch[key] = value;
-      ctx.plan.props = patch;
-    }
-    if (custom2 !== void 0) {
-      const patch = { ...ctx.plan.customProps ?? {} };
-      for (const [key, value] of Object.entries(custom2))
-        patch[key] = value;
-      ctx.plan.customProps = patch;
-    }
-  }
-};
-
-// src/core/ops/relayout.ts
-var BANDS = ["dt", "ftr", "sldNum", "hdr"];
-var TITLES = ["title", "ctrTitle"];
-var TEXTS = ["body", "subTitle", "obj"];
-var family = (type) => TITLES.includes(type) ? "title" : type;
-var accepts = (slot, content) => {
-  if (TITLES.includes(slot.type))
-    return TITLES;
-  switch (content) {
-    case "picture":
-      return ["pic", "obj"];
-    case "table":
-      return ["tbl", "obj"];
-    case "chart":
-      return ["chart", "obj"];
-    case "graphic":
-      return [slot.type, "obj"];
-    case "text":
-      return TEXTS;
-    default:
-      return slot.type === "pic" ? ["pic", "obj"] : TEXTS.includes(slot.type) ? TEXTS : [slot.type, "obj"];
-  }
-};
-var shows = (entry, slot) => {
-  if (slot.content !== null)
-    return slot.content;
-  if (entry.fills.some((f) => f.phName === slot.name && f.image !== void 0))
-    return "picture";
-  if (entry.fills.some((f) => f.phName === slot.name && !blank(f.text)) || entry.edits.some((e) => e.name === slot.name && !blank(e.set.text)))
-    return "text";
-  return null;
-};
-var match = (slots, targets2) => {
-  const taken = /* @__PURE__ */ new Map();
-  const free = [...targets2].sort((a, b) => a.idx - b.idx);
-  const order = [...slots].sort((a, b) => a.slot.idx - b.slot.idx);
-  const rounds = [
-    ({ slot }, t) => slot.idx === t.idx && family(slot.type) === family(t.type),
-    ({ slot, content }, t) => slot.idx === t.idx && accepts(slot, content).includes(t.type),
-    ({ slot }, t) => family(slot.type) === family(t.type),
-    ({ slot, content }, t) => accepts(slot, content).includes(t.type)
-  ];
-  for (const round of rounds)
-    for (const s of order) {
-      if (taken.has(s.slot))
-        continue;
-      const at = free.findIndex((t) => round(s, t));
-      if (at >= 0) {
-        taken.set(s.slot, free[at]);
-        free.splice(at, 1);
-      }
-    }
-  return taken;
-};
-var sameFrame = (a, b) => Math.abs(a.x - b.x) <= 0.011 && Math.abs(a.y - b.y) <= 0.011 && Math.abs(a.w - b.w) <= 0.011 && Math.abs(a.h - b.h) <= 0.011;
-var shapeOf = (shapes, slot) => shapes.find((sh) => sh.name === slot.name && sh.placeholderIdx === slot.idx) ?? shapes.find((sh) => sh.name === slot.name);
-var renameSeeded = (entry, actions) => {
-  const plan = entry.relayout;
-  const names = new Set(plan.shapes.map((sh) => sh.name));
-  const renames = /* @__PURE__ */ new Map();
-  for (let changed = true; changed; ) {
-    changed = false;
-    for (const action of actions) {
-      const name = action.rename ?? action.name;
-      const wanted = seedPlaceholderName(action.idx);
-      if ((action.action === "retarget" || action.action === "orphan") && /^PptcPh-\d+$/.test(name) && name !== wanted && !names.has(wanted)) {
-        names.delete(name);
-        names.add(wanted);
-        action.rename = wanted;
-        changed = true;
-      }
-    }
-  }
-  for (const action of actions)
-    if (action.rename !== void 0)
-      renames.set(action.name, action.rename);
-  if (renames.size === 0)
-    return;
-  const to = (name) => renames.get(name) ?? name;
-  for (const shape of plan.shapes)
-    shape.name = to(shape.name);
-  for (const slot of plan.slots)
-    slot.name = to(slot.name);
-  entry.renamed = new Map([...entry.renamed].map(([key, name]) => [to(key), name]));
-  for (const step of entry.steps)
-    switch (step.kind) {
-      case "fill":
-        step.fill.phName = to(step.fill.phName);
-        break;
-      case "edit":
-        step.edit.name = to(step.edit.name);
-        break;
-      case "zOrder":
-        if (typeof step.target === "string")
-          step.target = to(step.target);
-        break;
-      case "remove":
-        step.name = to(step.name);
-        break;
-      case "replace":
-        step.replace.skip = step.replace.skip.map(to);
-        for (const cell of step.replace.skipCells)
-          cell.name = to(cell.name);
-        break;
-      case "anim": {
-        const anim = step.anim;
-        if (anim.seq !== null && anim.seq.kind === "trigger" && typeof anim.seq.el === "string")
-          anim.seq.el = to(anim.seq.el);
-        if (anim.action === "clear" && typeof anim.target === "string")
-          anim.target = to(anim.target);
-        if (anim.action === "add") {
-          for (const st of anim.steps)
-            if (typeof st.target === "string")
-              st.target = to(st.target);
-        }
-        break;
-      }
-      default:
-        break;
-    }
-};
-var startPlan = (ctx, part) => {
-  const slide = ctx.deck.slides.find((s) => s.part === part);
-  const shapes = structuredClone(slide?.shapes ?? []);
-  const slots = structuredClone(slide?.slots ?? shapes.flatMap((sh) => sh.placeholderIdx === null ? [] : [{
-    name: sh.name,
-    idx: sh.placeholderIdx,
-    content: (sh.text ?? "").trim() === "" ? null : "text",
-    type: sh.placeholderKind === "title" ? "title" : sh.placeholderKind === "picture" ? "pic" : "obj"
-  }]));
-  return { steps: [], slots, shapes };
-};
-var planRelayout = (ctx, entry, layoutIndex) => {
-  if (entry.source.kind !== "self")
-    throw new PptcError("E_SCHEMA", "the slide is added in this document -- give the layout in its slide.add");
-  if (layoutIndex === entry.layoutIndex)
-    return;
-  const before = entryLayout(ctx, entry);
-  const after = ctx.deckLayouts[layoutIndex];
-  const targets2 = ctx.deck.layoutSlots?.[layoutIndex] ?? after.placeholders.map((p2) => ({
-    idx: p2.idx,
-    type: p2.kind === "title" ? "title" : p2.kind === "subtitle" ? "subTitle" : p2.kind === "picture" ? "pic" : "obj"
-  }));
-  entry.relayout ??= startPlan(ctx, entry.source.part);
-  const plan = entry.relayout;
-  const gone = (slot) => entry.removeNames.includes(slot.name);
-  const live = plan.slots.filter((s) => !gone(s));
-  const matched = match(
-    live.filter((s) => !BANDS.includes(s.type)).map((slot) => ({ slot, content: shows(entry, slot) })),
-    targets2.filter((t) => !BANDS.includes(t.type))
-  );
-  for (const slot of live.filter((s) => BANDS.includes(s.type))) {
-    const band = targets2.find((t) => t.type === slot.type);
-    if (band !== void 0)
-      matched.set(slot, band);
-  }
-  const used = /* @__PURE__ */ new Set([...targets2.map((t) => t.idx), ...[...matched.values()].map((t) => t.idx)]);
-  let fresh = Math.max(0, ...used, ...plan.slots.map((s) => s.idx)) + 1;
-  const actions = [];
-  const kept = [];
-  const addr = slideAddrOf(ctx, entry);
-  const lints = [];
-  for (const slot of plan.slots) {
-    const shape = shapeOf(plan.shapes, slot);
-    const oldPh = before?.placeholders.find((p2) => p2.idx === slot.idx);
-    const target = matched.get(slot);
-    if (gone(slot)) {
-      actions.push({ name: slot.name, action: "keep", type: slot.type, idx: slot.idx, frame: null });
-      kept.push(slot);
-      continue;
-    }
-    if (target === void 0 && shows(entry, slot) === null) {
-      actions.push({ name: slot.name, action: "remove", type: slot.type, idx: slot.idx, frame: null });
-      if (shape !== void 0)
-        plan.shapes.splice(plan.shapes.indexOf(shape), 1);
-      dropEdits(entry, slot.name);
-      dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name);
-      dropAnimsOf(entry, removedBy([slot.name], []));
-      continue;
-    }
-    let frame = null;
-    let action;
-    const newPh = target === void 0 ? void 0 : after.placeholders.find((p2) => p2.idx === target.idx);
-    if (target !== void 0) {
-      const own2 = shape?.frame ?? null;
-      const follows = own2 === null || oldPh?.frame != null && sameFrame(own2, oldPh.frame) && shape?.rotation === void 0;
-      if (follows && shape?.type !== "table" && !BANDS.includes(target.type))
-        frame = shape?.type === "placeholder" ? own2 === null ? null : "inherit" : newPh?.frame ?? null;
-      action = { name: slot.name, action: "retarget", type: target.type, idx: target.idx, frame };
-    } else {
-      const idx = used.has(slot.idx) ? fresh++ : slot.idx;
-      used.add(idx);
-      if ((shape?.frame ?? null) === null && oldPh?.frame != null)
-        frame = oldPh.frame;
-      action = { name: slot.name, action: "orphan", type: slot.type, idx, frame };
-    }
-    actions.push(action);
-    kept.push(slot);
-    const oldIdx = slot.idx;
-    slot.type = action.type;
-    slot.idx = action.idx;
-    if (shape !== void 0) {
-      if (shape.placeholderIdx !== null)
-        shape.placeholderIdx = action.idx;
-      if (newPh !== void 0 && shape.placeholderKind !== null)
-        shape.placeholderKind = newPh.kind;
-      if (frame === "inherit")
-        shape.frame = null;
-      else if (frame !== null)
-        shape.frame = { ...frame };
-    }
-    const frameNow = shape?.frame ?? (target !== void 0 ? newPh?.frame : oldPh?.frame) ?? null;
-    for (const fill of entry.fills.filter((f) => f.phName === slot.name && f.phIdx === oldIdx)) {
-      fill.phIdx = action.idx;
-      if (frameNow !== null)
-        fill.frame = { ...frameNow };
-    }
-    if (action.action === "retarget" && newPh !== void 0 && (shape?.frame ?? null) === null && shows(entry, slot) === "text") {
-      const fill = entry.fills.findLast((f) => f.phName === slot.name && f.text !== void 0 && !f.append);
-      const text = fill?.text ?? shape?.text ?? null;
-      lints.push(() => {
-        const warning = text === null ? null : lintPlaceholderText(text, newPh, addr);
-        if (warning !== null)
-          ctx.plan.warnings.push(warning);
-      });
-    }
-    const wasOrphan = plan.steps.some((s) => s.actions.some((a) => a.action === "orphan" && (a.rename ?? a.name) === slot.name));
-    const orphanFrame = action.action === "orphan" || wasOrphan && frame === null ? shape?.frame ?? null : null;
-    if (orphanFrame !== null && shape !== void 0)
-      lints.push(() => {
-        const overlap = lintElementOverlap(shape.name, orphanFrame, overlapObstacles(ctx, entry, shape.name), addr);
-        if (overlap !== null)
-          ctx.plan.warnings.push(overlap);
-      });
-  }
-  plan.slots = kept;
-  renameSeeded(entry, actions);
-  const create2 = [];
-  const taken = new Set(matched.values());
-  for (const target of targets2.filter((t) => !BANDS.includes(t.type) && !taken.has(t))) {
-    const newPh = after.placeholders.find((p2) => p2.idx === target.idx);
-    let name = seedPlaceholderName(target.idx);
-    for (let n = 2; plan.shapes.some((sh) => sh.name === name); n++)
-      name = `${seedPlaceholderName(target.idx)}.${n}`;
-    create2.push({ idx: target.idx, name });
-    plan.slots.push({ name, type: target.type, idx: target.idx, content: null });
-    plan.shapes.push({
-      name,
-      id: 0,
-      type: "placeholder",
-      placeholderIdx: target.idx,
-      placeholderKind: newPh?.kind ?? "other",
-      frame: null,
-      text: null
-    });
-  }
-  const step = { layoutIndex, actions, create: create2 };
-  plan.steps.push(step);
-  fileStep(entry, { kind: "relayout", relayout: step });
-  entry.layoutIndex = layoutIndex;
-  for (const lint of lints)
-    lint();
-};
-
-// src/core/ops/slide-edit.ts
-var slideFill = {
-  name: "slide.fill",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    if (op.layout !== void 0 && entry.regrouped.length > 0)
-      throw new PptcError("E_SCHEMA", `the slide was regrouped by op ${entry.regrouped[0]?.op ?? 0} (el.group / el.ungroup) of this document -- change its layout in an apply before the regroup, or in the next one`);
-    if (op.layout !== void 0)
-      planRelayout(ctx, entry, resolveLayout(ctx, op.layout, ctx.deckLayouts));
-    planFill(ctx, entry, op);
-  }
-};
-var slideRm = {
-  name: "slide.rm",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
-    for (const [name, ref] of ctx.plan.refs)
-      if (ref === entry)
-        ctx.plan.refs.delete(name);
-  }
-};
-var slideMove = {
-  name: "slide.move",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    if (op.to >= ctx.plan.entries.length)
-      throw new PptcError(
-        "E_ADDR_NOTFOUND",
-        `move target ${op.to} out of range (0-${ctx.plan.entries.length - 1})`
-      );
-    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
-    ctx.plan.entries.splice(op.to, 0, entry);
-    joinNeighbour(ctx, entry);
-  }
-};
-var slideCopy = {
-  name: "slide.copy",
-  plan(ctx, op) {
-    const source = resolveEntry(ctx, op.slide);
-    const copy = source.copy(ctx.nextVirtualId--);
-    ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
-    registerRef(ctx, op.ref, copy);
-  }
-};
-
-// src/core/ops/el-set-table.ts
-var AUTO_ROW = 0.3;
-var scaleTo = (sizes, total) => {
-  const sum = sizes.reduce((a, b) => a + b, 0);
-  return sum > 0 ? sizes.map((v) => v * total / sum) : sizes;
-};
-var mergeAt = (merges, row, col) => merges.find((m) => m.row <= row && row < m.row + m.rowspan && m.col <= col && col < m.col + m.colspan) ?? null;
-var spansInto = (merges, row) => merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null;
-var spansAcross = (merges, col) => merges.find((m) => m.colspan > 1 && m.col < col && col < m.col + m.colspan) ?? null;
-var mergedColumn = (merges, col) => merges.find((m) => m.colspan > 1 && m.col <= col && col < m.col + m.colspan) ?? null;
-var columnsToRemove = (set2, cols, merges, fail) => {
-  const remove = [...new Set(set2.removeCols ?? [])].sort((a, b) => b - a);
-  for (const col of remove) {
-    if (col >= cols)
-      fail(`column ${col} is out of range (0-${cols - 1})`);
-    const merge2 = mergedColumn(merges, col);
-    if (merge2 !== null)
-      fail(`column ${col} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-  }
-  if (remove.length >= cols)
-    fail("a table keeps at least one column");
-  return remove;
-};
-var columnsToAdd = (add, cols, rows, merges, fail) => {
-  const at = add.at ?? cols;
-  if (at > cols)
-    fail(`column position ${at} is out of range (0-${cols})`);
-  const merge2 = spansAcross(merges, at);
-  if (merge2 !== null)
-    fail(`column position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-  for (const [i, col] of (add.cols ?? []).entries())
-    if (col.length !== rows)
-      fail(`added column ${i} has ${col.length} value(s), the table has ${rows} row(s)`);
-  return { at, n: add.cols?.length ?? add.count ?? 0 };
-};
-var applyTableEdit = (model, set2, name) => {
-  const fail = (message) => {
-    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
-  };
-  if (set2.removeRows !== void 0) {
-    const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
-    for (const row of rows) {
-      if (row >= model.origin.length)
-        fail(`row ${row} is out of range (0-${model.origin.length - 1})`);
-      const merge2 = model.merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
-      if (merge2 !== void 0)
-        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    }
-    if (rows.length >= model.origin.length)
-      fail("a table keeps at least one row");
-    if (rows.includes(0))
-      model.header = false;
-    for (const row of rows) {
-      model.origin.splice(row, 1);
-      model.heights.splice(row, 1);
-      model.merges = model.merges.filter((m) => m.row !== row).map((m) => m.row > row ? { ...m, row: m.row - 1 } : m);
-    }
-  }
-  if (set2.removeCols !== void 0)
-    for (const col of columnsToRemove(set2, model.cols, model.merges, fail)) {
-      model.colOrigin.splice(col, 1);
-      model.widths.splice(col, 1);
-      model.cols--;
-      model.merges = model.merges.filter((m) => m.col !== col).map((m) => m.col > col ? { ...m, col: m.col - 1 } : m);
-    }
-  if (set2.addRows !== void 0) {
-    const at = set2.addRows.at ?? model.origin.length;
-    if (at > model.origin.length)
-      fail(`row position ${at} is out of range (0-${model.origin.length})`);
-    if (at === 0 && model.header)
-      fail("row 0 is the header row -- insert at 1 or later");
-    const merge2 = spansInto(model.merges, at);
-    if (merge2 !== null)
-      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    for (const [i, row] of set2.addRows.rows.entries())
-      if (row.length !== model.cols)
-        fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`);
-    const n = set2.addRows.rows.length;
-    const like = model.heights[at === 1 && model.heights.length > 1 ? 1 : at > 0 ? at - 1 : 0] ?? 0;
-    model.origin.splice(at, 0, ...new Array(n).fill(null));
-    model.heights.splice(at, 0, ...new Array(n).fill(like));
-    model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m);
-  }
-  if (set2.addCols !== void 0) {
-    const { at, n } = columnsToAdd(set2.addCols, model.cols, model.origin.length, model.merges, fail);
-    model.colOrigin.splice(at, 0, ...new Array(n).fill(null));
-    model.widths.splice(at, 0, ...new Array(n).fill(model.widths[at > 0 ? at - 1 : 0] ?? 0));
-    model.cols += n;
-    model.merges = model.merges.map((m) => m.col >= at ? { ...m, col: m.col + n } : m);
-  }
-  if (set2.banding?.firstRow !== void 0)
-    model.header = set2.banding.firstRow;
-  for (const cell of set2.cells ?? []) {
-    if (cell.row >= model.origin.length || cell.col >= model.cols)
-      fail(`cell row ${cell.row}, column ${cell.col} is out of range (${model.origin.length} row(s), ${model.cols} column(s))`);
-    const merge2 = mergeAt(model.merges, cell.row, cell.col);
-    if (merge2 !== null && (merge2.row !== cell.row || merge2.col !== cell.col))
-      fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    const origin = model.origin[cell.row];
-    const colOrigin = model.colOrigin[cell.col];
-    if (cell.text !== void 0 && origin !== null && origin !== void 0 && colOrigin !== null && colOrigin !== void 0)
-      model.overwritten.add(`${origin},${colOrigin}`);
-  }
-  if (set2.frame?.w !== void 0)
-    model.widths = scaleTo(model.widths, set2.frame.w);
-  if (set2.frame?.h !== void 0)
-    model.heights = scaleTo(model.heights, set2.frame.h);
-};
-var tableModel = (shape, edits) => {
-  const rows = shape.table ?? [];
-  const cols = shape.colWidths?.length ?? rows[0]?.length ?? 0;
-  const model = {
-    origin: rows.map((_, i) => i),
-    colOrigin: [...Array(cols).keys()],
-    cols,
-    merges: (shape.merges ?? []).map((m) => ({ ...m })),
-    overwritten: /* @__PURE__ */ new Set(),
-    header: shape.headerRow === true,
-    widths: [...shape.colWidths ?? new Array(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols))],
-    heights: rows.map((_, i) => {
-      const even = (shape.frame?.h ?? 0) / Math.max(1, rows.length);
-      const own2 = shape.rowHeights?.[i];
-      return own2 === 0 ? Math.max(even, AUTO_ROW) : even;
-    })
-  };
-  for (const edit of edits)
-    if (edit.name === shape.name)
-      applyTableEdit(model, edit.set, shape.name);
-  return model;
-};
-var payloadCell = (value) => typeof value === "object" ? { text: value } : value;
-var CELL_FORMAT = ["bold", "fill", "transparency", "color", "align", "valign", "textDirection"];
-var cellObject = (cell) => typeof cell === "object" && cell !== null ? { ...cell } : { text: String(cell) };
-var simplest = (cell) => Object.keys(cell).every((k) => k === "text") && typeof cell.text === "string" ? cell.text : cell;
-var formatCell = (old, cell) => {
-  const out = cellObject(old);
-  if (cell.text !== void 0)
-    out.text = cell.text;
-  if (cell.fill !== void 0) {
-    out.fill = cell.fill;
-    if (cell.transparency !== void 0)
-      out.transparency = cell.transparency;
-    else
-      delete out.transparency;
-    delete out.color;
-  }
-  if (cell.color !== void 0)
-    out.color = cell.color;
-  if (cell.bold !== void 0)
-    out.bold = cell.bold;
-  if (cell.align !== void 0)
-    out.align = cell.align;
-  return simplest(out);
-};
-var neighbourCell = (neighbour, value, header) => {
-  const text = value === void 0 ? "" : typeof value === "object" ? value : String(value);
-  const format = typeof neighbour === "object" && neighbour !== null ? Object.fromEntries(CELL_FORMAT.flatMap((k) => neighbour[k] === void 0 ? [] : [[k, neighbour[k]]])) : {};
-  if (Object.keys(format).length === 0)
-    return header || typeof text === "object" || value === void 0 ? simplest({ text }) : value;
-  return { ...format, text };
-};
-var plannedWidths = (spec, cols) => {
-  if (spec.colWidths !== void 0) {
-    const sum = spec.colWidths.reduce((a, b) => a + b, 0);
-    const w = spec.frame.w ?? sum;
-    return spec.colWidths.map((c) => c * w / sum);
-  }
-  return spec.frame.w === void 0 ? null : new Array(cols).fill(spec.frame.w / cols);
-};
-var setPlannedWidths = (spec, widths) => {
-  if (widths === null)
-    return;
-  spec.colWidths = widths;
-  if (spec.frame.w !== void 0)
-    spec.frame.w = widths.reduce((a, b) => a + b, 0);
-};
-var patchTable = (spec, set2, name, styles) => {
-  const fail = (message) => {
-    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
-  };
-  const headers = spec.data.headers !== void 0;
-  let rows = [...headers ? [spec.data.headers] : [], ...spec.data.rows];
-  let headerKept = headers;
-  const grid = () => {
-    const g = layoutTable(rows);
-    if (typeof g === "string")
-      return fail(g);
-    return { cols: g.cols, cells: g.cells, merges: g.cells.flat().filter((c) => c.colspan > 1 || c.rowspan > 1) };
-  };
-  if (set2.removeRows !== void 0) {
-    const { merges } = grid();
-    const remove = [...new Set(set2.removeRows)].sort((a, b) => b - a);
-    for (const row of remove) {
-      if (row >= rows.length)
-        fail(`row ${row} is out of range (0-${rows.length - 1})`);
-      const merge2 = merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
-      if (merge2 !== void 0)
-        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    }
-    for (const row of remove) {
-      rows.splice(row, 1);
-      if (row === 0) {
-        headerKept = false;
-        delete spec.banding?.firstRow;
-      }
-    }
-  }
-  if (set2.removeCols !== void 0) {
-    const { cols, cells, merges } = grid();
-    const remove = columnsToRemove(set2, cols, merges, fail);
-    const widths = plannedWidths(spec, cols);
-    rows = rows.map((row, r) => row.filter((_, k) => !remove.includes(cells[r]?.[k]?.col ?? -1)));
-    setPlannedWidths(spec, widths === null ? null : widths.filter((_, c) => !remove.includes(c)));
-    if (spec.colAlign !== void 0)
-      spec.colAlign = spec.colAlign.filter((_, c) => !remove.includes(c));
-  }
-  if (set2.addRows !== void 0) {
-    const { cols, merges } = grid();
-    const at = set2.addRows.at ?? rows.length;
-    if (at > rows.length)
-      fail(`row position ${at} is out of range (0-${rows.length})`);
-    if (at === 0 && (spec.banding?.firstRow ?? headerKept))
-      fail("row 0 is the header row -- insert at 1 or later");
-    const merge2 = spansInto(merges, at);
-    if (merge2 !== null)
-      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
-    for (const [i, row] of set2.addRows.rows.entries())
-      if (row.length !== cols)
-        fail(`added row ${i} has ${row.length} cell(s), the table has ${cols} column(s)`);
-    rows.splice(at, 0, ...set2.addRows.rows.map((row) => row.map(payloadCell)));
-  }
-  if (set2.addCols !== void 0) {
-    const { cols, cells, merges } = grid();
-    const { at, n } = columnsToAdd(set2.addCols, cols, rows.length, merges, fail);
-    const add = set2.addCols;
-    const widths = plannedWidths(spec, cols);
-    const model = at > 0 ? at - 1 : 0;
-    const neighbour = (r) => {
-      for (const [r2, placed] of cells.entries())
-        for (const [k, c] of placed.entries())
-          if (c.row <= r && r < c.row + c.rowspan && c.col <= model && model < c.col + c.colspan)
-            return rows[r2]?.[k];
-      return void 0;
-    };
-    rows = rows.map((row, r) => {
-      const k = (cells[r] ?? []).findIndex((c) => c.col >= at);
-      const pos = k < 0 ? row.length : k;
-      const fresh = [...Array(n).keys()].map((i) => neighbourCell(neighbour(r), add.cols?.[i]?.[r], r === 0 && headerKept));
-      return [...row.slice(0, pos), ...fresh, ...row.slice(pos)];
-    });
-    if (widths !== null)
-      setPlannedWidths(spec, [...widths.slice(0, at), ...new Array(n).fill(widths[model]), ...widths.slice(at)]);
-    if (spec.colAlign !== void 0)
-      spec.colAlign = [...spec.colAlign.slice(0, at), ...new Array(n).fill(spec.colAlign[model]), ...spec.colAlign.slice(at)];
-  }
-  if (set2.style !== void 0)
-    spec.style = tableStyleId(set2.style, name, styles);
-  if (set2.banding !== void 0)
-    spec.banding = { ...spec.banding, ...set2.banding };
-  if (set2.cells !== void 0) {
-    const { cols, cells, merges } = grid();
-    rows = rows.map((row) => [...row]);
-    for (const cell of set2.cells) {
-      if (cell.row >= rows.length || cell.col >= cols)
-        fail(`cell row ${cell.row}, column ${cell.col} is out of range (${rows.length} row(s), ${cols} column(s))`);
-      const k = (cells[cell.row] ?? []).findIndex((c) => c.col === cell.col);
-      if (k < 0) {
-        const merge2 = mergeAt(merges, cell.row, cell.col);
-        fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
-      }
-      const row = rows[cell.row];
-      row[k] = formatCell(row[k], cell);
-    }
-  }
-  const body = headerKept ? rows.slice(1) : rows;
-  if (body.length === 0)
-    fail("a table keeps at least one body row");
-  spec.data = { ...spec.data, ...headerKept ? { headers: rows[0] } : {}, rows: body };
-  if (!headerKept)
-    delete spec.data.headers;
-  checkTable(spec, name);
-};
 
 // node_modules/zod/v4/classic/external.js
 var external_exports = {};
@@ -24654,7 +22336,7 @@ function defineLazyInternal(inst, key, compute) {
     }
   });
 }
-function installLazyProp(inst, key, make4, enumerable) {
+function installLazyProp(inst, key, make5, enumerable) {
   const proto = claim(inst, key);
   if (!proto)
     return;
@@ -24663,7 +22345,7 @@ function installLazyProp(inst, key, make4, enumerable) {
     get() {
       const desc = { configurable: true, writable: true, enumerable, value: void 0 };
       Object.defineProperty(this, key, desc);
-      desc.value = make4(this);
+      desc.value = make5(this);
       Object.defineProperty(this, key, desc);
       return desc.value;
     },
@@ -24845,12 +22527,12 @@ var $ZodError = $constructor("$ZodError", initializer);
 var $ZodRealError = $constructor("$ZodError", initializer, void 0, {
   Parent: Error
 });
-function node(obj, key, make4) {
+function node(obj, key, make5) {
   if (!Object.prototype.hasOwnProperty.call(obj, key)) {
     if (key === "__proto__") {
-      Object.defineProperty(obj, key, { value: make4(), writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(obj, key, { value: make5(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj[key] = make4();
+      obj[key] = make5();
     }
   }
   return obj[key];
@@ -40431,12 +38113,12 @@ __export(checks_exports2, {
 
 // node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
-function _lazyMethod(proto, key, make4) {
+function _lazyMethod(proto, key, make5) {
   Object.defineProperty(proto, key, {
     configurable: true,
     enumerable: false,
     get() {
-      const value = make4(this);
+      const value = make5(this);
       Object.defineProperty(this, key, { value, configurable: true, writable: true });
       return value;
     },
@@ -43024,6 +40706,22 @@ var FramePatchSchema = external_exports.object({
   h: external_exports.number().min(0).optional(),
   rotation: external_exports.number().min(-360).max(360).optional()
 }).strict().refine((f) => Object.values(f).some((v) => v !== void 0), "a frame needs at least one of x, y, w, h, rotation");
+var FOCUS_POINTS = {
+  center: { x: 0.5, y: 0.5 },
+  top: { x: 0.5, y: 0 },
+  bottom: { x: 0.5, y: 1 },
+  left: { x: 0, y: 0.5 },
+  right: { x: 1, y: 0.5 },
+  topLeft: { x: 0, y: 0 },
+  topRight: { x: 1, y: 0 },
+  bottomLeft: { x: 0, y: 1 },
+  bottomRight: { x: 1, y: 1 }
+};
+var FocusSchema = external_exports.union([
+  external_exports.enum(Object.keys(FOCUS_POINTS)),
+  external_exports.object({ x: external_exports.number().min(0).max(1), y: external_exports.number().min(0).max(1) }).strict()
+]);
+var focusPoint = (focus) => typeof focus === "string" ? FOCUS_POINTS[focus] : focus;
 var LangSchema = external_exports.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "expected a language tag like 'de-DE' or 'en-US'");
 var TextDirectionSchema = external_exports.enum(["horizontal", "rotate90", "rotate270", "stacked"]);
 var ValignSchema = external_exports.enum(["top", "middle", "bottom"]);
@@ -43511,12 +41209,14 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
          `contain` keeps the frame and fits the whole image inside it,
          centered (the rest of the frame stays empty)  */
     fit: external_exports.enum(["crop", "contain", "stretch"]).optional(),
+    /**  `fit: "crop"`: which part of the image stays visible  */
+    focus: FocusSchema.optional(),
     /**  click target of the picture (URL or slide link)  */
     hyperlink: HyperlinkSchema.optional(),
     ...describedProps,
     ...orderedProps,
     name: XmlStringSchema.optional()
-  }).strict(),
+  }).strict().refine((e) => e.focus === void 0 || e.fit === "crop", { message: `'focus' needs 'fit: "crop"'`, path: ["focus"] }),
   external_exports.object({
     type: external_exports.literal("connector"),
     /**  the start and the end: a point `[x, y]` in inches, or glued
@@ -43655,6 +41355,38 @@ var TransitionSchema = external_exports.union([external_exports.literal("none"),
   /**  how the slide show leaves the slide  */
   advance: TransitionAdvanceSchema.optional()
 }).strict()]);
+var GradientStopSchema = external_exports.object({
+  color: ColorSchema,
+  pos: external_exports.number().min(0).max(100).optional()
+}).strict();
+var BackgroundSchema = external_exports.union([
+  external_exports.object({ color: ColorSchema }).strict(),
+  external_exports.object({
+    image: external_exports.string().min(1),
+    fit: external_exports.enum(["crop", "stretch", "tile"]).optional(),
+    focus: FocusSchema.optional()
+  }).strict().refine((b) => b.focus === void 0 || (b.fit ?? "crop") === "crop", {
+    message: `'focus' needs 'fit: "crop"'`,
+    path: ["focus"]
+  }).refine((b) => !/\.svg$/i.test(b.image), {
+    message: "a background picture is a bitmap (PNG, JPEG, GIF, BMP, WebP) -- not an SVG",
+    path: ["image"]
+  }),
+  external_exports.object({
+    gradient: external_exports.object({
+      stops: external_exports.array(GradientStopSchema).min(2).max(10),
+      type: external_exports.enum(["linear", "radial"]).optional(),
+      angle: external_exports.number().min(0).max(359.99).optional()
+    }).strict().refine((g) => g.angle === void 0 || g.type !== "radial", {
+      message: "a radial gradient takes no 'angle'",
+      path: ["angle"]
+    }).refine((g) => {
+      const known = g.stops.flatMap((s) => s.pos === void 0 ? [] : [s.pos]);
+      return known.every((p2, i) => i === 0 || known[i - 1] <= p2);
+    }, { message: "the stops' positions rise along the gradient", path: ["stops"] })
+  }).strict(),
+  external_exports.literal("layout")
+]);
 var DATE_FORMATS = [
   "datetime",
   "datetime1",
@@ -43677,6 +41409,2388 @@ var DateFieldSchema = external_exports.union([
   external_exports.object({ format: DateFormatSchema }).strict(),
   external_exports.object({ fixed: XmlStringSchema.min(1).refine((s) => !/[\r\n\v]/.test(s), "a fixed date is one line") }).strict()
 ]);
+
+// src/core/anim/transitions.ts
+var transitionNames = () => Object.keys(TRANSITIONS).sort();
+var findTransition = (type, dir) => {
+  const entry = TRANSITIONS[type];
+  if (entry === void 0)
+    return `unknown transition '${type}' -- valid: ${transitionNames().join(", ")}`;
+  const options = Object.keys(entry.options);
+  const option = dir ?? entry.default;
+  const template = entry.options[option];
+  if (template === void 0)
+    return options.length === 1 && options[0] === "" ? `transition '${type}' takes no ${type === "morph" ? "'by'" : "'dir'"}` : `transition '${type}' has no ${type === "morph" ? "by" : "dir"} '${option}' -- valid: ${options.join(", ")}`;
+  return { type, dir: option, template };
+};
+var transitionDuration = (type) => TRANSITIONS[type]?.dur ?? 0;
+var byEffect = null;
+var transitionOfEffect = (effect) => {
+  if (byEffect === null) {
+    byEffect = /* @__PURE__ */ new Map();
+    for (const [type, entry] of Object.entries(TRANSITIONS))
+      for (const [dir, template] of Object.entries(entry.options))
+        byEffect.set(effectKey(template.effect), { type, dir, template });
+  }
+  return byEffect.get(effectKey(effect)) ?? null;
+};
+var effectKey = (effect) => {
+  const m = /^<([\w:]+)((?:\s+[\w:]+="[^"]*")*)\s*\/?>/.exec(effect);
+  if (m === null)
+    return effect;
+  const attrs = [...(m[2] ?? "").matchAll(/([\w:]+)="([^"]*)"/g)].filter((a) => !(a[1] ?? "").startsWith("xmlns")).map((a) => `${a[1] ?? ""}=${a[2] ?? ""}`).sort();
+  return [m[1], ...attrs].join(" ");
+};
+
+// src/core/ops/transition.ts
+var planTransition = (t) => {
+  if (t === "none")
+    return { kind: "none" };
+  if (t.type === "morph" && t.dir !== void 0)
+    throw new PptcError("E_SCHEMA", "transition 'morph' takes 'by' (object, word, char), not 'dir'");
+  if (t.type !== "morph" && t.by !== void 0)
+    throw new PptcError("E_SCHEMA", `transition '${t.type}' takes no 'by' (only 'morph' does)`);
+  const ref = findTransition(t.type, t.type === "morph" ? t.by ?? "object" : t.dir);
+  if (typeof ref === "string")
+    throw new PptcError("E_SCHEMA", ref);
+  if (t.type === "none" && t.duration !== void 0)
+    throw new PptcError("E_SCHEMA", "transition 'none' has no duration (it shows the slide at once)");
+  const click = t.advance?.click ?? true;
+  const after = t.advance?.after ?? null;
+  if (t.type === "none" && click && after === null)
+    return { kind: "none" };
+  return { kind: "set", type: t.type, dir: ref.dir, duration: t.duration ?? null, click, after };
+};
+
+// src/core/ops/sections.ts
+var DEFAULT_SECTION = "Default Section";
+var planSections = (ctx) => {
+  if (ctx.plan.sections !== null)
+    return ctx.plan.sections;
+  const sections = ctx.deck.sections.map((s) => ({ name: s.name, id: s.id }));
+  const sectionOf = /* @__PURE__ */ new Map();
+  const oldPos = /* @__PURE__ */ new Map();
+  ctx.deck.sections.forEach((sec, k) => {
+    for (const id of sec.slideIds)
+      if (!sectionOf.has(id)) {
+        sectionOf.set(id, k);
+        oldPos.set(id, oldPos.size);
+      }
+  });
+  const entries = ctx.plan.entries;
+  const kept = entries.filter((e) => e.virtualId > 0 && oldPos.has(e.virtualId));
+  const pos = (e) => oldPos.get(e.virtualId);
+  const len = kept.map(() => 1);
+  const prev = kept.map(() => -1);
+  for (let i = 0; i < kept.length; i++)
+    for (let j = 0; j < i; j++)
+      if (pos(kept[j]) < pos(kept[i]) && len[j] + 1 > len[i]) {
+        len[i] = len[j] + 1;
+        prev[i] = j;
+      }
+  const stable = /* @__PURE__ */ new Set();
+  for (let i = len.indexOf(Math.max(0, ...len)); i >= 0; i = prev[i])
+    stable.add(kept[i]);
+  let current = 0;
+  for (const entry of entries) {
+    if (stable.has(entry))
+      current = sectionOf.get(entry.virtualId);
+    entry.section = sections[current] ?? null;
+  }
+  ctx.plan.sections = sections;
+  return sections;
+};
+var joinNeighbour = (ctx, entry) => {
+  const sections = ctx.plan.sections;
+  if (sections === null)
+    return;
+  const idx = ctx.plan.entries.indexOf(entry);
+  entry.section = idx > 0 ? ctx.plan.entries[idx - 1].section : sections[0] ?? null;
+};
+var sectionNamed = (sections, name) => {
+  const hits = sections.filter((s) => s.name === name);
+  if (hits.length === 0)
+    throw new PptcError(
+      "E_ADDR_NOTFOUND",
+      `no section named '${name}'`,
+      { sections: sections.map((s) => s.name) }
+    );
+  if (hits.length > 1)
+    throw new PptcError("E_ADDR_AMBIGUOUS", `the deck has ${hits.length} sections named '${name}'`);
+  return hits[0];
+};
+var checkFree = (sections, name) => {
+  if (sections.some((s) => s.name === name))
+    throw new PptcError(
+      "E_SCHEMA",
+      `a section named '${name}' exists already -- section names are unique`,
+      { sections: sections.map((s) => s.name) }
+    );
+};
+var startSection = (ctx, entry, name, added) => {
+  const sections = planSections(ctx);
+  const entries = ctx.plan.entries;
+  const idx = entries.indexOf(entry);
+  if (!added && entry.section?.name === name)
+    return;
+  checkFree(sections, name);
+  const fresh = { name, id: null };
+  if (sections.length === 0) {
+    const lead = { name: DEFAULT_SECTION, id: null };
+    if (idx > 0) {
+      checkFree([fresh], DEFAULT_SECTION);
+      sections.push(lead);
+    }
+    sections.push(fresh);
+    entries.forEach((e, i) => {
+      e.section = i < idx ? lead : fresh;
+    });
+    return;
+  }
+  const from = added ? idx > 0 ? entries[idx - 1].section : null : entry.section;
+  sections.splice(from === null ? 0 : sections.indexOf(from) + 1, 0, fresh);
+  entry.section = fresh;
+  for (let j = idx + 1; from !== null && j < entries.length && entries[j].section === from; j++)
+    entries[j].section = fresh;
+  if (from !== null && !entries.some((e) => e.section === from))
+    sections.splice(sections.indexOf(from), 1);
+};
+var sectionRename = {
+  name: "section.rename",
+  plan(ctx, op) {
+    const sections = planSections(ctx);
+    const section = sectionNamed(sections, op.from);
+    if (op.to === op.from)
+      return;
+    checkFree(sections, op.to);
+    section.name = op.to;
+  }
+};
+var sectionRm = {
+  name: "section.rm",
+  plan(ctx, op) {
+    const sections = planSections(ctx);
+    const section = sectionNamed(sections, op.name);
+    const k = sections.indexOf(section);
+    const into = (k > 0 ? sections[k - 1] : sections[k + 1]) ?? null;
+    for (const entry of ctx.plan.entries)
+      if (entry.section === section)
+        entry.section = into;
+    sections.splice(k, 1);
+  }
+};
+
+// src/core/ops/fill-common.ts
+var resolveEntry = (ctx, selector) => {
+  const view = selectableEntries(ctx);
+  const refs = new Map([...ctx.plan.refs].map(([name, entry]) => [name, entry.virtualId]));
+  const hit = resolveSlide(selector, view, refs);
+  return view.find((v) => v.id === hit.id).entry;
+};
+var entryLayout = (ctx, entry) => {
+  const layouts = entry.source.kind === "seed" ? ctx.template?.layouts ?? ctx.deckLayouts : ctx.deckLayouts;
+  return layouts[entry.layoutIndex] ?? null;
+};
+var resolvePlaceholderKey = (layout, key) => {
+  const all2 = layout.placeholders;
+  const byIdx = (idx) => {
+    const ph = all2.find((p2) => p2.idx === idx);
+    if (ph === void 0)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        `layout '${layout.name}' has no placeholder idx ${idx}`,
+        { available: all2.map((p2) => ({ idx: p2.idx, kind: p2.kind, name: p2.name })) }
+      );
+    return ph;
+  };
+  if (/^\d+$/.test(key))
+    return byIdx(Number(key));
+  const m = /^(body|image|text):(\d+)$/.exec(key);
+  if (m !== null)
+    return byIdx(Number(m[2]));
+  if (key === "title") {
+    const ph = all2.find((p2) => p2.kind === "title");
+    if (ph === void 0)
+      throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no title placeholder`);
+    return ph;
+  }
+  if (key === "subtitle") {
+    const ph = all2.find((p2) => p2.kind === "subtitle") ?? all2.find((p2) => p2.kind === "body" && p2.frame !== null && p2.frame.h < 0.8);
+    if (ph === void 0)
+      throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no subtitle placeholder`);
+    return ph;
+  }
+  const kind = key === "image" ? "picture" : "body";
+  const matches = all2.filter((p2) => p2.kind === kind);
+  if (matches.length === 0)
+    throw new PptcError("E_ADDR_NOTFOUND", `layout '${layout.name}' has no ${key} placeholder`);
+  if (matches.length > 1)
+    throw new PptcError(
+      "E_ADDR_AMBIGUOUS",
+      `layout '${layout.name}' has ${matches.length} ${key} placeholders, use '${key}:N'`,
+      { candidates: matches.map((p2) => p2.idx) }
+    );
+  return matches[0];
+};
+var columnsOf = (ctx, entry, idx) => {
+  const own2 = existingShapes(ctx, entry).find((sh) => sh.placeholderIdx === idx);
+  const name = own2?.name ?? seedPlaceholderName(idx);
+  let count = own2?.columns ?? 1;
+  let gap = own2?.columnGap ?? 0;
+  for (const edit of entry.edits.filter((e) => e.name === name)) {
+    count = edit.set.columns ?? count;
+    gap = edit.set.columnGap ?? gap;
+  }
+  return { count, gap };
+};
+var placeholderShapeName = (ctx, entry, ph) => {
+  if (entry.source.kind === "seed")
+    return seedPlaceholderName(ph.idx);
+  const shapes = existingShapes(ctx, entry);
+  const shape = shapes.find((sh) => sh.placeholderIdx === ph.idx);
+  if (shape !== void 0)
+    return shape.name;
+  const relayout = entry.relayout;
+  const step = relayout?.steps[relayout.steps.length - 1];
+  if (relayout !== null && step !== void 0 && !relayout.slots.some((s) => s.idx === ph.idx && !entry.removeNames.includes(s.name))) {
+    let name = seedPlaceholderName(ph.idx);
+    for (let n = 2; shapes.some((sh) => sh.name === name); n++)
+      name = `${seedPlaceholderName(ph.idx)}.${n}`;
+    step.create.push({ idx: ph.idx, name });
+    const type = ctx.deck.layoutSlots?.[entry.layoutIndex]?.find((s) => s.idx === ph.idx)?.type ?? "obj";
+    relayout.slots.push({ name, type, idx: ph.idx, content: null });
+    relayout.shapes.push({
+      name,
+      id: 0,
+      type: "placeholder",
+      placeholderIdx: ph.idx,
+      placeholderKind: ph.kind,
+      frame: null,
+      text: null
+    });
+    return name;
+  }
+  throw new PptcError(
+    "E_ADDR_NOTFOUND",
+    `slide has no placeholder idx ${ph.idx} -- it may have been deleted in PowerPoint`,
+    { available: shapes.filter((sh) => sh.placeholderIdx !== null).map((sh) => ({ idx: sh.placeholderIdx, name: sh.name })) }
+  );
+};
+var existingShapes = (ctx, entry) => {
+  if (entry.source.kind !== "self")
+    return [];
+  if (entry.relayout !== null)
+    return entry.relayout.shapes;
+  const part = entry.source.part;
+  return ctx.deck.slides.find((s) => s.part === part)?.shapes ?? [];
+};
+var heldGraphic = (ctx, entry, idx) => {
+  if (entry.source.kind !== "self")
+    return null;
+  const part = entry.source.part;
+  const shapes = existingShapes(ctx, entry);
+  const slots = entry.relayout?.slots ?? ctx.deck.slides.find((s) => s.part === part)?.slots ?? shapes.flatMap((sh) => sh.placeholderIdx === null ? [] : [{ name: sh.name, idx: sh.placeholderIdx }]);
+  for (const slot of slots.filter((s) => s.idx === idx && !entry.removeNames.includes(s.name))) {
+    const type = shapes.find((sh) => sh.name === slot.name)?.type;
+    if (type === "picture" || type === "table" || type === "chart")
+      return { name: slot.name, what: `a ${type}` };
+    if (type === "other")
+      return { name: slot.name, what: "a graphic" };
+    if (entry.fills.some((f) => f.phName === slot.name && f.image !== void 0))
+      return { name: slot.name, what: "a picture" };
+  }
+  return null;
+};
+var bandOfKind = (kind) => kind === "footer" ? "ftr" : kind === "slideNumber" ? "sldNum" : kind === "date" ? "dt" : null;
+var ownBand = (ctx, entry, band) => existingShapes(ctx, entry).filter((sh) => bandOfKind(sh.placeholderKind) === band);
+var layoutBand = (ctx, entry, band) => {
+  const slots = ctx.deck.layoutSlots?.[entry.layoutIndex];
+  return slots === void 0 || slots.some((s) => s.type === band);
+};
+var bandTag = (entry, shape) => {
+  const band = bandOfKind(shape.placeholderKind);
+  const content = band === null ? null : entry.bandContent(band);
+  return band === null || content === null || content === false ? void 0 : band;
+};
+var planBand = (ctx, entry, band, content, date5) => {
+  const names = ownBand(ctx, entry, band).map((sh) => sh.name);
+  const ours = (s) => {
+    const target = stepTarget(s);
+    return target !== null && names.includes(target) || (s.kind === "edit" ? s.edit.band === band : (s.kind === "zOrder" || s.kind === "remove") && s.band === band);
+  };
+  const addressing = (s) => (s.kind === "edit" || s.kind === "zOrder") && ours(s);
+  if (content === false)
+    names.forEach((name) => {
+      dropEdits(entry, name);
+    });
+  else {
+    if (typeof content === "string" || layoutBand(ctx, entry, band))
+      names.forEach((name) => supersedeText(entry, name));
+    for (const s of entry.steps.filter(addressing))
+      if (s.kind === "edit")
+        s.edit.band = band;
+      else if (s.kind === "zOrder")
+        s.band = band;
+  }
+  fileBand(entry, { kind: "band", band, content, ...date5 !== void 0 && { date: date5 } }, addressing, (s) => s.kind === "remove" && ours(s));
+};
+var plannedBackground = (bg) => {
+  if (bg === "layout")
+    return { kind: "layout" };
+  if ("color" in bg)
+    return { kind: "color", color: bg.color };
+  if ("image" in bg)
+    return { kind: "image", image: bg.image, fit: bg.fit ?? "crop", focus: bg.focus === void 0 ? null : focusPoint(bg.focus) };
+  const stops = bg.gradient.stops;
+  const pos = stops.map((s) => s.pos ?? null);
+  pos[0] ??= 0;
+  pos[pos.length - 1] ??= 100;
+  for (let i = 1; i < pos.length - 1; i++)
+    if (pos[i] === null) {
+      const next = pos.findIndex((p2, k) => k > i && p2 !== null);
+      const a = pos[i - 1];
+      const b = pos[next];
+      pos[i] = Math.round((a + (b - a) / (next - i + 1)) * 100) / 100;
+    }
+  return {
+    kind: "gradient",
+    stops: stops.map((s, i) => ({ color: s.color, pos: pos[i] })),
+    type: bg.gradient.type ?? "linear",
+    angle: bg.gradient.angle ?? 90
+  };
+};
+var planFill = (ctx, entry, fill, added = false) => {
+  const layout = entryLayout(ctx, entry);
+  for (const [key, content] of Object.entries(fill.placeholders ?? {})) {
+    if (layout === null)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        "cannot resolve placeholders: the slide's layout is unknown"
+      );
+    const ph = resolvePlaceholderKey(layout, key);
+    if (content.image !== void 0 && ph.kind !== "picture")
+      throw new PptcError(
+        "E_SCHEMA",
+        `placeholder ${ph.idx} ('${ph.name}') is a ${ph.kind} placeholder, not a picture`
+      );
+    if (content.text !== void 0 && ph.kind === "picture")
+      throw new PptcError(
+        "E_SCHEMA",
+        `placeholder ${ph.idx} ('${ph.name}') is a picture placeholder, cannot take text`
+      );
+    const held = content.text === void 0 ? null : heldGraphic(ctx, entry, ph.idx);
+    if (held !== null)
+      throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') holds ${held.what} ('${held.name}') -- it takes no text; put the text into a text placeholder or a textbox (state shows what each placeholder holds)`);
+    if (content.text !== void 0) {
+      const slideAddr = slideAddrOf(ctx, entry);
+      const warning = lintPlaceholderText(content.text, ph, slideAddr, columnsOf(ctx, entry, ph.idx));
+      if (warning !== null)
+        ctx.plan.warnings.push(warning);
+      if (!isFooterKind(ph.kind)) {
+        const tooSmall = lintFontSize({ placeholder: ph.idx }, richTextSizes(content.text), ctx.minFontPt, slideAddr);
+        if (tooSmall !== null)
+          ctx.plan.warnings.push(tooSmall);
+      }
+      if (ph.kind === "title")
+        entry.title = richTextToPlain(content.text).join(" ");
+    }
+    const phName = placeholderShapeName(ctx, entry, ph);
+    if (content.text !== void 0 && entry.edits.some((e) => e.name === phName && e.set.text !== void 0)) {
+      if (content.append === true)
+        throw new PptcError("E_SCHEMA", `placeholder ${ph.idx} ('${ph.name}') gets its text from an earlier el.set of the document -- give the whole text there instead of appending`);
+      supersedeText(entry, phName);
+    }
+    fileStep(entry, { kind: "fill", fill: {
+      phIdx: ph.idx,
+      phName,
+      append: content.append ?? false,
+      ...content.text !== void 0 && { text: content.text },
+      ...content.image !== void 0 && { image: content.image, fit: content.fit ?? "crop" },
+      ...content.focus !== void 0 && { focus: focusPoint(content.focus) },
+      ...ph.frame !== null && { frame: ph.frame }
+    } });
+  }
+  if (fill.notes !== void 0) {
+    for (const { replace } of entry.stepsOf("replace"))
+      replace.notes = false;
+    fileStep(entry, { kind: "notes", text: fill.notes });
+  }
+  if (fill.footer !== void 0)
+    planBand(ctx, entry, "ftr", fill.footer);
+  if (fill.background !== void 0)
+    fileStep(entry, { kind: "background", background: plannedBackground(fill.background) });
+  if (fill.hidden !== void 0)
+    entry.hidden = fill.hidden;
+  if (fill.slideNumber !== void 0)
+    planBand(ctx, entry, "sldNum", fill.slideNumber);
+  if (fill.date !== void 0)
+    planBand(ctx, entry, "dt", fill.date !== false, typeof fill.date === "object" ? fill.date : void 0);
+  if (fill.section !== void 0)
+    startSection(ctx, entry, fill.section, added);
+  if (fill.transition !== void 0)
+    entry.transition = planTransition(fill.transition);
+};
+
+// src/core/ops/slide-add.ts
+var resolveLayout = (ctx, layout, layouts = ctx.template?.layouts ?? ctx.deckLayouts) => {
+  if (layouts.length === 0)
+    throw new PptcError(
+      "E_TEMPLATE",
+      "'slide.add' needs layouts: this deck carries none -- pass --template <file.potx>"
+    );
+  if (typeof layout === "number") {
+    if (layouts[layout] === void 0)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        `layout index ${layout} out of range (0-${layouts.length - 1})`,
+        { layouts: layouts.map((l) => ({ index: l.index, name: l.name })) }
+      );
+    return layout;
+  }
+  const hit = layouts.find((l) => l.name === layout);
+  if (hit === void 0)
+    throw new PptcError(
+      "E_ADDR_NOTFOUND",
+      `no layout named '${layout}'`,
+      { layouts: layouts.map((l) => ({ index: l.index, name: l.name })) }
+    );
+  return hit.index;
+};
+var slideAdd = {
+  name: "slide.add",
+  plan(ctx, op) {
+    const layoutIndex = resolveLayout(ctx, op.layout);
+    const entry = newPlanEntry({ kind: "seed", layoutIndex }, ctx.nextVirtualId--, null, layoutIndex);
+    const at = Math.min(op.at ?? ctx.plan.entries.length, ctx.plan.entries.length);
+    ctx.plan.entries.splice(at, 0, entry);
+    registerRef(ctx, op.ref, entry);
+    joinNeighbour(ctx, entry);
+    planFill(ctx, entry, op, true);
+  }
+};
+
+// src/core/ops/address.ts
+var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
+var addressPath = (address) => typeof address === "string" ? [address] : address;
+var addressText = (address) => addressPath(address).join(" / ");
+var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
+  name: seedPlaceholderName(ph.idx),
+  id: 0,
+  type: "placeholder",
+  placeholderIdx: ph.idx,
+  placeholderKind: ph.kind,
+  frame: null,
+  text: null
+}));
+var foundOf = (entry, shape, parent) => {
+  const key = parent === null ? shape.name : elementKey([...keyPath(parent.key), shape.name]);
+  const name = entry.renamed.get(key) ?? shape.name;
+  return {
+    key,
+    name,
+    shape,
+    groups: parent === null ? [] : [...parent.groups, parent.shape],
+    parent,
+    label: parent === null ? name : `${parent.label} / ${name}`
+  };
+};
+var siblings = (entry, shapes, parent) => (parent === null ? shapes : parent.shape.children ?? []).map((sh) => foundOf(entry, sh, parent)).filter((f) => !entry.removed(f.key));
+var candidates = (entry, shapes, address) => {
+  const path11 = addressPath(address);
+  let parent = null;
+  let list = siblings(entry, shapes, null);
+  for (const name of path11.slice(0, -1)) {
+    const matches = list.filter((f) => nameMatches(f.name, name));
+    const where = parent === null ? "slide has" : `group '${parent.label}' has`;
+    if (matches.length === 0)
+      throw new PptcError("E_ADDR_NOTFOUND", `${where} no element named '${name}'`, { available: list.map((f) => f.name) });
+    if (matches.length > 1)
+      throw new PptcError(
+        "E_ADDR_AMBIGUOUS",
+        `'${name}' matches ${matches.length} elements`,
+        { candidates: matches.map((f) => f.name) }
+      );
+    const group = matches[0];
+    if (group.shape.type !== "group")
+      throw new PptcError("E_ADDR_NOTFOUND", `element '${group.label}' is a ${group.shape.type}, not a group -- '${addressText(address)}' addresses a group's child`);
+    parent = group;
+    list = siblings(entry, shapes, group);
+  }
+  return { list, parent };
+};
+var checkRegrouped = (entry, hit, address) => {
+  const first = addressPath(address)[0];
+  const by = entry.regrouped.find((r) => hit === null ? r.names.some((n) => nameMatches(n, first)) : hit.kind === "planned" ? r.planned.includes(hit.element) : r.keys.some((k) => keyWithin(hit.found.key, k)));
+  if (by !== void 0)
+    throw new PptcError("E_SCHEMA", `'${addressText(address)}' was regrouped by op ${by.op} (el.group / el.ungroup) of this document -- address the regrouped elements in the next apply, by the names and paths 'state' then lists`);
+};
+var resolveElement = (entry, shapes, address) => {
+  if (entry.regrouped.length === 0)
+    return resolveAddress(entry, shapes, address);
+  let hit;
+  try {
+    hit = resolveAddress(entry, shapes, address);
+  } catch (err) {
+    if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
+      checkRegrouped(entry, null, address);
+    throw err;
+  }
+  checkRegrouped(entry, hit, address);
+  return hit;
+};
+var resolveAddress = (entry, shapes, address) => {
+  const path11 = addressPath(address);
+  const last = path11[path11.length - 1];
+  if (path11.length === 1) {
+    const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, last));
+    if (planned !== void 0)
+      return { kind: "planned", element: planned };
+  }
+  const { list, parent } = candidates(entry, shapes, address);
+  const matches = list.filter((f) => nameMatches(f.name, last));
+  if (matches.length === 0)
+    throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
+  if (matches.length > 1)
+    throw new PptcError(
+      "E_ADDR_AMBIGUOUS",
+      `'${addressText(address)}' matches ${matches.length} elements`,
+      { candidates: matches.map((f) => f.name) }
+    );
+  return { kind: "existing", found: matches[0] };
+};
+var allElements = (entry, shapes) => {
+  const out = [];
+  const walk = (parent) => {
+    for (const f of siblings(entry, shapes, parent)) {
+      out.push(f);
+      if (f.shape.type === "group")
+        walk(f);
+    }
+  };
+  walk(null);
+  return out;
+};
+var checkRename = (entry, shapes, target, name) => {
+  const parent = target.kind === "existing" ? target.found.parent : null;
+  const others = [
+    ...siblings(entry, shapes, parent).filter((f) => target.kind !== "existing" || f.key !== target.found.key).map((f) => f.name),
+    ...parent !== null ? [] : entry.elements.filter((e) => e.name !== null && (target.kind !== "planned" || e !== target.element)).map((e) => e.name)
+  ];
+  const taken = others.filter((other) => nameMatches(other, name) || nameMatches(name, other));
+  if (taken.length > 0)
+    throw new PptcError(
+      "E_ADDR_AMBIGUOUS",
+      `cannot rename to '${name}': ${parent === null ? "the slide" : `group '${parent.label}'`} has ${taken.length === 1 ? "an element" : "elements"} named ${taken.map((t) => `'${t}'`).join(", ")} -- choose another name`,
+      { conflicts: taken }
+    );
+};
+
+// src/core/geometry.ts
+var turn = (v, deg) => {
+  if (deg === 0)
+    return v;
+  const rad = deg * Math.PI / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  return { x: v.x * cos - v.y * sin, y: v.x * sin + v.y * cos };
+};
+var centerOf = (xf) => ({ x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 });
+var orient = (xf, p2) => {
+  const c = centerOf(xf);
+  const v = turn({ x: (p2.x - c.x) * (xf.flipH ? -1 : 1), y: (p2.y - c.y) * (xf.flipV ? -1 : 1) }, xf.rot);
+  return { x: c.x + v.x, y: c.y + v.y };
+};
+var unorient = (xf, p2) => {
+  const c = centerOf(xf);
+  const v = turn({ x: p2.x - c.x, y: p2.y - c.y }, -xf.rot);
+  return { x: c.x + v.x * (xf.flipH ? -1 : 1), y: c.y + v.y * (xf.flipV ? -1 : 1) };
+};
+var scaleOf = (g) => ({
+  x: g.ch !== void 0 && g.ch.w !== 0 && g.w !== 0 ? g.w / g.ch.w : 1,
+  y: g.ch !== void 0 && g.ch.h !== 0 && g.h !== 0 ? g.h / g.ch.h : 1
+});
+var localToParent = (xf, p2) => orient(xf, { x: xf.x + p2.x, y: xf.y + p2.y });
+var childToParent = (g, p2) => {
+  const s = scaleOf(g);
+  const ch = g.ch ?? g;
+  return orient(g, { x: g.x + (p2.x - ch.x) * s.x, y: g.y + (p2.y - ch.y) * s.y });
+};
+var parentToChild = (g, p2) => {
+  const s = scaleOf(g);
+  const ch = g.ch ?? g;
+  const q = unorient(g, p2);
+  return { x: ch.x + (q.x - g.x) / s.x, y: ch.y + (q.y - g.y) / s.y };
+};
+var unit = (d) => {
+  const len = Math.hypot(d.x, d.y);
+  return len === 0 ? d : { x: d.x / len, y: d.y / len };
+};
+var dirOfShape = (xf, d) => unit(turn({ x: d.x * (xf.flipH ? -1 : 1), y: d.y * (xf.flipV ? -1 : 1) }, xf.rot));
+var dirToParent = (g, d) => {
+  const s = scaleOf(g);
+  return unit(turn({ x: d.x * s.x * (g.flipH ? -1 : 1), y: d.y * s.y * (g.flipV ? -1 : 1) }, g.rot));
+};
+var dirToChild = (g, d) => {
+  const s = scaleOf(g);
+  const v = turn(d, -g.rot);
+  return unit({ x: v.x * (g.flipH ? -1 : 1) / s.x, y: v.y * (g.flipV ? -1 : 1) / s.y });
+};
+var toSlide = (chain, p2) => chain.reduceRight((q, g) => childToParent(g, q), p2);
+var fromSlide = (chain, p2) => chain.reduce((q, g) => parentToChild(g, q), p2);
+var dirToSlide = (chain, d) => chain.reduceRight((v, g) => dirToParent(g, v), unit(d));
+var dirFromSlide = (chain, d) => chain.reduce((v, g) => dirToChild(g, v), unit(d));
+var slideFrame = (chain, xf) => {
+  const c = toSlide(chain, centerOf(xf));
+  let w = xf.w;
+  let h = xf.h;
+  for (const g of chain) {
+    const s = scaleOf(g);
+    w *= s.x;
+    h *= s.y;
+  }
+  const rot = chain.reduceRight((sum, g) => (g.flipH !== g.flipV ? -sum : sum) + g.rot, xf.rot);
+  return { x: c.x - w / 2, y: c.y - h / 2, w, h, rot: (rot % 360 + 360) % 360 };
+};
+var bakeChild = (g, xf) => {
+  const s = scaleOf(g);
+  const c = childToParent(g, centerOf(xf));
+  const turned = (xf.rot % 180 + 180) % 180;
+  const quarter = turned >= 45 && turned < 135;
+  const w = xf.w * (quarter ? s.y : s.x);
+  const h = xf.h * (quarter ? s.x : s.y);
+  const mirrored = g.flipH !== g.flipV;
+  const rot = (((mirrored ? -xf.rot : xf.rot) + g.rot) % 360 + 360) % 360;
+  return {
+    x: c.x - w / 2,
+    y: c.y - h / 2,
+    w,
+    h,
+    rot,
+    flipH: xf.flipH !== g.flipH,
+    flipV: xf.flipV !== g.flipV,
+    ...xf.ch !== void 0 && { ch: xf.ch }
+  };
+};
+var coverBox = (xf) => {
+  const corners = [{ x: 0, y: 0 }, { x: xf.w, y: 0 }, { x: 0, y: xf.h }, { x: xf.w, y: xf.h }].map((p2) => localToParent(xf, p2));
+  const x = Math.min(...corners.map((p2) => p2.x));
+  const y = Math.min(...corners.map((p2) => p2.y));
+  return { x, y, w: Math.max(...corners.map((p2) => p2.x)) - x, h: Math.max(...corners.map((p2) => p2.y)) - y };
+};
+var SIDE_DIRS = {
+  top: { x: 0, y: -1 },
+  right: { x: 1, y: 0 },
+  bottom: { x: 0, y: 1 },
+  left: { x: -1, y: 0 }
+};
+var RECT = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 1, y: 0.5, side: "right" }
+  ],
+  sides: { top: 0, left: 1, bottom: 2, right: 3 }
+};
+var RECT_REV = {
+  sites: [
+    { x: 1, y: 0.5, side: "right" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: 0.5, y: 0, side: "top" }
+  ],
+  sides: { right: 0, bottom: 1, left: 2, top: 3 }
+};
+var IL = (1 - Math.SQRT1_2) / 2;
+var ELLIPSE = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: IL, y: IL, side: "top" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: IL, y: 1 - IL, side: "bottom" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 1 - IL, y: 1 - IL, side: "bottom" },
+    { x: 1, y: 0.5, side: "right" },
+    { x: 1 - IL, y: IL, side: "top" }
+  ],
+  sides: { top: 0, left: 2, bottom: 4, right: 6 }
+};
+var TRIANGLE = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: 0.25, y: 0.5, side: "left" },
+    { x: 0, y: 1, side: "bottom" },
+    { x: 0.5, y: 1, side: "bottom" },
+    { x: 1, y: 1, side: "bottom" },
+    { x: 0.75, y: 0.5, side: "right" }
+  ],
+  sides: { top: 0, left: 1, bottom: 3, right: 5 }
+};
+var DOCUMENT = {
+  sites: [
+    { x: 0.5, y: 0, side: "top" },
+    { x: 0, y: 0.5, side: "left" },
+    { x: 0.5, y: 20172 / 21600, side: "bottom" },
+    { x: 1, y: 0.5, side: "right" }
+  ],
+  sides: RECT.sides
+};
+var SITE_SETS = {
+  rect: RECT,
+  roundRect: RECT,
+  round1Rect: RECT,
+  round2SameRect: RECT_REV,
+  snip1Rect: RECT_REV,
+  diamond: RECT,
+  plus: RECT,
+  flowChartProcess: RECT,
+  flowChartAlternateProcess: RECT,
+  flowChartDecision: RECT,
+  flowChartTerminator: RECT,
+  flowChartPredefinedProcess: RECT,
+  flowChartDocument: DOCUMENT,
+  ellipse: ELLIPSE,
+  flowChartConnector: ELLIPSE,
+  triangle: TRIANGLE
+};
+var GLUE_PRESETS = Object.keys(SITE_SETS);
+var siteSet = (preset) => preset === null ? RECT : SITE_SETS[preset] ?? null;
+var gluable = (preset) => siteSet(preset) !== null;
+var siteIndex = (preset, side) => siteSet(preset)?.sides[side] ?? null;
+var siteAt = (preset, idx) => siteSet(preset)?.sites[idx] ?? null;
+var sideOfSite = (preset, idx) => {
+  const set2 = siteSet(preset);
+  return set2 === null ? null : Object.keys(set2.sides).find((side) => set2.sides[side] === idx) ?? null;
+};
+var facingSide = (from, to) => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy))
+    return dx >= 0 ? "right" : "left";
+  return dy >= 0 ? "bottom" : "top";
+};
+var routeOf = (preset) => {
+  if (preset === null)
+    return null;
+  if (/^straightConnector\d$/.test(preset))
+    return "straight";
+  if (/^bentConnector\d$/.test(preset))
+    return "elbow";
+  return /^curvedConnector\d$/.test(preset) ? "curved" : null;
+};
+var horizontal = (d) => Math.abs(d.x) >= Math.abs(d.y);
+var routeConnector = (route, from, to, margin) => {
+  const dx = to.point.x - from.point.x;
+  const dy = to.point.y - from.point.y;
+  const straight = {
+    x: Math.min(from.point.x, to.point.x),
+    y: Math.min(from.point.y, to.point.y),
+    w: Math.abs(dx),
+    h: Math.abs(dy),
+    rot: 0,
+    flipH: dx < 0,
+    flipV: dy < 0
+  };
+  if (route === "straight")
+    return { prst: "straightConnector1", ...straight, adj: null };
+  const startH = from.dir !== null ? horizontal(from.dir) : to.dir !== null ? horizontal(to.dir) : Math.abs(dx) >= Math.abs(dy);
+  const endH = to.dir !== null ? horizontal(to.dir) : startH;
+  const family2 = route === "elbow" ? "bentConnector" : "curvedConnector";
+  const box = startH ? straight : {
+    x: (from.point.x + to.point.x - Math.abs(dy)) / 2,
+    y: (from.point.y + to.point.y - Math.abs(dx)) / 2,
+    w: Math.abs(dy),
+    h: Math.abs(dx),
+    rot: 90,
+    flipH: dy < 0,
+    flipV: dx > 0
+  };
+  if (startH !== endH)
+    return { prst: `${family2}2`, ...box, adj: null };
+  const along = startH ? "x" : "y";
+  const s = from.point[along];
+  const e = to.point[along];
+  const sign = (v) => v < 0 ? -1 : 1;
+  const out = from.dir !== null ? sign(from.dir[along]) : sign(e - s);
+  const back = to.dir !== null ? sign(to.dir[along]) : -sign(e - s);
+  const mid = out !== back ? (s + e) / 2 : out > 0 ? Math.max(s, e) + margin : Math.min(s, e) - margin;
+  return { prst: `${family2}3`, ...box, adj: e === s ? 5e4 : Math.round((mid - s) / (e - s) * 1e5) };
+};
+var connectorEnds = (xf) => ({
+  from: localToParent(xf, { x: 0, y: 0 }),
+  to: localToParent(xf, { x: xf.w, y: xf.h })
+});
+var BENT_ADJ = 5e4;
+var connectorPath = (xf, prst, adj) => {
+  const { w, h } = xf;
+  const a = (i, of) => of * (adj[i] ?? BENT_ADJ) / 1e5;
+  let local;
+  switch (prst) {
+    case "line":
+    case "straightConnector1":
+      local = [{ x: 0, y: 0 }, { x: w, y: h }];
+      break;
+    case "bentConnector2":
+      local = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }];
+      break;
+    case "bentConnector3":
+      local = [{ x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: h }, { x: w, y: h }];
+      break;
+    case "bentConnector4":
+      local = [{ x: 0, y: 0 }, { x: a(0, w), y: 0 }, { x: a(0, w), y: a(1, h) }, { x: w, y: a(1, h) }, { x: w, y: h }];
+      break;
+    case "bentConnector5":
+      local = [
+        { x: 0, y: 0 },
+        { x: a(0, w), y: 0 },
+        { x: a(0, w), y: a(1, h) },
+        { x: a(2, w), y: a(1, h) },
+        { x: a(2, w), y: h },
+        { x: w, y: h }
+      ];
+      break;
+    default:
+      return null;
+  }
+  return local.map((p2) => localToParent(xf, p2));
+};
+
+// src/core/ops/connectors.ts
+var GLUE_TYPES = "shapes (" + GLUE_PRESETS.join(", ") + "), textboxes, pictures and placeholders";
+var gluableShape = (shape) => ["placeholder", "textbox", "picture"].includes(shape.type) || shape.type === "shape" && gluable(shape.shape ?? null);
+var gluableSpec = (spec) => spec.type === "textbox" || spec.type === "image" || spec.type === "shape" && gluable(spec.shape);
+var planGlue = (ctx, entry, name, ends) => {
+  const glue = {};
+  for (const key of ["from", "to"]) {
+    const end = ends[key];
+    if (Array.isArray(end))
+      continue;
+    const found = resolveElement(entry, editableShapes(ctx, entry), end.el);
+    const side = end.side ?? "auto";
+    if (found.kind === "planned") {
+      if (!gluableSpec(found.element.spec))
+        throw new PptcError("E_SCHEMA", `connector '${name}': '${found.element.name ?? ""}' is a ${found.element.spec.type === "shape" ? found.element.spec.shape : found.element.spec.type} -- a connector glues to ${GLUE_TYPES}; give the ${key} end as a point [x, y]`);
+      glue[key] = { target: found.element, side };
+    } else {
+      const shape = found.found.shape;
+      if (!gluableShape(shape))
+        throw new PptcError("E_SCHEMA", `connector '${name}': '${found.found.label}' is a ${shape.type === "shape" ? shape.shape ?? "shape" : shape.type} -- a connector glues to ${GLUE_TYPES}; give the ${key} end as a point [x, y]`);
+      glue[key] = { target: found.found.key, side };
+    }
+  }
+  return glue.from === void 0 && glue.to === void 0 ? void 0 : glue;
+};
+var gluedConnectors = (ctx, entry) => {
+  const glued = [];
+  for (const f of allElements(entry, existingShapes(ctx, entry))) {
+    const ends = [f.shape.from, f.shape.to].flatMap((g) => g === void 0 ? [] : [elementKey(addressPath(g.el))]).filter((key) => !entry.removed(key));
+    if (f.shape.type === "connector" && ends.length > 0)
+      glued.push({ target: f.key, name: f.name, id: f.shape.id, ends });
+  }
+  for (const planned of entry.elements)
+    if (planned.glue !== void 0)
+      glued.push({
+        target: planned,
+        name: planned.name ?? "connector",
+        id: null,
+        ends: [planned.glue.from, planned.glue.to].flatMap((g) => g === void 0 ? [] : [g.target])
+      });
+  return glued;
+};
+var planReroutes = (ctx, entry, moved, slide) => {
+  const elements2 = allElements(entry, existingShapes(ctx, entry));
+  for (const c of gluedConnectors(ctx, entry)) {
+    const inside2 = typeof c.target === "string" && c.target !== moved && keyWithin(c.target, moved);
+    const ends = c.ends.map((end) => typeof end === "string" && keyWithin(end, moved));
+    if (inside2 ? ends.every((end) => end) : !ends.some((end) => end))
+      continue;
+    const unknown2 = c.ends.flatMap((end) => {
+      const shape = typeof end === "string" ? elements2.find((f) => f.key === end)?.shape : void 0;
+      return shape !== void 0 && shape.type === "shape" && !gluable(shape.shape ?? null) ? [shape.shape ?? "shape"] : [];
+    });
+    if (unknown2.length > 0) {
+      ctx.plan.warnings.push({
+        code: "W_CONNECTOR_UNROUTED",
+        slide,
+        element: c.name,
+        message: `connector '${c.name}' keeps its place: it is glued to a ${unknown2.join(", ")}, whose connection sites pptc does not know -- route it in PowerPoint (move the shape there once), or rebuild it (el.rm + el.add)`
+      });
+      continue;
+    }
+    fileStep(entry, { kind: "route", target: c.target, name: c.name, id: c.id });
+  }
+};
+var planUnglue = (ctx, entry, removed, slide) => {
+  const gone = (end) => typeof end === "string" ? removed.keys.some((key) => keyWithin(end, key)) : removed.planned.includes(end);
+  const unglued = [];
+  for (const c of gluedConnectors(ctx, entry)) {
+    if (typeof c.target === "string" && removed.keys.some((key) => keyWithin(c.target, key)) || typeof c.target !== "string" && removed.planned.includes(c.target) || !c.ends.some(gone))
+      continue;
+    if (typeof c.target !== "string")
+      throw new PptcError("E_SCHEMA", `connector '${c.name}' added in this document is glued to the element removed -- remove the connector first, or glue it to another element`);
+    unglued.push(c.name);
+  }
+  if (unglued.length > 0)
+    ctx.plan.warnings.push({
+      code: "W_CONNECTOR_UNGLUED",
+      slide,
+      element: unglued.join(", "),
+      message: `connector${unglued.length === 1 ? "" : "s"} ${unglued.map((n) => `'${n}'`).join(", ")} glued to the removed element keep their place, unglued at that end -- remove or re-route them (el.rm + el.add)`
+    });
+};
+
+// src/core/anim/effects.ts
+var PRESET_CLASS = { entrance: "entr", emphasis: "emph", exit: "exit", path: "path" };
+var effectNames = (type) => Object.keys(CATALOGUE[type]).sort();
+var findEffect = (type, effect, dir) => {
+  const entry = CATALOGUE[type][effect];
+  if (entry === void 0) {
+    const other = Object.keys(CATALOGUE).filter((t) => t !== type && CATALOGUE[t][effect] !== void 0);
+    return `unknown ${type} effect '${effect}'${other.length > 0 ? ` (it is a ${other.join("/")} effect)` : ""} -- valid: ${effectNames(type).join(", ")}`;
+  }
+  const options = Object.keys(entry.options);
+  const option = dir ?? entry.default;
+  const template = entry.options[option];
+  if (template === void 0)
+    return options.length === 1 && options[0] === "" ? `${type} effect '${effect}' takes no 'dir'` : `${type} effect '${effect}' has no dir '${option}' -- valid: ${options.join(", ")}`;
+  return { type, effect, dir: option, template };
+};
+var byPreset = null;
+var effectOfPreset = (cls, id, sub) => {
+  if (byPreset === null) {
+    byPreset = /* @__PURE__ */ new Map();
+    for (const type of Object.keys(CATALOGUE))
+      for (const [effect, entry] of Object.entries(CATALOGUE[type]))
+        for (const [dir, template] of Object.entries(entry.options))
+          byPreset.set(`${PRESET_CLASS[type]}|${template.id}|${template.sub}`, { type, effect, dir, template });
+  }
+  return byPreset.get(`${cls}|${id}|${sub}`) ?? null;
+};
+var templateBody = (template) => TOKENS.reduce((acc, [token, text]) => acc.split(token).join(text), template.body);
+var AMOUNTS = {
+  "emphasis growShrink": "scale",
+  "emphasis spin": "rotate",
+  "emphasis transparency": "opacity"
+};
+var effectParams = (ref) => {
+  const body = templateBody(ref.template);
+  return {
+    color: (body.match(/<p:animClr [^>]*>(?:(?!<\/p:animClr>).)*<p:to>/g) ?? []).length === 1,
+    amount: AMOUNTS[`${ref.type} ${ref.effect}`] ?? null,
+    path: ref.type === "path",
+    duration: ref.template.dur > 1
+  };
+};
+
+// src/core/ops/anim.ts
+var resolveAnim = (ctx, entry, address) => {
+  const hit = resolveElement(entry, editableShapes(ctx, entry), address);
+  return hit.kind === "planned" ? { el: hit.element, found: null, label: hit.element.name ?? hit.element.spec.type } : { el: hit.found.key, found: hit.found, label: hit.found.label };
+};
+var idOf = (found) => found !== null && found.shape.id > 0 ? { id: found.shape.id } : {};
+var sequenceOf = (ctx, entry, on3) => {
+  if (on3 === void 0 || on3 === "main")
+    return { kind: "main" };
+  const trigger = resolveAnim(ctx, entry, on3.click);
+  return { kind: "trigger", el: trigger.el, ...idOf(trigger.found), label: trigger.label };
+};
+var paragraphsOf = (entry, target) => {
+  if (typeof target.el !== "string") {
+    const spec = target.el.spec;
+    return (spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0 ? richTextToPlain(spec.text) : null;
+  }
+  const key = target.el;
+  const edit = entry.edits.findLast((e) => e.name === key && e.set.text !== void 0);
+  if (edit?.set.text !== void 0)
+    return richTextToPlain(edit.set.text);
+  const fill = entry.fills.findLast((f) => f.phName === key && f.text !== void 0 && !f.append);
+  if (fill?.text !== void 0)
+    return richTextToPlain(fill.text);
+  const text = target.found?.shape.text ?? null;
+  return text === null ? null : text.split("\n");
+};
+var chartOf = (entry, target) => {
+  if (typeof target.el !== "string") {
+    const spec = target.el.spec;
+    if (spec.type !== "chart")
+      return null;
+    const data2 = spec.data;
+    return { series: data2.series?.length ?? 0, categories: data2.categories?.length ?? null };
+  }
+  const chart = target.found?.shape.chart;
+  if (target.found?.shape.type !== "chart")
+    return null;
+  const key = target.el;
+  const data = entry.edits.findLast((e) => e.name === key && e.set.data !== void 0)?.set.data;
+  return {
+    series: data?.series?.length ?? chart?.series.length ?? 0,
+    categories: data?.categories?.length ?? chart?.categories?.length ?? null
+  };
+};
+var partOf = (entry, target, address) => {
+  if (typeof address === "string" || Array.isArray(address))
+    return null;
+  if ("paragraph" in address) {
+    const paras = paragraphsOf(entry, target);
+    const kind = typeof target.el === "string" ? target.found?.shape.type : target.el.spec.type;
+    if (kind !== void 0 && !["placeholder", "textbox", "shape"].includes(kind))
+      throw new PptcError("E_SCHEMA", `'${target.label}' is a ${kind}: only text animates by paragraph`);
+    const last = address.paragraph === "each" ? null : typeof address.paragraph === "number" ? address.paragraph : address.paragraph[1];
+    if (paras !== null && last !== null && last >= paras.length)
+      throw new PptcError("E_SCHEMA", `'${target.label}' has ${paras.length} paragraph(s) -- paragraph ${last} does not exist`);
+    if (paras !== null && address.paragraph === "each" && paras.every((t) => t.trim() === ""))
+      throw new PptcError("E_SCHEMA", `'${target.label}' has no text to animate by paragraph`);
+    return { paragraph: address.paragraph };
+  }
+  const chart = chartOf(entry, target);
+  if (chart === null)
+    throw new PptcError("E_SCHEMA", `'${target.label}' is no chart: only a chart animates by series or category`);
+  if ("series" in address) {
+    if (address.series >= chart.series)
+      throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.series} series -- series ${address.series} does not exist`);
+    return { series: address.series };
+  }
+  if (chart.categories !== null && address.category >= chart.categories)
+    throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.categories} categories -- category ${address.category} does not exist`);
+  return { category: address.category };
+};
+var elementOf = (target) => typeof target === "string" || Array.isArray(target) ? target : target.el;
+var planStep = (ctx, entry, step, at) => {
+  const where = at === null ? "" : `step ${at}: `;
+  try {
+    const ref = findEffect(step.type, step.effect, step.dir);
+    if (typeof ref === "string")
+      throw new PptcError("E_SCHEMA", ref);
+    const params = effectParams(ref);
+    if (step.color !== void 0 && !params.color)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'color' (changeFillColor, changeLineColor and changeFontColor do)`);
+    if (step.amount !== void 0 && params.amount === null)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' (growShrink, spin and transparency do)`);
+    if (step.amount !== void 0 && params.amount === "opacity" && step.amount > 100)
+      throw new PptcError("E_SCHEMA", "the amount of transparency is a percentage (0-100)");
+    if (step.path !== void 0 && !params.path)
+      throw new PptcError("E_SCHEMA", "only a motion path (type 'path') takes a 'path'");
+    if (step.duration !== void 0 && !params.duration)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' has no duration of its own`);
+    const target = resolveAnim(ctx, entry, elementOf(step.target));
+    const part = partOf(entry, target, step.target);
+    return {
+      target: target.el,
+      ...idOf(target.found),
+      label: target.label,
+      part,
+      type: step.type,
+      effect: step.effect,
+      dir: ref.dir,
+      start: step.start ?? "click",
+      delay: step.delay ?? 0,
+      duration: step.duration ?? null,
+      repeat: step.repeat ?? null,
+      rewind: step.rewind ?? false,
+      autoReverse: step.autoReverse ?? false,
+      color: step.color ?? null,
+      amount: step.amount ?? null,
+      path: step.path ?? null
+    };
+  } catch (err) {
+    if (err instanceof PptcError && where !== "")
+      throw new PptcError(err.code, `${where}${err.message}`, err.details);
+    throw err;
+  }
+};
+var frameOf = (ctx, entry, step) => {
+  if (typeof step.target !== "string")
+    return specFrame(step.target.spec);
+  const key = step.target;
+  const shape = editableShapes(ctx, entry).find((sh) => sh.name === key);
+  const inherited = shape?.placeholderIdx === null || shape === void 0 ? null : entryLayout(ctx, entry)?.placeholders.find((ph) => ph.idx === shape.placeholderIdx)?.frame ?? null;
+  return shape === void 0 ? null : plannedFrame(entry, key, shape.frame ?? inherited);
+};
+var lintStatic = (ctx, entry, step) => {
+  if (step.type !== "exit" || step.part !== null || typeof step.target === "string" && step.target.includes(""))
+    return null;
+  const frame = frameOf(ctx, entry, step);
+  const covered2 = frame === null ? [] : coveredText(ctx, entry, step.target, frame);
+  if (covered2.length === 0)
+    return null;
+  return {
+    code: "W_ANIM_STATIC",
+    slide: slideAddrOf(ctx, entry),
+    element: step.label,
+    covers: covered2[0],
+    message: `'${step.label}' leaves by an exit effect but lies over the text of '${covered2.join("', '")}': the static picture (print, PDF, no animations) shows it, not the text -- keep the end picture complete (move it off the text, or let the text enter instead)`
+  };
+};
+var fileAdd = (ctx, entry, seq, steps) => {
+  for (const step of steps) {
+    const warning = lintStatic(ctx, entry, step);
+    if (warning !== null)
+      ctx.plan.warnings.push(warning);
+  }
+  fileStep(entry, { kind: "anim", anim: { action: "add", seq, steps } });
+};
+var animAdd = {
+  name: "anim.add",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const step = Object.fromEntries(Object.entries(op).filter(([k]) => k !== "op" && k !== "slide" && k !== "on"));
+    fileAdd(ctx, entry, sequenceOf(ctx, entry, op.on), [planStep(ctx, entry, step, null)]);
+  }
+};
+var animSet = {
+  name: "anim.set",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const seq = sequenceOf(ctx, entry, op.on);
+    const steps = op.steps.map((step, i) => planStep(ctx, entry, step, i));
+    if (op.mode === "replace")
+      fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } });
+    if (steps.length > 0)
+      fileAdd(ctx, entry, seq, steps);
+  }
+};
+var animClear = {
+  name: "anim.clear",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const seq = op.on === void 0 ? null : sequenceOf(ctx, entry, op.on);
+    const target = op.target === void 0 ? null : resolveAnim(ctx, entry, op.target);
+    fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: target?.el ?? null, ...idOf(target?.found ?? null) } });
+  }
+};
+var dropAnimsOf = (entry, gone) => {
+  for (const anim of entry.anims)
+    for (const step of anim.action === "add" ? anim.steps : [])
+      if (step.motion?.kind === "along" && gone(step.motion.connector) && !gone(step.target))
+        throw new PptcError("E_SCHEMA", `connector '${step.motion.label}' guides the move of '${step.label}' an anim.explain planned -- remove the move first (anim.explain again, mode replace), or keep the connector`);
+  entry.steps = entry.steps.flatMap((s) => {
+    if (s.kind !== "anim")
+      return [s];
+    const anim = s.anim;
+    if (anim.seq !== null && anim.seq.kind === "trigger" && gone(anim.seq.el))
+      return [];
+    if (anim.action === "clear")
+      return anim.target !== null && gone(anim.target) ? [] : [s];
+    const steps = anim.steps.filter((st) => !gone(st.target));
+    return steps.length === 0 ? [] : [{ ...s, anim: { ...anim, steps } }];
+  });
+};
+var removedBy = (keys, planned) => (el) => typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el);
+
+// src/core/describe/position.ts
+var horizontalBand = (frame, slideW) => {
+  const rel = frame.w / slideW;
+  const centerX = (frame.x + frame.w / 2) / slideW;
+  if (rel > 0.8)
+    return "full width";
+  if (rel > 0.42)
+    return centerX < 0.5 ? "left half" : "right half";
+  if (centerX < 0.37)
+    return "left column";
+  if (centerX > 0.63)
+    return "right column";
+  return "center column";
+};
+var verticalBand = (frame, slideH) => {
+  const rel = frame.h / slideH;
+  const centerY = (frame.y + frame.h / 2) / slideH;
+  if (rel > 0.8)
+    return "full height";
+  if (centerY < 0.33)
+    return "upper area";
+  if (centerY > 0.67)
+    return "lower area";
+  return "middle area";
+};
+var describePosition = (frame, slideW, slideH) => {
+  const area = Math.round(frame.w * frame.h / (slideW * slideH) * 100);
+  return `${horizontalBand(frame, slideW)}, ${verticalBand(frame, slideH)} (${area}% of slide)`;
+};
+var regionWithin = (outer, inner) => {
+  const x = Math.max(inner.x, outer.x);
+  const y = Math.max(inner.y, outer.y);
+  const r = Math.min(inner.x + inner.w, outer.x + outer.w);
+  const b = Math.min(inner.y + inner.h, outer.y + outer.h);
+  if (r <= x || b <= y)
+    return null;
+  const relW = (r - x) / outer.w;
+  const relH = (b - y) / outer.h;
+  const cx = ((x + r) / 2 - outer.x) / outer.w;
+  const cy = ((y + b) / 2 - outer.y) / outer.h;
+  const hBand = relW > 0.8 ? "full width" : cx < 0.37 ? "left part" : cx > 0.63 ? "right part" : "center";
+  const vBand = relH > 0.8 ? "full height" : cy < 0.37 ? "top area" : cy > 0.63 ? "bottom area" : "middle area";
+  if (hBand === "full width" && vBand === "full height")
+    return "entire image";
+  if (hBand === "full width")
+    return vBand;
+  if (vBand === "full height")
+    return hBand;
+  return `${vBand}, ${hBand}`;
+};
+var coverageFraction = (outer, inners) => {
+  const area = outer.w * outer.h;
+  if (area <= 0)
+    return 0;
+  const rects = [];
+  for (const f of inners) {
+    const x = Math.max(f.x, outer.x);
+    const y = Math.max(f.y, outer.y);
+    const r = Math.min(f.x + f.w, outer.x + outer.w);
+    const b = Math.min(f.y + f.h, outer.y + outer.h);
+    if (r > x && b > y)
+      rects.push({ x, y, w: r - x, h: b - y });
+  }
+  if (rects.length === 0)
+    return 0;
+  const xs = Array.from(new Set(rects.flatMap((f) => [f.x, f.x + f.w]))).sort((a, b) => a - b);
+  let covered2 = 0;
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const x0 = xs[i];
+    const x1 = xs[i + 1];
+    const stripW = x1 - x0;
+    if (stripW <= 0)
+      continue;
+    const ivals = rects.filter((f) => f.x <= x0 && f.x + f.w >= x1).map((f) => [f.y, f.y + f.h]).sort((a, b) => a[0] - b[0]);
+    let yCov = 0;
+    let openS = Infinity;
+    let openE = -Infinity;
+    for (const [s, e] of ivals) {
+      if (s > openE) {
+        if (openE > openS)
+          yCov += openE - openS;
+        openS = s;
+        openE = e;
+      } else if (e > openE)
+        openE = e;
+    }
+    if (openE > openS)
+      yCov += openE - openS;
+    covered2 += stripW * yCov;
+  }
+  return Math.min(1, covered2 / area);
+};
+var nearestAspect = (frame) => {
+  if (frame.h === 0)
+    return "16:9";
+  const ratio = frame.w / frame.h;
+  const known = [
+    ["1:1", 1],
+    ["4:3", 4 / 3],
+    ["3:4", 3 / 4],
+    ["3:2", 3 / 2],
+    ["2:3", 2 / 3],
+    ["16:9", 16 / 9],
+    ["9:16", 9 / 16],
+    ["21:9", 21 / 9],
+    ["2:1", 2],
+    ["1:2", 0.5]
+  ];
+  let best = known[0];
+  for (const k of known)
+    if (Math.abs(k[1] - ratio) < Math.abs(best[1] - ratio))
+      best = k;
+  return best[0];
+};
+
+// src/core/table-grid.ts
+var spansOf = (cell) => {
+  const c = typeof cell === "object" && cell !== null ? cell : {};
+  return { colspan: c.colspan ?? 1, rowspan: c.rowspan ?? 1 };
+};
+var layoutTable = (rows) => {
+  const cols = (rows[0] ?? []).reduce((sum, cell) => sum + spansOf(cell).colspan, 0);
+  const taken = rows.map(() => new Array(cols).fill(false));
+  const cells = [];
+  for (const [r, row] of rows.entries()) {
+    const placed = [];
+    let col = 0;
+    for (const cell of row) {
+      while (col < cols && taken[r]?.[col] === true)
+        col++;
+      const { colspan, rowspan } = spansOf(cell);
+      if (col + colspan > cols)
+        return `row ${r} has more cells than the ${cols} column(s) of the first row`;
+      if (r + rowspan > rows.length)
+        return `the cell at row ${r}, column ${col} spans ${rowspan} rows, but the table ends at row ${rows.length - 1}`;
+      for (let dr = 0; dr < rowspan; dr++) {
+        const line = taken[r + dr];
+        for (let dc = 0; dc < colspan; dc++) {
+          if (line[col + dc] === true)
+            return `the cell at row ${r}, column ${col} overlaps a merged cell at row ${r + dr}, column ${col + dc}`;
+          line[col + dc] = true;
+        }
+      }
+      placed.push({ row: r, col, colspan, rowspan });
+      col += colspan;
+    }
+    const filled = taken[r].filter((t) => t).length;
+    if (filled < cols)
+      return `row ${r} fills ${filled} of the ${cols} column(s) of the first row`;
+    cells.push(placed);
+  }
+  return { cols, cells };
+};
+
+// src/core/table-styles.ts
+var BUILTIN_TABLE_STYLES = [
+  ["No Style, No Grid", "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"],
+  ["Themed Style 1 - Accent 1", "{3C2FFA5D-87B4-456A-9821-1D502468CF0F}"],
+  ["Themed Style 1 - Accent 2", "{284E427A-3D55-4303-BF80-6455036E1DE7}"],
+  ["Themed Style 1 - Accent 3", "{69C7853C-536D-4A76-A0AE-DD22124D55A5}"],
+  ["Themed Style 1 - Accent 4", "{775DCB02-9BB8-47FD-8907-85C794F793BA}"],
+  ["Themed Style 1 - Accent 5", "{35758FB7-9AC5-4552-8A53-C91805E547FA}"],
+  ["Themed Style 1 - Accent 6", "{08FB837D-C827-4EFA-A057-4D05807E0F7C}"],
+  ["No Style, Table Grid", "{5940675A-B579-460E-94D1-54222C63F5DA}"],
+  ["Themed Style 2 - Accent 1", "{D113A9D2-9D6B-4929-AA2D-F23B5EE8CBE7}"],
+  ["Themed Style 2 - Accent 2", "{18603FDC-E32A-4AB5-989C-0864C3EAD2B8}"],
+  ["Themed Style 2 - Accent 3", "{306799F8-075E-4A3A-A7F6-7FBC6576F1A4}"],
+  ["Themed Style 2 - Accent 4", "{E269D01E-BC32-4049-B463-5C60D7B0CCD2}"],
+  ["Themed Style 2 - Accent 5", "{327F97BB-C833-4FB7-BDE5-3F7075034690}"],
+  ["Themed Style 2 - Accent 6", "{638B1855-1B75-4FBE-930C-398BA8C253C6}"],
+  ["Light Style 1", "{9D7B26C5-4107-4FEC-AEDC-1716B250A1EF}"],
+  ["Light Style 1 - Accent 1", "{3B4B98B0-60AC-42C2-AFA5-B58CD77FA1E5}"],
+  ["Light Style 1 - Accent 2", "{0E3FDE45-AF77-4B5C-9715-49D594BDF05E}"],
+  ["Light Style 1 - Accent 3", "{C083E6E3-FA7D-4D7B-A595-EF9225AFEA82}"],
+  ["Light Style 1 - Accent 4", "{D27102A9-8310-4765-A935-A1911B00CA55}"],
+  ["Light Style 1 - Accent 5", "{5FD0F851-EC5A-4D38-B0AD-8093EC10F338}"],
+  ["Light Style 1 - Accent 6", "{68D230F3-CF80-4859-8CE7-A43EE81993B5}"],
+  ["Light Style 2", "{7E9639D4-E3E2-4D34-9284-5A2195B3D0D7}"],
+  ["Light Style 2 - Accent 1", "{69012ECD-51FC-41F1-AA8D-1B2483CD663E}"],
+  ["Light Style 2 - Accent 2", "{72833802-FEF1-4C79-8D5D-14CF1EAF98D9}"],
+  ["Light Style 2 - Accent 3", "{F2DE63D5-997A-4646-A377-4702673A728D}"],
+  ["Light Style 2 - Accent 4", "{17292A2E-F333-43FB-9621-5CBBE7FDCDCB}"],
+  ["Light Style 2 - Accent 5", "{5A111915-BE36-4E01-A7E5-04B1672EAD32}"],
+  ["Light Style 2 - Accent 6", "{912C8C85-51F0-491E-9774-3900AFEF0FD7}"],
+  ["Light Style 3", "{616DA210-FB5B-4158-B5E0-FEB733F419BA}"],
+  ["Light Style 3 - Accent 1", "{BC89EF96-8CEA-46FF-86C4-4CE0E7609802}"],
+  ["Light Style 3 - Accent 2", "{5DA37D80-6434-44D0-A028-1B22A696006F}"],
+  ["Light Style 3 - Accent 3", "{8799B23B-EC83-4686-B30A-512413B5E67A}"],
+  ["Light Style 3 - Accent 4", "{ED083AE6-46FA-4A59-8FB0-9F97EB10719F}"],
+  ["Light Style 3 - Accent 5", "{BDBED569-4797-4DF1-A0F4-6AAB3CD982D8}"],
+  ["Light Style 3 - Accent 6", "{E8B1032C-EA38-4F05-BA0D-38AFFFC7BED3}"],
+  ["Medium Style 1", "{793D81CF-94F2-401A-BA57-92F5A7B2D0C5}"],
+  ["Medium Style 1 - Accent 1", "{B301B821-A1FF-4177-AEE7-76D212191A09}"],
+  ["Medium Style 1 - Accent 2", "{9DCAF9ED-07DC-4A11-8D7F-57B35C25682E}"],
+  ["Medium Style 1 - Accent 3", "{1FECB4D8-DB02-4DC6-A0A2-4F2EBAE1DC90}"],
+  ["Medium Style 1 - Accent 4", "{1E171933-4619-4E11-9A3F-F7608DF75F80}"],
+  ["Medium Style 1 - Accent 5", "{FABFCF23-3B69-468F-B69F-88F6DE6A72F2}"],
+  ["Medium Style 1 - Accent 6", "{10A1B5D5-9B99-4C35-A422-299274C87663}"],
+  ["Medium Style 2", "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}"],
+  ["Medium Style 2 - Accent 1", "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}"],
+  ["Medium Style 2 - Accent 2", "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}"],
+  ["Medium Style 2 - Accent 3", "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}"],
+  ["Medium Style 2 - Accent 4", "{00A15C55-8517-42AA-B614-E9B94910E393}"],
+  ["Medium Style 2 - Accent 5", "{7DF18680-E054-41AD-8BC1-D1AEF772440D}"],
+  ["Medium Style 2 - Accent 6", "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}"],
+  ["Medium Style 3", "{8EC20E35-A176-4012-BC5E-935CFFF8708E}"],
+  ["Medium Style 3 - Accent 1", "{6E25E649-3F16-4E02-A733-19D2CDBF48F0}"],
+  ["Medium Style 3 - Accent 2", "{85BE263C-DBD7-4A20-BB59-AAB30ACAA65A}"],
+  ["Medium Style 3 - Accent 3", "{EB344D84-9AFB-497E-A393-DC336BA19D2E}"],
+  ["Medium Style 3 - Accent 4", "{EB9631B5-78F2-41C9-869B-9F39066F8104}"],
+  ["Medium Style 3 - Accent 5", "{74C1A8A3-306A-4EB7-A6B1-4F7E0EB9C5D6}"],
+  ["Medium Style 3 - Accent 6", "{2A488322-F2BA-4B5B-9748-0D474271808F}"],
+  ["Medium Style 4", "{D7AC3CCA-C797-4891-BE02-D94E43425B78}"],
+  ["Medium Style 4 - Accent 1", "{69CF1AB2-1976-4502-BF36-3FF5EA218861}"],
+  ["Medium Style 4 - Accent 2", "{8A107856-5554-42FB-B03E-39F5DBC370BA}"],
+  ["Medium Style 4 - Accent 3", "{0505E3EF-67EA-436B-97B2-0124C06EBD24}"],
+  ["Medium Style 4 - Accent 4", "{C4B1156A-380E-4F78-BDF5-A606A8083BF9}"],
+  ["Medium Style 4 - Accent 5", "{22838BEF-8BB2-4498-84A7-C5851F593DF1}"],
+  ["Medium Style 4 - Accent 6", "{16D9F66E-5EB9-4882-86FB-DCBF35E3C3E4}"],
+  ["Dark Style 1", "{E8034E78-7F5D-4C2E-B375-FC64B27BC917}"],
+  ["Dark Style 1 - Accent 1", "{125E5076-3810-47DD-B79F-674D7AD40C01}"],
+  ["Dark Style 1 - Accent 2", "{37CE84F3-28C3-443E-9E96-99CF82512B78}"],
+  ["Dark Style 1 - Accent 3", "{D03447BB-5D67-496B-8E87-E561075AD55C}"],
+  ["Dark Style 1 - Accent 4", "{E929F9F4-4A8F-4326-A1B4-22849713DDAB}"],
+  ["Dark Style 1 - Accent 5", "{8FD4443E-F989-4FC4-A0C8-D5A2AF1F390B}"],
+  ["Dark Style 1 - Accent 6", "{AF606853-7671-496A-8E4F-DF71F8EC918B}"],
+  ["Dark Style 2", "{5202B0CA-FC54-4496-8BCA-5EF66A818D29}"],
+  ["Dark Style 2 - Accent 1/Accent 2", "{0660B408-B3CF-4A94-85FC-2B1E0A45F4A2}"],
+  ["Dark Style 2 - Accent 3/Accent 4", "{91EBBBCC-DAD2-459C-BE2E-F6DE35CF9A28}"],
+  ["Dark Style 2 - Accent 5/Accent 6", "{46F890A9-2807-4EBB-B81D-B2AA78EC7F39}"]
+];
+var GUID = /^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}$/;
+var ALIASES = {
+  "table grid": "No Style, Table Grid"
+};
+var nameKey = (name) => name.trim().replace(/\s+/g, " ").toLowerCase();
+var BUILTIN_BY_NAME = new Map(BUILTIN_TABLE_STYLES.map(([name, id]) => [nameKey(name), id]));
+var BUILTIN_BY_ID = new Map(BUILTIN_TABLE_STYLES.map(([name, id]) => [id, name]));
+var resolveTableStyle = (style, deck) => {
+  if (GUID.test(style.trim())) {
+    const id = style.trim().toUpperCase();
+    return BUILTIN_BY_ID.has(id) || deck.some((s) => s.id.toUpperCase() === id) ? id : null;
+  }
+  const key = nameKey(style);
+  const own2 = deck.find((s) => nameKey(s.name) === key);
+  if (own2 !== void 0)
+    return own2.id.toUpperCase();
+  return BUILTIN_BY_NAME.get(key) ?? BUILTIN_BY_NAME.get(nameKey(ALIASES[key] ?? "")) ?? null;
+};
+var tableStyleName = (id, deck) => {
+  const upper = id.trim().toUpperCase();
+  return deck.find((s) => s.id.toUpperCase() === upper)?.name ?? BUILTIN_BY_ID.get(upper) ?? id;
+};
+var unknownTableStyle = (style, deck) => `unknown table style '${style}' -- give a built-in PowerPoint style by name (Light Style 1-3, Medium Style 1-4, Dark Style 1, each plain or '- Accent 1' to '- Accent 6'; Themed Style 1-2 - Accent 1-6; Dark Style 2, 'Dark Style 2 - Accent 1/Accent 2' (3/4, 5/6); 'No Style, No Grid', 'No Style, Table Grid') or GUID` + (deck.length > 0 ? `, or a style of the deck (${deck.map((s) => `'${s.name}'`).join(", ")})` : "");
+
+// src/core/ops/elements.ts
+var PROMPT_BOX_PREFIX = "PptcPromptBox";
+var specFrame = (spec) => spec.type === "connector" ? null : rotatedBox(spec.frame);
+var rotatedBox = (f) => {
+  if (f.w === void 0 || f.h === void 0)
+    return null;
+  const rad = (f.rotation ?? 0) * Math.PI / 180;
+  const cos = Math.abs(Math.cos(rad));
+  const sin = Math.abs(Math.sin(rad));
+  const w = f.w * cos + f.h * sin;
+  const h = f.w * sin + f.h * cos;
+  return { x: f.x + (f.w - w) / 2, y: f.y + (f.h - h) / 2, w, h };
+};
+var lintPlacement = (ctx, name, frame, slide) => {
+  if (ctx.grid === null)
+    return;
+  const box = rotatedBox(frame) ?? ((frame.rotation ?? 0) === 0 ? frame : null);
+  const warning = box === null ? null : lintGuides(name, box, ctx.grid, slide);
+  if (warning !== null)
+    ctx.plan.warnings.push(warning);
+};
+var checkTable = (spec, name) => {
+  const rows = [...spec.data.headers !== void 0 ? [spec.data.headers] : [], ...spec.data.rows];
+  const grid = layoutTable(rows);
+  if (typeof grid === "string")
+    throw new PptcError("E_SCHEMA", `table '${name}': ${grid}`);
+  for (const field of ["colWidths", "colAlign"]) {
+    const values = spec[field];
+    if (values !== void 0 && values.length !== grid.cols)
+      throw new PptcError(
+        "E_SCHEMA",
+        `table '${name}': '${field}' has ${values.length} value(s), the table has ${grid.cols} column(s)`
+      );
+  }
+};
+var tableStyleId = (style, name, styles) => {
+  const id = resolveTableStyle(style, styles);
+  if (id === null)
+    throw new PptcError("E_SCHEMA", `table '${name}': ${unknownTableStyle(style, styles)}`);
+  return id;
+};
+var collectElementSizes = (spec) => {
+  switch (spec.type) {
+    case "textbox":
+      return richTextSizes(spec.text);
+    case "shape":
+      return [
+        ...spec.fontSize !== void 0 ? [spec.fontSize] : [],
+        ...spec.text !== void 0 ? richTextSizes(spec.text) : []
+      ];
+    case "table":
+      return [
+        ...spec.data.style?.fontSize !== void 0 ? [spec.data.style.fontSize] : [],
+        ...[...spec.data.headers ?? [], ...spec.data.rows.flat()].flatMap((cell) => typeof cell === "object" ? richTextSizes(cell.text) : [])
+      ];
+    case "chart":
+      return spec.data.fontSize !== void 0 ? [spec.data.fontSize] : [];
+    default:
+      return [];
+  }
+};
+var plannedExtent = (entry, name, frame) => {
+  let f = frame;
+  for (const edit of entry.edits)
+    if (edit.name === name && edit.set.frame !== void 0) {
+      const patch = edit.set.frame;
+      const base = f ?? { x: patch.x ?? 0, y: patch.y ?? 0, w: patch.w ?? 0, h: patch.h ?? 0 };
+      f = {
+        x: patch.x ?? base.x,
+        y: patch.y ?? base.y,
+        w: patch.w ?? base.w,
+        h: patch.h ?? base.h,
+        ...(patch.rotation ?? base.rotation) !== void 0 && { rotation: patch.rotation ?? base.rotation }
+      };
+    }
+  return f;
+};
+var plannedFrame = (entry, name, frame) => {
+  const f = plannedExtent(entry, name, frame);
+  return f === null || f.w === 0 || f.h === 0 ? null : f.rotation === void 0 ? f : rotatedBox(f);
+};
+var plannedAtBack = (entry, target) => entry.zOrder.findLast((z2) => z2.target === target)?.zOrder === "back";
+var blank = (text) => text === void 0 || richTextToPlain(text).join("").trim() === "";
+var plainPanel = (spec) => (spec.type === "shape" || spec.type === "textbox") && blank(spec.text);
+var textless = (entry, shape) => {
+  if (shape.placeholderIdx !== null || shape.type !== "shape" && shape.type !== "textbox")
+    return false;
+  const edit = entry.edits.findLast((e) => e.name === shape.name && e.set.text !== void 0);
+  return edit !== void 0 ? blank(edit.set.text) : (shape.text ?? "").trim() === "";
+};
+var overlapObstacles = (ctx, entry, self2 = null) => {
+  const obstacles = [];
+  const layout = entryLayout(ctx, entry);
+  const shapes = existingShapes(ctx, entry);
+  if (layout !== null) {
+    for (const ph of layout.placeholders) {
+      const name = entry.source.kind === "seed" ? seedPlaceholderName(ph.idx) : shapes.find((sh) => sh.placeholderIdx === ph.idx)?.name ?? null;
+      const frame = name === null ? ph.frame : plannedFrame(entry, name, ph.frame);
+      if (ph.kind !== "picture" && frame !== null && (name === null || name !== self2 && !plannedAtBack(entry, name)))
+        obstacles.push({ name: ph.name, frame });
+    }
+    for (const frame of layout.reserved)
+      obstacles.push({ name: "footer/slide-number/date area", frame });
+  }
+  for (const sh of shapes) {
+    const frame = plannedFrame(entry, sh.name, sh.frame);
+    if (frame !== null && sh.name !== self2 && !sh.name.startsWith(PROMPT_BOX_PREFIX) && sh.placeholderKind !== "picture" && sh.type !== "picture" && sh.type !== "connector" && !plannedAtBack(entry, sh.name) && !textless(entry, sh) && !entry.removeNames.some((rm) => nameMatches(sh.name, rm)))
+      obstacles.push({ name: sh.name, frame });
+  }
+  for (const planned of entry.elements) {
+    const frame = specFrame(planned.spec);
+    if (frame !== null && !plainPanel(planned.spec) && planned.spec.type !== "image" && !plannedAtBack(entry, planned) && (planned.name === null || !planned.name.startsWith(PROMPT_BOX_PREFIX) && planned.name !== self2))
+      obstacles.push({ name: planned.name ?? planned.spec.type, frame });
+  }
+  return obstacles;
+};
+var plannedStack = (ctx, entry) => {
+  const shapes = existingShapes(ctx, entry);
+  const order = shapes.map((sh) => sh.name);
+  const bands = /* @__PURE__ */ new Map();
+  const find = (target, band) => order.indexOf(band !== void 0 ? bands.get(band) ?? target : target);
+  const move = (at, zOrder) => {
+    const item = order[at];
+    order.splice(at, 1);
+    const to = zOrder === "front" ? order.length : zOrder === "back" ? 0 : zOrder === "forward" ? Math.min(at + 1, order.length) : Math.max(at - 1, 0);
+    order.splice(to, 0, item);
+  };
+  for (const step of entry.steps)
+    switch (step.kind) {
+      case "remove": {
+        const at = find(step.name, step.band);
+        if (at >= 0)
+          order.splice(at, 1);
+        break;
+      }
+      case "band": {
+        const slot = ctx.deck.layoutBands?.[entry.layoutIndex]?.find((b) => b.type === step.band);
+        const copies = step.content !== false && slot !== void 0 && layoutBand(ctx, entry, step.band);
+        if (step.content !== false && !copies)
+          break;
+        const own2 = (item) => item === bands.get(step.band) || typeof item === "string" && bandOfKind(shapes.find((sh) => sh.name === item)?.placeholderKind ?? null) === step.band;
+        for (let at = order.findIndex(own2); at >= 0; at = order.findIndex(own2))
+          order.splice(at, 1);
+        bands.delete(step.band);
+        if (slot !== void 0 && copies) {
+          const copy = { band: step.band, name: slot.name, frame: slot.frame };
+          const later = order.findIndex((item) => [...bands].some(([type, b]) => b === item && BAND_TYPES.indexOf(type) > BAND_TYPES.indexOf(step.band)));
+          order.splice(later < 0 ? order.length : later, 0, copy);
+          bands.set(step.band, copy);
+        }
+        break;
+      }
+      case "add":
+        order.push(step.element);
+        move(order.length - 1, step.zOrder);
+        break;
+      case "zOrder": {
+        const at = find(step.target, step.band);
+        if (at >= 0)
+          move(at, step.zOrder);
+        break;
+      }
+      default:
+        break;
+    }
+  return order;
+};
+var coveringOverlaps = (ctx, entry, target, name, frame, slide) => {
+  const order = plannedStack(ctx, entry);
+  const at = order.indexOf(target);
+  const shapes = existingShapes(ctx, entry);
+  const warnings = [];
+  for (const above of at < 0 ? [] : order.slice(at + 1)) {
+    const sh = typeof above === "string" ? shapes.find((s) => s.name === above) : void 0;
+    const cover = typeof above === "string" ? sh === void 0 || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame) : "band" in above ? above.frame : specFrame(above.spec);
+    const coverName = typeof above === "string" ? above : "band" in above ? above.name : above.name ?? above.spec.type;
+    if (cover === null || coverName.startsWith(PROMPT_BOX_PREFIX))
+      continue;
+    const overlap = lintElementOverlap(coverName, cover, [{ name, frame }], slide);
+    if (overlap !== null)
+      warnings.push(overlap);
+  }
+  return warnings;
+};
+var emptyPlaceholder = (entry, sh) => {
+  const set2 = entry.steps.findLast((s) => s.kind === "fill" && s.fill.phName === sh.name && s.fill.text !== void 0 || s.kind === "edit" && s.edit.name === sh.name && s.edit.set.text !== void 0);
+  const text = set2?.kind === "fill" ? set2.fill.text : set2?.kind === "edit" ? set2.edit.set.text : void 0;
+  return text !== void 0 ? blank(text) : (sh.text ?? "").trim() === "";
+};
+var coveredText = (ctx, entry, target, frame) => {
+  const order = plannedStack(ctx, entry);
+  const at = order.indexOf(target);
+  const shapes = existingShapes(ctx, entry);
+  const layout = entryLayout(ctx, entry);
+  const covered2 = [];
+  for (const below of at < 0 ? [] : order.slice(0, at)) {
+    let name;
+    let box;
+    if (typeof below === "string") {
+      const sh = shapes.find((s) => s.name === below);
+      if (sh === void 0 || ["picture", "connector", "other"].includes(sh.type) || sh.placeholderKind === "picture" || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || sh.type === "placeholder" && emptyPlaceholder(entry, sh))
+        continue;
+      const inherited = sh.placeholderIdx === null ? null : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null;
+      name = entry.renamed.get(below) ?? below;
+      box = plannedFrame(entry, below, sh.frame ?? inherited);
+    } else if ("band" in below) {
+      name = below.name;
+      box = below.frame;
+    } else {
+      if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
+        continue;
+      name = below.name ?? below.spec.type;
+      box = specFrame(below.spec);
+    }
+    if (box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null)
+      covered2.push(name);
+  }
+  return covered2;
+};
+var elAdd = {
+  name: "el.add",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    for (const spec of op.elements) {
+      const frame = specFrame(spec);
+      const name = spec.name ?? spec.type;
+      if (spec.type === "table") {
+        checkTable(spec, name);
+        if (spec.style !== void 0)
+          spec.style = tableStyleId(spec.style, name, ctx.deck.tableStyles ?? []);
+      }
+      if (!name.startsWith(PROMPT_BOX_PREFIX)) {
+        const slideAddr = slideAddrOf(ctx, entry);
+        if (frame !== null && spec.zOrder !== "back") {
+          const overlap = lintElementOverlap(name, frame, overlapObstacles(ctx, entry), slideAddr);
+          if (overlap !== null)
+            ctx.plan.warnings.push(overlap);
+        }
+        if (spec.type !== "connector" && !(spec.type === "shape" && spec.shape === "line") && spec.zOrder !== "back")
+          lintPlacement(ctx, name, spec.frame, slideAddr);
+        const tooSmall = lintFontSize({ element: name }, collectElementSizes(spec), ctx.minFontPt, slideAddr);
+        if (tooSmall !== null)
+          ctx.plan.warnings.push(tooSmall);
+      }
+      if (spec.name?.startsWith("!!") === true) {
+        const taken = [
+          ...siblings(entry, editableShapes(ctx, entry), null).map((f) => f.name),
+          ...entry.elements.map((e) => e.rename ?? e.name ?? "")
+        ].filter((n) => n === spec.name);
+        if (taken.length > 0)
+          throw new PptcError("E_ADDR_AMBIGUOUS", `the slide has an element named '${spec.name}' already -- a Morph name (!!) is the slide's only element of its name: choose another one`, { conflicts: taken });
+      }
+      const glue = spec.type === "connector" ? planGlue(ctx, entry, name, spec) : void 0;
+      fileStep(entry, {
+        kind: "add",
+        element: { name: spec.name ?? null, spec, ...glue !== void 0 && { glue } },
+        zOrder: spec.zOrder ?? "front"
+      });
+    }
+  }
+};
+var elRm = {
+  name: "el.rm",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const path11 = addressPath(op.name);
+    const last = path11[path11.length - 1];
+    const cancel = path11.length > 1 ? [] : entry.elements.filter((e) => e.name !== null && nameMatches(e.name, last));
+    const level = () => {
+      try {
+        return candidates(entry, existingShapes(ctx, entry), op.name);
+      } catch (err) {
+        if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
+          checkRegrouped(entry, null, op.name);
+        throw err;
+      }
+    };
+    const { list, parent } = path11.length > 1 ? level() : {
+      list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
+      parent: null
+    };
+    const matches = list.filter((f) => nameMatches(f.name, last));
+    for (const element of cancel)
+      checkRegrouped(entry, { kind: "planned", element }, op.name);
+    for (const found of matches)
+      checkRegrouped(entry, { kind: "existing", found: { ...found, groups: [], parent: null, label: found.name } }, op.name);
+    if (cancel.length === 0 && matches.length === 0)
+      checkRegrouped(entry, null, op.name);
+    if (cancel.length === 0 && matches.length === 0)
+      throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
+    if (parent !== null && matches.length === list.length && matches.length > 0)
+      throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- remove the group itself (el.rm '${parent.name}')`);
+    planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry));
+    dropAnimsOf(entry, removedBy(matches.map((f) => f.key), cancel));
+    dropSteps(entry, (s) => s.kind === "add" && cancel.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target));
+    for (const found of matches) {
+      const band = parent === null ? bandTag(entry, found.shape) : void 0;
+      fileStep(entry, { kind: "remove", name: found.key, ...band !== void 0 && { band } });
+      dropEdits(entry, found.key);
+    }
+  }
+};
+var PROMPT_FILL = "FFFBE6";
+var PROMPT_BORDER = "C00000";
+var imgPrompts = {
+  name: "img.prompts",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const layout = entryLayout(ctx, entry);
+    if (layout === null)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        "cannot place prompt boxes: the slide's layout is unknown"
+      );
+    const pics = layout.placeholders.filter((p2) => p2.kind === "picture" && p2.frame !== null);
+    if (pics.length === 0)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        `layout '${layout.name}' has no picture placeholders`
+      );
+    const promptFor = (idx) => typeof op.prompts === "string" ? op.prompts : op.prompts[String(idx)] ?? null;
+    for (const pic of pics) {
+      const text = promptFor(pic.idx);
+      if (text === null)
+        continue;
+      const frame = pic.frame;
+      const aspect = nearestAspect(frame);
+      const spec = {
+        type: "textbox",
+        frame: { x: frame.x, y: frame.y, w: Math.max(frame.w * 0.5, 2), h: Math.max(frame.h * 0.4, 0.8) },
+        text: [
+          { text: `IMAGE PROMPT \xB7 ${aspect}`, bold: true, size: 9, color: PROMPT_BORDER },
+          { text, size: 9, color: "4A4A4A" }
+        ],
+        fill: PROMPT_FILL,
+        border: PROMPT_BORDER,
+        borderPt: 1
+      };
+      fileStep(entry, { kind: "add", element: { name: `${PROMPT_BOX_PREFIX}-${pic.idx}`, spec }, zOrder: "front" });
+    }
+  }
+};
+var metaProps = {
+  name: "meta.props",
+  plan(ctx, op) {
+    const { custom: custom2, ...core } = op.set;
+    const coreEntries = Object.entries(core).filter(([, v]) => v !== void 0);
+    if (coreEntries.length > 0) {
+      const patch = { ...ctx.plan.props ?? {} };
+      for (const [key, value] of coreEntries)
+        patch[key] = value;
+      ctx.plan.props = patch;
+    }
+    if (custom2 !== void 0) {
+      const patch = { ...ctx.plan.customProps ?? {} };
+      for (const [key, value] of Object.entries(custom2))
+        patch[key] = value;
+      ctx.plan.customProps = patch;
+    }
+  }
+};
+
+// src/core/ops/relayout.ts
+var BANDS = ["dt", "ftr", "sldNum", "hdr"];
+var TITLES = ["title", "ctrTitle"];
+var TEXTS = ["body", "subTitle", "obj"];
+var family = (type) => TITLES.includes(type) ? "title" : type;
+var accepts = (slot, content) => {
+  if (TITLES.includes(slot.type))
+    return TITLES;
+  switch (content) {
+    case "picture":
+      return ["pic", "obj"];
+    case "table":
+      return ["tbl", "obj"];
+    case "chart":
+      return ["chart", "obj"];
+    case "graphic":
+      return [slot.type, "obj"];
+    case "text":
+      return TEXTS;
+    default:
+      return slot.type === "pic" ? ["pic", "obj"] : TEXTS.includes(slot.type) ? TEXTS : [slot.type, "obj"];
+  }
+};
+var shows = (entry, slot) => {
+  if (slot.content !== null)
+    return slot.content;
+  if (entry.fills.some((f) => f.phName === slot.name && f.image !== void 0))
+    return "picture";
+  if (entry.fills.some((f) => f.phName === slot.name && !blank(f.text)) || entry.edits.some((e) => e.name === slot.name && !blank(e.set.text)))
+    return "text";
+  return null;
+};
+var match = (slots, targets2) => {
+  const taken = /* @__PURE__ */ new Map();
+  const free = [...targets2].sort((a, b) => a.idx - b.idx);
+  const order = [...slots].sort((a, b) => a.slot.idx - b.slot.idx);
+  const rounds = [
+    ({ slot }, t) => slot.idx === t.idx && family(slot.type) === family(t.type),
+    ({ slot, content }, t) => slot.idx === t.idx && accepts(slot, content).includes(t.type),
+    ({ slot }, t) => family(slot.type) === family(t.type),
+    ({ slot, content }, t) => accepts(slot, content).includes(t.type)
+  ];
+  for (const round of rounds)
+    for (const s of order) {
+      if (taken.has(s.slot))
+        continue;
+      const at = free.findIndex((t) => round(s, t));
+      if (at >= 0) {
+        taken.set(s.slot, free[at]);
+        free.splice(at, 1);
+      }
+    }
+  return taken;
+};
+var sameFrame = (a, b) => Math.abs(a.x - b.x) <= 0.011 && Math.abs(a.y - b.y) <= 0.011 && Math.abs(a.w - b.w) <= 0.011 && Math.abs(a.h - b.h) <= 0.011;
+var shapeOf = (shapes, slot) => shapes.find((sh) => sh.name === slot.name && sh.placeholderIdx === slot.idx) ?? shapes.find((sh) => sh.name === slot.name);
+var renameSeeded = (entry, actions) => {
+  const plan = entry.relayout;
+  const names = new Set(plan.shapes.map((sh) => sh.name));
+  const renames = /* @__PURE__ */ new Map();
+  for (let changed = true; changed; ) {
+    changed = false;
+    for (const action of actions) {
+      const name = action.rename ?? action.name;
+      const wanted = seedPlaceholderName(action.idx);
+      if ((action.action === "retarget" || action.action === "orphan") && /^PptcPh-\d+$/.test(name) && name !== wanted && !names.has(wanted)) {
+        names.delete(name);
+        names.add(wanted);
+        action.rename = wanted;
+        changed = true;
+      }
+    }
+  }
+  for (const action of actions)
+    if (action.rename !== void 0)
+      renames.set(action.name, action.rename);
+  if (renames.size === 0)
+    return;
+  const to = (name) => renames.get(name) ?? name;
+  for (const shape of plan.shapes)
+    shape.name = to(shape.name);
+  for (const slot of plan.slots)
+    slot.name = to(slot.name);
+  entry.renamed = new Map([...entry.renamed].map(([key, name]) => [to(key), name]));
+  for (const step of entry.steps)
+    switch (step.kind) {
+      case "fill":
+        step.fill.phName = to(step.fill.phName);
+        break;
+      case "edit":
+        step.edit.name = to(step.edit.name);
+        break;
+      case "zOrder":
+        if (typeof step.target === "string")
+          step.target = to(step.target);
+        break;
+      case "remove":
+        step.name = to(step.name);
+        break;
+      case "replace":
+        step.replace.skip = step.replace.skip.map(to);
+        for (const cell of step.replace.skipCells)
+          cell.name = to(cell.name);
+        break;
+      case "anim": {
+        const anim = step.anim;
+        if (anim.seq !== null && anim.seq.kind === "trigger" && typeof anim.seq.el === "string")
+          anim.seq.el = to(anim.seq.el);
+        if (anim.action === "clear" && typeof anim.target === "string")
+          anim.target = to(anim.target);
+        if (anim.action === "add") {
+          for (const st of anim.steps)
+            if (typeof st.target === "string")
+              st.target = to(st.target);
+        }
+        break;
+      }
+      default:
+        break;
+    }
+};
+var startPlan = (ctx, part) => {
+  const slide = ctx.deck.slides.find((s) => s.part === part);
+  const shapes = structuredClone(slide?.shapes ?? []);
+  const slots = structuredClone(slide?.slots ?? shapes.flatMap((sh) => sh.placeholderIdx === null ? [] : [{
+    name: sh.name,
+    idx: sh.placeholderIdx,
+    content: (sh.text ?? "").trim() === "" ? null : "text",
+    type: sh.placeholderKind === "title" ? "title" : sh.placeholderKind === "picture" ? "pic" : "obj"
+  }]));
+  return { steps: [], slots, shapes };
+};
+var planRelayout = (ctx, entry, layoutIndex) => {
+  if (entry.source.kind !== "self")
+    throw new PptcError("E_SCHEMA", "the slide is added in this document -- give the layout in its slide.add");
+  if (layoutIndex === entry.layoutIndex)
+    return;
+  const before = entryLayout(ctx, entry);
+  const after = ctx.deckLayouts[layoutIndex];
+  const targets2 = ctx.deck.layoutSlots?.[layoutIndex] ?? after.placeholders.map((p2) => ({
+    idx: p2.idx,
+    type: p2.kind === "title" ? "title" : p2.kind === "subtitle" ? "subTitle" : p2.kind === "picture" ? "pic" : "obj"
+  }));
+  entry.relayout ??= startPlan(ctx, entry.source.part);
+  const plan = entry.relayout;
+  const gone = (slot) => entry.removeNames.includes(slot.name);
+  const live = plan.slots.filter((s) => !gone(s));
+  const matched = match(
+    live.filter((s) => !BANDS.includes(s.type)).map((slot) => ({ slot, content: shows(entry, slot) })),
+    targets2.filter((t) => !BANDS.includes(t.type))
+  );
+  for (const slot of live.filter((s) => BANDS.includes(s.type))) {
+    const band = targets2.find((t) => t.type === slot.type);
+    if (band !== void 0)
+      matched.set(slot, band);
+  }
+  const used = /* @__PURE__ */ new Set([...targets2.map((t) => t.idx), ...[...matched.values()].map((t) => t.idx)]);
+  let fresh = Math.max(0, ...used, ...plan.slots.map((s) => s.idx)) + 1;
+  const actions = [];
+  const kept = [];
+  const addr = slideAddrOf(ctx, entry);
+  const lints = [];
+  for (const slot of plan.slots) {
+    const shape = shapeOf(plan.shapes, slot);
+    const oldPh = before?.placeholders.find((p2) => p2.idx === slot.idx);
+    const target = matched.get(slot);
+    if (gone(slot)) {
+      actions.push({ name: slot.name, action: "keep", type: slot.type, idx: slot.idx, frame: null });
+      kept.push(slot);
+      continue;
+    }
+    if (target === void 0 && shows(entry, slot) === null) {
+      actions.push({ name: slot.name, action: "remove", type: slot.type, idx: slot.idx, frame: null });
+      if (shape !== void 0)
+        plan.shapes.splice(plan.shapes.indexOf(shape), 1);
+      dropEdits(entry, slot.name);
+      dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name);
+      dropAnimsOf(entry, removedBy([slot.name], []));
+      continue;
+    }
+    let frame = null;
+    let action;
+    const newPh = target === void 0 ? void 0 : after.placeholders.find((p2) => p2.idx === target.idx);
+    if (target !== void 0) {
+      const own2 = shape?.frame ?? null;
+      const follows = own2 === null || oldPh?.frame != null && sameFrame(own2, oldPh.frame) && shape?.rotation === void 0;
+      if (follows && shape?.type !== "table" && !BANDS.includes(target.type))
+        frame = shape?.type === "placeholder" ? own2 === null ? null : "inherit" : newPh?.frame ?? null;
+      action = { name: slot.name, action: "retarget", type: target.type, idx: target.idx, frame };
+    } else {
+      const idx = used.has(slot.idx) ? fresh++ : slot.idx;
+      used.add(idx);
+      if ((shape?.frame ?? null) === null && oldPh?.frame != null)
+        frame = oldPh.frame;
+      action = { name: slot.name, action: "orphan", type: slot.type, idx, frame };
+    }
+    actions.push(action);
+    kept.push(slot);
+    const oldIdx = slot.idx;
+    slot.type = action.type;
+    slot.idx = action.idx;
+    if (shape !== void 0) {
+      if (shape.placeholderIdx !== null)
+        shape.placeholderIdx = action.idx;
+      if (newPh !== void 0 && shape.placeholderKind !== null)
+        shape.placeholderKind = newPh.kind;
+      if (frame === "inherit")
+        shape.frame = null;
+      else if (frame !== null)
+        shape.frame = { ...frame };
+    }
+    const frameNow = shape?.frame ?? (target !== void 0 ? newPh?.frame : oldPh?.frame) ?? null;
+    for (const fill of entry.fills.filter((f) => f.phName === slot.name && f.phIdx === oldIdx)) {
+      fill.phIdx = action.idx;
+      if (frameNow !== null)
+        fill.frame = { ...frameNow };
+    }
+    if (action.action === "retarget" && newPh !== void 0 && (shape?.frame ?? null) === null && shows(entry, slot) === "text") {
+      const fill = entry.fills.findLast((f) => f.phName === slot.name && f.text !== void 0 && !f.append);
+      const text = fill?.text ?? shape?.text ?? null;
+      lints.push(() => {
+        const warning = text === null ? null : lintPlaceholderText(
+          text,
+          newPh,
+          addr,
+          { count: shape?.columns ?? 1, gap: shape?.columnGap ?? 0 }
+        );
+        if (warning !== null)
+          ctx.plan.warnings.push(warning);
+      });
+    }
+    const wasOrphan = plan.steps.some((s) => s.actions.some((a) => a.action === "orphan" && (a.rename ?? a.name) === slot.name));
+    const orphanFrame = action.action === "orphan" || wasOrphan && frame === null ? shape?.frame ?? null : null;
+    if (orphanFrame !== null && shape !== void 0)
+      lints.push(() => {
+        const overlap = lintElementOverlap(shape.name, orphanFrame, overlapObstacles(ctx, entry, shape.name), addr);
+        if (overlap !== null)
+          ctx.plan.warnings.push(overlap);
+      });
+  }
+  plan.slots = kept;
+  renameSeeded(entry, actions);
+  const create2 = [];
+  const taken = new Set(matched.values());
+  for (const target of targets2.filter((t) => !BANDS.includes(t.type) && !taken.has(t))) {
+    const newPh = after.placeholders.find((p2) => p2.idx === target.idx);
+    let name = seedPlaceholderName(target.idx);
+    for (let n = 2; plan.shapes.some((sh) => sh.name === name); n++)
+      name = `${seedPlaceholderName(target.idx)}.${n}`;
+    create2.push({ idx: target.idx, name });
+    plan.slots.push({ name, type: target.type, idx: target.idx, content: null });
+    plan.shapes.push({
+      name,
+      id: 0,
+      type: "placeholder",
+      placeholderIdx: target.idx,
+      placeholderKind: newPh?.kind ?? "other",
+      frame: null,
+      text: null
+    });
+  }
+  const step = { layoutIndex, actions, create: create2 };
+  plan.steps.push(step);
+  fileStep(entry, { kind: "relayout", relayout: step });
+  entry.layoutIndex = layoutIndex;
+  for (const lint of lints)
+    lint();
+};
+
+// src/core/ops/slide-edit.ts
+var slideFill = {
+  name: "slide.fill",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    if (op.layout !== void 0 && entry.regrouped.length > 0)
+      throw new PptcError("E_SCHEMA", `the slide was regrouped by op ${entry.regrouped[0]?.op ?? 0} (el.group / el.ungroup) of this document -- change its layout in an apply before the regroup, or in the next one`);
+    if (op.layout !== void 0)
+      planRelayout(ctx, entry, resolveLayout(ctx, op.layout, ctx.deckLayouts));
+    planFill(ctx, entry, op);
+  }
+};
+var slideRm = {
+  name: "slide.rm",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
+    for (const [name, ref] of ctx.plan.refs)
+      if (ref === entry)
+        ctx.plan.refs.delete(name);
+  }
+};
+var slideMove = {
+  name: "slide.move",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    if (op.to >= ctx.plan.entries.length)
+      throw new PptcError(
+        "E_ADDR_NOTFOUND",
+        `move target ${op.to} out of range (0-${ctx.plan.entries.length - 1})`
+      );
+    ctx.plan.entries.splice(ctx.plan.entries.indexOf(entry), 1);
+    ctx.plan.entries.splice(op.to, 0, entry);
+    joinNeighbour(ctx, entry);
+  }
+};
+var slideCopy = {
+  name: "slide.copy",
+  plan(ctx, op) {
+    const source = resolveEntry(ctx, op.slide);
+    const copy = source.copy(ctx.nextVirtualId--);
+    ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
+    registerRef(ctx, op.ref, copy);
+  }
+};
+
+// src/core/ops/el-set-table.ts
+var AUTO_ROW = 0.3;
+var scaleTo = (sizes, total) => {
+  const sum = sizes.reduce((a, b) => a + b, 0);
+  return sum > 0 ? sizes.map((v) => v * total / sum) : sizes;
+};
+var mergeAt = (merges, row, col) => merges.find((m) => m.row <= row && row < m.row + m.rowspan && m.col <= col && col < m.col + m.colspan) ?? null;
+var spansInto = (merges, row) => merges.find((m) => m.rowspan > 1 && m.row < row && row < m.row + m.rowspan) ?? null;
+var spansAcross = (merges, col) => merges.find((m) => m.colspan > 1 && m.col < col && col < m.col + m.colspan) ?? null;
+var mergedColumn = (merges, col) => merges.find((m) => m.colspan > 1 && m.col <= col && col < m.col + m.colspan) ?? null;
+var columnsToRemove = (set2, cols, merges, fail) => {
+  const remove = [...new Set(set2.removeCols ?? [])].sort((a, b) => b - a);
+  for (const col of remove) {
+    if (col >= cols)
+      fail(`column ${col} is out of range (0-${cols - 1})`);
+    const merge2 = mergedColumn(merges, col);
+    if (merge2 !== null)
+      fail(`column ${col} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+  }
+  if (remove.length >= cols)
+    fail("a table keeps at least one column");
+  return remove;
+};
+var columnsToAdd = (add, cols, rows, merges, fail) => {
+  const at = add.at ?? cols;
+  if (at > cols)
+    fail(`column position ${at} is out of range (0-${cols})`);
+  const merge2 = spansAcross(merges, at);
+  if (merge2 !== null)
+    fail(`column position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+  for (const [i, col] of (add.cols ?? []).entries())
+    if (col.length !== rows)
+      fail(`added column ${i} has ${col.length} value(s), the table has ${rows} row(s)`);
+  return { at, n: add.cols?.length ?? add.count ?? 0 };
+};
+var applyTableEdit = (model, set2, name) => {
+  const fail = (message) => {
+    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
+  };
+  if (set2.removeRows !== void 0) {
+    const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
+    for (const row of rows) {
+      if (row >= model.origin.length)
+        fail(`row ${row} is out of range (0-${model.origin.length - 1})`);
+      const merge2 = model.merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
+      if (merge2 !== void 0)
+        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    }
+    if (rows.length >= model.origin.length)
+      fail("a table keeps at least one row");
+    if (rows.includes(0))
+      model.header = false;
+    for (const row of rows) {
+      model.origin.splice(row, 1);
+      model.heights.splice(row, 1);
+      model.merges = model.merges.filter((m) => m.row !== row).map((m) => m.row > row ? { ...m, row: m.row - 1 } : m);
+    }
+  }
+  if (set2.removeCols !== void 0)
+    for (const col of columnsToRemove(set2, model.cols, model.merges, fail)) {
+      model.colOrigin.splice(col, 1);
+      model.widths.splice(col, 1);
+      model.cols--;
+      model.merges = model.merges.filter((m) => m.col !== col).map((m) => m.col > col ? { ...m, col: m.col - 1 } : m);
+    }
+  if (set2.addRows !== void 0) {
+    const at = set2.addRows.at ?? model.origin.length;
+    if (at > model.origin.length)
+      fail(`row position ${at} is out of range (0-${model.origin.length})`);
+    if (at === 0 && model.header)
+      fail("row 0 is the header row -- insert at 1 or later");
+    const merge2 = spansInto(model.merges, at);
+    if (merge2 !== null)
+      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    for (const [i, row] of set2.addRows.rows.entries())
+      if (row.length !== model.cols)
+        fail(`added row ${i} has ${row.length} cell(s), the table has ${model.cols} column(s)`);
+    const n = set2.addRows.rows.length;
+    const like = model.heights[at === 1 && model.heights.length > 1 ? 1 : at > 0 ? at - 1 : 0] ?? 0;
+    model.origin.splice(at, 0, ...new Array(n).fill(null));
+    model.heights.splice(at, 0, ...new Array(n).fill(like));
+    model.merges = model.merges.map((m) => m.row >= at ? { ...m, row: m.row + n } : m);
+  }
+  if (set2.addCols !== void 0) {
+    const { at, n } = columnsToAdd(set2.addCols, model.cols, model.origin.length, model.merges, fail);
+    model.colOrigin.splice(at, 0, ...new Array(n).fill(null));
+    model.widths.splice(at, 0, ...new Array(n).fill(model.widths[at > 0 ? at - 1 : 0] ?? 0));
+    model.cols += n;
+    model.merges = model.merges.map((m) => m.col >= at ? { ...m, col: m.col + n } : m);
+  }
+  if (set2.banding?.firstRow !== void 0)
+    model.header = set2.banding.firstRow;
+  for (const cell of set2.cells ?? []) {
+    if (cell.row >= model.origin.length || cell.col >= model.cols)
+      fail(`cell row ${cell.row}, column ${cell.col} is out of range (${model.origin.length} row(s), ${model.cols} column(s))`);
+    const merge2 = mergeAt(model.merges, cell.row, cell.col);
+    if (merge2 !== null && (merge2.row !== cell.row || merge2.col !== cell.col))
+      fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    const origin = model.origin[cell.row];
+    const colOrigin = model.colOrigin[cell.col];
+    if (cell.text !== void 0 && origin !== null && origin !== void 0 && colOrigin !== null && colOrigin !== void 0)
+      model.overwritten.add(`${origin},${colOrigin}`);
+  }
+  if (set2.frame?.w !== void 0)
+    model.widths = scaleTo(model.widths, set2.frame.w);
+  if (set2.frame?.h !== void 0)
+    model.heights = scaleTo(model.heights, set2.frame.h);
+};
+var tableModel = (shape, edits) => {
+  const rows = shape.table ?? [];
+  const cols = shape.colWidths?.length ?? rows[0]?.length ?? 0;
+  const model = {
+    origin: rows.map((_, i) => i),
+    colOrigin: [...Array(cols).keys()],
+    cols,
+    merges: (shape.merges ?? []).map((m) => ({ ...m })),
+    overwritten: /* @__PURE__ */ new Set(),
+    header: shape.headerRow === true,
+    widths: [...shape.colWidths ?? new Array(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols))],
+    heights: rows.map((_, i) => {
+      const even = (shape.frame?.h ?? 0) / Math.max(1, rows.length);
+      const own2 = shape.rowHeights?.[i];
+      return own2 === 0 ? Math.max(even, AUTO_ROW) : even;
+    })
+  };
+  for (const edit of edits)
+    if (edit.name === shape.name)
+      applyTableEdit(model, edit.set, shape.name);
+  return model;
+};
+var payloadCell = (value) => typeof value === "object" ? { text: value } : value;
+var CELL_FORMAT = ["bold", "fill", "transparency", "color", "align", "valign", "textDirection"];
+var cellObject = (cell) => typeof cell === "object" && cell !== null ? { ...cell } : { text: String(cell) };
+var simplest = (cell) => Object.keys(cell).every((k) => k === "text") && typeof cell.text === "string" ? cell.text : cell;
+var formatCell = (old, cell) => {
+  const out = cellObject(old);
+  if (cell.text !== void 0)
+    out.text = cell.text;
+  if (cell.fill !== void 0) {
+    out.fill = cell.fill;
+    if (cell.transparency !== void 0)
+      out.transparency = cell.transparency;
+    else
+      delete out.transparency;
+    delete out.color;
+  }
+  if (cell.color !== void 0)
+    out.color = cell.color;
+  if (cell.bold !== void 0)
+    out.bold = cell.bold;
+  if (cell.align !== void 0)
+    out.align = cell.align;
+  return simplest(out);
+};
+var neighbourCell = (neighbour, value, header) => {
+  const text = value === void 0 ? "" : typeof value === "object" ? value : String(value);
+  const format = typeof neighbour === "object" && neighbour !== null ? Object.fromEntries(CELL_FORMAT.flatMap((k) => neighbour[k] === void 0 ? [] : [[k, neighbour[k]]])) : {};
+  if (Object.keys(format).length === 0)
+    return header || typeof text === "object" || value === void 0 ? simplest({ text }) : value;
+  return { ...format, text };
+};
+var plannedWidths = (spec, cols) => {
+  if (spec.colWidths !== void 0) {
+    const sum = spec.colWidths.reduce((a, b) => a + b, 0);
+    const w = spec.frame.w ?? sum;
+    return spec.colWidths.map((c) => c * w / sum);
+  }
+  return spec.frame.w === void 0 ? null : new Array(cols).fill(spec.frame.w / cols);
+};
+var setPlannedWidths = (spec, widths) => {
+  if (widths === null)
+    return;
+  spec.colWidths = widths;
+  if (spec.frame.w !== void 0)
+    spec.frame.w = widths.reduce((a, b) => a + b, 0);
+};
+var patchTable = (spec, set2, name, styles) => {
+  const fail = (message) => {
+    throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
+  };
+  const headers = spec.data.headers !== void 0;
+  let rows = [...headers ? [spec.data.headers] : [], ...spec.data.rows];
+  let headerKept = headers;
+  const grid = () => {
+    const g = layoutTable(rows);
+    if (typeof g === "string")
+      return fail(g);
+    return { cols: g.cols, cells: g.cells, merges: g.cells.flat().filter((c) => c.colspan > 1 || c.rowspan > 1) };
+  };
+  if (set2.removeRows !== void 0) {
+    const { merges } = grid();
+    const remove = [...new Set(set2.removeRows)].sort((a, b) => b - a);
+    for (const row of remove) {
+      if (row >= rows.length)
+        fail(`row ${row} is out of range (0-${rows.length - 1})`);
+      const merge2 = merges.find((m) => m.rowspan > 1 && m.row <= row && row < m.row + m.rowspan);
+      if (merge2 !== void 0)
+        fail(`row ${row} is part of the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    }
+    for (const row of remove) {
+      rows.splice(row, 1);
+      if (row === 0) {
+        headerKept = false;
+        delete spec.banding?.firstRow;
+      }
+    }
+  }
+  if (set2.removeCols !== void 0) {
+    const { cols, cells, merges } = grid();
+    const remove = columnsToRemove(set2, cols, merges, fail);
+    const widths = plannedWidths(spec, cols);
+    rows = rows.map((row, r) => row.filter((_, k) => !remove.includes(cells[r]?.[k]?.col ?? -1)));
+    setPlannedWidths(spec, widths === null ? null : widths.filter((_, c) => !remove.includes(c)));
+    if (spec.colAlign !== void 0)
+      spec.colAlign = spec.colAlign.filter((_, c) => !remove.includes(c));
+  }
+  if (set2.addRows !== void 0) {
+    const { cols, merges } = grid();
+    const at = set2.addRows.at ?? rows.length;
+    if (at > rows.length)
+      fail(`row position ${at} is out of range (0-${rows.length})`);
+    if (at === 0 && (spec.banding?.firstRow ?? headerKept))
+      fail("row 0 is the header row -- insert at 1 or later");
+    const merge2 = spansInto(merges, at);
+    if (merge2 !== null)
+      fail(`row position ${at} lies inside the merged cell at row ${merge2.row}, column ${merge2.col}`);
+    for (const [i, row] of set2.addRows.rows.entries())
+      if (row.length !== cols)
+        fail(`added row ${i} has ${row.length} cell(s), the table has ${cols} column(s)`);
+    rows.splice(at, 0, ...set2.addRows.rows.map((row) => row.map(payloadCell)));
+  }
+  if (set2.addCols !== void 0) {
+    const { cols, cells, merges } = grid();
+    const { at, n } = columnsToAdd(set2.addCols, cols, rows.length, merges, fail);
+    const add = set2.addCols;
+    const widths = plannedWidths(spec, cols);
+    const model = at > 0 ? at - 1 : 0;
+    const neighbour = (r) => {
+      for (const [r2, placed] of cells.entries())
+        for (const [k, c] of placed.entries())
+          if (c.row <= r && r < c.row + c.rowspan && c.col <= model && model < c.col + c.colspan)
+            return rows[r2]?.[k];
+      return void 0;
+    };
+    rows = rows.map((row, r) => {
+      const k = (cells[r] ?? []).findIndex((c) => c.col >= at);
+      const pos = k < 0 ? row.length : k;
+      const fresh = [...Array(n).keys()].map((i) => neighbourCell(neighbour(r), add.cols?.[i]?.[r], r === 0 && headerKept));
+      return [...row.slice(0, pos), ...fresh, ...row.slice(pos)];
+    });
+    if (widths !== null)
+      setPlannedWidths(spec, [...widths.slice(0, at), ...new Array(n).fill(widths[model]), ...widths.slice(at)]);
+    if (spec.colAlign !== void 0)
+      spec.colAlign = [...spec.colAlign.slice(0, at), ...new Array(n).fill(spec.colAlign[model]), ...spec.colAlign.slice(at)];
+  }
+  if (set2.style !== void 0)
+    spec.style = tableStyleId(set2.style, name, styles);
+  if (set2.banding !== void 0)
+    spec.banding = { ...spec.banding, ...set2.banding };
+  if (set2.cells !== void 0) {
+    const { cols, cells, merges } = grid();
+    rows = rows.map((row) => [...row]);
+    for (const cell of set2.cells) {
+      if (cell.row >= rows.length || cell.col >= cols)
+        fail(`cell row ${cell.row}, column ${cell.col} is out of range (${rows.length} row(s), ${cols} column(s))`);
+      const k = (cells[cell.row] ?? []).findIndex((c) => c.col === cell.col);
+      if (k < 0) {
+        const merge2 = mergeAt(merges, cell.row, cell.col);
+        fail(`cell row ${cell.row}, column ${cell.col} is covered by the merged cell at row ${merge2.row}, column ${merge2.col}`);
+      }
+      const row = rows[cell.row];
+      row[k] = formatCell(row[k], cell);
+    }
+  }
+  const body = headerKept ? rows.slice(1) : rows;
+  if (body.length === 0)
+    fail("a table keeps at least one body row");
+  spec.data = { ...spec.data, ...headerKept ? { headers: rows[0] } : {}, rows: body };
+  if (!headerKept)
+    delete spec.data.headers;
+  checkTable(spec, name);
+};
 
 // src/core/ops/el-set-chart.ts
 var checkChartData = (name, chart, data) => {
@@ -43799,7 +43913,8 @@ var EXISTING_TYPES = {
   zOrder: ALL,
   rename: ALL,
   columns: ["placeholder", "textbox", "shape"],
-  columnGap: ["placeholder", "textbox", "shape"]
+  columnGap: ["placeholder", "textbox", "shape"],
+  focus: ["picture"]
 };
 var PLANNED_TYPES = {
   text: ["textbox", "shape"],
@@ -43825,7 +43940,8 @@ var PLANNED_TYPES = {
   zOrder: ["textbox", "shape", "table", "chart", "image", "connector"],
   rename: ["textbox", "shape", "table", "chart", "image", "connector"],
   columns: ["textbox", "shape"],
-  columnGap: ["textbox", "shape"]
+  columnGap: ["textbox", "shape"],
+  focus: ["image"]
 };
 var LINE_GEOMETRY = /^(line|straightConnector\d|bentConnector\d|curvedConnector\d)$/;
 var fieldsOf = (patch) => Object.keys(patch).filter((k) => patch[k] !== void 0);
@@ -43895,6 +44011,10 @@ var patchSpec = (spec, set2, name, styles) => {
     case "image":
       if (set2.image !== void 0)
         spec.path = set2.image;
+      if (set2.focus !== void 0) {
+        spec.fit = "crop";
+        spec.focus = set2.focus;
+      }
       break;
     case "table":
       if ([set2.cells, set2.addRows, set2.removeRows, set2.addCols, set2.removeCols, set2.style, set2.banding].some((f) => f !== void 0))
@@ -43969,7 +44089,7 @@ var elSet = {
       throw new PptcError("E_ADDR_NOTFOUND", `element '${label}' was removed by an earlier op (slide.fill ${target.placeholderKind}: false)`);
     const imageFill = entry.fills.find((f) => f.image !== void 0 && f.phName === key);
     const type = imageFill !== void 0 ? "picture" : target.type === "shape" && LINE_GEOMETRY.test(target.shape ?? "") ? "connector" : target.type;
-    if (set2.image !== void 0 && type === "placeholder" && target.placeholderKind === "picture")
+    if ((set2.image !== void 0 || set2.focus !== void 0) && type === "placeholder" && target.placeholderKind === "picture")
       throw new PptcError(
         "E_SCHEMA",
         `element '${label}' is an empty picture placeholder -- fill it with slide.fill 'image'`
@@ -43986,6 +44106,11 @@ var elSet = {
     if (imageFill !== void 0 && set2.image !== void 0) {
       imageFill.image = set2.image;
       delete set2.image;
+    }
+    if (imageFill !== void 0 && set2.focus !== void 0) {
+      imageFill.fit = "crop";
+      imageFill.focus = focusPoint(set2.focus);
+      delete set2.focus;
     }
     const resized = type === "table" && [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
     const self2 = found.groups.length > 0 ? keyPath(key)[0] : key;
@@ -44926,12 +45051,15 @@ var PlaceholderFillSchema = external_exports.object({
        and fits the whole image inside it (the rest stays empty),
        `stretch` distorts it to fit  */
   fit: external_exports.enum(["crop", "contain", "stretch"]).optional(),
+  /**  `crop`: which part of the image stays visible (default: the
+       centre)  */
+  focus: FocusSchema.optional(),
   /**  append instead of replacing existing content  */
   append: external_exports.boolean().optional()
 }).strict().refine(
   (f) => f.text !== void 0 || f.image !== void 0,
   "a placeholder fill needs 'text' or 'image'"
-).refine((f) => f.fit === void 0 || f.image !== void 0, "'fit' needs an 'image'");
+).refine((f) => f.fit === void 0 || f.image !== void 0, "'fit' needs an 'image'").refine((f) => f.focus === void 0 || f.image !== void 0 && (f.fit ?? "crop") === "crop", "'focus' needs an 'image' cropped to the placeholder (fit 'crop', the default)");
 var SectionNameSchema = XmlStringSchema.min(1).max(255);
 var fillProps = {
   placeholders: external_exports.record(PlaceholderKeySchema, PlaceholderFillSchema).optional(),
@@ -44940,7 +45068,9 @@ var fillProps = {
        colour, bullets, levels, ...)  */
   notes: RichTextSchema.optional(),
   footer: TextStringSchema.optional(),
-  background: external_exports.object({ color: ColorSchema }).strict().optional(),
+  /**  the slide's own background: a colour, a picture, a gradient, or
+       "layout" (the layout's again)  */
+  background: BackgroundSchema.optional(),
   /**  hide ("Hide Slide", `show="0"`) or show the slide; omitted leaves the
        current visibility untouched (kept slides keep their hidden state)  */
   hidden: external_exports.boolean().optional(),
@@ -45036,7 +45166,8 @@ var EL_SET_FIELDS = [
   "zOrder",
   "rename",
   "columns",
-  "columnGap"
+  "columnGap",
+  "focus"
 ];
 var CELL_FIELDS = ["text", "fill", "color", "bold", "align"];
 var elSetFields = {
@@ -45136,7 +45267,10 @@ var elSetFields = {
   /**  text columns of a placeholder, textbox or shape (1-16; 1: one
        column again) and the gap between them in inches  */
   columns: TextColumnsSchema.optional(),
-  columnGap: ColumnGapSchema.optional()
+  columnGap: ColumnGapSchema.optional(),
+  /**  a picture: which part of its image stays visible -- the image
+       cut anew to cover the frame (with `image`: the new one)  */
+  focus: FocusSchema.optional()
 };
 var EL_SET_NEEDS = `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`;
 var ElSetSchema = external_exports.object({
@@ -47323,6 +47457,252 @@ var unlikeShapes = (data, drawing) => {
   });
 };
 
+// src/engine/background.ts
+var make2 = (doc, ns, name, attrs = {}) => {
+  const el = doc.createElementNS(ns, name);
+  for (const [key, value] of Object.entries(attrs))
+    el.setAttribute(key, value);
+  return el;
+};
+var fillOf2 = (doc, bg, rid, crop) => {
+  if (bg.kind === "color") {
+    const fill2 = make2(doc, NS_A, "a:solidFill");
+    fill2.appendChild(colorElement(doc, bg.color));
+    return fill2;
+  }
+  if (bg.kind === "gradient") {
+    const fill2 = make2(doc, NS_A, "a:gradFill", { flip: "none", rotWithShape: "1" });
+    const list = make2(doc, NS_A, "a:gsLst");
+    for (const stop of bg.stops) {
+      const gs = make2(doc, NS_A, "a:gs", { pos: String(Math.round(stop.pos * 1e3)) });
+      gs.appendChild(colorElement(doc, stop.color));
+      list.appendChild(gs);
+    }
+    fill2.appendChild(list);
+    if (bg.type === "radial") {
+      const shade = make2(doc, NS_A, "a:path", { path: "circle" });
+      shade.appendChild(make2(doc, NS_A, "a:fillToRect", { l: "50000", t: "50000", r: "50000", b: "50000" }));
+      fill2.appendChild(shade);
+    } else
+      fill2.appendChild(make2(doc, NS_A, "a:lin", { ang: String(Math.round(bg.angle * 6e4)), scaled: "0" }));
+    fill2.appendChild(make2(doc, NS_A, "a:tileRect"));
+    return fill2;
+  }
+  const fill = make2(doc, NS_A, "a:blipFill", { dpi: "0", rotWithShape: "1" });
+  const blip = make2(doc, NS_A, "a:blip");
+  blip.setAttributeNS(NS_R, "r:embed", rid ?? "");
+  fill.appendChild(blip);
+  const srcRect = make2(doc, NS_A, "a:srcRect");
+  for (const [side, value] of Object.entries(crop ?? {}))
+    if (value !== 0)
+      srcRect.setAttribute(side, String(value));
+  fill.appendChild(srcRect);
+  if (bg.fit === "tile")
+    fill.appendChild(make2(doc, NS_A, "a:tile", { tx: "0", ty: "0", sx: "100000", sy: "100000", flip: "none", algn: "tl" }));
+  else {
+    const stretch = make2(doc, NS_A, "a:stretch");
+    stretch.appendChild(make2(doc, NS_A, "a:fillRect"));
+    fill.appendChild(stretch);
+  }
+  return fill;
+};
+var backgroundRefs = (slide) => {
+  const bg = firstElement(slide, "p:bg");
+  return bg === null ? [] : relRefs(bg).map((r) => r.attr.value);
+};
+var writeBackground = (slide, bg, rid = null, crop = null) => {
+  const cSld = firstElement(slide, "p:cSld");
+  if (cSld === null)
+    return;
+  for (const old of childrenOf(cSld, ["p:bg"]))
+    cSld.removeChild(old);
+  if (bg.kind === "layout")
+    return;
+  const el = make2(slide, NS_P, "p:bg");
+  const bgPr = make2(slide, NS_P, "p:bgPr");
+  bgPr.appendChild(fillOf2(slide, bg, rid, crop));
+  bgPr.appendChild(make2(slide, NS_A, "a:effectLst"));
+  el.appendChild(bgPr);
+  cSld.insertBefore(el, cSld.firstChild);
+};
+var percent = (el, attr) => Number(el?.getAttribute(attr) ?? "0") / 1e3 || 0;
+var readBackground = (slide, colorOf2, imageOf) => {
+  const bg = firstElement(slide, "p:bg");
+  if (bg === null || bg.parentNode?.nodeName !== "p:cSld")
+    return void 0;
+  const bgPr = childOf(bg, ["p:bgPr"]);
+  if (bgPr === null)
+    return { other: "theme" };
+  const fill = childOf(bgPr, ["a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:noFill", "a:grpFill"]);
+  if (fill?.nodeName === "a:solidFill") {
+    const color = colorOf2(fill);
+    return color === void 0 ? { other: "solidFill" } : { color };
+  }
+  if (fill?.nodeName === "a:gradFill") {
+    const stops = childrenOf(childOf(fill, ["a:gsLst"]), ["a:gs"]).map((gs) => ({
+      color: colorOf2(gs) ?? "000000",
+      pos: Math.round(percent(gs, "pos") * 100) / 100
+    }));
+    const radial = childOf(fill, ["a:path"]) !== null;
+    const angle = Math.round(Number(childOf(fill, ["a:lin"])?.getAttribute("ang") ?? "0") / 600) / 100;
+    return { gradient: { stops, ...radial ? { type: "radial" } : angle !== 90 && { angle } } };
+  }
+  if (fill?.nodeName === "a:blipFill") {
+    const rid = childOf(fill, ["a:blip"])?.getAttributeNS(NS_R, "embed") ?? "";
+    const image = imageOf(rid);
+    const tiled = childOf(fill, ["a:tile"]) !== null;
+    const src = childOf(fill, ["a:srcRect"]);
+    const [l, t, r, b] = ["l", "t", "r", "b"].map((a) => percent(src, a));
+    const cut = l + r > 0 || t + b > 0;
+    const focus = (a, z2) => a + z2 > 0 ? Math.round(a / (a + z2) * 100) / 100 : 0.5;
+    const off = cut && (focus(l, r) !== 0.5 || focus(t, b) !== 0.5);
+    return {
+      ...image !== null && { image },
+      fit: tiled ? "tile" : cut ? "crop" : "stretch",
+      ...off && { focus: { x: focus(l, r), y: focus(t, b) } }
+    };
+  }
+  return { other: fill?.nodeName.slice(2) ?? "none" };
+};
+
+// src/engine/image-size.ts
+var sized = (w, h) => Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;
+var pngSize = (b) => b.length >= 24 && b.toString("latin1", 12, 16) === "IHDR" ? sized(b.readUInt32BE(16), b.readUInt32BE(20)) : null;
+var gifSize = (b) => b.length >= 10 ? sized(b.readUInt16LE(6), b.readUInt16LE(8)) : null;
+var bmpSize = (b) => {
+  if (b.length < 26)
+    return null;
+  if (b.readUInt32LE(14) === 12)
+    return sized(b.readUInt16LE(18), b.readUInt16LE(20));
+  return sized(Math.abs(b.readInt32LE(18)), Math.abs(b.readInt32LE(22)));
+};
+var webpSize = (b) => {
+  if (b.length < 30)
+    return null;
+  const chunk = b.toString("latin1", 12, 16);
+  if (chunk === "VP8 ")
+    return sized(b.readUInt16LE(26) & 16383, b.readUInt16LE(28) & 16383);
+  if (chunk === "VP8L") {
+    const bits = b.readUInt32LE(21);
+    return sized((bits & 16383) + 1, (bits >>> 14 & 16383) + 1);
+  }
+  if (chunk === "VP8X")
+    return sized(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
+  return null;
+};
+var exifOrientation = (b, start, end) => {
+  if (b.toString("latin1", start, start + 6) !== "Exif\0\0")
+    return 1;
+  const tiff = start + 6;
+  if (tiff + 8 > end)
+    return 1;
+  const le = b.toString("latin1", tiff, tiff + 2) === "II";
+  const u16 = (o) => le ? b.readUInt16LE(o) : b.readUInt16BE(o);
+  const u32 = (o) => le ? b.readUInt32LE(o) : b.readUInt32BE(o);
+  const ifd = tiff + u32(tiff + 4);
+  if (ifd + 2 > end)
+    return 1;
+  const count = u16(ifd);
+  for (let i = 0; i < count; i++) {
+    const entry = ifd + 2 + i * 12;
+    if (entry + 12 > end)
+      break;
+    if (u16(entry) === 274)
+      return u16(entry + 8);
+  }
+  return 1;
+};
+var jpegSize = (b) => {
+  let orientation = 1;
+  let i = 2;
+  while (i + 9 < b.length) {
+    if (b[i] !== 255) {
+      i++;
+      continue;
+    }
+    const marker = b[i + 1];
+    if (marker === 255) {
+      i++;
+      continue;
+    }
+    if (marker === 216 || marker === 1 || marker >= 208 && marker <= 215) {
+      i += 2;
+      continue;
+    }
+    const length = b.readUInt16BE(i + 2);
+    if (marker === 225)
+      orientation = exifOrientation(b, i + 4, Math.min(b.length, i + 2 + length));
+    if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204) {
+      const h = b.readUInt16BE(i + 5);
+      const w = b.readUInt16BE(i + 7);
+      return orientation >= 5 && orientation <= 8 ? sized(h, w) : sized(w, h);
+    }
+    if (marker === 217 || marker === 218)
+      return null;
+    i += 2 + length;
+  }
+  return null;
+};
+var SVG_UNITS = { "": 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
+var svgLength = (value) => {
+  const m = /^\s*([0-9]*\.?[0-9]+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(value ?? "");
+  const unit2 = SVG_UNITS[(m?.[2] ?? "").toLowerCase()];
+  return m === null || unit2 === void 0 ? null : Number(m[1]) * unit2;
+};
+var svgSize = (b) => {
+  const root = /<svg\b([^>]*)>/i.exec(b.toString("utf8", 0, Math.min(b.length, 65536)));
+  if (root === null)
+    return null;
+  const attr = (name) => new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(root[1])?.slice(1).find((v) => v !== void 0);
+  const w = svgLength(attr("width"));
+  const h = svgLength(attr("height"));
+  if (w !== null && h !== null)
+    return sized(w, h);
+  const box = (attr("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
+  return box.length === 4 ? sized(box[2], box[3]) : null;
+};
+var imageSize = (bytes) => {
+  try {
+    if (bytes.length >= 8 && bytes.readUInt32BE(0) === 2303741511)
+      return pngSize(bytes);
+    if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216)
+      return jpegSize(bytes);
+    if (/^GIF8[79]a/.test(bytes.toString("latin1", 0, 6)))
+      return gifSize(bytes);
+    if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP")
+      return webpSize(bytes);
+    if (bytes.toString("latin1", 0, 2) === "BM")
+      return bmpSize(bytes);
+    return svgSize(bytes);
+  } catch {
+    return null;
+  }
+};
+var fitImage = (box, size, fit, focus = null) => {
+  if (size === null || fit === "stretch" || box.w <= 0 || box.h <= 0)
+    return null;
+  const image = size.w / size.h;
+  const frame = box.w / box.h;
+  const sides = image > frame === (fit === "crop");
+  const cut = 1 - (sides ? frame / image : image / frame);
+  const side = Math.round(cut / 2 * 1e5);
+  if (side === 0)
+    return null;
+  const at = fit !== "crop" || focus === null ? 0.5 : sides ? focus.x : focus.y;
+  const [a, b] = at === 0.5 ? [side, side] : [Math.round(cut * at * 1e5), Math.round(cut * (1 - at) * 1e5)];
+  return sides ? { l: a, t: 0, r: b, b: 0 } : { l: 0, t: a, r: 0, b };
+};
+var focusOf = (crop) => {
+  const { l, t, r, b } = crop;
+  const across = l + r > 0;
+  const down = t + b > 0;
+  if ([l, t, r, b].some((v) => v < 0) || across === down)
+    return null;
+  const share = (v, w) => Math.round(v / (v + w) * 100) / 100;
+  const focus = { x: across ? share(l, r) : 0.5, y: down ? share(t, b) : 0.5 };
+  return focus.x === 0.5 && focus.y === 0.5 ? null : focus;
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -48157,6 +48537,11 @@ var readDeckState = async (archive) => {
         const tgt = embed === null || embed === void 0 ? null : slideRelMap.get(embed)?.target ?? null;
         if (tgt !== null)
           shape.image = path3.posix.basename(tgt);
+        const src = childOf(childOf(node2, ["p:blipFill"]), ["a:srcRect"]);
+        const inset = (a) => Number(src?.getAttribute(a) ?? "0") || 0;
+        const focus = src === null ? null : focusOf({ l: inset("l"), t: inset("t"), r: inset("r"), b: inset("b") });
+        if (focus !== null)
+          shape.focus = focus;
       }
       if (shape.type === "table") {
         shape.table = tableCells(node2);
@@ -48242,6 +48627,10 @@ var readDeckState = async (archive) => {
     const hidden = show === "0" || show === "false";
     const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null);
     const transition = readTransition(doc);
+    const background = readBackground(doc, (el) => colorOf(el, colors), (rid) => {
+      const target = slideRelMap.get(rid)?.target ?? null;
+      return target === null ? null : path3.posix.basename(target);
+    });
     const comments = [];
     for (const rel of slideRels.filter((r) => r.kind === "comments" && r.target !== null)) {
       const cm = await optXml(rel.target);
@@ -48263,6 +48652,7 @@ var readDeckState = async (archive) => {
       slots,
       ...animations !== null && { animations },
       ...transition !== null && { transition },
+      ...background !== void 0 && { background },
       ...comments.length > 0 && { comments }
     });
   }
@@ -49964,131 +50354,6 @@ var repairPart = async (pkg, part) => {
 import { readFileSync as readFileSync7 } from "node:fs";
 import path6 from "node:path";
 
-// src/engine/image-size.ts
-var sized = (w, h) => Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 ? { w, h } : null;
-var pngSize = (b) => b.length >= 24 && b.toString("latin1", 12, 16) === "IHDR" ? sized(b.readUInt32BE(16), b.readUInt32BE(20)) : null;
-var gifSize = (b) => b.length >= 10 ? sized(b.readUInt16LE(6), b.readUInt16LE(8)) : null;
-var bmpSize = (b) => {
-  if (b.length < 26)
-    return null;
-  if (b.readUInt32LE(14) === 12)
-    return sized(b.readUInt16LE(18), b.readUInt16LE(20));
-  return sized(Math.abs(b.readInt32LE(18)), Math.abs(b.readInt32LE(22)));
-};
-var webpSize = (b) => {
-  if (b.length < 30)
-    return null;
-  const chunk = b.toString("latin1", 12, 16);
-  if (chunk === "VP8 ")
-    return sized(b.readUInt16LE(26) & 16383, b.readUInt16LE(28) & 16383);
-  if (chunk === "VP8L") {
-    const bits = b.readUInt32LE(21);
-    return sized((bits & 16383) + 1, (bits >>> 14 & 16383) + 1);
-  }
-  if (chunk === "VP8X")
-    return sized(b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1);
-  return null;
-};
-var exifOrientation = (b, start, end) => {
-  if (b.toString("latin1", start, start + 6) !== "Exif\0\0")
-    return 1;
-  const tiff = start + 6;
-  if (tiff + 8 > end)
-    return 1;
-  const le = b.toString("latin1", tiff, tiff + 2) === "II";
-  const u16 = (o) => le ? b.readUInt16LE(o) : b.readUInt16BE(o);
-  const u32 = (o) => le ? b.readUInt32LE(o) : b.readUInt32BE(o);
-  const ifd = tiff + u32(tiff + 4);
-  if (ifd + 2 > end)
-    return 1;
-  const count = u16(ifd);
-  for (let i = 0; i < count; i++) {
-    const entry = ifd + 2 + i * 12;
-    if (entry + 12 > end)
-      break;
-    if (u16(entry) === 274)
-      return u16(entry + 8);
-  }
-  return 1;
-};
-var jpegSize = (b) => {
-  let orientation = 1;
-  let i = 2;
-  while (i + 9 < b.length) {
-    if (b[i] !== 255) {
-      i++;
-      continue;
-    }
-    const marker = b[i + 1];
-    if (marker === 255) {
-      i++;
-      continue;
-    }
-    if (marker === 216 || marker === 1 || marker >= 208 && marker <= 215) {
-      i += 2;
-      continue;
-    }
-    const length = b.readUInt16BE(i + 2);
-    if (marker === 225)
-      orientation = exifOrientation(b, i + 4, Math.min(b.length, i + 2 + length));
-    if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204) {
-      const h = b.readUInt16BE(i + 5);
-      const w = b.readUInt16BE(i + 7);
-      return orientation >= 5 && orientation <= 8 ? sized(h, w) : sized(w, h);
-    }
-    if (marker === 217 || marker === 218)
-      return null;
-    i += 2 + length;
-  }
-  return null;
-};
-var SVG_UNITS = { "": 1, px: 1, pt: 4 / 3, pc: 16, in: 96, cm: 96 / 2.54, mm: 96 / 25.4 };
-var svgLength = (value) => {
-  const m = /^\s*([0-9]*\.?[0-9]+(?:e[+-]?\d+)?)\s*([a-z]*)\s*$/i.exec(value ?? "");
-  const unit2 = SVG_UNITS[(m?.[2] ?? "").toLowerCase()];
-  return m === null || unit2 === void 0 ? null : Number(m[1]) * unit2;
-};
-var svgSize = (b) => {
-  const root = /<svg\b([^>]*)>/i.exec(b.toString("utf8", 0, Math.min(b.length, 65536)));
-  if (root === null)
-    return null;
-  const attr = (name) => new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(root[1])?.slice(1).find((v) => v !== void 0);
-  const w = svgLength(attr("width"));
-  const h = svgLength(attr("height"));
-  if (w !== null && h !== null)
-    return sized(w, h);
-  const box = (attr("viewBox") ?? "").trim().split(/[\s,]+/).map(Number);
-  return box.length === 4 ? sized(box[2], box[3]) : null;
-};
-var imageSize = (bytes) => {
-  try {
-    if (bytes.length >= 8 && bytes.readUInt32BE(0) === 2303741511)
-      return pngSize(bytes);
-    if (bytes.length >= 3 && bytes[0] === 255 && bytes[1] === 216)
-      return jpegSize(bytes);
-    if (/^GIF8[79]a/.test(bytes.toString("latin1", 0, 6)))
-      return gifSize(bytes);
-    if (bytes.toString("latin1", 0, 4) === "RIFF" && bytes.toString("latin1", 8, 12) === "WEBP")
-      return webpSize(bytes);
-    if (bytes.toString("latin1", 0, 2) === "BM")
-      return bmpSize(bytes);
-    return svgSize(bytes);
-  } catch {
-    return null;
-  }
-};
-var fitImage = (box, size, fit) => {
-  if (size === null || fit === "stretch" || box.w <= 0 || box.h <= 0)
-    return null;
-  const image = size.w / size.h;
-  const frame = box.w / box.h;
-  const sides = image > frame === (fit === "crop");
-  const side = Math.round((1 - (sides ? frame / image : image / frame)) / 2 * 1e5);
-  if (side === 0)
-    return null;
-  return sides ? { l: side, t: 0, r: side, b: 0 } : { l: 0, t: side, r: 0, b: side };
-};
-
 // src/engine/seed.ts
 var import_jszip5 = __toESM(require_lib3(), 1);
 import { readFileSync as readFileSync4 } from "node:fs";
@@ -50969,9 +51234,9 @@ var chartOptions = (c) => {
     legendPos: typeof c.legend === "string" ? { top: "t", bottom: "b", left: "l", right: "r" }[c.legend] : "b"
   };
   if (c.labels !== void 0) {
-    const percent = c.labels.percent === true;
-    out.showValue = c.labels.value ?? !percent;
-    out.showPercent = percent;
+    const percent2 = c.labels.percent === true;
+    out.showValue = c.labels.value ?? !percent2;
+    out.showPercent = percent2;
     if (c.labels.format !== void 0)
       out.dataLabelFormatCode = c.labels.format;
     const clustered = (c.type === "bar" || c.type === "column") && c.stacked === void 0;
@@ -51097,7 +51362,7 @@ var finishShape = (shape, el) => {
   if (el.type !== "image" || el.fit !== "crop" && el.fit !== "contain")
     return;
   const box = imageBox(el);
-  const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit);
+  const crop = box === null ? null : fitImage(box, fileImageSize(el.path), el.fit, el.focus === void 0 ? null : focusPoint(el.focus));
   const blipFill = firstElement(shape, "p:blipFill");
   if (crop === null || blipFill === null)
     return;
@@ -51637,7 +51902,7 @@ var partDigest = async (pkg, part) => {
   const file2 = part === null ? null : pkg.zip.file(part);
   return file2 === null || file2 === void 0 ? null : digestBytes(await file2.async("nodebuffer"));
 };
-var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
+var replaceImage = async (pkg, slidePart, rels, shape, file2, focus) => {
   const doc = shape.ownerDocument;
   const blipFill = childrenOf(shape, ["p:blipFill"])[0] ?? null;
   const blip = childrenOf(blipFill, ["a:blip"])[0] ?? null;
@@ -51677,16 +51942,29 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
   }
   const srcRect = childrenOf(blipFill, ["a:srcRect"])[0];
   const contained = srcRect !== void 0 && ["l", "t", "r", "b"].some((a) => Number(srcRect.getAttribute(a) ?? "0") < 0);
-  fitToFrame(shape, imageSize(bytes), contained ? "contain" : "crop");
+  fitToFrame(shape, imageSize(bytes), contained && focus === null ? "contain" : "crop", focus);
   return { from, to: digestBytes(bytes) };
 };
-var fitToFrame = (shape, size, fit) => {
+var pictureSize = async (pkg, part, rels, pic) => {
+  const embed = firstElement(pic, "a:blip")?.getAttributeNS(NS_R, "embed") ?? "";
+  const target = pkg.targets(part, rels).find((t) => t.id === embed)?.target ?? null;
+  const file2 = target === null ? null : pkg.zip.file(target);
+  return file2 === null || file2 === void 0 ? null : imageSize(await file2.async("nodebuffer"));
+};
+var cropOf = (pic) => {
+  const src = childrenOf(childrenOf(pic, ["p:blipFill"])[0] ?? null, ["a:srcRect"])[0];
+  if (src === void 0)
+    return null;
+  const [l, t, r, b] = ["l", "t", "r", "b"].map((a) => Number(src.getAttribute(a) ?? "0") || 0);
+  return { l, t, r, b };
+};
+var fitToFrame = (shape, size, fit, focus = null) => {
   const blipFill = childrenOf(shape, ["p:blipFill"])[0] ?? null;
   const box = boxOf2(transformOf(shape));
   if (blipFill === null || box === null || childrenOf(blipFill, ["a:tile"]).length > 0)
     return;
   let srcRect = childrenOf(blipFill, ["a:srcRect"])[0];
-  const crop = fitImage(box, size, fit);
+  const crop = fitImage(box, size, fit, focus);
   if (srcRect === void 0 && crop !== null)
     srcRect = ensureChild(blipFill, "a:srcRect", ["a:tile", "a:stretch"]);
   if (srcRect !== void 0) {
@@ -51712,7 +51990,10 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
   const table = [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
   if (set2.frame !== void 0 && !table)
     setFrame(shape, set2.frame);
-  const swap = set2.image === void 0 ? null : await replaceImage(pkg, slidePart, rels, shape, set2.image);
+  const focus = set2.focus === void 0 ? null : focusPoint(set2.focus);
+  const swap = set2.image === void 0 ? null : await replaceImage(pkg, slidePart, rels, shape, set2.image, focus);
+  if (set2.image === void 0 && focus !== null)
+    fitToFrame(shape, await pictureSize(pkg, slidePart, rels, shape), "crop", focus);
   if (set2.fill !== void 0 || set2.transparency !== void 0) {
     const props = shapeProps(shape);
     const color = () => props === null ? null : childrenOf(childrenOf(props, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null;
@@ -51857,12 +52138,6 @@ var fitOf = (pic, size) => {
   const box = boxOf2(transformOf(pic));
   return box !== null && fitImage(box, size, "crop") !== null ? "stretch" : "crop";
 };
-var pictureSize = async (pkg, part, rels, pic) => {
-  const embed = firstElement(pic, "a:blip")?.getAttributeNS(NS_R, "embed") ?? "";
-  const target = pkg.targets(part, rels).find((t) => t.id === embed)?.target ?? null;
-  const file2 = target === null ? null : pkg.zip.file(target);
-  return file2 === null || file2 === void 0 ? null : imageSize(await file2.async("nodebuffer"));
-};
 var setPlaceholder = (shape, action, source) => {
   const ph = firstElement(shape, "p:ph");
   if (action.type === "obj")
@@ -51916,8 +52191,9 @@ var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
       } else if (action.frame !== null && shape.nodeName === "p:pic") {
         const size = await pictureSize(pkg, part, rels, shape);
         const fit = fitOf(shape, size);
+        const crop = cropOf(shape);
         setFrame(shape, action.frame);
-        fitToFrame(shape, size, fit);
+        fitToFrame(shape, size, fit, crop === null ? null : focusOf(crop));
       } else if (action.frame !== null)
         setFrame(shape, action.frame);
     }
@@ -52407,7 +52683,7 @@ var analyze = (series, keepCat) => {
     before: { c1: Math.min(a.col, b.col), r1: Math.min(a.row, b.row), c2: Math.max(a.col, b.col), r2: Math.max(a.row, b.row) }
   };
 };
-var make2 = (doc, name, val) => {
+var make3 = (doc, name, val) => {
   const el = doc.createElementNS(NS_C2, name);
   if (val !== void 0)
     el.setAttribute("val", val);
@@ -52417,13 +52693,13 @@ var setPoints = (doc, data, values) => {
   for (const old of childrenOf(data, ["c:ptCount", "c:pt"]))
     data.removeChild(old);
   const anchor2 = childOf(data, ["c:extLst"]);
-  data.insertBefore(make2(doc, "c:ptCount", String(values.length)), anchor2);
+  data.insertBefore(make3(doc, "c:ptCount", String(values.length)), anchor2);
   values.forEach((value, i) => {
     if (value === null)
       return;
-    const pt = make2(doc, "c:pt");
+    const pt = make3(doc, "c:pt");
     pt.setAttribute("idx", String(i));
-    const v = make2(doc, "c:v");
+    const v = make3(doc, "c:v");
     v.textContent = String(value);
     pt.appendChild(v);
     data.insertBefore(pt, anchor2);
@@ -52435,7 +52711,7 @@ var writeSource = (doc, source, values, text, formula) => {
   const kind = f === null ? text ? "c:strLit" : "c:numLit" : text ? old?.nodeName === "c:multiLvlStrRef" ? "c:multiLvlStrRef" : "c:strRef" : "c:numRef";
   let ref = old;
   if (old === null || old.nodeName !== kind) {
-    ref = make2(doc, kind);
+    ref = make3(doc, kind);
     if (old !== null) {
       const format = childOf(childOf(old, ["c:numCache"]) ?? old, ["c:formatCode"]);
       if (format !== null && !text)
@@ -52449,23 +52725,23 @@ var writeSource = (doc, source, values, text, formula) => {
   ref = ref;
   if (kind.endsWith("Lit")) {
     if (kind === "c:numLit" && childOf(ref, ["c:formatCode"]) === null)
-      ref.insertBefore(make2(doc, "c:formatCode"), ref.firstChild).textContent = "General";
+      ref.insertBefore(make3(doc, "c:formatCode"), ref.firstChild).textContent = "General";
     setPoints(doc, ref, values);
     return;
   }
   let fEl = childOf(ref, ["c:f"]);
   if (fEl === null) {
-    fEl = make2(doc, "c:f");
+    fEl = make3(doc, "c:f");
     ref.insertBefore(fEl, ref.firstChild);
   }
   fEl.textContent = f;
   const cacheName = kind === "c:numRef" ? "c:numCache" : kind === "c:strRef" ? "c:strCache" : "c:multiLvlStrCache";
   let cache = childOf(ref, [cacheName]);
   if (cache === null) {
-    cache = make2(doc, cacheName);
+    cache = make3(doc, cacheName);
     const format = childOf(ref, ["c:formatCode"]);
     if (cacheName === "c:numCache") {
-      const code = format ?? make2(doc, "c:formatCode");
+      const code = format ?? make3(doc, "c:formatCode");
       if (format === null)
         code.textContent = "General";
       cache.appendChild(code);
@@ -52479,17 +52755,17 @@ var writeSource = (doc, source, values, text, formula) => {
       throw new PptcError("E_SCHEMA", "a chart with multi-level categories keeps them -- leave out 'categories'");
     for (const ptCount of childrenOf(cache, ["c:ptCount"]))
       cache.removeChild(ptCount);
-    cache.insertBefore(make2(doc, "c:ptCount", String(values.length)), cache.firstChild);
-    const level = levels[0] ?? cache.appendChild(make2(doc, "c:lvl"));
+    cache.insertBefore(make3(doc, "c:ptCount", String(values.length)), cache.firstChild);
+    const level = levels[0] ?? cache.appendChild(make3(doc, "c:lvl"));
     for (const pt of childrenOf(level, ["c:pt"]))
       level.removeChild(pt);
     const anchor2 = childOf(level, ["c:extLst"]);
     values.forEach((value, i) => {
       if (value === null)
         return;
-      const pt = make2(doc, "c:pt");
+      const pt = make3(doc, "c:pt");
       pt.setAttribute("idx", String(i));
-      pt.appendChild(make2(doc, "c:v")).textContent = String(value);
+      pt.appendChild(make3(doc, "c:v")).textContent = String(value);
       level.insertBefore(pt, anchor2);
     });
     return;
@@ -52499,7 +52775,7 @@ var writeSource = (doc, source, values, text, formula) => {
 var writeName = (doc, ser, name, formula) => {
   let tx = childOf(ser, ["c:tx"]);
   if (tx === null) {
-    tx = make2(doc, "c:tx");
+    tx = make3(doc, "c:tx");
     ser.insertBefore(tx, childOf(ser, ["c:order"])?.nextSibling ?? null);
   }
   const ref = childOf(tx, ["c:strRef"]);
@@ -52508,7 +52784,7 @@ var writeName = (doc, ser, name, formula) => {
     if (f === null || old.nodeName === "c:v")
       tx.removeChild(old);
   if (f === null) {
-    tx.appendChild(make2(doc, "c:v")).textContent = name;
+    tx.appendChild(make3(doc, "c:v")).textContent = name;
     return;
   }
   writeSource(doc, tx, [name], true, f);
@@ -52517,7 +52793,7 @@ var sourceOf = (doc, ser, role) => {
   const found = childOf(ser, [role]);
   if (found !== null)
     return found;
-  const el = make2(doc, role);
+  const el = make3(doc, role);
   ser.insertBefore(el, childOf(ser, FOLLOWERS[role]));
   return el;
 };
@@ -52986,7 +53262,7 @@ var motionPath = (motion, shape, connector, size, offsets, label) => {
 };
 
 // src/engine/inplace/groups.ts
-var make3 = (doc, ns, name, attrs = {}) => {
+var make4 = (doc, ns, name, attrs = {}) => {
   const el = doc.createElementNS(ns, name);
   for (const [key, value] of Object.entries(attrs))
     el.setAttribute(key, value);
@@ -53009,18 +53285,18 @@ var groupShapes = (slide, members2, name) => {
   const y = Math.min(...covers.map((c) => c.y));
   const w = Math.max(...covers.map((c) => c.x + c.w)) - x;
   const h = Math.max(...covers.map((c) => c.y + c.h)) - y;
-  const group = make3(slide, NS_P, "p:grpSp");
-  const nv = make3(slide, NS_P, "p:nvGrpSpPr");
-  nv.appendChild(make3(slide, NS_P, "p:cNvPr", { id: String(PartAllocator.shapeIds(slide)()), name }));
-  nv.appendChild(make3(slide, NS_P, "p:cNvGrpSpPr"));
-  nv.appendChild(make3(slide, NS_P, "p:nvPr"));
+  const group = make4(slide, NS_P, "p:grpSp");
+  const nv = make4(slide, NS_P, "p:nvGrpSpPr");
+  nv.appendChild(make4(slide, NS_P, "p:cNvPr", { id: String(PartAllocator.shapeIds(slide)()), name }));
+  nv.appendChild(make4(slide, NS_P, "p:cNvGrpSpPr"));
+  nv.appendChild(make4(slide, NS_P, "p:nvPr"));
   group.appendChild(nv);
-  const grpSpPr = make3(slide, NS_P, "p:grpSpPr");
-  const xfrm = make3(slide, NS_A, "a:xfrm");
-  xfrm.appendChild(make3(slide, NS_A, "a:off", { x: emu(x), y: emu(y) }));
-  xfrm.appendChild(make3(slide, NS_A, "a:ext", { cx: emu(w), cy: emu(h) }));
-  xfrm.appendChild(make3(slide, NS_A, "a:chOff", { x: emu(x), y: emu(y) }));
-  xfrm.appendChild(make3(slide, NS_A, "a:chExt", { cx: emu(w), cy: emu(h) }));
+  const grpSpPr = make4(slide, NS_P, "p:grpSpPr");
+  const xfrm = make4(slide, NS_A, "a:xfrm");
+  xfrm.appendChild(make4(slide, NS_A, "a:off", { x: emu(x), y: emu(y) }));
+  xfrm.appendChild(make4(slide, NS_A, "a:ext", { cx: emu(w), cy: emu(h) }));
+  xfrm.appendChild(make4(slide, NS_A, "a:chOff", { x: emu(x), y: emu(y) }));
+  xfrm.appendChild(make4(slide, NS_A, "a:chExt", { cx: emu(w), cy: emu(h) }));
   grpSpPr.appendChild(xfrm);
   group.appendChild(grpSpPr);
   parent.insertBefore(group, sorted[sorted.length - 1]);
@@ -53114,22 +53390,6 @@ var setSlideVisibility = (slide, hidden) => {
   else if (!hidden && root.hasAttribute("show"))
     root.removeAttribute("show");
 };
-var setBackground = (slide, color) => {
-  const cSld = firstElement(slide, "p:cSld");
-  if (cSld === null)
-    return;
-  const old = firstElement(slide, "p:bg");
-  if (old !== null)
-    cSld.removeChild(old);
-  const bg = slide.createElementNS(NS_P, "p:bg");
-  const bgPr = slide.createElementNS(NS_P, "p:bgPr");
-  const fill = slide.createElementNS(NS_A, "a:solidFill");
-  fill.appendChild(colorElement(slide, color));
-  bgPr.appendChild(fill);
-  bgPr.appendChild(slide.createElementNS(NS_A, "a:effectLst"));
-  bg.appendChild(bgPr);
-  cSld.insertBefore(bg, cSld.firstChild);
-};
 var adoptLayoutRels = async (pkg, part, rels, layoutPart, scope) => {
   const layoutRels = new Map(pkg.targets(layoutPart, await pkg.rels(layoutPart)).map((t) => [t.id, t]));
   const ids = /* @__PURE__ */ new Map();
@@ -53207,7 +53467,7 @@ var xfrmBox = (xfrm) => {
   };
   return Object.values(box).every(Number.isFinite) ? box : null;
 };
-var fillPicturePlaceholder = (slide, rid, phIdx, frame, size, fit) => {
+var fillPicturePlaceholder = (slide, rid, phIdx, frame, size, fit, focus = null) => {
   const sp = elements(slide, "p:sp").find((s) => {
     const ph2 = firstElement(s, "p:ph");
     const type = ph2?.getAttribute("type") ?? "obj";
@@ -53219,7 +53479,7 @@ var fillPicturePlaceholder = (slide, rid, phIdx, frame, size, fit) => {
   const ph = firstElement(sp, "p:ph");
   const xfrm = frame === void 0 ? firstElement(sp, "a:xfrm") : null;
   const box = frame !== void 0 ? { x: inchToEmu(frame.x), y: inchToEmu(frame.y), w: inchToEmu(frame.w), h: inchToEmu(frame.h) } : xfrmBox(xfrm);
-  const crop = box === null ? null : fitImage(box, size, fit);
+  const crop = box === null ? null : fitImage(box, size, fit, focus);
   const pic = slide.createElementNS(NS_P, "p:pic");
   const nvPicPr = slide.createElementNS(NS_P, "p:nvPicPr");
   const newCNvPr = slide.createElementNS(NS_P, "p:cNvPr");
@@ -53548,7 +53808,7 @@ var REPLAY = {
     pkg.write(media, bytes);
     await pkg.typePart(media, "", media);
     const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path6.posix.basename(media)}`);
-    if (!fillPicturePlaceholder(slide, rid, fill.phIdx, fill.frame, imageSize(bytes), fill.fit ?? "crop"))
+    if (!fillPicturePlaceholder(slide, rid, fill.phIdx, fill.frame, imageSize(bytes), fill.fit ?? "crop", fill.focus ?? null))
       throw missing(pass, `empty picture placeholder idx ${fill.phIdx}`);
   },
   /*  an el.set: what the element referenced before may become unused;
@@ -53584,8 +53844,26 @@ var REPLAY = {
     if (edit.set.data !== void 0)
       pass.charts.push(await setChartData(pass.pkg, pass.part, pass.rels, shape, edit.set.data));
   },
-  background: async (pass, step) => {
-    setBackground(pass.slide, step.color);
+  /*  the slide's own background: a picture in a media part of its own
+      (cropped to the slide's aspect at its focus), the old one's
+      picture may go  */
+  background: async (pass, { background }) => {
+    const { pkg, slide, rels } = pass;
+    for (const id of backgroundRefs(slide))
+      pass.unused.add(id);
+    if (background.kind !== "image") {
+      writeBackground(slide, background);
+      return;
+    }
+    const ext = path6.extname(background.image).slice(1).toLowerCase() || "png";
+    const media = pkg.alloc.part("ppt/media", "image", `.${ext}`);
+    const bytes = readFileSync7(background.image);
+    pkg.write(media, bytes);
+    await pkg.typePart(media, "", media);
+    const rid = pkg.addRel(rels, `${REL}/image`, `../media/${path6.posix.basename(media)}`);
+    const size = await slideSizeOf(pkg);
+    const crop = background.fit === "crop" ? fitImage({ x: 0, y: 0, w: size.w, h: size.h }, imageSize(bytes), "crop", background.focus) : null;
+    writeBackground(slide, background, rid, crop);
   },
   /*  a footer-band placeholder set anew: the slide's own goes (its
       references and animations along), the layout's copy comes  */
@@ -60403,6 +60681,7 @@ var renderSlide = (slide, level) => {
   return {
     ...base,
     ...section,
+    ...slide.background !== void 0 && { background: slide.background },
     shapes: slide.shapes,
     notes: slide.notes,
     ...notes,

@@ -118,6 +118,30 @@ export const FramePatchSchema = z.object({
     rotation: z.number().min(-360).max(360).optional()
 }).strict().refine((f) => Object.values(f).some((v) => v !== undefined), "a frame needs at least one of x, y, w, h, rotation")
 
+/**  The keywords of a crop focus and the point each names (0..1 of the
+     image's width and height).  */
+export const FOCUS_POINTS = {
+    center: { x: 0.5, y: 0.5 }, top: { x: 0.5, y: 0 }, bottom: { x: 0.5, y: 1 }, left: { x: 0, y: 0.5 }, right: { x: 1, y: 0.5 },
+    topLeft: { x: 0, y: 0 }, topRight: { x: 1, y: 0 }, bottomLeft: { x: 0, y: 1 }, bottomRight: { x: 1, y: 1 }
+} as const
+
+/**  Which part of an image stays visible when it is cropped to cover a
+     frame of another aspect: a keyword (`center`, `top`, `bottomLeft`,
+     ...) or a point `{x, y}` of the image (0..1 from its left and top
+     edge) -- the overhang is cut so that the point lies as centred as
+     the image allows (default: the centre).  */
+export const FocusSchema = z.union([ z.enum(Object.keys(FOCUS_POINTS) as [ keyof typeof FOCUS_POINTS, ...(keyof typeof FOCUS_POINTS)[] ]),
+    z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).strict() ])
+
+/**
+ *  The point of a crop focus.
+ *
+ *  @param focus - a keyword or a point
+ *  @returns the point (0..1 of the image)
+ */
+export const focusPoint = (focus: z.infer<typeof FocusSchema>): { x: number, y: number } =>
+    typeof focus === "string" ? FOCUS_POINTS[focus] : focus
+
 /**  Text language as a BCP 47 tag ("de-DE", "en-US") -- PowerPoint's
      proofing and hyphenation language of the text.  */
 export const LangSchema = z
@@ -692,12 +716,14 @@ export const ElementSchema = z.discriminatedUnion("type", [
              `contain` keeps the frame and fits the whole image inside it,
              centered (the rest of the frame stays empty)  */
         fit: z.enum(["crop", "contain", "stretch"]).optional(),
+        /**  `fit: "crop"`: which part of the image stays visible  */
+        focus: FocusSchema.optional(),
         /**  click target of the picture (URL or slide link)  */
         hyperlink: HyperlinkSchema.optional(),
         ...describedProps,
         ...orderedProps,
         name: XmlStringSchema.optional()
-    }).strict(),
+    }).strict().refine((e) => e.focus === undefined || e.fit === "crop", { message: "'focus' needs 'fit: \"crop\"'", path: [ "focus" ] }),
     z.object({
         type: z.literal("connector"),
         /**  the start and the end: a point `[x, y]` in inches, or glued
@@ -892,6 +918,46 @@ export const TransitionSchema = z.union([ z.literal("none"), z.object({
     advance: TransitionAdvanceSchema.optional()
 }).strict() ])
 
+/**  One colour stop of a gradient: its colour and its position in
+     percent along the gradient (default: evenly spaced).  */
+export const GradientStopSchema = z.object({
+    color: ColorSchema,
+    pos: z.number().min(0).max(100).optional()
+}).strict()
+
+/**  A slide's own background (slide.add / slide.fill `background`): a
+     solid `color`; a picture (`image`, `fit`: `crop` -- the default --
+     covers the slide and cuts the overhang off at the `focus`, `stretch`
+     distorts it to the slide, `tile` repeats it at its own size); a
+     `gradient` (`stops` of two to ten colours, `type` linear -- the
+     default -- at an `angle` in degrees, 90: top to bottom, or radial
+     from the centre); `"layout"`: the slide's own background goes, the
+     layout's shows again.  */
+export const BackgroundSchema = z.union([
+    z.object({ color: ColorSchema }).strict(),
+    z.object({
+        image: z.string().min(1),
+        fit: z.enum([ "crop", "stretch", "tile" ]).optional(),
+        focus: FocusSchema.optional()
+    }).strict().refine((b) => b.focus === undefined || (b.fit ?? "crop") === "crop", { message: "'focus' needs 'fit: \"crop\"'",
+        path: [ "focus" ] })
+        .refine((b) => !/\.svg$/i.test(b.image), { message: "a background picture is a bitmap (PNG, JPEG, GIF, BMP, WebP) -- not an SVG",
+            path: [ "image" ] }),
+    z.object({
+        gradient: z.object({
+            stops: z.array(GradientStopSchema).min(2).max(10),
+            type: z.enum([ "linear", "radial" ]).optional(),
+            angle: z.number().min(0).max(359.99).optional()
+        }).strict().refine((g) => g.angle === undefined || g.type !== "radial", { message: "a radial gradient takes no 'angle'",
+            path: [ "angle" ] })
+            .refine((g) => {
+                const known = g.stops.flatMap((s) => s.pos === undefined ? [] : [ s.pos ])
+                return known.every((p, i) => i === 0 || (known[i - 1] as number) <= p)
+            }, { message: "the stops' positions rise along the gradient", path: [ "stops" ] })
+    }).strict(),
+    z.literal("layout")
+])
+
 /**  The date formats of a date field (`a:fld type`), as PowerPoint's
      Date and Time dialog lists them; how a format shows depends on the
      field's language (en-US: `datetime1` 12/1/2026, `datetime2`
@@ -945,3 +1011,5 @@ export type ExplainStep = z.infer<typeof ExplainStepSchema>
 export type ExplainDefaults = z.infer<typeof ExplainDefaultsSchema>
 export type Transition = z.infer<typeof TransitionSchema>
 export type DateField = z.infer<typeof DateFieldSchema>
+export type Focus = z.infer<typeof FocusSchema>
+export type Background = z.infer<typeof BackgroundSchema>

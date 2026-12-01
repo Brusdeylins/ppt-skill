@@ -40,7 +40,11 @@
 **  each chart part and what `state` reads back; el.group and el.ungroup
 **  on the crafted diagram (existing and new elements, a group's children
 **  one level down, a scaled group's transform baked), pinned by the
-**  groups' transforms, the frames `state` reads and the glue.
+**  groups' transforms, the frames `state` reads and the glue; slide
+**  backgrounds (a cropped, tiled picture, linear and radial gradients in
+**  theme colours, back to the layout's, copied) and crop focus (picture
+**  placeholder, el.add image, el.set focus), pinned by the `p:bg` and
+**  crop XML and what `state` reads back.
 */
 
 import { describe, expect, it } from "vitest"
@@ -535,5 +539,60 @@ describe("golden 1.3 features", () => {
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
             .toMatchSnapshot()
+    }, 120000)
+    /*  phase 5c: backgrounds and crop focus  */
+    it("sets backgrounds and crop focus on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-backgrounds.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const header = (w: number, h: number): Buffer => {
+            const b = Buffer.alloc(33)
+            Buffer.from([ 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a ]).copy(b, 0)
+            b.writeUInt32BE(13, 8)
+            b.write("IHDR", 12, "latin1")
+            b.writeUInt32BE(w, 16)
+            b.writeUInt32BE(h, 20)
+            return b
+        }
+        const wide = path.join(TMP, "features-1-3-wide.png")
+        const tall = path.join(TMP, "features-1-3-tall.png")
+        writeFileSync(wide, header(3200, 900))
+        writeFileSync(tall, header(900, 1600))
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "DEFAULT", background: { image: wide, focus: "right" } },
+                { op: "slide.add", layout: "DEFAULT", background: { gradient: { stops: [ { color: "accent1" }, { color: "lt1", pos: 70 },
+                    { color: "dk2" } ], angle: 45 } } },
+                { op: "slide.add", layout: "PICTURE", background: { gradient: { type: "radial", stops: [ { color: "FFFFFF" }, { color: "accent2" } ] } },
+                    placeholders: { image: { image: tall, focus: { x: 0.5, y: 0.2 } } } },
+                { op: "el.add", slide: "0", elements: [ { type: "image", name: "Bild", path: wide, fit: "crop", focus: "left",
+                    frame: { x: 1, y: 1, w: 3, h: 3 } } ] } ] },
+            { ops: [ { op: "slide.fill", slide: "0", background: { image: tall, fit: "tile" } },
+                { op: "el.set", slide: "0", name: "Bild", focus: "right" },
+                { op: "slide.fill", slide: "1", background: "layout" },
+                { op: "slide.copy", slide: "2" } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides) {
+                const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
+                slides.push({ bg: /<p:bg>.*?<\/p:bg>/s.exec(xml)?.[0].replace(/r:embed="[^"]*"/g, "r:embed=\"*\"") ?? null,
+                    background: slide.background ?? null,
+                    pictures: slide.shapes.filter((sh) => sh.type === "picture").map((sh) => ({ name: maskName(sh.name), focus: sh.focus ?? null,
+                        crop: /<a:srcRect[^>]*>/.exec(xml.slice(xml.indexOf(sh.name)))?.[0] ?? null })) })
+            }
+            /*  the temp directory masked (the same snapshot on every OS)  */
+            const ops = JSON.parse(JSON.stringify(step.ops, (_, v: unknown) => typeof v === "string" && v.startsWith(TMP)
+                ? `<tmp>${v.slice(TMP.length).split(path.sep).join("/")}` : v)) as unknown
+            prints.push({ ops, warnings: result.warnings.map((w) => w.code), slides,
+                media: Object.keys(zip.files).filter((f) => f.startsWith("ppt/media/") && !f.endsWith("/")).length,
+                fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints)
+            .replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*"))).toMatchSnapshot()
     }, 120000)
 })

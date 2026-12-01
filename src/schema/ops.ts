@@ -10,8 +10,8 @@
 */
 
 import { z } from "zod"
-import { AnimSequenceSchema, AnimStepSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, ColumnGapSchema, DashSchema, DateFieldSchema, ElementAddressSchema,
-    ElementSchema, ExplainDefaultsSchema, ExplainStepSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextColumnsSchema,
+import { AnimSequenceSchema, AnimStepSchema, BackgroundSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, ColumnGapSchema, DashSchema, DateFieldSchema, ElementAddressSchema,
+    ElementSchema, ExplainDefaultsSchema, ExplainStepSchema, FocusSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextColumnsSchema,
     TextStringSchema, TransitionAdvanceSchema, TransitionSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
 
 /**
@@ -46,11 +46,16 @@ export const PlaceholderFillSchema = z.object({
          and fits the whole image inside it (the rest stays empty),
          `stretch` distorts it to fit  */
     fit: z.enum(["crop", "contain", "stretch"]).optional(),
+    /**  `crop`: which part of the image stays visible (default: the
+         centre)  */
+    focus: FocusSchema.optional(),
     /**  append instead of replacing existing content  */
     append: z.boolean().optional()
 }).strict().refine((f) => f.text !== undefined || f.image !== undefined,
     "a placeholder fill needs 'text' or 'image'")
     .refine((f) => f.fit === undefined || f.image !== undefined, "'fit' needs an 'image'")
+    .refine((f) => f.focus === undefined || (f.image !== undefined && (f.fit ?? "crop") === "crop"), "'focus' needs an 'image' cropped "
+        + "to the placeholder (fit 'crop', the default)")
 
 /**  A PowerPoint section name (unique in the deck).  */
 export const SectionNameSchema = XmlStringSchema.min(1).max(255)
@@ -63,7 +68,9 @@ const fillProps = {
          colour, bullets, levels, ...)  */
     notes: RichTextSchema.optional(),
     footer: TextStringSchema.optional(),
-    background: z.object({ color: ColorSchema }).strict().optional(),
+    /**  the slide's own background: a colour, a picture, a gradient, or
+         "layout" (the layout's again)  */
+    background: BackgroundSchema.optional(),
     /**  hide ("Hide Slide", `show="0"`) or show the slide; omitted leaves the
          current visibility untouched (kept slides keep their hidden state)  */
     hidden: z.boolean().optional(),
@@ -161,7 +168,7 @@ const RowCellSchema = z.union([RichTextSchema, z.number(), z.boolean()])
 /**  the fields of `el.set` that change something  */
 const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "dash", "fontColor", "altText", "title",
     "hyperlink", "image", "cells", "addRows", "removeRows", "addCols", "removeCols", "style", "banding", "data", "zOrder",
-    "rename", "columns", "columnGap" ] as const
+    "rename", "columns", "columnGap", "focus" ] as const
 
 /**  the fields of an el.set cell that change something  */
 const CELL_FIELDS = [ "text", "fill", "color", "bold", "align" ] as const
@@ -262,7 +269,10 @@ const elSetFields = {
     /**  text columns of a placeholder, textbox or shape (1-16; 1: one
          column again) and the gap between them in inches  */
     columns: TextColumnsSchema.optional(),
-    columnGap: ColumnGapSchema.optional()
+    columnGap: ColumnGapSchema.optional(),
+    /**  a picture: which part of its image stays visible -- the image
+         cut anew to cover the frame (with `image`: the new one)  */
+    focus: FocusSchema.optional()
 }
 
 /**  an el.set needs a field that changes something  */

@@ -305,7 +305,8 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
             const fill = entry.fills.findLast((f) => f.phName === slot.name && f.text !== undefined && !f.append)
             const text = fill?.text ?? shape?.text ?? null
             lints.push(() => {
-                const warning = text === null ? null : lintPlaceholderText(text, newPh, addr)
+                const warning = text === null ? null : lintPlaceholderText(text, newPh, addr,
+                    { count: shape?.columns ?? 1, gap: shape?.columnGap ?? 0 })
                 if (warning !== null)
                     ctx.plan.warnings.push(warning)
             })

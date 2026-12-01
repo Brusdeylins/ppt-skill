@@ -28,6 +28,8 @@ import { slideAnimations } from "./anim-state.js"
 import { readTransition } from "./transition.js"
 import { commentAuthors, readComments } from "./comments.js"
 import { smartArtLayout, smartArtNodes } from "./smartart.js"
+import { readBackground } from "./background.js"
+import { focusOf } from "./image-size.js"
 import type {
     BandSlot, ChartInfo, CommentInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
@@ -1068,6 +1070,11 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 const tgt = embed === null || embed === undefined ? null : slideRelMap.get(embed)?.target ?? null
                 if (tgt !== null)
                     shape.image = path.posix.basename(tgt)
+                const src = childOf(childOf(node, [ "p:blipFill" ]), [ "a:srcRect" ])
+                const inset = (a: string): number => Number(src?.getAttribute(a) ?? "0") || 0
+                const focus = src === null ? null : focusOf({ l: inset("l"), t: inset("t"), r: inset("r"), b: inset("b") })
+                if (focus !== null)
+                    shape.focus = focus
             }
             if (shape.type === "table") {
                 shape.table = tableCells(node)
@@ -1159,6 +1166,10 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         /*  the animations, their targets by element address  */
         const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null)
         const transition = readTransition(doc)
+        const background = readBackground(doc, (el) => colorOf(el, colors), (rid) => {
+            const target = slideRelMap.get(rid)?.target ?? null
+            return target === null ? null : path.posix.basename(target)
+        })
         /*  the review comments  */
         const comments: CommentInfo[] = []
         for (const rel of slideRels.filter((r) => r.kind === "comments" && r.target !== null)) {
@@ -1169,6 +1180,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, ...notesParagraphs !== undefined && { notesParagraphs },
             hidden, part, section: sectionOf.get(id) ?? null,
             slots, ...animations !== null && { animations }, ...transition !== null && { transition },
+            ...background !== undefined && { background },
             ...comments.length > 0 && { comments } })
     }
 

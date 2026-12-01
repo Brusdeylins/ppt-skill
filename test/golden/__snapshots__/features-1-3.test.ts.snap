@@ -4581,6 +4581,399 @@ exports[`golden 1.3 features > replaces SmartArt text on an empty deck from the 
 ]
 `;
 
+exports[`golden 1.3 features > sets backgrounds and crop focus on an empty deck from the fixture 1`] = `
+[
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [
+          "image:340bf561f8",
+          "image:340bf561f8",
+        ],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Bild-*|picture||{"x":1,"y":1,"w":3,"h":3}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 257,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 258,
+        "layout": "PICTURE",
+        "notes": null,
+        "related": [
+          "image:60d2823763",
+        ],
+        "section": null,
+        "shapes": [
+          "PptcPh-0|placeholder|0|{"x":1.96,"y":5.25,"w":6,"h":0.62}||null",
+          "PptcPh-1|picture|1|{"x":1.96,"y":0.67,"w":6,"h":4.5}||null",
+          "PptcPh-2|placeholder|2|{"x":1.96,"y":5.87,"w":6,"h":0.88}||null",
+          "Date Placeholder 4|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 5|placeholder|11|null||null",
+          "Slide Number Placeholder 6|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+    ],
+    "media": 3,
+    "ops": [
+      {
+        "background": {
+          "focus": "right",
+          "image": "<tmp>/features-1-3-wide.png",
+        },
+        "layout": "DEFAULT",
+        "op": "slide.add",
+      },
+      {
+        "background": {
+          "gradient": {
+            "angle": 45,
+            "stops": [
+              {
+                "color": "accent1",
+              },
+              {
+                "color": "lt1",
+                "pos": 70,
+              },
+              {
+                "color": "dk2",
+              },
+            ],
+          },
+        },
+        "layout": "DEFAULT",
+        "op": "slide.add",
+      },
+      {
+        "background": {
+          "gradient": {
+            "stops": [
+              {
+                "color": "FFFFFF",
+              },
+              {
+                "color": "accent2",
+              },
+            ],
+            "type": "radial",
+          },
+        },
+        "layout": "PICTURE",
+        "op": "slide.add",
+        "placeholders": {
+          "image": {
+            "focus": {
+              "x": 0.5,
+              "y": 0.2,
+            },
+            "image": "<tmp>/features-1-3-tall.png",
+          },
+        },
+      },
+      {
+        "elements": [
+          {
+            "fit": "crop",
+            "focus": "left",
+            "frame": {
+              "h": 3,
+              "w": 3,
+              "x": 1,
+              "y": 1,
+            },
+            "name": "Bild",
+            "path": "<tmp>/features-1-3-wide.png",
+            "type": "image",
+          },
+        ],
+        "op": "el.add",
+        "slide": "0",
+      },
+    ],
+    "slides": [
+      {
+        "background": {
+          "fit": "crop",
+          "focus": {
+            "x": 1,
+            "y": 0.5,
+          },
+          "image": "image1.png",
+        },
+        "bg": "<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="*"/><a:srcRect l="50001"/><a:stretch><a:fillRect/></a:stretch></a:blipFill><a:effectLst/></p:bgPr></p:bg>",
+        "pictures": [
+          {
+            "crop": "<a:srcRect r="71875"/>",
+            "focus": {
+              "x": 0,
+              "y": 0.5,
+            },
+            "name": "Bild-*",
+          },
+        ],
+      },
+      {
+        "background": {
+          "gradient": {
+            "angle": 45,
+            "stops": [
+              {
+                "color": "4F81BD",
+                "pos": 0,
+              },
+              {
+                "color": "FFFFFF",
+                "pos": 70,
+              },
+              {
+                "color": "1F497D",
+                "pos": 100,
+              },
+            ],
+          },
+        },
+        "bg": "<p:bg><p:bgPr><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="70000"><a:schemeClr val="lt1"/></a:gs><a:gs pos="100000"><a:schemeClr val="dk2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:effectLst/></p:bgPr></p:bg>",
+        "pictures": [],
+      },
+      {
+        "background": {
+          "gradient": {
+            "stops": [
+              {
+                "color": "FFFFFF",
+                "pos": 0,
+              },
+              {
+                "color": "C0504D",
+                "pos": 100,
+              },
+            ],
+            "type": "radial",
+          },
+        },
+        "bg": "<p:bg><p:bgPr><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path><a:tileRect/></a:gradFill><a:effectLst/></p:bgPr></p:bg>",
+        "pictures": [
+          {
+            "crop": "<a:srcRect t="11563" b="46250"/>",
+            "focus": {
+              "x": 0.5,
+              "y": 0.2,
+            },
+            "name": "PptcPh-1",
+          },
+        ],
+      },
+    ],
+    "warnings": [],
+  },
+  {
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [
+          "image:340bf561f8",
+          "image:60d2823763",
+        ],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Bild-*|picture||{"x":1,"y":1,"w":3,"h":3}||null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 257,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 258,
+        "layout": "PICTURE",
+        "notes": null,
+        "related": [
+          "image:60d2823763",
+        ],
+        "section": null,
+        "shapes": [
+          "PptcPh-0|placeholder|0|{"x":1.96,"y":5.25,"w":6,"h":0.62}||null",
+          "PptcPh-1|picture|1|{"x":1.96,"y":0.67,"w":6,"h":4.5}||null",
+          "PptcPh-2|placeholder|2|{"x":1.96,"y":5.87,"w":6,"h":0.88}||null",
+          "Date Placeholder 4|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 5|placeholder|11|null||null",
+          "Slide Number Placeholder 6|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+      {
+        "hidden": false,
+        "id": 259,
+        "layout": "PICTURE",
+        "notes": null,
+        "related": [
+          "image:60d2823763",
+        ],
+        "section": null,
+        "shapes": [
+          "PptcPh-0|placeholder|0|{"x":1.96,"y":5.25,"w":6,"h":0.62}||null",
+          "PptcPh-1|picture|1|{"x":1.96,"y":0.67,"w":6,"h":4.5}||null",
+          "PptcPh-2|placeholder|2|{"x":1.96,"y":5.87,"w":6,"h":0.88}||null",
+          "Date Placeholder 4|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 5|placeholder|11|null||null",
+          "Slide Number Placeholder 6|placeholder|12|null|‹#›|null",
+        ],
+        "title": null,
+      },
+    ],
+    "media": 3,
+    "ops": [
+      {
+        "background": {
+          "fit": "tile",
+          "image": "<tmp>/features-1-3-tall.png",
+        },
+        "op": "slide.fill",
+        "slide": "0",
+      },
+      {
+        "focus": "right",
+        "name": "Bild",
+        "op": "el.set",
+        "slide": "0",
+      },
+      {
+        "background": "layout",
+        "op": "slide.fill",
+        "slide": "1",
+      },
+      {
+        "op": "slide.copy",
+        "slide": "2",
+      },
+    ],
+    "slides": [
+      {
+        "background": {
+          "fit": "tile",
+          "image": "image4.png",
+        },
+        "bg": "<p:bg><p:bgPr><a:blipFill dpi="0" rotWithShape="1"><a:blip r:embed="*"/><a:srcRect/><a:tile tx="0" ty="0" sx="100000" sy="100000" flip="none" algn="tl"/></a:blipFill><a:effectLst/></p:bgPr></p:bg>",
+        "pictures": [
+          {
+            "crop": "<a:srcRect l="71875"/>",
+            "focus": {
+              "x": 1,
+              "y": 0.5,
+            },
+            "name": "Bild-*",
+          },
+        ],
+      },
+      {
+        "background": null,
+        "bg": null,
+        "pictures": [],
+      },
+      {
+        "background": {
+          "gradient": {
+            "stops": [
+              {
+                "color": "FFFFFF",
+                "pos": 0,
+              },
+              {
+                "color": "C0504D",
+                "pos": 100,
+              },
+            ],
+            "type": "radial",
+          },
+        },
+        "bg": "<p:bg><p:bgPr><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path><a:tileRect/></a:gradFill><a:effectLst/></p:bgPr></p:bg>",
+        "pictures": [
+          {
+            "crop": "<a:srcRect t="11563" b="46250"/>",
+            "focus": {
+              "x": 0.5,
+              "y": 0.2,
+            },
+            "name": "PptcPh-1",
+          },
+        ],
+      },
+      {
+        "background": {
+          "gradient": {
+            "stops": [
+              {
+                "color": "FFFFFF",
+                "pos": 0,
+              },
+              {
+                "color": "C0504D",
+                "pos": 100,
+              },
+            ],
+            "type": "radial",
+          },
+        },
+        "bg": "<p:bg><p:bgPr><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="FFFFFF"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path><a:tileRect/></a:gradFill><a:effectLst/></p:bgPr></p:bg>",
+        "pictures": [
+          {
+            "crop": "<a:srcRect t="11563" b="46250"/>",
+            "focus": {
+              "x": 0.5,
+              "y": 0.2,
+            },
+            "name": "PptcPh-1",
+          },
+        ],
+      },
+    ],
+    "warnings": [],
+  },
+]
+`;
+
 exports[`golden 1.3 features > sets transitions and morphs on an empty deck from the fixture 1`] = `
 [
   {

@@ -189,7 +189,7 @@ format looks depends on the deck language -- en-US: `datetime1`
 puts a date that never changes in place of the field. Only on the user's
 request -- ASK which format or which fixed text they want instead of
 picking one; `state --level full` shows the date placeholder's
-`dateFormat` (none: a fixed date)), `background`,
+`dateFormat` (none: a fixed date)), `background` (see "Backgrounds"),
 `hidden`, `section` and `transition` (see "Transitions and Morph");
 `slide.fill` also `layout` (layout change, see below).
 
@@ -286,7 +286,8 @@ chart     frame, data {type, categories, series, title, colors, fontSize,
           scatter/bubble series share the same x; combination (see
           "Combination charts"): a series' type column|columnStacked|
           line|area|areaStacked and axis primary|secondary, axes.y2
-image     frame, path, fit stretch|crop|contain, hyperlink
+image     frame, path, fit stretch|crop|contain, focus (crop: the part
+          kept, see "Crop focus"), hyperlink
 connector from, to: a point [x, y] OR glued {el: name | [group, child],
           side: top|right|bottom|left|auto (default)}; route straight
           (default)|elbow|curved; color, widthPt, dash,
@@ -346,6 +347,8 @@ image        picture / filled picture placeholder -- ONLY on the user's
              cropped centered to fit the frame (a contain-fitted picture
              gets the new image contained); the old alt text stays --
              give altText with the new image
+focus        picture: the part of the image kept visible when cropped
+             (see "Crop focus") -- the image cut anew to cover the frame
 cells        table: [{row, col, text?, fill?, transparency?, color?, bold?,
              align?}] (0-based, header row 0; text on a new fill takes
              dk1/lt1 by contrast unless color is given)
@@ -449,6 +452,33 @@ so *Edit Data* in PowerPoint shows the same numbers. Wrong shapes fail
 with E_SCHEMA (values per series vs. categories, x/y vs. values, new
 categories on a multi-level chart -- give values only). Report the change
 as old -> new values per series.
+
+**Backgrounds.** A slide's own background only when the user or the
+approved plan asks for it (a title slide on a photo, a section divider
+in a brand gradient) -- the layout's background is the brand's default,
+keep it otherwise. `background` on slide.add / slide.fill: `{color}`, a
+picture `{image, fit: crop (default) | stretch | tile, focus}` (a
+bitmap; crop covers the slide and keeps the `focus` part visible), a
+gradient `{gradient: {stops: [{color, pos}], type: linear|radial,
+angle}}` in the template's theme colours (`accent1`, `dk2`, ...) --
+never invent brand colours -- or `"layout"` to go back to the layout's
+background. Read `state --level full` first: a slide's own
+`background` is listed there (none: the layout's shows). Text on a
+picture or dark gradient must stay readable: a picture behind text is
+calm where the text sits (or use a picture placeholder layout); check
+the contrast of the placeholders' text colour against it and ask the
+user before recolouring text. What stays: every element; a replaced
+picture background goes from the deck.
+
+**Crop focus.** A cropped picture (picture placeholder fills, `el.add`
+image with `fit: "crop"`, `el.set` `image`, a picture background) shows
+its centre by default. When the subject is elsewhere -- a face in the
+upper third of a portrait photo, a product on the left -- give `focus`:
+`top`, `bottom`, `left`, `right`, the corners (`topLeft`, ...) or a
+point `{x, y}` (0..1 of the image from its left and top edge). Look at
+the image (or ask the user where its subject is) -- never guess a
+point. `el.set {name, focus}` re-cuts an existing picture without
+replacing its image; `state` reads an off-centre crop's `focus` back.
 
 **Combination charts.** Two measures of different kinds on one category
 axis -- revenue (EUR) and margin (%), units and price, a total and a

@@ -338,12 +338,16 @@ export const richTextSizes = (text: RichText): number[] => {
  *  @param text - the content about to be written
  *  @param ph - the target placeholder (with capacity model)
  *  @param slide - slide address for the report
+ *  @param columns - the text columns of the placeholder (`numCol`) and
+ *                   the gap between them in inches: the box holds that
+ *                   many columns of lines, each as wide as a column
  *  @returns a warning when the estimate exceeds the capacity, otherwise null
  */
 export const lintPlaceholderText = (
     text: RichText,
     ph: Placeholder,
-    slide: SlideAddr
+    slide: SlideAddr,
+    columns: { count: number, gap: number } = { count: 1, gap: 0 }
 ): LintWarning | null => {
     if (ph.capacity === null)
         return null
@@ -351,7 +355,7 @@ export const lintPlaceholderText = (
         lines measured in the placeholder's lines (wider glyphs, taller
         lines); a vertical tab is a line break inside the paragraph: a line
         of its own  */
-    const capacity = ph.capacity
+    const capacity = columnCapacity(ph, columns)
     const base = capacity.fontSizePt
     const plain = richTextToPlain(text)
     const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p) =>
@@ -362,16 +366,28 @@ export const lintPlaceholderText = (
         return sum + (scale === 1 ? estimateUsedLines(lines, capacity)
             : estimateUsedLines(lines, { ...capacity, charsPerLine: Math.max(1, capacity.charsPerLine / scale) }) * scale)
     }, 0) - 1e-9)
-    if (used <= ph.capacity.lines)
+    if (used <= capacity.lines)
         return null
     return {
         code: "W_TEXT_OVERFLOW",
         slide,
         placeholder: ph.idx,
         estimatedLines: used,
-        maxLines: ph.capacity.lines,
-        message: `text needs ~${used} lines but placeholder ${ph.idx} fits ~${ph.capacity.lines}`
+        maxLines: capacity.lines,
+        message: `text needs ~${used} lines but placeholder ${ph.idx} fits ~${capacity.lines}`
+            + (columns.count > 1 ? ` (${columns.count} columns of ~${capacity.lines / columns.count})` : "")
     }
+}
+
+/**  the capacity of a placeholder set in columns: as many columns of
+     lines, each line as many characters as a column's width holds  */
+const columnCapacity = (ph: Placeholder, columns: { count: number, gap: number }): NonNullable<Placeholder["capacity"]> => {
+    const capacity = ph.capacity as NonNullable<Placeholder["capacity"]>
+    if (columns.count <= 1)
+        return capacity
+    const inner = ph.frame === null ? null : Math.max(ph.frame.w - 0.2, 0.1)
+    const share = inner === null ? 1 / columns.count : Math.max(0, inner - columns.gap * (columns.count - 1)) / columns.count / inner
+    return { ...capacity, lines: capacity.lines * columns.count, charsPerLine: Math.max(1, Math.floor(capacity.charsPerLine * share)) }
 }
 
 /**

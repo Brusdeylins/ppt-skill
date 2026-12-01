@@ -239,6 +239,12 @@ Work slide by slide, the message kept visible as the yardstick.
   no text placeholder) so the element never collides with body text --
   `ppt` enforces this. Pick the type from each bullet's own use above.
 
+  Slide backgrounds stay the template's. Plan a background of a slide's
+  own (a full-bleed photo behind a title or divider, a gradient in the
+  theme colours) only where the brand rules or the user ask for it, and
+  name it in the plan with where its subject sits (the crop keeps that
+  part: "photo, subject top left"); text over it needs a calm area.
+
 - **Ghost deck:** the deliverable of the slide phases is a titles-only
   skeleton -- one slide per message, action title set, body empty. It
   enforces the title-reading test at scale and lets the story be approved

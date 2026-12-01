@@ -234,7 +234,9 @@ Options:
                    each with its path ["Group","Child"] and its frame on
                    the slide; text level: their texts with the path),
                    the text language (lang), a
-                   picture's media file name (image), a chart's data
+                   picture's media file name (image) and an off-centre
+                   crop's focus, the slide's own background (background:
+                   color, image/fit/focus, gradient), a chart's data
                    (chart: type, categories, series with name and
                    values -- x/y/size on scatter/bubble; a combination's
                    series their own type and axis: secondary), a SmartArt
@@ -523,7 +525,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "placeholders": { "title": { "text": "..." },
                                    "body":  { "text": "A\\nB" },
                                    "image": { "image": "photo.png",
-                                              "fit": "crop" } },  // crop|contain|stretch
+                                              "fit": "crop",  // crop|contain|stretch
+                                              "focus": "top" } },  // crop: the part
+                                            // kept -- center|top|bottom|left|
+                                            // right|topLeft|...|{ "x", "y" } (0..1)
                  "notes": "..." | [ paragraphs ],  // rich text as below
                  "footer": "...",
                  "slideNumber": true, "date": false,  // show/remove (true on
@@ -532,7 +537,12 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "date": { "format": "datetime4" }  // updating, in that
                                             // format (datetime, datetime1-13)
                  "date": { "fixed": "1 December 2026" }  // never changes
-                 "background": { "color": "1F4E79" },
+                 "background": { "color": "1F4E79" },  // or a picture
+                                            // { "image", "fit": crop|stretch|tile,
+                                            //   "focus" }, a gradient { "gradient":
+                                            //   { "stops": [{ "color", "pos" }],
+                                            //   "type": linear|radial, "angle" } },
+                                            // "layout": the layout's again
                  "hidden": true,            // optional: hide/show the slide
                  "section": "Teil 2",       // start a section at the slide
                  "transition": { "type": "fade" } }  // or "none" ('pptc
@@ -609,7 +619,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  primary|secondary (one group per type and axis, the
                  secondary axis on the right; >= 1 series primary)
                image: "path", "fit": stretch|crop|contain (contain: the
-                 frame stays, the whole image fits inside it), "hyperlink"
+                 frame stays, the whole image fits inside it), "focus"
+                 (crop: the part kept, as for picture fills), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
                  whole element (URL or slide link, e.g. a back button)
                connector: "from"/"to": a point [x,y] or glued to an
@@ -685,6 +696,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    and animations stay, the image is cropped centered to
                    fit the frame -- a contain-fitted picture gets the new
                    image contained -- only on explicit request),
+                 "focus" (picture: the part of the image kept -- a
+                   keyword or { "x", "y" }; the image, with "image" the
+                   new one, cut anew to cover the frame),
                  table: "cells": [{ "row", "col", "text", "fill",
                    "transparency", "color", "bold", "align" }] (0-based,
                    header row 0; text on a new fill by contrast unless
@@ -885,7 +899,8 @@ outside text) fail with E_SCHEMA naming the field.
 No shrink-to-fit: overflowing text is shortened or split (W_TEXT_OVERFLOW).
 Picture fills crop to the placeholder by default ("fit": "crop");
 "contain" keeps the frame and fits the whole image inside it (the rest
-of the frame stays empty), "stretch" distorts it.
+of the frame stays empty), "stretch" distorts it; "focus" (crop) keeps
+that part of the image visible (center by default).
 Text language: every run carries a "lang" -- the deck language
 (custom property pptcDeckLang, else the deck's default text language,
 else en-US) unless a textbox/shape/table, paragraph or run sets "lang".
