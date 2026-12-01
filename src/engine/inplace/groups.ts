@@ -39,11 +39,14 @@ const emu = (v: number): string => String(Math.round(v))
  *  @param slide - the slide document
  *  @param members - the elements (each with a transform of its own)
  *  @param name - the group's name
+ *  @param taken - shape ids the group must not take beside the slide's
+ *                 (ids that left the slide in the apply: their effects
+ *                 and the guard's checks still name them)
  *  @returns the new group
  *  @throws PptcError E_SCHEMA when the members lie in different parents
  *          or one has no transform of its own
  */
-export const groupShapes = (slide: Document, members: Element[], name: string): Element => {
+export const groupShapes = (slide: Document, members: Element[], name: string, taken: Iterable<string> = []): Element => {
     const parent = members[0]?.parentNode as Element | null ?? null
     if (parent === null || members.some((m) => m.parentNode !== parent))
         throw new PptcError("E_SCHEMA", `the elements of group '${name}' do not lie side by side (one group level)`)
@@ -62,7 +65,8 @@ export const groupShapes = (slide: Document, members: Element[], name: string): 
 
     const group = make(slide, NS_P, "p:grpSp")
     const nv = make(slide, NS_P, "p:nvGrpSpPr")
-    nv.appendChild(make(slide, NS_P, "p:cNvPr", { id: String(PartAllocator.shapeIds(slide)()), name }))
+    const id = Math.max(PartAllocator.shapeIds(slide)(), ...[ ...taken ].map((t) => (Number(t) || 0) + 1))
+    nv.appendChild(make(slide, NS_P, "p:cNvPr", { id: String(id), name }))
     nv.appendChild(make(slide, NS_P, "p:cNvGrpSpPr"))
     nv.appendChild(make(slide, NS_P, "p:nvPr"))
     group.appendChild(nv)

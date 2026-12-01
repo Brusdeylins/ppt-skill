@@ -20198,16 +20198,17 @@ Second line",
                frontmost one lay, ids (glue, animations) stay:
                { "op": "el.group", "slide": SEL, "els": [ "Box",
                  ["Gruppe", "Kind A"] ... ], "name": "Paar" }
-               no placeholder, table, SmartArt or media (E_SCHEMA); the
-               elements it takes and the group are addressed in the NEXT
-               apply (later ops of the document: E_SCHEMA)
+               no placeholder, table, SmartArt or media (E_SCHEMA); later
+               ops of the document address the group by its name, its
+               members by their path ["Paar", "Box"] (as 'state' lists
+               them); el.rm of the group removes its members
   el.ungroup   a group's children take its place one level up, the
                group's offset, scale, flips and rotation baked into them
                -- nothing moves:
                { "op": "el.ungroup", "slide": SEL, "el": "Paar" }
                an animated group (or one starting a sequence): E_SCHEMA
-               -- anim.clear it first; the children are addressed in the
-               next apply
+               -- anim.clear it first; later ops of the document address
+               the children at the group's level
   anim.add     append ONE animation effect to a slide's sequence -- the
                main one, or the one a click on an element starts (a
                trigger: "on": { "click": "Button" }); effects play in op
@@ -20436,8 +20437,6 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  the review comments and replies comment.add puts on the slide,
        in op order  */
   comments = [];
-  /**  what el.group and el.ungroup regrouped on the slide, in op order  */
-  regrouped = [];
   /**  the steps of one kind, in list order  */
   stepsOf(kind) {
     return this.steps.filter((s) => s.kind === kind);
@@ -20528,8 +20527,7 @@ var SlidePlanEntry = class _SlidePlanEntry {
       replaced: this.replaced,
       renamed: this.renamed,
       transition: this.transition,
-      comments: this.comments,
-      regrouped: this.regrouped
+      comments: this.comments
     });
     copy.steps = work.steps;
     copy.relayout = work.relayout;
@@ -20537,7 +20535,6 @@ var SlidePlanEntry = class _SlidePlanEntry {
     copy.renamed = work.renamed;
     copy.transition = work.transition;
     copy.comments = work.comments;
-    copy.regrouped = work.regrouped;
     copy.section = this.section;
     return copy;
   }
@@ -41869,122 +41866,6 @@ var slideAdd = {
   }
 };
 
-// src/core/ops/address.ts
-var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
-var addressPath = (address) => typeof address === "string" ? [address] : address;
-var addressText = (address) => addressPath(address).join(" / ");
-var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
-  name: seedPlaceholderName(ph.idx),
-  id: 0,
-  type: "placeholder",
-  placeholderIdx: ph.idx,
-  placeholderKind: ph.kind,
-  frame: null,
-  text: null
-}));
-var foundOf = (entry, shape, parent) => {
-  const key = parent === null ? shape.name : elementKey([...keyPath(parent.key), shape.name]);
-  const name = entry.renamed.get(key) ?? shape.name;
-  return {
-    key,
-    name,
-    shape,
-    groups: parent === null ? [] : [...parent.groups, parent.shape],
-    parent,
-    label: parent === null ? name : `${parent.label} / ${name}`
-  };
-};
-var siblings = (entry, shapes, parent) => (parent === null ? shapes : parent.shape.children ?? []).map((sh) => foundOf(entry, sh, parent)).filter((f) => !entry.removed(f.key));
-var candidates = (entry, shapes, address) => {
-  const path11 = addressPath(address);
-  let parent = null;
-  let list = siblings(entry, shapes, null);
-  for (const name of path11.slice(0, -1)) {
-    const matches = list.filter((f) => nameMatches(f.name, name));
-    const where = parent === null ? "slide has" : `group '${parent.label}' has`;
-    if (matches.length === 0)
-      throw new PptcError("E_ADDR_NOTFOUND", `${where} no element named '${name}'`, { available: list.map((f) => f.name) });
-    if (matches.length > 1)
-      throw new PptcError(
-        "E_ADDR_AMBIGUOUS",
-        `'${name}' matches ${matches.length} elements`,
-        { candidates: matches.map((f) => f.name) }
-      );
-    const group = matches[0];
-    if (group.shape.type !== "group")
-      throw new PptcError("E_ADDR_NOTFOUND", `element '${group.label}' is a ${group.shape.type}, not a group -- '${addressText(address)}' addresses a group's child`);
-    parent = group;
-    list = siblings(entry, shapes, group);
-  }
-  return { list, parent };
-};
-var checkRegrouped = (entry, hit, address) => {
-  const first = addressPath(address)[0];
-  const by = entry.regrouped.find((r) => hit === null ? r.names.some((n) => nameMatches(n, first)) : hit.kind === "planned" ? r.planned.includes(hit.element) : r.keys.some((k) => keyWithin(hit.found.key, k)));
-  if (by !== void 0)
-    throw new PptcError("E_SCHEMA", `'${addressText(address)}' was regrouped by op ${by.op} (el.group / el.ungroup) of this document -- address the regrouped elements in the next apply, by the names and paths 'state' then lists`);
-};
-var resolveElement = (entry, shapes, address) => {
-  if (entry.regrouped.length === 0)
-    return resolveAddress(entry, shapes, address);
-  let hit;
-  try {
-    hit = resolveAddress(entry, shapes, address);
-  } catch (err) {
-    if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
-      checkRegrouped(entry, null, address);
-    throw err;
-  }
-  checkRegrouped(entry, hit, address);
-  return hit;
-};
-var resolveAddress = (entry, shapes, address) => {
-  const path11 = addressPath(address);
-  const last = path11[path11.length - 1];
-  if (path11.length === 1) {
-    const planned = entry.elements.find((e) => e.name !== null && nameMatches(e.name, last));
-    if (planned !== void 0)
-      return { kind: "planned", element: planned };
-  }
-  const { list, parent } = candidates(entry, shapes, address);
-  const matches = list.filter((f) => nameMatches(f.name, last));
-  if (matches.length === 0)
-    throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
-  if (matches.length > 1)
-    throw new PptcError(
-      "E_ADDR_AMBIGUOUS",
-      `'${addressText(address)}' matches ${matches.length} elements`,
-      { candidates: matches.map((f) => f.name) }
-    );
-  return { kind: "existing", found: matches[0] };
-};
-var allElements = (entry, shapes) => {
-  const out = [];
-  const walk = (parent) => {
-    for (const f of siblings(entry, shapes, parent)) {
-      out.push(f);
-      if (f.shape.type === "group")
-        walk(f);
-    }
-  };
-  walk(null);
-  return out;
-};
-var checkRename = (entry, shapes, target, name) => {
-  const parent = target.kind === "existing" ? target.found.parent : null;
-  const others = [
-    ...siblings(entry, shapes, parent).filter((f) => target.kind !== "existing" || f.key !== target.found.key).map((f) => f.name),
-    ...parent !== null ? [] : entry.elements.filter((e) => e.name !== null && (target.kind !== "planned" || e !== target.element)).map((e) => e.name)
-  ];
-  const taken = others.filter((other) => nameMatches(other, name) || nameMatches(name, other));
-  if (taken.length > 0)
-    throw new PptcError(
-      "E_ADDR_AMBIGUOUS",
-      `cannot rename to '${name}': ${parent === null ? "the slide" : `group '${parent.label}'`} has ${taken.length === 1 ? "an element" : "elements"} named ${taken.map((t) => `'${t}'`).join(", ")} -- choose another name`,
-      { conflicts: taken }
-    );
-};
-
 // src/core/geometry.ts
 var turn = (v, deg) => {
   if (deg === 0)
@@ -42255,6 +42136,234 @@ var connectorPath = (xf, prst, adj) => {
   return local.map((p2) => localToParent(xf, p2));
 };
 
+// src/core/ops/address.ts
+var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
+var addressPath = (address) => typeof address === "string" ? [address] : address;
+var addressText = (address) => addressPath(address).join(" / ");
+var editableShapes = (ctx, entry) => entry.source.kind === "self" ? existingShapes(ctx, entry) : (entryLayout(ctx, entry)?.placeholders ?? []).map((ph) => ({
+  name: seedPlaceholderName(ph.idx),
+  id: 0,
+  type: "placeholder",
+  placeholderIdx: ph.idx,
+  placeholderKind: ph.kind,
+  frame: null,
+  text: null
+}));
+var TREE_KEYS = /* @__PURE__ */ new WeakMap();
+var TREE_PLANNED = /* @__PURE__ */ new WeakMap();
+var SPEC_TYPES = {
+  textbox: "textbox",
+  shape: "shape",
+  image: "picture",
+  connector: "connector",
+  chart: "chart",
+  table: "table"
+};
+var plannedNode = (element) => {
+  const spec = element.spec;
+  const f = spec.type === "connector" ? null : spec.frame;
+  const node2 = {
+    name: element.rename ?? element.name ?? spec.type,
+    id: 0,
+    type: SPEC_TYPES[spec.type] ?? "other",
+    placeholderIdx: null,
+    placeholderKind: null,
+    text: null,
+    frame: f === null || f.w === void 0 || f.h === void 0 ? null : { x: f.x, y: f.y, w: f.w, h: f.h },
+    ...f !== null && f.rotation !== void 0 && f.rotation !== 0 && { rotation: f.rotation }
+  };
+  TREE_PLANNED.set(node2, element);
+  return node2;
+};
+var groupFrame = (members2) => {
+  const covers = members2.flatMap((m) => m.frame === null ? [] : [coverBox({
+    ...m.frame,
+    rot: m.rotation ?? 0,
+    flipH: m.flipH === true,
+    flipV: m.flipV === true
+  })]);
+  if (covers.length === 0)
+    return null;
+  const x = Math.min(...covers.map((c) => c.x));
+  const y = Math.min(...covers.map((c) => c.y));
+  return { x, y, w: Math.max(...covers.map((c) => c.x + c.w)) - x, h: Math.max(...covers.map((c) => c.y + c.h)) - y };
+};
+var plannedTree = (entry, shapes) => {
+  const grouped = /* @__PURE__ */ new Set();
+  if (!entry.steps.some((s) => s.kind === "group" || s.kind === "ungroup"))
+    return { top: shapes, grouped };
+  const clone2 = (shape, parent) => {
+    const key = parent === null ? shape.name : elementKey([...keyPath(parent), shape.name]);
+    const node2 = { ...shape, ...shape.children !== void 0 && { children: shape.children.map((c) => clone2(c, key)) } };
+    TREE_KEYS.set(node2, key);
+    return node2;
+  };
+  const top = shapes.map((sh) => clone2(sh, null));
+  const locate = (pick2) => {
+    const walk = (list) => {
+      for (const [at, node2] of list.entries()) {
+        if (pick2(node2))
+          return { list, at };
+        const inner = node2.children === void 0 ? null : walk(node2.children);
+        if (inner !== null)
+          return inner;
+      }
+      return null;
+    };
+    return walk(top);
+  };
+  for (const step of entry.steps)
+    if (step.kind === "group") {
+      const placed = step.group.members.map((m) => typeof m === "string" ? locate((node3) => TREE_KEYS.get(node3) === m) : locate((node3) => TREE_PLANNED.get(node3) === m));
+      const list = placed.find((p2) => p2 !== null)?.list ?? top;
+      const front = Math.max(-1, ...placed.flatMap((p2) => p2 === null ? [] : [p2.at]));
+      const nodes = step.group.members.map((m, i) => {
+        const p2 = placed[i];
+        if (p2 !== null && p2 !== void 0)
+          return p2.list[p2.at];
+        return typeof m === "string" ? null : plannedNode(m);
+      }).filter((n) => n !== null);
+      const order = (n) => {
+        const at = list.indexOf(n);
+        return at >= 0 ? at : list.length + entry.elements.indexOf(TREE_PLANNED.get(n));
+      };
+      nodes.sort((a, b) => order(a) - order(b));
+      const node2 = {
+        name: step.group.name,
+        id: 0,
+        type: "group",
+        placeholderIdx: null,
+        placeholderKind: null,
+        frame: groupFrame(nodes),
+        text: null,
+        children: nodes
+      };
+      TREE_KEYS.set(node2, step.group.key);
+      const before = nodes.filter((n) => list.indexOf(n) >= 0 && list.indexOf(n) < front).length;
+      for (const n of nodes) {
+        const at = list.indexOf(n);
+        if (at >= 0)
+          list.splice(at, 1);
+      }
+      list.splice(front < 0 ? list.length : front - before, 0, node2);
+    } else if (step.kind === "ungroup") {
+      const p2 = locate((node3) => TREE_KEYS.get(node3) === step.target);
+      const node2 = p2 === null ? void 0 : p2.list[p2.at];
+      if (p2 !== null && node2 !== void 0)
+        p2.list.splice(p2.at, 1, ...node2.children ?? []);
+    }
+  const collect = (list) => {
+    for (const node2 of list) {
+      const planned = TREE_PLANNED.get(node2);
+      if (planned !== void 0)
+        grouped.add(planned);
+      collect(node2.children ?? []);
+    }
+  };
+  collect(top.flatMap((node2) => node2.children ?? []));
+  return { top: top.filter((node2) => !TREE_PLANNED.has(node2)), grouped };
+};
+var plannedOf = (found) => TREE_PLANNED.get(found.shape) ?? null;
+var foundOf = (entry, shape, parent) => {
+  const key = TREE_KEYS.get(shape) ?? (parent === null ? shape.name : elementKey([...keyPath(parent.key), shape.name]));
+  const planned = TREE_PLANNED.get(shape);
+  const name = planned !== void 0 ? planned.rename ?? planned.name ?? planned.spec.type : entry.renamed.get(key) ?? shape.name;
+  return {
+    key,
+    name,
+    shape,
+    groups: parent === null ? [] : [...parent.groups, parent.shape],
+    parent,
+    label: parent === null ? name : `${parent.label} / ${name}`
+  };
+};
+var siblings = (entry, shapes, parent, removed = false) => (parent === null ? plannedTree(entry, shapes).top : parent.shape.children ?? []).map((sh) => foundOf(entry, sh, parent)).filter((f) => removed || !entry.removed(f.key));
+var topPlanned = (entry, shapes) => {
+  const { grouped } = plannedTree(entry, shapes);
+  return entry.elements.filter((e) => !grouped.has(e));
+};
+var liesIn = (entry, shapes, el, of) => {
+  if (typeof el === "string" && keyWithin(el, of))
+    return true;
+  let found = allElements(entry, shapes).find((f) => typeof el === "string" ? f.key === el && plannedOf(f) === null : plannedOf(f) === el) ?? null;
+  for (; found !== null; found = found.parent)
+    if (found.key === of)
+      return true;
+  return false;
+};
+var candidates = (entry, shapes, address) => {
+  const path11 = addressPath(address);
+  let parent = null;
+  let list = siblings(entry, shapes, null);
+  for (const name of path11.slice(0, -1)) {
+    const matches = list.filter((f) => nameMatches(f.name, name));
+    const where = parent === null ? "slide has" : `group '${parent.label}' has`;
+    if (matches.length === 0)
+      throw new PptcError("E_ADDR_NOTFOUND", `${where} no element named '${name}'`, { available: list.map((f) => f.name) });
+    if (matches.length > 1)
+      throw new PptcError(
+        "E_ADDR_AMBIGUOUS",
+        `'${name}' matches ${matches.length} elements`,
+        { candidates: matches.map((f) => f.name) }
+      );
+    const group = matches[0];
+    if (group.shape.type !== "group")
+      throw new PptcError("E_ADDR_NOTFOUND", `element '${group.label}' is a ${group.shape.type}, not a group -- '${addressText(address)}' addresses a group's child`);
+    parent = group;
+    list = siblings(entry, shapes, group);
+  }
+  return { list, parent };
+};
+var resolveElement = (entry, shapes, address) => {
+  const path11 = addressPath(address);
+  const last = path11[path11.length - 1];
+  if (path11.length === 1) {
+    const planned2 = topPlanned(entry, shapes).find((e) => e.name !== null && nameMatches(e.name, last));
+    if (planned2 !== void 0)
+      return { kind: "planned", element: planned2, parent: null };
+  }
+  const { list, parent } = candidates(entry, shapes, address);
+  const matches = list.filter((f) => nameMatches(f.name, last));
+  if (matches.length === 0)
+    throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
+  if (matches.length > 1)
+    throw new PptcError(
+      "E_ADDR_AMBIGUOUS",
+      `'${addressText(address)}' matches ${matches.length} elements`,
+      { candidates: matches.map((f) => f.name) }
+    );
+  const found = matches[0];
+  const planned = plannedOf(found);
+  return planned !== null ? { kind: "planned", element: planned, parent } : { kind: "existing", found };
+};
+var allElements = (entry, shapes) => {
+  const out = [];
+  const walk = (parent) => {
+    for (const f of siblings(entry, shapes, parent)) {
+      out.push(f);
+      if (f.shape.type === "group")
+        walk(f);
+    }
+  };
+  walk(null);
+  return out;
+};
+var descendantsOf = (entry, shapes, group) => siblings(entry, shapes, group).flatMap((f) => [f, ...descendantsOf(entry, shapes, f)]);
+var checkRename = (entry, shapes, target, name) => {
+  const parent = target.kind === "existing" ? target.found.parent : target.parent;
+  const others = [
+    ...siblings(entry, shapes, parent).filter((f) => target.kind === "existing" ? f.key !== target.found.key : plannedOf(f) !== target.element).map((f) => f.name),
+    ...parent !== null ? [] : topPlanned(entry, shapes).filter((e) => e.name !== null && (target.kind !== "planned" || e !== target.element)).map((e) => e.name)
+  ];
+  const taken = others.filter((other) => nameMatches(other, name) || nameMatches(name, other));
+  if (taken.length > 0)
+    throw new PptcError(
+      "E_ADDR_AMBIGUOUS",
+      `cannot rename to '${name}': ${parent === null ? "the slide" : `group '${parent.label}'`} has ${taken.length === 1 ? "an element" : "elements"} named ${taken.map((t) => `'${t}'`).join(", ")} -- choose another name`,
+      { conflicts: taken }
+    );
+};
+
 // src/core/ops/connectors.ts
 var GLUE_TYPES = "shapes (" + GLUE_PRESETS.join(", ") + "), textboxes, pictures and placeholders";
 var gluableShape = (shape) => ["placeholder", "textbox", "picture"].includes(shape.type) || shape.type === "shape" && gluable(shape.shape ?? null);
@@ -42298,10 +42407,11 @@ var gluedConnectors = (ctx, entry) => {
   return glued;
 };
 var planReroutes = (ctx, entry, moved, slide) => {
-  const elements2 = allElements(entry, existingShapes(ctx, entry));
+  const shapes = existingShapes(ctx, entry);
+  const elements2 = allElements(entry, shapes);
   for (const c of gluedConnectors(ctx, entry)) {
-    const inside2 = typeof c.target === "string" && c.target !== moved && keyWithin(c.target, moved);
-    const ends = c.ends.map((end) => typeof end === "string" && keyWithin(end, moved));
+    const inside2 = c.target !== moved && liesIn(entry, shapes, c.target, moved);
+    const ends = c.ends.map((end) => liesIn(entry, shapes, end, moved));
     if (inside2 ? ends.every((end) => end) : !ends.some((end) => end))
       continue;
     const unknown2 = c.ends.flatMap((end) => {
@@ -42502,7 +42612,7 @@ var frameOf = (ctx, entry, step) => {
   if (typeof step.target !== "string")
     return specFrame(step.target.spec);
   const key = step.target;
-  const shape = editableShapes(ctx, entry).find((sh) => sh.name === key);
+  const shape = allElements(entry, editableShapes(ctx, entry)).find((f) => f.key === key)?.shape;
   const inherited = shape?.placeholderIdx === null || shape === void 0 ? null : entryLayout(ctx, entry)?.placeholders.find((ph) => ph.idx === shape.placeholderIdx)?.frame ?? null;
   return shape === void 0 ? null : plannedFrame(entry, key, shape.frame ?? inherited);
 };
@@ -42994,20 +43104,37 @@ var plannedStack = (ctx, entry) => {
           move(at, step.zOrder);
         break;
       }
+      case "group": {
+        const ats = step.group.members.map((m) => order.indexOf(m)).filter((at) => at >= 0);
+        if (ats.length === 0)
+          break;
+        const front = Math.max(...ats);
+        order.splice(front, 1, step.group.key);
+        for (const at of ats.filter((a) => a !== front).sort((a, b) => b - a))
+          order.splice(at, 1);
+        break;
+      }
+      case "ungroup": {
+        const at = order.indexOf(step.target);
+        if (at >= 0)
+          order.splice(at, 1, ...step.children);
+        break;
+      }
       default:
         break;
     }
   return order;
 };
+var topByKey = (entry, shapes) => new Map(siblings(entry, shapes, null, true).map((f) => [f.key, f]));
 var coveringOverlaps = (ctx, entry, target, name, frame, slide) => {
   const order = plannedStack(ctx, entry);
   const at = order.indexOf(target);
-  const shapes = existingShapes(ctx, entry);
+  const top = topByKey(entry, existingShapes(ctx, entry));
   const warnings = [];
   for (const above of at < 0 ? [] : order.slice(at + 1)) {
-    const sh = typeof above === "string" ? shapes.find((s) => s.name === above) : void 0;
+    const sh = typeof above === "string" ? top.get(above)?.shape : void 0;
     const cover = typeof above === "string" ? sh === void 0 || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame) : "band" in above ? above.frame : specFrame(above.spec);
-    const coverName = typeof above === "string" ? above : "band" in above ? above.name : above.name ?? above.spec.type;
+    const coverName = typeof above === "string" ? top.get(above)?.name ?? above : "band" in above ? above.name : above.name ?? above.spec.type;
     if (cover === null || coverName.startsWith(PROMPT_BOX_PREFIX))
       continue;
     const overlap = lintElementOverlap(coverName, cover, [{ name, frame }], slide);
@@ -43024,18 +43151,18 @@ var emptyPlaceholder = (entry, sh) => {
 var coveredText = (ctx, entry, target, frame) => {
   const order = plannedStack(ctx, entry);
   const at = order.indexOf(target);
-  const shapes = existingShapes(ctx, entry);
+  const top = topByKey(entry, existingShapes(ctx, entry));
   const layout = entryLayout(ctx, entry);
   const covered2 = [];
   for (const below of at < 0 ? [] : order.slice(0, at)) {
     let name;
     let box;
     if (typeof below === "string") {
-      const sh = shapes.find((s) => s.name === below);
+      const sh = top.get(below)?.shape;
       if (sh === void 0 || ["picture", "connector", "other"].includes(sh.type) || sh.placeholderKind === "picture" || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || sh.type === "placeholder" && emptyPlaceholder(entry, sh))
         continue;
       const inherited = sh.placeholderIdx === null ? null : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null;
-      name = entry.renamed.get(below) ?? below;
+      name = top.get(below)?.name ?? below;
       box = plannedFrame(entry, below, sh.frame ?? inherited);
     } else if ("band" in below) {
       name = below.name;
@@ -43093,45 +43220,65 @@ var elAdd = {
     }
   }
 };
+var formedGroup = (key) => key.startsWith("group:");
+var removeElements = (ctx, entry, shapes, found, cancel, top) => {
+  const existing = [];
+  const planned = [...cancel];
+  const formed = [];
+  const expand2 = (f) => {
+    const p2 = plannedOf(f);
+    if (p2 !== null)
+      planned.push(p2);
+    else if (formedGroup(f.key)) {
+      formed.push(f.key);
+      siblings(entry, shapes, f).forEach(expand2);
+    } else
+      existing.push(f);
+  };
+  found.forEach(expand2);
+  for (const f of [...existing])
+    for (const inner of descendantsOf(entry, shapes, f)) {
+      const p2 = plannedOf(inner);
+      if (p2 !== null)
+        planned.push(p2);
+      else if (formedGroup(inner.key))
+        formed.push(inner.key);
+    }
+  const keys = existing.map((f) => f.key);
+  const gone = (m) => typeof m === "string" ? keys.some((k) => keyWithin(m, k)) : planned.includes(m);
+  planUnglue(ctx, entry, { keys: [...keys, ...formed], planned }, slideAddrOf(ctx, entry));
+  dropAnimsOf(entry, removedBy([...keys, ...formed], planned));
+  dropSteps(entry, (s) => s.kind === "add" && planned.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && planned.includes(s.target) || s.kind === "group" && formed.includes(s.group.key) || s.kind === "ungroup" && (gone(s.target) || formed.some((g) => liesIn(entry, shapes, s.target, g))));
+  for (const key of formed)
+    dropEdits(entry, key);
+  const ids = new Set(existing.flatMap((f) => [f, ...descendantsOf(entry, shapes, f)]).map((f) => f.shape.id).filter((id) => id > 0));
+  for (const step of entry.steps)
+    if (step.kind === "group") {
+      step.group.members = step.group.members.filter((m) => !gone(m));
+      step.group.ids = step.group.ids.filter((id) => !ids.has(id));
+    } else if (step.kind === "ungroup")
+      step.ids = step.ids.filter((id) => !ids.has(id));
+  for (const f of existing) {
+    const band = top ? bandTag(entry, f.shape) : void 0;
+    fileStep(entry, { kind: "remove", name: f.key, ...band !== void 0 && { band } });
+    dropEdits(entry, f.key);
+  }
+};
 var elRm = {
   name: "el.rm",
   plan(ctx, op) {
     const entry = resolveEntry(ctx, op.slide);
+    const shapes = existingShapes(ctx, entry);
     const path11 = addressPath(op.name);
     const last = path11[path11.length - 1];
-    const cancel = path11.length > 1 ? [] : entry.elements.filter((e) => e.name !== null && nameMatches(e.name, last));
-    const level = () => {
-      try {
-        return candidates(entry, existingShapes(ctx, entry), op.name);
-      } catch (err) {
-        if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
-          checkRegrouped(entry, null, op.name);
-        throw err;
-      }
-    };
-    const { list, parent } = path11.length > 1 ? level() : {
-      list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
-      parent: null
-    };
+    const cancel = path11.length > 1 ? [] : topPlanned(entry, shapes).filter((e) => e.name !== null && nameMatches(e.name, last));
+    const { list, parent } = path11.length > 1 ? candidates(entry, shapes, op.name) : { list: siblings(entry, shapes, null, true), parent: null };
     const matches = list.filter((f) => nameMatches(f.name, last));
-    for (const element of cancel)
-      checkRegrouped(entry, { kind: "planned", element }, op.name);
-    for (const found of matches)
-      checkRegrouped(entry, { kind: "existing", found: { ...found, groups: [], parent: null, label: found.name } }, op.name);
-    if (cancel.length === 0 && matches.length === 0)
-      checkRegrouped(entry, null, op.name);
     if (cancel.length === 0 && matches.length === 0)
       throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
     if (parent !== null && matches.length === list.length && matches.length > 0)
       throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- remove the group itself (el.rm '${parent.name}')`);
-    planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry));
-    dropAnimsOf(entry, removedBy(matches.map((f) => f.key), cancel));
-    dropSteps(entry, (s) => s.kind === "add" && cancel.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target));
-    for (const found of matches) {
-      const band = parent === null ? bandTag(entry, found.shape) : void 0;
-      fileStep(entry, { kind: "remove", name: found.key, ...band !== void 0 && { band } });
-      dropEdits(entry, found.key);
-    }
+    removeElements(ctx, entry, shapes, matches, cancel, parent === null);
   }
 };
 var PROMPT_FILL = "FFFBE6";
@@ -43468,8 +43615,6 @@ var slideFill = {
   name: "slide.fill",
   plan(ctx, op) {
     const entry = resolveEntry(ctx, op.slide);
-    if (op.layout !== void 0 && entry.regrouped.length > 0)
-      throw new PptcError("E_SCHEMA", `the slide was regrouped by op ${entry.regrouped[0]?.op ?? 0} (el.group / el.ungroup) of this document -- change its layout in an apply before the regroup, or in the next one`);
     if (op.layout !== void 0)
       planRelayout(ctx, entry, resolveLayout(ctx, op.layout, ctx.deckLayouts));
     planFill(ctx, entry, op);
@@ -44061,6 +44206,9 @@ var elSet = {
       const planned = resolved.element;
       const label2 = planned.name ?? planned.spec.type;
       const panel2 = plainPanel(planned.spec);
+      for (let group = resolved.parent; set2.frame !== void 0 && group !== null; group = group.parent)
+        if (entry.edits.some((e) => e.name === group?.key && e.set.frame !== void 0))
+          throw new PptcError("E_SCHEMA", `element '${label2}' lies in group '${group.label}', whose frame an earlier op of this document set -- set the element's frame before that op, or move the group itself`);
       patchSpec(planned.spec, set2, label2, ctx.deck.tableStyles ?? []);
       if (set2.zOrder !== void 0)
         fileStep(entry, { kind: "zOrder", target: planned, zOrder: set2.zOrder });
@@ -44683,7 +44831,8 @@ var kindOfSpec = (spec) => spec.type === "textbox" || spec.type === "shape" ? "s
 var contentOfSpec = (spec) => (spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0 ? richTextToPlain(spec.text).join("\n") : spec.type === "image" ? spec.path : "";
 var morphElements = (ctx, entry) => {
   const out = [];
-  for (const found of allElements(entry, editableShapes(ctx, entry)).filter((f) => f.parent === null)) {
+  const shapes = editableShapes(ctx, entry);
+  for (const found of allElements(entry, shapes).filter((f) => f.parent === null)) {
     const key = found.key;
     const fill = entry.fills.findLast((f) => f.phName === key);
     if (found.shape.placeholderKind !== null && isFooterKind(found.shape.placeholderKind))
@@ -44702,7 +44851,7 @@ var morphElements = (ctx, entry) => {
       ...found.shape.type === "placeholder" && { placeholder: true }
     });
   }
-  for (const element of entry.elements) {
+  for (const element of topPlanned(entry, shapes)) {
     const base = element.rename ?? element.name ?? element.spec.type;
     const full = element.rename ?? (forced(element.name) ? element.name : element.uid === void 0 ? null : `${element.name !== null ? `${element.name}-` : ""}${element.uid}`);
     const spec = element.spec;
@@ -44884,7 +45033,7 @@ var elGroup = {
           throw new PptcError("E_SCHEMA", `element '${label}' is a ${hit.element.spec.type} -- PowerPoint groups ${GROUPABLE_SPECS.join(", ")} elements only`);
       } else if (hit.found.shape.placeholderIdx !== null || !GROUPABLE.includes(hit.found.shape.type))
         throw new PptcError("E_SCHEMA", `element '${label}' is a ${hit.found.shape.type === "placeholder" || hit.found.shape.placeholderIdx !== null ? "placeholder" : hit.found.shape.type} -- PowerPoint groups ${GROUPABLE.join(", ")} elements only (no placeholder, table, SmartArt or media)`);
-      const parent = hit.kind === "planned" ? null : hit.found.parent?.key ?? null;
+      const parent = (hit.kind === "planned" ? hit.parent : hit.found.parent)?.key ?? null;
       if (level !== void 0 && parent !== level)
         throw new PptcError("E_SCHEMA", `'${addressText(op.els[i])}' lies on another level than '${addressText(op.els[0])}' -- a group takes elements of one level (the slide's, or one group's children)`);
       level = parent;
@@ -44895,21 +45044,18 @@ var elGroup = {
     }
     const parentFound = level === null || level === void 0 ? null : allElements(entry, shapes).find((f) => f.key === level) ?? null;
     const others = [
-      ...siblings(entry, shapes, parentFound).filter((f) => !members2.includes(f.key)).map((f) => f.name),
-      ...parentFound !== null ? [] : entry.elements.filter((e) => e.name !== null && !members2.includes(e)).map((e) => e.name)
+      ...siblings(entry, shapes, parentFound).filter((f) => !members2.includes(plannedOf(f) ?? f.key)).map((f) => f.name),
+      ...parentFound !== null ? [] : topPlanned(entry, shapes).filter((e) => e.name !== null && !members2.includes(e)).map((e) => e.name)
     ];
     const taken = others.filter((other) => nameMatches(other, op.name) || nameMatches(op.name, other));
     if (taken.length > 0)
       throw new PptcError("E_ADDR_AMBIGUOUS", `cannot name the group '${op.name}': ${parentFound === null ? "the slide" : `group '${parentFound.label}'`} has ${taken.length === 1 ? "an element" : "elements"} named ${taken.map((t) => `'${t}'`).join(", ")} -- choose another name`, { conflicts: taken });
     const key = `group:${ctx.opIndex}`;
     const ids = hits.flatMap((h) => h.kind === "existing" && h.found.shape.id > 0 ? [h.found.shape.id] : []);
+    for (const step of entry.steps)
+      if (step.kind === "group")
+        step.group.ids = step.group.ids.filter((id) => !ids.includes(id));
     fileStep(entry, { kind: "group", group: { name: op.name, key, members: members2, ids } });
-    entry.regrouped.push({
-      op: ctx.opIndex,
-      keys: members2.filter((m) => typeof m === "string"),
-      planned: members2.filter((m) => typeof m !== "string"),
-      names: [op.name]
-    });
   }
 };
 var elUngroup = {
@@ -44923,22 +45069,25 @@ var elUngroup = {
     const found = hit.found;
     if (animated(ctx, entry, found))
       throw new PptcError("E_SCHEMA", `group '${found.label}' is animated (an effect, or an interactive sequence it starts) -- ungrouping would remove that; clear its animations first (anim.clear with target or on: {click}), then ungroup and animate its elements`);
-    const inside2 = allElements(entry, shapes).filter((f) => keyWithin(f.key, found.key) && f.key !== found.key);
+    const inside2 = descendantsOf(entry, shapes, found).filter((f) => plannedOf(f) === null);
     const turned = (found.shape.rotation ?? 0) !== (found.groups.at(-1)?.rotation ?? 0) || found.shape.flipH === true || found.shape.flipV === true;
     const frame = inside2.find((f) => f.shape.type === "table" || f.shape.type === "chart" || f.shape.type === "other");
     if (turned && frame !== void 0)
       throw new PptcError("E_SCHEMA", `group '${found.label}' is rotated or mirrored and holds a ${frame.shape.type} ('${frame.label}'), which PowerPoint cannot turn -- ungroup it in PowerPoint`);
-    const children = siblings(entry, shapes, found);
+    const children = siblings(entry, shapes, found).filter((f) => plannedOf(f) === null);
+    const id = found.shape.id;
+    for (const step of entry.steps)
+      if (step.kind === "group" && id > 0 && step.group.ids.includes(id))
+        step.group.ids = [...step.group.ids.filter((i) => i !== id), ...children.flatMap((f) => f.shape.id > 0 ? [f.shape.id] : [])];
     fileStep(entry, {
       kind: "ungroup",
       target: found.key,
       name: found.label,
       children: children.map((f) => f.key),
       connectors: inside2.filter((f) => f.shape.type === "connector" && f.shape.id > 0).map((f) => f.shape.id),
-      id: found.shape.id,
+      id,
       ids: inside2.filter((f) => f.shape.id > 0).map((f) => f.shape.id)
     });
-    entry.regrouped.push({ op: ctx.opIndex, keys: [found.key], planned: [], names: children.map((f) => f.name) });
   }
 };
 
@@ -53332,7 +53481,7 @@ var make4 = (doc, ns, name, attrs = {}) => {
   return el;
 };
 var emu = (v) => String(Math.round(v));
-var groupShapes = (slide, members2, name) => {
+var groupShapes = (slide, members2, name, taken = []) => {
   const parent = members2[0]?.parentNode ?? null;
   if (parent === null || members2.some((m) => m.parentNode !== parent))
     throw new PptcError("E_SCHEMA", `the elements of group '${name}' do not lie side by side (one group level)`);
@@ -53350,7 +53499,8 @@ var groupShapes = (slide, members2, name) => {
   const h = Math.max(...covers.map((c) => c.y + c.h)) - y;
   const group = make4(slide, NS_P, "p:grpSp");
   const nv = make4(slide, NS_P, "p:nvGrpSpPr");
-  nv.appendChild(make4(slide, NS_P, "p:cNvPr", { id: String(PartAllocator.shapeIds(slide)()), name }));
+  const id = Math.max(PartAllocator.shapeIds(slide)(), ...[...taken].map((t) => (Number(t) || 0) + 1));
+  nv.appendChild(make4(slide, NS_P, "p:cNvPr", { id: String(id), name }));
   nv.appendChild(make4(slide, NS_P, "p:cNvGrpSpPr"));
   nv.appendChild(make4(slide, NS_P, "p:nvPr"));
   group.appendChild(nv);
@@ -54012,7 +54162,7 @@ var REPLAY = {
     const members2 = group.members.map((m) => typeof m === "string" ? shapeNamed(pass, m) : pass.placed?.get(m) ?? null);
     if (members2.some((m) => m === null || m.parentNode === null))
       throw missing(pass, `element of group '${group.name}'`);
-    const el = groupShapes(pass.slide, members2, group.name);
+    const el = groupShapes(pass.slide, members2, group.name, pass.gone);
     pass.renamed.set(group.key, el);
     group.members.forEach((m, i) => {
       if (typeof m === "string")
@@ -60216,8 +60366,10 @@ var expectations = (states) => states.map(({
     ...entry.edits.flatMap((e) => e.id !== void 0 && e.set.frame !== void 0 ? [e.id] : []),
     ...entry.stepsOf("ungroup").flatMap((u) => u.connectors)
   ],
-  /*  the groups formed and ungrouped  */
-  ...entry.regrouped.length > 0 && { regroups: entry.steps.flatMap((s) => s.kind === "group" ? [{ kind: "group", name: s.group.name, ids: s.group.ids }] : s.kind === "ungroup" ? [{ kind: "ungroup", id: s.id, ids: s.ids }] : []) },
+  /*  the groups formed and ungrouped, as the document leaves them: a
+      formed group by its last name, unless a later step ungroups
+      it; an existing group ungrouped  */
+  ...entry.steps.some((s) => s.kind === "group" || s.kind === "ungroup") && { regroups: entry.steps.flatMap((s) => s.kind === "group" ? entry.stepsOf("ungroup").some((u) => u.target === s.group.key) ? [] : [{ kind: "group", name: entry.renamed.get(s.group.key) ?? s.group.name, ids: s.group.ids }] : s.kind === "ungroup" && s.id > 0 ? [{ kind: "ungroup", id: s.id, ids: s.ids }] : []) },
   /*  the animation changes: effects appended, effects removed by
       sequence and target (input shape ids)  */
   ...entry.anims.length > 0 && { timing: {

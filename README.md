@@ -978,13 +978,23 @@ stay on their elements; an animated group (an effect on the group, or an
 interactive sequence it starts) is not ungrouped (`E_SCHEMA`: clear its
 animations first, `anim.clear` with `target` or `on: {click}`), nor is a
 rotated or mirrored group holding a table or chart. The regrouped
-elements change their addresses: later ops of the same document cannot
-address them, the new group or the ungrouped children (`E_SCHEMA`), nor
-change the slide's layout -- the next apply addresses them as `state`
-then lists them (`children` with their `path`). The content guard checks
-that the members lie in their group, that an ungrouped group is gone and
-everything in it stays, and lets exactly the connectors in an ungrouped
-group change their geometry.
+elements change their addresses at once, for the later ops of the same
+document too, as `state` lists them after the apply (`children` with
+their `path`): the new group by its name, its members by their path in
+it (`["Paar", "Box"]`; at the top level they are gone), an ungrouped
+group's children at its level -- `el.set`, `el.rm`, `anim.*` and
+`anim.explain` targets and triggers, connector ends, `slide.morph`
+changes and a layout change of the slide take them. A group the document
+formed and then removes goes as its members (the same slide comes out),
+one it formed can be ungrouped again (unless animated) or renamed; an
+element removed from a group leaves it. The frame of an element the
+document added into a group cannot be set after an op of the document
+set the group's frame (`E_SCHEMA`: set it before, or move the group).
+The content guard checks, as the document leaves the regroups, that the
+members lie in their group (under its last name; members that left by a
+later op aside), that an ungrouped group is gone and everything in it
+that no op removed stays, and lets exactly the connectors in an
+ungrouped group change their geometry.
 
 ### Review comments
 

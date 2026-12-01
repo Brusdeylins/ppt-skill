@@ -480,10 +480,14 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
         connectors: [ ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [ r.id ]),
             ...entry.edits.flatMap((e) => e.id !== undefined && e.set.frame !== undefined ? [ e.id ] : []),
             ...entry.stepsOf("ungroup").flatMap((u) => u.connectors) ],
-        /*  the groups formed and ungrouped  */
-        ...entry.regrouped.length > 0 && { regroups: entry.steps.flatMap((s): NonNullable<SlideExpect["regroups"]> =>
-            s.kind === "group" ? [ { kind: "group", name: s.group.name, ids: s.group.ids } ]
-                : s.kind === "ungroup" ? [ { kind: "ungroup", id: s.id, ids: s.ids } ] : []) },
+        /*  the groups formed and ungrouped, as the document leaves them: a
+            formed group by its last name, unless a later step ungroups
+            it; an existing group ungrouped  */
+        ...entry.steps.some((s) => s.kind === "group" || s.kind === "ungroup") && { regroups: entry.steps
+            .flatMap((s): NonNullable<SlideExpect["regroups"]> =>
+                s.kind === "group" ? entry.stepsOf("ungroup").some((u) => u.target === s.group.key) ? []
+                    : [ { kind: "group", name: entry.renamed.get(s.group.key) ?? s.group.name, ids: s.group.ids } ]
+                    : s.kind === "ungroup" && s.id > 0 ? [ { kind: "ungroup", id: s.id, ids: s.ids } ] : []) },
         /*  the animation changes: effects appended, effects removed by
             sequence and target (input shape ids)  */
         ...entry.anims.length > 0 && { timing: {

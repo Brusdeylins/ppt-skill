@@ -28,8 +28,10 @@
 **  replaced in, continued by anim.explain, copied) and the character and
 **  paragraph formats and columns of textboxes (kept under a new text),
 **  shapes grouped (new ones, a loose one joining, one turned), their
-**  group moved and ungrouped (every frame on the slide as the ops left
-**  it), review comments and replies (copied with their slide) read back
+**  group moved and ungrouped, later ops of the same document on the
+**  regrouped shapes (a member moved by its path, the group ungrouped
+**  again, ungrouped children moved and grouped anew; every frame on the
+**  slide as the ops left it), review comments and replies (copied with their slide) read back
 **  by `state` as the model expects them. Runs on a copy of
 **  the fixture serialized like PowerPoint does (CRLF after the XML
 **  declaration), and on the private corporate templates if present. A long run is configured by
@@ -959,6 +961,21 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
                     { op: "el.group", slide, els: [ `Gx${round}a`, `Gx${round}b`, ...join !== null ? [ join ] : [] ], name })
                 if (join !== null)
                     set(join, 5, name)
+                /*  later ops of the same document address the group's
+                    members by their path: one moved down in it; the
+                    group ungrouped again  */
+                const members = [ `Gx${round}a`, `Gx${round}b`, ...join !== null ? [ join ] : [] ]
+                if (rnd() < 0.5) {
+                    const member = members[pick(members.length)] as string
+                    const y = 1 + pick(5) * 0.5
+                    ops.push({ op: "el.set", slide, name: [ name, member ], frame: { y } })
+                    set(member, 1, y)
+                }
+                if (rnd() < 0.3) {
+                    ops.push({ op: "el.ungroup", slide, el: name })
+                    for (const member of members)
+                        set(member, 5, "")
+                }
             }
             else if (action === 1) {
                 const name = groups[pick(groups.length)] as string
@@ -972,8 +989,23 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             else {
                 const name = groups[pick(groups.length)] as string
                 ops.push({ op: "el.ungroup", slide, el: name })
-                for (const member of Object.keys(target.gx).filter((n) => groupOf(n) === name))
+                const members = Object.keys(target.gx).filter((n) => groupOf(n) === name)
+                for (const member of members)
                     set(member, 5, "")
+                /*  later ops of the same document address the children at
+                    the top level: one moved, the others grouped anew  */
+                if (rnd() < 0.5) {
+                    const member = members[pick(members.length)] as string
+                    const y = 1 + pick(5) * 0.5
+                    ops.push({ op: "el.set", slide, name: member, frame: { y } })
+                    set(member, 1, y)
+                }
+                if (members.length > 1 && rnd() < 0.4) {
+                    const again = `Gr${round}`
+                    ops.push({ op: "el.group", slide, els: members, name: again })
+                    for (const member of members)
+                        set(member, 5, again)
+                }
             }
         }
         else if (kind === 26) {

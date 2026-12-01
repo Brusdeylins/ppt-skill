@@ -7,9 +7,12 @@
 **  grouped where the frontmost one lay (child space = box, no element
 **  moves), a group's children grouped one level down, ungrouped groups
 **  baked into their children (offset, scale, flips, rotation: the frames
-**  `state` reads stay), ids and so glue and animations kept; the
-**  regrouped elements locked for later ops of the document; plan-time
-**  errors; the content guard's regroup check.
+**  `state` reads stay), ids and so glue and animations kept; later ops
+**  of the same document address the regrouped elements as `state` lists
+**  them after the apply (el.set, el.rm, anim, connectors, a layout
+**  change, slide.morph changes; a formed group removed as its members,
+**  ungrouped again, renamed); plan-time errors; the content guard's
+**  regroup check, also where later ops changed a regroup.
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
@@ -20,6 +23,8 @@ import { shapeChildren } from "../../src/engine/xfrm.js"
 import { readFileSync } from "node:fs"
 import JSZip from "jszip"
 import { verifyContent, type SlideExpect } from "../../src/engine/guard.js"
+import { DeckArchive, readDeckState, readTemplateInfo } from "../../src/engine/reader.js"
+import { planOps } from "../../src/core/ops/planner.js"
 import { apply, craftSlide, failure, freshDeck, slideDoc, stateOf } from "../util/elements.js"
 import { craftDiagram, grp, sp } from "../util/crafted.js"
 
@@ -97,7 +102,7 @@ describe("el.group", () => {
             start: "click" } ])
     })
 
-    it("fails at plan time for what a group cannot take, and locks the regrouped elements in the document", async () => {
+    it("fails at plan time for what a group cannot take", async () => {
         await apply(deck, [ { op: "slide.add", layout: "CONTENT", ref: "c", placeholders: { title: { text: "T" } } } ])
         expect(await failure(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Nope" ], name: "G" } ])).toBe("E_ADDR_NOTFOUND")
         expect(await failure(deck, [ { op: "el.group", slide: "0", els: [ "Box", [ "Gruppe", "Kind A" ] ], name: "G" } ])).toBe("E_SCHEMA")
@@ -107,14 +112,14 @@ describe("el.group", () => {
         expect(await failure(deck, [ { op: "el.add", slide: "1", elements: [ { type: "textbox", name: "T", frame: { x: 1, y: 5, w: 2, h: 1 },
             text: "x" } ] }, { op: "el.group", slide: "1", els: [ title, "T" ], name: "G" } ])).toBe("E_SCHEMA")
         expect(await failure(deck, [ { op: "el.group", slide: "0", els: [ "Box" ], name: "G" } ])).toBe("E_SCHEMA")
-        /*  later ops of the document cannot address what a group took  */
-        for (const later of [ { op: "el.set", slide: "0", name: "Box", text: "x" }, { op: "el.set", slide: "0", name: [ "Paar", "Box" ], text: "x" },
-            { op: "el.set", slide: "0", name: "Paar", frame: { x: 1 } }, { op: "el.rm", slide: "0", name: "Kreis" },
-            { op: "anim.add", slide: "0", target: "Paar", type: "entrance", effect: "fade" } ])
-            expect(await failure(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" }, later ])).toBe("E_SCHEMA")
-        /*  other elements stay addressable  */
-        await apply(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" }, { op: "el.set", slide: "0", name: "Frei",
-            frame: { y: 6 } } ])
+        /*  a group's members lie in it for the later ops of the document:
+            not at the top level any more  */
+        for (const later of [ { op: "el.set", slide: "0", name: "Box", text: "x" }, { op: "el.rm", slide: "0", name: "Kreis" },
+            { op: "anim.add", slide: "0", target: "Kreis", type: "entrance", effect: "fade" } ])
+            expect(await failure(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" }, later ])).toBe("E_ADDR_NOTFOUND")
+        /*  the last member of a group is the group: remove that  */
+        expect(await failure(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" },
+            { op: "el.rm", slide: "0", name: [ "Paar", "Box" ] }, { op: "el.rm", slide: "0", name: [ "Paar", "Kreis" ] } ])).toBe("E_SCHEMA")
     })
 })
 
@@ -171,9 +176,13 @@ describe("el.ungroup", () => {
         /*  cleared first: it ungroups  */
         await apply(deck, [ { op: "anim.clear", slide: "0", target: "Gruppe" }, { op: "el.ungroup", slide: "0", el: "Gruppe" } ])
         expect(await top()).toContain("Kind A")
-        /*  the children leave the group's path in the document  */
+        /*  an ungrouped group's children leave its path in the document  */
+        expect(await failure(deck, [ { op: "el.ungroup", slide: "0", el: "Innen" },
+            { op: "el.set", slide: "0", name: [ "Innen", "Kind C" ], text: "x" } ])).toBe("E_ADDR_NOTFOUND")
+        /*  a group the document formed, then animated: not ungrouped  */
         expect(await failure(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" },
-            { op: "el.ungroup", slide: "0", el: "Paar" } ])).toBe("E_SCHEMA")
+            { op: "anim.add", slide: "0", target: "Paar", type: "entrance", effect: "fade" }, { op: "el.ungroup", slide: "0", el: "Paar" } ]))
+            .toBe("E_SCHEMA")
     })
 
     it("copies a slide with its group steps", async () => {
@@ -183,7 +192,161 @@ describe("el.ungroup", () => {
     })
 })
 
+/**  the codes of an apply's warnings  */
+const codes = (warnings: unknown[]): string[] => warnings.map((w) => (w as { code: string }).code)
+
+/**  every element of slide 0 by name (suffix cut), its path and id  */
+const tree = async (index = 0): Promise<Record<string, { path: string[] | undefined, id: number }>> =>
+    Object.fromEntries(flat((await stateOf(deck)).slides[index]?.shapes ?? []).map((s) => [ s.name.replace(/-[0-9a-f-]{36}$/, ""),
+        { path: s.path?.map((n) => n.replace(/-[0-9a-f-]{36}$/, "")), id: s.id } ]))
+
+describe("later ops of the document address the regrouped elements", () => {
+    it("edits, moves, animates and removes a group's members by their path, and the group by its name", async () => {
+        const before = await frames()
+        const warnings = await apply(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" },
+            { op: "el.set", slide: "0", name: [ "Paar", "Box" ], text: "Box neu" },
+            { op: "anim.add", slide: "0", target: [ "Paar", "Box" ], type: "entrance", effect: "fade" },
+            { op: "anim.add", slide: "0", target: "Paar", type: "emphasis", effect: "teeter", start: "after" },
+            { op: "el.set", slide: "0", name: "Paar", frame: { x: 9 } },
+            { op: "el.rm", slide: "0", name: [ "Paar", "Kreis" ] } ])
+        /*  Pfeil was glued to Kreis: unglued; Bogen glued to Box (outside
+            the group) follows the move  */
+        expect(codes(warnings)).toContain("W_CONNECTOR_UNGLUED")
+        const state = await stateOf(deck)
+        const paar = state.slides[0]?.shapes.find((s) => s.name === "Paar") as ShapeInfo
+        expect(paar.children?.map((c) => [ c.name, c.text ])).toEqual([ [ "Box", "Box neu" ] ])
+        const after = await frames()
+        expect(round({ f: after["Paar"] })).toEqual(round({ f: { x: 9, y: 1, w: 2, h: 1, rot: 0 } }))
+        expect(round({ f: after["Box"] })).toEqual(round({ f: { ...before["Box"] as object, x: 9 } }))
+        expect(after["Kreis"]).toBeUndefined()
+        expect(state.slides[0]?.animations?.main).toMatchObject([ { target: [ "Paar", "Box" ], type: "entrance", effect: "fade" },
+            { target: "Paar", type: "emphasis", effect: "teeter", start: "after" } ])
+        const bogen = state.slides[0]?.shapes.find((s) => s.name === "Bogen") as ShapeInfo
+        expect(bogen.to).toEqual({ el: [ "Paar", "Box" ], side: "left" })
+        expect((bogen.frame?.x ?? 0) + (bogen.frame?.w ?? 0)).toBeCloseTo(9, 1)
+    })
+
+    it("addresses an ungrouped group's children at its level: edited, removed, grouped anew, glued and explained", async () => {
+        const warnings = await apply(deck, [ { op: "el.ungroup", slide: "0", el: "Gruppe" },
+            { op: "el.set", slide: "0", name: "Kind A", text: "A neu" },
+            { op: "el.set", slide: "0", name: [ "Innen", "Kind C" ], text: "C neu" },
+            { op: "el.rm", slide: "0", name: "Kind B" },
+            { op: "el.group", slide: "0", els: [ "Kind A", "Innen" ], name: "Links" },
+            { op: "el.add", slide: "0", elements: [ { type: "connector", name: "Neu", from: { el: [ "Links", "Kind A" ] }, to: { el: "Box" } } ] },
+            { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ [ "Links", "Kind A" ] ] }, { highlight: { el: "Links", style: "pulse" } } ] } ])
+        expect(codes(warnings)).toContain("W_CONNECTOR_UNGLUED")
+        const t = await tree()
+        expect(t["Gruppe"]).toBeUndefined()
+        expect(t["Kind B"]).toBeUndefined()
+        expect([ t["Kind A"]?.path, t["Innen"]?.path, t["Kind C"]?.path ]).toEqual([ [ "Links", "Kind A" ], [ "Links", "Innen" ],
+            [ "Links", "Innen", "Kind C" ] ])
+        /*  ids stay  */
+        expect([ t["Kind A"]?.id, t["Innen"]?.id, t["Kind C"]?.id ]).toEqual([ 901, 903, 904 ])
+        const state = await stateOf(deck)
+        const texts = Object.fromEntries(flat(state.slides[0]?.shapes ?? []).map((s) => [ s.name, s.text ]))
+        expect([ texts["Kind A"], texts["Kind C"] ]).toEqual([ "A neu", "C neu" ])
+        const neu = flat(state.slides[0]?.shapes ?? []).find((s) => s.name.startsWith("Neu")) as ShapeInfo
+        expect([ neu.from?.el, neu.to?.el ]).toEqual([ [ "Links", "Kind A" ], "Box" ])
+        expect(state.slides[0]?.animations?.main.map((s) => s.target)).toEqual([ [ "Links", "Kind A" ], "Links" ])
+    })
+
+    it("takes elements the document added into a group and addresses them in it", async () => {
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [
+            { type: "shape", name: "Neu", shape: "ellipse", frame: { x: 9, y: 4, w: 1, h: 1 }, text: "N" },
+            { type: "textbox", name: "Weg", frame: { x: 9, y: 5.5, w: 1, h: 0.5 }, text: "W" } ] },
+        { op: "el.group", slide: "0", els: [ "Neu", "Weg", "Kreis" ], name: "Trio" },
+        { op: "el.set", slide: "0", name: [ "Trio", "Neu" ], text: "N neu", fill: "accent2" },
+        { op: "anim.add", slide: "0", target: [ "Trio", "Neu" ], type: "entrance", effect: "fade" },
+        { op: "el.rm", slide: "0", name: [ "Trio", "Weg" ] },
+        { op: "el.set", slide: "0", name: [ "Trio", "Neu" ], rename: "Mond" } ])
+        const state = await stateOf(deck)
+        const trio = state.slides[0]?.shapes.find((s) => s.name === "Trio") as ShapeInfo
+        expect(trio.children?.map((c) => [ c.name, c.text ])).toEqual([ [ "Kreis", "Kreis" ], [ "Mond", "N neu" ] ])
+        expect(state.slides[0]?.animations?.main.map((s) => s.target)).toEqual([ [ "Trio", "Mond" ] ])
+        /*  a planned member's frame after its group moved: not followed  */
+        expect(await failure(deck, [ { op: "el.add", slide: "0", elements: [
+            { type: "shape", name: "Neu2", shape: "rect", frame: { x: 9, y: 6, w: 1, h: 0.5 } } ] },
+        { op: "el.group", slide: "0", els: [ "Neu2", "Frei" ], name: "Zwei" }, { op: "el.set", slide: "0", name: "Zwei", frame: { y: 5 } },
+        { op: "el.set", slide: "0", name: [ "Zwei", "Neu2" ], frame: { x: 8 } } ])).toBe("E_SCHEMA")
+    })
+
+    it("removes a group the document formed as its members, ungroups it again, renames it", async () => {
+        const ids = await tree()
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", name: "Neu", shape: "rect", frame: { x: 9, y: 4, w: 1, h: 1 } } ] },
+            { op: "el.group", slide: "0", els: [ "Box", "Neu" ], name: "Weg" }, { op: "el.set", slide: "0", name: "Weg", frame: { y: 2 } },
+            { op: "el.rm", slide: "0", name: "Weg" },
+            { op: "el.group", slide: "0", els: [ "Gruppe", "Kreis" ], name: "Hin" }, { op: "el.ungroup", slide: "0", el: "Hin" },
+            { op: "el.group", slide: "0", els: [ "Pfeil", "Frei" ], name: "Alt" }, { op: "el.set", slide: "0", name: "Alt", rename: "Linien" },
+            { op: "el.set", slide: "0", name: [ "Linien", "Frei" ], dash: "dash" } ])
+        const t = await tree()
+        expect(Object.keys(t).filter((n) => [ "Box", "Neu", "Weg", "Hin" ].includes(n))).toEqual([])
+        expect(await top()).toEqual([ "Gruppe", "Kreis", "Bogen", "Linien" ])
+        expect([ t["Gruppe"]?.id, t["Kreis"]?.id, t["Pfeil"]?.path ]).toEqual([ ids["Gruppe"]?.id, ids["Kreis"]?.id, [ "Linien", "Pfeil" ] ])
+        const frei = flat((await stateOf(deck)).slides[0]?.shapes ?? []).find((s) => s.name === "Frei")
+        expect(frei?.dash).toBe("dash")
+    })
+
+    it("removes an existing group with the regroups the document made in it", async () => {
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", name: "Stern", shape: "rect", frame: { x: 9, y: 4, w: 1, h: 1 } } ] },
+            { op: "el.group", slide: "0", els: [ [ "Gruppe", "Kind A" ], [ "Gruppe", "Kind B" ] ], name: "Zwei" },
+            { op: "el.ungroup", slide: "0", el: [ "Gruppe", "Innen" ] },
+            { op: "el.set", slide: "0", name: [ "Gruppe", "Zwei", "Kind A" ], text: "weg" },
+            { op: "el.rm", slide: "0", name: "Gruppe" } ])
+        const t = await tree()
+        expect([ "Gruppe", "Zwei", "Kind A", "Innen", "Kind C" ].map((n) => t[n])).toEqual([ undefined, undefined, undefined, undefined, undefined ])
+        expect(await top()).toEqual([ "Box", "Kreis", "Pfeil", "Bogen", "Frei", "Stern" ])
+    })
+
+    it("gives a group formed after an ungroup an id of its own, not the ungrouped group's", async () => {
+        await apply(deck, [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" } ])
+        const old = (await tree())["Paar"]?.id as number
+        expect(old).toBe(923)
+        await apply(deck, [ { op: "el.ungroup", slide: "0", el: "Paar" }, { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Neu" } ])
+        const t = await tree()
+        expect(t["Paar"]).toBeUndefined()
+        expect(t["Neu"]?.id).toBeGreaterThan(old)
+    })
+
+    it("changes the layout of a regrouped slide and copies it by slide.morph with changes to the group", async () => {
+        await apply(deck, [ { op: "slide.add", layout: "CONTENT", placeholders: { title: { text: "T" } } } ])
+        await craftDiagram(deck, 1, 800)
+        await apply(deck, [ { op: "el.group", slide: "1", els: [ "Box", "Kreis" ], name: "Paar" },
+            { op: "slide.fill", slide: "1", layout: "TWO_COLUMN" },
+            { op: "el.set", slide: "1", name: [ "Paar", "Kreis" ], text: "K" },
+            { op: "slide.morph", from: "1", changes: [ { op: "el.set", name: "Paar", frame: { y: 3 } },
+                { op: "el.set", name: [ "Paar", "Box" ], text: "B" } ] } ])
+        const state = await stateOf(deck)
+        expect(state.slides[1]?.layoutName).toBe("TWO_COLUMN")
+        const paar = (i: number): ShapeInfo => state.slides[i]?.shapes.find((s) => s.name === "Paar") as ShapeInfo
+        expect(paar(1).children?.map((c) => c.text)).toEqual([ "Box", "K" ])
+        expect(paar(2).children?.map((c) => c.text)).toEqual([ "B", "K" ])
+        expect(paar(2).frame?.y).toBeCloseTo(3, 2)
+        expect(paar(1).frame?.y).toBeCloseTo(1, 2)
+    })
+})
+
 describe("regroup guard", () => {
+    it("checks the regroups as the later ops of the document leave them", async () => {
+        const archive = await DeckArchive.open(deck)
+        const state = await readDeckState(archive)
+        const info = await readTemplateInfo(archive)
+        const ops = [ { op: "el.group", slide: "0", els: [ "Box", "Kreis", "Frei" ], name: "Paar" },
+            { op: "el.rm", slide: "0", name: [ "Paar", "Kreis" ] },
+            { op: "el.group", slide: "0", els: [ [ "Paar", "Frei" ], [ "Paar", "Box" ] ], name: "Innen2" },
+            { op: "el.ungroup", slide: "0", el: "Gruppe" }, { op: "el.rm", slide: "0", name: "Kind B" },
+            { op: "el.group", slide: "0", els: [ "Kind A", "Innen" ], name: "Links" }, { op: "el.ungroup", slide: "0", el: "Links" } ]
+        const plan = planOps({ ops } as never, state, info.layouts, null, 8, null)
+        const steps = plan.entries[0]?.steps ?? []
+        expect(steps.flatMap((s): unknown[] => s.kind === "group" ? [ [ s.group.name, s.group.ids ] ] : s.kind === "ungroup" ? [ [ s.id, s.ids ] ] : []))
+            .toEqual([ [ "Paar", [] ], [ "Innen2", [ 922, 910 ] ], [ 900, [ 901, 903, 904 ] ], [ "Links", [ 901, 903 ] ], [ 0, [ 901, 903, 904 ] ] ])
+        /*  the apply passes the guard with them  */
+        await apply(deck, ops)
+        const t = await tree()
+        expect([ t["Box"]?.path, t["Frei"]?.path, t["Kind A"]?.path, t["Kind C"]?.path ]).toEqual([ [ "Paar", "Innen2", "Box" ],
+            [ "Paar", "Innen2", "Frei" ], undefined, [ "Innen", "Kind C" ] ])
+    })
+
+
     it("blocks a group whose members do not lie in it, and an ungroup that loses an element", async () => {
         const before = await JSZip.loadAsync(readFileSync(deck))
         const part = (await stateOf(deck)).slides[0]?.part as string

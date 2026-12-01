@@ -981,7 +981,7 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         const members = group.members.map((m) => typeof m === "string" ? shapeNamed(pass, m) : pass.placed?.get(m) ?? null)
         if (members.some((m) => m === null || m.parentNode === null))
             throw missing(pass, `element of group '${group.name}'`)
-        const el = groupShapes(pass.slide, members as Element[], group.name)
+        const el = groupShapes(pass.slide, members as Element[], group.name, pass.gone)
         pass.renamed.set(group.key, el)
         group.members.forEach((m, i) => {
             if (typeof m === "string")

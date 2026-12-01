@@ -213,18 +213,6 @@ export interface PlannedGroup {
     ids: number[]
 }
 
-/**  what an el.group or el.ungroup regrouped: the keys of the existing
-     elements it moved (with what lies in them) and the planned ones,
-     and the names that changed their level (the new group, the
-     ungrouped children) -- later ops of the document cannot address
-     them  */
-export interface Regrouped {
-    op: number
-    keys: string[]
-    planned: PlannedElement[]
-    names: string[]
-}
-
 /**  the format of an updating date or the text of a fixed one
      (slide.fill `date`)  */
 export type DateSetting = { format: string } | { fixed: string }
@@ -436,8 +424,6 @@ export class SlidePlanEntry {
     /**  the review comments and replies comment.add puts on the slide,
          in op order  */
     comments: PlannedComment[] = []
-    /**  what el.group and el.ungroup regrouped on the slide, in op order  */
-    regrouped: Regrouped[] = []
 
     /**
      *  Create a plan entry with an empty step list.
@@ -563,14 +549,13 @@ export class SlidePlanEntry {
         for (const element of this.elements)
             element.uid ??= randomUUID()
         const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed,
-            transition: this.transition, comments: this.comments, regrouped: this.regrouped })
+            transition: this.transition, comments: this.comments })
         copy.steps = work.steps
         copy.relayout = work.relayout
         copy.replaced = work.replaced
         copy.renamed = work.renamed
         copy.transition = work.transition
         copy.comments = work.comments
-        copy.regrouped = work.regrouped
         copy.section = this.section
         return copy
     }

@@ -249,6 +249,13 @@ export const elSet: OpHandler<ElSetOp> = {
             const planned = resolved.element
             const label = planned.name ?? planned.spec.type
             const panel = plainPanel(planned.spec)
+            /*  a planned element in a group the document forms is
+                generated where its spec says, then grouped: a frame given
+                after the group moved or turned would not follow it  */
+            for (let group = resolved.parent; set.frame !== undefined && group !== null; group = group.parent)
+                if (entry.edits.some((e) => e.name === group?.key && e.set.frame !== undefined))
+                    throw new PptcError("E_SCHEMA", `element '${label}' lies in group '${group.label}', whose frame an earlier op `
+                        + "of this document set -- set the element's frame before that op, or move the group itself")
             patchSpec(planned.spec, set, label, ctx.deck.tableStyles ?? [])
             if (set.zOrder !== undefined)
                 fileStep(entry, { kind: "zOrder", target: planned, zOrder: set.zOrder })

@@ -13,10 +13,11 @@ import { PptcError } from "../../infra/errors.js"
 import type { Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText } from "../../schema/payloads.js"
 import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
-import { BAND_TYPES, dropEdits, dropSteps, fileStep, slideAddrOf, type BandType, type OpHandler, type PlanContext,
+import { BAND_TYPES, dropEdits, dropSteps, fileStep, keyWithin, slideAddrOf, type BandType, type OpHandler, type PlanContext,
     type PlannedElement, type SlidePlanEntry } from "./registry.js"
 import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEntry } from "./fill-common.js"
-import { addressPath, addressText, candidates, checkRegrouped, editableShapes, nameMatches, siblings } from "./address.js"
+import { addressPath, addressText, candidates, descendantsOf, editableShapes, liesIn, nameMatches, plannedOf, siblings, topPlanned,
+    type Found } from "./address.js"
 import { planGlue, planUnglue } from "./connectors.js"
 import { dropAnimsOf, removedBy } from "./anim.js"
 
@@ -309,11 +310,34 @@ const plannedStack = (ctx: PlanContext, entry: SlidePlanEntry): Stacked[] => {
                     move(at, step.zOrder)
                 break
             }
+            case "group": {
+                /*  a group of top-level elements takes the place of the
+                    frontmost one  */
+                const ats = step.group.members.map((m) => order.indexOf(m)).filter((at) => at >= 0)
+                if (ats.length === 0)
+                    break
+                const front = Math.max(...ats)
+                order.splice(front, 1, step.group.key)
+                for (const at of ats.filter((a) => a !== front).sort((a, b) => b - a))
+                    order.splice(at, 1)
+                break
+            }
+            case "ungroup": {
+                const at = order.indexOf(step.target)
+                if (at >= 0)
+                    order.splice(at, 1, ...step.children)
+                break
+            }
             default:
                 break
         }
     return order
 }
+
+/**  the existing elements at the top level of a slide as the document's
+     regroups leave them, by key  */
+const topByKey = (entry: SlidePlanEntry, shapes: ShapeInfo[]): Map<string, Found> =>
+    new Map(siblings(entry, shapes, null, true).map((f) => [ f.key, f ]))
 
 /**
  *  Overlap warnings for the elements lying over an element that shows
@@ -334,13 +358,13 @@ export const coveringOverlaps = (ctx: PlanContext, entry: SlidePlanEntry, target
     name: string, frame: Frame, slide: SlideAddr): LintWarning[] => {
     const order = plannedStack(ctx, entry)
     const at = order.indexOf(target)
-    const shapes = existingShapes(ctx, entry)
+    const top = topByKey(entry, existingShapes(ctx, entry))
     const warnings: LintWarning[] = []
     for (const above of at < 0 ? [] : order.slice(at + 1)) {
-        const sh = typeof above === "string" ? shapes.find((s) => s.name === above) : undefined
+        const sh = typeof above === "string" ? top.get(above)?.shape : undefined
         const cover = typeof above === "string" ? sh === undefined || sh.type === "connector" ? null : plannedFrame(entry, above, sh.frame)
             : "band" in above ? above.frame : specFrame(above.spec)
-        const coverName = typeof above === "string" ? above : "band" in above ? above.name : above.name ?? above.spec.type
+        const coverName = typeof above === "string" ? top.get(above)?.name ?? above : "band" in above ? above.name : above.name ?? above.spec.type
         if (cover === null || coverName.startsWith(PROMPT_BOX_PREFIX))
             continue
         const overlap = lintElementOverlap(coverName, cover, [ { name, frame } ], slide)
@@ -377,20 +401,20 @@ const emptyPlaceholder = (entry: SlidePlanEntry, sh: ShapeInfo): boolean => {
 export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: string | PlannedElement, frame: Frame): string[] => {
     const order = plannedStack(ctx, entry)
     const at = order.indexOf(target)
-    const shapes = existingShapes(ctx, entry)
+    const top = topByKey(entry, existingShapes(ctx, entry))
     const layout = entryLayout(ctx, entry)
     const covered: string[] = []
     for (const below of at < 0 ? [] : order.slice(0, at)) {
         let name: string
         let box: Frame | null
         if (typeof below === "string") {
-            const sh = shapes.find((s) => s.name === below)
+            const sh = top.get(below)?.shape
             if (sh === undefined || [ "picture", "connector", "other" ].includes(sh.type) || sh.placeholderKind === "picture"
                 || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || (sh.type === "placeholder" && emptyPlaceholder(entry, sh)))
                 continue
             const inherited = sh.placeholderIdx === null ? null
                 : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null
-            name = entry.renamed.get(below) ?? below
+            name = top.get(below)?.name ?? below
             box = plannedFrame(entry, below, sh.frame ?? inherited)
         }
         else if ("band" in below) {
@@ -462,42 +486,100 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
     }
 }
 
+/**  whether a key is a group the document forms (`el.group`)  */
+export const formedGroup = (key: string): boolean => key.startsWith("\u0002group:")
+
+/**
+ *  Remove elements of a slide: existing ones (by key, what lies in them
+ *  along) and planned ones (cancelled with their stacking moves). A group
+ *  the document forms goes as its members: its group step and the steps
+ *  addressing it go, each member is removed as if addressed itself -- the
+ *  same slide comes out. A removed element leaves every group it was to
+ *  join, and the guard's ids of the regroups. The glued connectors
+ *  unglue, the effects of what goes and the sequences it triggers go.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param shapes - the slide's top-level shapes
+ *  @param found - the existing elements (and formed groups) removed
+ *  @param cancel - the planned elements cancelled
+ *  @param top - whether the elements lie at the top level
+ */
+const removeElements = (ctx: PlanContext, entry: SlidePlanEntry, shapes: ShapeInfo[], found: Found[], cancel: PlannedElement[],
+    top: boolean): void => {
+    const existing: Found[] = []
+    const planned = [ ...cancel ]
+    const formed: string[] = []
+    const expand = (f: Found): void => {
+        const p = plannedOf(f)
+        if (p !== null)
+            planned.push(p)
+        else if (formedGroup(f.key)) {
+            formed.push(f.key)
+            siblings(entry, shapes, f).forEach(expand)
+        }
+        else
+            existing.push(f)
+    }
+    found.forEach(expand)
+    /*  a group formed in an existing element that goes, or a planned
+        element in it, goes with it: its steps go  */
+    for (const f of [ ...existing ])
+        for (const inner of descendantsOf(entry, shapes, f)) {
+            const p = plannedOf(inner)
+            if (p !== null)
+                planned.push(p)
+            else if (formedGroup(inner.key))
+                formed.push(inner.key)
+        }
+    const keys = existing.map((f) => f.key)
+    const gone = (m: string | PlannedElement): boolean => typeof m === "string" ? keys.some((k) => keyWithin(m, k)) : planned.includes(m)
+    planUnglue(ctx, entry, { keys: [ ...keys, ...formed ], planned }, slideAddrOf(ctx, entry))
+    /*  the effects of what goes, and the sequences it triggers  */
+    dropAnimsOf(entry, removedBy([ ...keys, ...formed ], planned))
+    dropSteps(entry, (s) => (s.kind === "add" && planned.includes(s.element))
+        || ((s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && planned.includes(s.target))
+        || (s.kind === "group" && formed.includes(s.group.key))
+        /*  a regroup inside an element that goes: the removal comes first  */
+        || (s.kind === "ungroup" && (gone(s.target) || formed.some((g) => liesIn(entry, shapes, s.target, g)))))
+    for (const key of formed)
+        dropEdits(entry, key)
+
+    /*  what goes leaves the groups it was to join; its ids (and those in
+        it) leave the regroups the guard checks  */
+    const ids = new Set(existing.flatMap((f) => [ f, ...descendantsOf(entry, shapes, f) ]).map((f) => f.shape.id).filter((id) => id > 0))
+    for (const step of entry.steps)
+        if (step.kind === "group") {
+            step.group.members = step.group.members.filter((m) => !gone(m))
+            step.group.ids = step.group.ids.filter((id) => !ids.has(id))
+        }
+        else if (step.kind === "ungroup")
+            step.ids = step.ids.filter((id) => !ids.has(id))
+    for (const f of existing) {
+        const band = top ? bandTag(entry, f.shape) : undefined
+        fileStep(entry, { kind: "remove", name: f.key, ...band !== undefined && { band } })
+        dropEdits(entry, f.key)
+    }
+}
+
 /**  op handler: el.rm  */
 export const elRm: OpHandler<Extract<Op, { op: "el.rm" }>> = {
     name: "el.rm",
     plan(ctx, op): void {
         const entry = resolveEntry(ctx, op.slide)
+        const shapes = existingShapes(ctx, entry)
         const path = addressPath(op.name)
         const last = path[path.length - 1] as string
         /*  cancel elements generated earlier in the same run, with their
-            stacking moves  */
-        const cancel = path.length > 1 ? [] : entry.elements.filter((e) => e.name !== null && nameMatches(e.name, last))
+            stacking moves (at the top level; in a group the document
+            forms by its path)  */
+        const cancel = path.length > 1 ? [] : topPlanned(entry, shapes).filter((e) => e.name !== null && nameMatches(e.name, last))
         /*  remove all matching existing elements (full names, incl. UUID
-            suffix; in a group by its path); the edits planned for them
-            go with them  */
-        const level = (): ReturnType<typeof candidates> => {
-            try {
-                return candidates(entry, existingShapes(ctx, entry), op.name)
-            }
-            catch (err) {
-                if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
-                    checkRegrouped(entry, null, op.name)
-                throw err
-            }
-        }
-        const { list, parent } = path.length > 1 ? level()
-            /*  at the top level a removed element matches again (nothing
-                more to do)  */
-            : { list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
-                parent: null }
+            suffix; in a group by its path); at the top level a removed
+            element matches again (nothing more to do)  */
+        const { list, parent } = path.length > 1 ? candidates(entry, shapes, op.name)
+            : { list: siblings(entry, shapes, null, true), parent: null }
         const matches = list.filter((f) => nameMatches(f.name, last))
-        /*  what a regroup of the document moved is not addressed here  */
-        for (const element of cancel)
-            checkRegrouped(entry, { kind: "planned", element }, op.name)
-        for (const found of matches)
-            checkRegrouped(entry, { kind: "existing", found: { ...found, groups: [], parent: null, label: found.name } }, op.name)
-        if (cancel.length === 0 && matches.length === 0)
-            checkRegrouped(entry, null, op.name)
         if (cancel.length === 0 && matches.length === 0)
             throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'`
                 : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) })
@@ -505,16 +587,7 @@ export const elRm: OpHandler<Extract<Op, { op: "el.rm" }>> = {
         if (parent !== null && matches.length === list.length && matches.length > 0)
             throw new PptcError("E_SCHEMA", `'${addressText(op.name)}' would leave group '${parent.label}' empty -- `
                 + `remove the group itself (el.rm '${parent.name}')`)
-        planUnglue(ctx, entry, { keys: matches.map((f) => f.key), planned: cancel }, slideAddrOf(ctx, entry))
-        /*  the effects of what goes, and the sequences it triggers  */
-        dropAnimsOf(entry, removedBy(matches.map((f) => f.key), cancel))
-        dropSteps(entry, (s) => (s.kind === "add" && cancel.includes(s.element))
-            || ((s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && cancel.includes(s.target)))
-        for (const found of matches) {
-            const band = parent === null ? bandTag(entry, found.shape) : undefined
-            fileStep(entry, { kind: "remove", name: found.key, ...band !== undefined && { band } })
-            dropEdits(entry, found.key)
-        }
+        removeElements(ctx, entry, shapes, matches, cancel, parent === null)
     }
 }
 

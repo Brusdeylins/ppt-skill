@@ -44,7 +44,13 @@
 **  backgrounds (a cropped, tiled picture, linear and radial gradients in
 **  theme colours, back to the layout's, copied) and crop focus (picture
 **  placeholder, el.add image, el.set focus), pinned by the `p:bg` and
-**  crop XML and what `state` reads back. Updated once in 1.3 for
+**  crop XML and what `state` reads back. Phase 6a: later ops of the
+**  document on regrouped elements (members edited, animated, removed by
+**  their path; the group moved, renamed, animated; ungrouped children
+**  edited, glued, grouped anew, explained; a layout change after the
+**  regroups; a formed group removed; slide.morph changes to a group),
+**  pinned like the group scenario plus the animations `state` reads.
+**  Updated once in 1.3 for
 **  Decision D: chart package hashes only (the chart workbooks lost the
 **  table part no sheet lists); the comments entry once for the copy's
 **  own creation id (its value in the copy's extension list and monikers).
@@ -538,6 +544,58 @@ describe("golden 1.3 features", () => {
                 slides.push({ xml: slideFacts(parseXml(await (zip.file(slide.part) as JSZip.JSZipObject).async("string"))),
                     shapes: slide.shapes.filter((sh) => sh.type !== "placeholder").map((sh) => `${maskName(sh.name)}: ${JSON.stringify(sh.frame)} `
                         + `${sh.rotation ?? 0}`), children: childFacts(slide.shapes) })
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+    /*  phase 6a: later ops of the document on the regrouped elements  */
+    it("addresses regrouped elements in the same document on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-regroup.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "DEFAULT", ref: "d" } ], craft: true },
+            /*  a group formed, its members edited, animated and removed by
+                their path, the group moved, renamed and animated  */
+            { ops: [ { op: "el.add", slide: "0", elements: [ { type: "shape", name: "Neu", shape: "ellipse", frame: { x: 9, y: 4, w: 1, h: 1 },
+                text: "N" } ] },
+            { op: "el.group", slide: "0", els: [ "Box", "Kreis", "Neu" ], name: "Paar" },
+            { op: "el.set", slide: "0", name: [ "Paar", "Box" ], text: "Box neu" },
+            { op: "el.set", slide: "0", name: [ "Paar", "Neu" ], fill: "accent2" },
+            { op: "anim.add", slide: "0", target: [ "Paar", "Kreis" ], type: "entrance", effect: "fade" },
+            { op: "el.set", slide: "0", name: "Paar", frame: { x: 8 }, rename: "Paar 2" },
+            { op: "anim.add", slide: "0", target: "Paar 2", type: "emphasis", effect: "teeter", start: "after" },
+            { op: "el.rm", slide: "0", name: [ "Paar 2", "Neu" ] } ] },
+            /*  a group ungrouped, its children edited, glued to, grouped
+                anew and explained; a layout change after the regroups  */
+            { ops: [ { op: "el.ungroup", slide: "0", el: "Gruppe" },
+                { op: "el.set", slide: "0", name: "Kind A", text: "A neu" },
+                { op: "el.set", slide: "0", name: [ "Innen", "Kind C" ], text: "C neu" },
+                { op: "el.group", slide: "0", els: [ "Kind A", "Kind B" ], name: "Oben" },
+                { op: "el.add", slide: "0", elements: [ { type: "connector", name: "Linie", from: { el: [ "Oben", "Kind A" ] },
+                    to: { el: [ "Paar 2", "Kreis" ] }, route: "elbow" } ] },
+                { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "Oben" ] }, { highlight: { el: [ "Oben", "Kind B" ],
+                    style: "pulse" } } ] },
+                { op: "slide.fill", slide: "0", layout: "Title Only", placeholders: { title: { text: "Regroup" } } } ] },
+            /*  a formed group removed as its members, a copy by slide.morph
+                with a change to a group  */
+            { ops: [ { op: "el.group", slide: "0", els: [ "Frei", "Innen" ], name: "Weg" }, { op: "el.rm", slide: "0", name: "Weg" },
+                { op: "slide.morph", from: "0", changes: [ { op: "el.set", name: "Oben", frame: { y: 2 } } ] } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            if (step.craft === true)
+                await craftDiagram(deck, 0)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides)
+                slides.push({ xml: slideFacts(parseXml(await (zip.file(slide.part) as JSZip.JSZipObject).async("string"))),
+                    shapes: slide.shapes.filter((sh) => sh.type !== "placeholder").map((sh) => `${maskName(sh.name)}: ${JSON.stringify(sh.frame)} `
+                        + `${sh.rotation ?? 0}`), children: childFacts(slide.shapes), animations: slide.animations ?? null })
             prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))

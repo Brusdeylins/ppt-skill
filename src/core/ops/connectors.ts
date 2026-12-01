@@ -18,7 +18,7 @@ import { GLUE_PRESETS, gluable } from "../geometry.js"
 import type { ConnectorEnd, ElementSpec } from "../../schema/payloads.js"
 import type { ShapeInfo } from "../model.js"
 import type { SlideAddr } from "../lint.js"
-import { addressPath, allElements, editableShapes, resolveElement } from "./address.js"
+import { addressPath, allElements, editableShapes, liesIn, resolveElement } from "./address.js"
 import { existingShapes } from "./fill-common.js"
 import { elementKey, fileStep, keyWithin, type PlanContext, type PlannedElement, type PlannedGlue,
     type SlidePlanEntry } from "./registry.js"
@@ -114,11 +114,13 @@ const gluedConnectors = (ctx: PlanContext, entry: SlidePlanEntry): Glued[] => {
  *  @param slide - the slide address of a warning
  */
 export const planReroutes = (ctx: PlanContext, entry: SlidePlanEntry, moved: string, slide: SlideAddr): void => {
-    const elements = allElements(entry, existingShapes(ctx, entry))
+    const shapes = existingShapes(ctx, entry)
+    const elements = allElements(entry, shapes)
     for (const c of gluedConnectors(ctx, entry)) {
-        /*  a connector lying in a moved group follows an end outside it  */
-        const inside = typeof c.target === "string" && c.target !== moved && keyWithin(c.target, moved)
-        const ends = c.ends.map((end) => typeof end === "string" && keyWithin(end, moved))
+        /*  a connector lying in a moved group follows an end outside it
+            (in a group as the document's regroups leave it)  */
+        const inside = c.target !== moved && liesIn(entry, shapes, c.target, moved)
+        const ends = c.ends.map((end) => liesIn(entry, shapes, end, moved))
         if (inside ? ends.every((end) => end) : !ends.some((end) => end))
             continue
         const unknown = c.ends.flatMap((end) => {

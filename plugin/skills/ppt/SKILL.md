@@ -421,9 +421,14 @@ Nothing moves on the slide, connectors stay glued, effects stay on their
 elements. Ask the user for the group's name when it matters to them,
 else take a short descriptive one in <deck-lang/>. An animated group
 cannot be ungrouped (E_SCHEMA): ask whether its animation may go, then
-`anim.clear` it first. After a regroup the elements have new addresses:
-address them only in the NEXT apply, after reading `state --level full`
-again (later ops of the same document fail with E_SCHEMA). Renaming (`el.set` `rename`) changes only the name in PowerPoint's
+`anim.clear` it first. A regroup changes the addresses at once, also
+for the later ops of the SAME document: the new group by its name, its
+members by their path (`["Paar", "Box"]` -- no longer at the top level),
+an ungrouped group's children at its level (by their name, or their path
+in the parent group); `el.set`, `el.rm`, `anim.*`, connector ends,
+`slide.morph` changes and a layout change all work on them in one apply,
+and `state --level full` lists them the same way afterwards. Removing a
+group the document formed removes its members. Renaming (`el.set` `rename`) changes only the name in PowerPoint's
 selection pane; pptc never renames on its own and neither do you, unless
 the user asks for it -- a name another element on the slide (or in the
 group) is addressed by fails with E_ADDR_AMBIGUOUS. Dashes (`dash` on a

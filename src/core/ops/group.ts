@@ -8,18 +8,20 @@
 **  group's children) -- existing ones and ones planned earlier in the
 **  document -- under a new name; an ungroup puts a group's children in
 **  its place. Neither moves an element on the slide, ids stay (glue and
-**  animations with them). The regrouped elements change their addresses:
-**  later ops of the same document cannot address them (`regrouped`), the
-**  next apply addresses them as `state` then lists them.
+**  animations with them). The regrouped elements change their addresses
+**  at once: later ops of the document address the new group by its name,
+**  its members by their path in it, an ungrouped group's children at its
+**  level (`plannedTree`), as `state` lists them after the apply.
 */
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElGroupOp, ElUngroupOp } from "../../schema/ops.js"
 import type { AnimTarget, ElementAddress } from "../../schema/payloads.js"
 import type { ShapeInfo } from "../model.js"
-import { addressPath, addressText, allElements, editableShapes, nameMatches, resolveElement, siblings, type Found } from "./address.js"
+import { addressPath, addressText, allElements, descendantsOf, editableShapes, nameMatches, plannedOf, resolveElement, siblings,
+    topPlanned, type Found } from "./address.js"
 import { resolveEntry } from "./fill-common.js"
-import { elementKey, fileStep, keyWithin, type OpHandler, type PlanContext, type PlannedElement, type SlidePlanEntry } from "./registry.js"
+import { elementKey, fileStep, type OpHandler, type PlanContext, type PlannedElement, type SlidePlanEntry } from "./registry.js"
 
 /**  the existing element types a group takes (PowerPoint groups no
      placeholder, table or other graphic frame)  */
@@ -96,7 +98,7 @@ export const elGroup: OpHandler<ElGroupOp> = {
                 throw new PptcError("E_SCHEMA", `element '${label}' is a ${hit.found.shape.type === "placeholder" || hit.found.shape.placeholderIdx !== null
                     ? "placeholder" : hit.found.shape.type} -- PowerPoint groups ${GROUPABLE.join(", ")} elements only (no placeholder, `
                     + "table, SmartArt or media)")
-            const parent = hit.kind === "planned" ? null : hit.found.parent?.key ?? null
+            const parent = (hit.kind === "planned" ? hit.parent : hit.found.parent)?.key ?? null
             if (level !== undefined && parent !== level)
                 throw new PptcError("E_SCHEMA", `'${addressText(op.els[i] as ElementAddress)}' lies on another level than `
                     + `'${addressText(op.els[0] as ElementAddress)}' -- a group takes elements of one level (the slide's, or one group's children)`)
@@ -111,8 +113,9 @@ export const elGroup: OpHandler<ElGroupOp> = {
         const parentFound = level === null || level === undefined ? null
             : allElements(entry, shapes).find((f) => f.key === level) ?? null
         const others = [
-            ...siblings(entry, shapes, parentFound).filter((f) => !members.includes(f.key)).map((f) => f.name),
-            ...parentFound !== null ? [] : entry.elements.filter((e) => e.name !== null && !members.includes(e)).map((e) => e.name as string)
+            ...siblings(entry, shapes, parentFound).filter((f) => !members.includes(plannedOf(f) ?? f.key)).map((f) => f.name),
+            ...parentFound !== null ? [] : topPlanned(entry, shapes).filter((e) => e.name !== null && !members.includes(e))
+                .map((e) => e.name as string)
         ]
         const taken = others.filter((other) => nameMatches(other, op.name) || nameMatches(op.name, other))
         if (taken.length > 0)
@@ -122,9 +125,12 @@ export const elGroup: OpHandler<ElGroupOp> = {
 
         const key = `\u0002group:${ctx.opIndex}`
         const ids = hits.flatMap((h) => h.kind === "existing" && h.found.shape.id > 0 ? [ h.found.shape.id ] : [])
+        /*  a member of a group formed earlier in the document lies in the
+            new group now: the guard checks it there  */
+        for (const step of entry.steps)
+            if (step.kind === "group")
+                step.group.ids = step.group.ids.filter((id) => !ids.includes(id))
         fileStep(entry, { kind: "group", group: { name: op.name, key, members, ids } })
-        entry.regrouped.push({ op: ctx.opIndex, keys: members.filter((m): m is string => typeof m === "string"),
-            planned: members.filter((m): m is PlannedElement => typeof m !== "string"), names: [ op.name ] })
     }
 }
 
@@ -143,17 +149,22 @@ export const elUngroup: OpHandler<ElUngroupOp> = {
             throw new PptcError("E_SCHEMA", `group '${found.label}' is animated (an effect, or an interactive sequence it starts) -- `
                 + "ungrouping would remove that; clear its animations first (anim.clear with target or on: {click}), then ungroup "
                 + "and animate its elements")
-        const inside = allElements(entry, shapes).filter((f) => keyWithin(f.key, found.key) && f.key !== found.key)
+        const inside = descendantsOf(entry, shapes, found).filter((f) => plannedOf(f) === null)
         const turned = (found.shape.rotation ?? 0) !== (found.groups.at(-1)?.rotation ?? 0) || found.shape.flipH === true
             || found.shape.flipV === true
         const frame = inside.find((f) => f.shape.type === "table" || f.shape.type === "chart" || f.shape.type === "other")
         if (turned && frame !== undefined)
             throw new PptcError("E_SCHEMA", `group '${found.label}' is rotated or mirrored and holds a ${frame.shape.type} `
                 + `('${frame.label}'), which PowerPoint cannot turn -- ungroup it in PowerPoint`)
-        const children = siblings(entry, shapes, found)
+        const children = siblings(entry, shapes, found).filter((f) => plannedOf(f) === null)
+        /*  a group formed earlier in the document that holds the
+            ungrouped one: its children lie in it now  */
+        const id = found.shape.id
+        for (const step of entry.steps)
+            if (step.kind === "group" && id > 0 && step.group.ids.includes(id))
+                step.group.ids = [ ...step.group.ids.filter((i) => i !== id), ...children.flatMap((f) => f.shape.id > 0 ? [ f.shape.id ] : []) ]
         fileStep(entry, { kind: "ungroup", target: found.key, name: found.label, children: children.map((f) => f.key),
             connectors: inside.filter((f) => f.shape.type === "connector" && f.shape.id > 0).map((f) => f.shape.id),
-            id: found.shape.id, ids: inside.filter((f) => f.shape.id > 0).map((f) => f.shape.id) })
-        entry.regrouped.push({ op: ctx.opIndex, keys: [ found.key ], planned: [], names: children.map((f) => f.name) })
+            id, ids: inside.filter((f) => f.shape.id > 0).map((f) => f.shape.id) })
     }
 }

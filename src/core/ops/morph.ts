@@ -26,7 +26,7 @@ import type { MorphChange, SlideMorphOp } from "../../schema/ops.js"
 import type { ElementSpec } from "../../schema/payloads.js"
 import { richTextToPlain, type LintWarning } from "../lint.js"
 import { isFooterKind, type ShapeInfo } from "../model.js"
-import { allElements, editableShapes } from "./address.js"
+import { allElements, editableShapes, topPlanned } from "./address.js"
 import { resolveEntry } from "./fill-common.js"
 import { fileStep, registerRef, slideAddrOf, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
 import { planTransition } from "./transition.js"
@@ -111,7 +111,8 @@ const contentOfSpec = (spec: ElementSpec): string =>
  */
 const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] => {
     const out: MorphElement[] = []
-    for (const found of allElements(entry, editableShapes(ctx, entry)).filter((f) => f.parent === null)) {
+    const shapes = editableShapes(ctx, entry)
+    for (const found of allElements(entry, shapes).filter((f) => f.parent === null)) {
         const key = found.key
         const fill = entry.fills.findLast((f) => f.phName === key)
         if (found.shape.placeholderKind !== null && isFooterKind(found.shape.placeholderKind))
@@ -126,7 +127,7 @@ const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] 
         out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content,
             ...found.shape.type === "placeholder" && { placeholder: true as const } })
     }
-    for (const element of entry.elements) {
+    for (const element of topPlanned(entry, shapes)) {
         const base = element.rename ?? element.name ?? element.spec.type
         const full = element.rename ?? (forced(element.name) ? element.name
             : element.uid === undefined ? null : `${element.name !== null ? `${element.name}-` : ""}${element.uid}`)

@@ -421,12 +421,20 @@
   `E_SCHEMA`: a placeholder, table, SmartArt or media in a group,
   elements of different levels, an animated group to ungroup (clear its
   animations first), a rotated or mirrored group holding a table or
-  chart, and every later op of the document that addresses what a
-  regroup moved (the next apply addresses it as `state` lists it); a
-  name taken: `E_ADDR_AMBIGUOUS`. The content guard checks the members
-  in their group, the ungrouped group gone and everything in it kept,
-  and lets exactly the connectors in an ungrouped group change their
-  geometry. `state` reads the rotation of an element in a mirrored group
+  chart; a name taken: `E_ADDR_AMBIGUOUS`. Later ops of the same
+  document address the regrouped elements as `state` lists them after
+  the apply -- the new group by its name, its members by their path in
+  it, an ungrouped group's children at its level: `el.set`, `el.rm`,
+  `anim.*` and `anim.explain` targets and triggers, connector ends,
+  `slide.morph` changes and a layout change of the slide (the planner
+  replays the regroups into its tree, every element keeping its key; the
+  engine finds them by key in the live tree). A group the document
+  formed and removes goes as its members, can be ungrouped again or
+  renamed; an element removed from a group leaves it. The content guard
+  checks, as the document leaves the regroups, the members in their group
+  (under its last name), the ungrouped group gone and everything in it
+  that no op removed kept, and lets exactly the connectors in an
+  ungrouped group change their geometry. `state` reads the rotation of an element in a mirrored group
   as it shows (a mirror turns it the other way). Checked in PowerPoint:
   grouped, moved and ungrouped (rotated, mirrored, scaled, nested)
   groups open without repair and show every element where it was.

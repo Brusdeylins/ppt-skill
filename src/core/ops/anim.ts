@@ -25,7 +25,7 @@ import { richTextToPlain, type LintWarning } from "../lint.js"
 import { fileStep, keyWithin, slideAddrOf, type AnimElement, type AnimPart, type OpHandler, type PlanContext, type PlannedAnim,
     type PlannedAnimSeq, type PlannedAnimStep, type PlannedElement, type SlidePlanEntry, type SlideStep } from "./registry.js"
 import { entryLayout, resolveEntry } from "./fill-common.js"
-import { editableShapes, resolveElement, type Found } from "./address.js"
+import { allElements, editableShapes, resolveElement, type Found } from "./address.js"
 import { coveredText, plannedFrame, specFrame } from "./elements.js"
 
 /**  an element an animation names, resolved  */
@@ -180,7 +180,7 @@ export const frameOf = (ctx: PlanContext, entry: SlidePlanEntry, step: Pick<Plan
     if (typeof step.target !== "string")
         return specFrame(step.target.spec)
     const key = step.target
-    const shape = editableShapes(ctx, entry).find((sh) => sh.name === key)
+    const shape = allElements(entry, editableShapes(ctx, entry)).find((f) => f.key === key)?.shape
     const inherited = shape?.placeholderIdx === null || shape === undefined ? null
         : entryLayout(ctx, entry)?.placeholders.find((ph) => ph.idx === shape.placeholderIdx)?.frame ?? null
     return shape === undefined ? null : plannedFrame(entry, key, shape.frame ?? inherited)

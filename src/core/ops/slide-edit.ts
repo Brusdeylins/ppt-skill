@@ -22,11 +22,6 @@ export const slideFill: OpHandler<SlideFillOp> = {
     name: "slide.fill",
     plan(ctx, op): void {
         const entry = resolveEntry(ctx, op.slide)
-        /*  a layout change re-bases the slide as it came: not after a
-            regroup of the document  */
-        if (op.layout !== undefined && entry.regrouped.length > 0)
-            throw new PptcError("E_SCHEMA", `the slide was regrouped by op ${entry.regrouped[0]?.op ?? 0} (el.group / el.ungroup) `
-                + "of this document -- change its layout in an apply before the regroup, or in the next one")
         if (op.layout !== undefined)
             planRelayout(ctx, entry, resolveLayout(ctx, op.layout, ctx.deckLayouts))
         planFill(ctx, entry, op)
