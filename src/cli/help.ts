@@ -236,7 +236,9 @@ Options:
                    the text language (lang), a
                    picture's media file name (image), a chart's data
                    (chart: type, categories, series with name and
-                   values -- x/y/size on scatter/bubble), and -- for a body
+                   values -- x/y/size on scatter/bubble), a SmartArt
+                   graphic's layout and nodes (smartArt: layout, nodes
+                   with text and level; also on the text level), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
                    underline, strike, super-/subscript, color, highlight, hyperlink,
@@ -360,7 +362,8 @@ Options:
                     repaired -- tell the user), W_INPUT_DEFECT (the input
                     deck carries repair triggers pptc cannot repair; they
                     stay as they were -- tell the user), W_REPLACE_SKIPPED
-                    (text.replace found its text in a chart or SmartArt,
+                    (text.replace found its text in a chart, or in a
+                    SmartArt data part no graphic of the slide shows,
                     which it leaves as it is -- tell the user),
                     W_CHART_WORKBOOK (el.set data changed a chart whose
                     embedded workbook pptc cannot rewrite: the chart shows
@@ -735,12 +738,15 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   text.replace find/replace plain text (a case-insensitive substring
                match by default, within one paragraph: no line break in
                "find"/"replace") in shapes, placeholders and table
-               cells of the deck (or of "slide"), notes only on request,
-               fields, charts and SmartArt never (W_REPLACE_SKIPPED when
-               a targeted slide's chart text -- titles, series names,
-               categories: el.set data -- or SmartArt holds the text); a
-               match may span runs (the first keeps its format); sees
-               every earlier op of the document
+               cells of the deck (or of "slide"), the node texts of its
+               SmartArt graphics (data part and drawing alike, the
+               layout stays; 'state' lists them as smartArt: layout,
+               nodes with text and level), notes only on request,
+               fields and charts never (W_REPLACE_SKIPPED when a
+               targeted slide's chart text -- titles, series names,
+               categories: el.set data -- holds the text); a match may
+               span runs (the first keeps its format); sees every
+               earlier op of the document
                { "op": "text.replace", "find": "2025", "replace": "2026",
                  "slide": SEL, "matchCase": false, "wholeWord": false,
                  "notes": false }

@@ -331,7 +331,8 @@
   skill gives a pair that matters a `!!name`.
 - **Character and paragraph formats.** A run (and a paragraph, for its
   runs that set none) takes `charSpacing` (pt, `a:rPr spc`) and `caps`
-  (`all`, `small`, `none` -- `cap`); a paragraph takes `indent` (the
+  (`all`, `small`, `none` -- `cap`; `none` and `0` are written, so they
+  undo what the text inherits); a paragraph takes `indent` (the
   left indent in inches, `marL`), `firstLine` (inches against it,
   negative a hanging indent, `indent`) and `tabs` (`[{pos, align:
   left|center|right|decimal}]`, `a:tabLst`). `el.add` textboxes and
@@ -375,6 +376,18 @@
   copied slide's comments name the copy. The content guard lets exactly
   the planned comments come and keeps every other one; `verify` checks
   authors, ids and the slide extension.
+- **SmartArt text.** `state` lists a SmartArt graphic (type `other`) with
+  `smartArt: {layout, nodes: [{text, level}]}` (text and full level).
+  `text.replace` changes its node texts -- in the data part and in
+  PowerPoint's drawing cache alike, so PowerPoint shows the new text
+  without laying the graphic out anew; the layout and the nodes stay, the
+  count includes them, a slide whose only match is in its SmartArt is
+  replaced in too. `W_REPLACE_SKIPPED` is left for charts and SmartArt
+  data no graphic shows. The content guard lets only the runs of the
+  SmartArt parts change and keeps every drawing shape on its node's
+  text. Checked on a SmartArt PowerPoint laid out: PowerPoint opens the
+  result without repair and shows the new text.
+
 ## 1.2.0
 
 - **PptxGenJS 4.0.1.** The `el.add` generator moves from 3.12.0 to 4.0.1,

@@ -50,13 +50,14 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
             ...base,
             ...section,
             texts: withChildren(slide.shapes)
-                .filter((s) => s.text !== null || s.table !== undefined)
+                .filter((s) => s.text !== null || s.table !== undefined || s.smartArt !== undefined)
                 .map((s) => ({
                     name: s.name,
                     ...(s.path !== undefined && { path: s.path }),
                     ...(s.placeholderIdx !== null && { placeholder: s.placeholderIdx }),
                     ...(s.text !== null && { text: s.text }),
-                    ...(s.table !== undefined && { table: s.table })
+                    ...(s.table !== undefined && { table: s.table }),
+                    ...(s.smartArt !== undefined && { smartArt: s.smartArt })
                 })),
             notes: slide.notes,
             ...notes,

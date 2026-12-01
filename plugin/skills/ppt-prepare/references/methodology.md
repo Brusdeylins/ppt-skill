@@ -281,6 +281,10 @@ to **presented** decks.
 - Develop speaker notes from each slide's MESSAGE, not from its bullets
   (bullets prove; the message persuades). 3-5 sentences per slide plus a
   one-line transition to the next slide. A red thread must run through.
+  Plain prose is the default; mark at most the one phrase the speaker must
+  not miss as **bold** and use a short bullet list only for a sequence of
+  points -- `ppt` writes such notes formatted (bold, bullets, levels), so
+  write the markup into the plan only where it helps the speaker.
 - **Q and A pre-build:** list the 5-10 most likely questions; for each write
   a one-sentence answer and, where useful, a pre-built appendix slide.
 

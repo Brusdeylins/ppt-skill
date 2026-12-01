@@ -113,18 +113,11 @@ const applyRunFormat = (doc: Document, rPr: Element, run: Partial<Run>, merge: b
         rPr.removeAttribute("baseline")
     if (run.size !== undefined)
         rPr.setAttribute("sz", String(Math.round(run.size * 100)))
-    if (run.charSpacing !== undefined) {
-        if (run.charSpacing === 0 && !merge)
-            rPr.removeAttribute("spc")
-        else
-            rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)))
-    }
-    if (run.caps !== undefined) {
-        if (run.caps === "none" && !merge)
-            rPr.removeAttribute("cap")
-        else
-            rPr.setAttribute("cap", run.caps)
-    }
+    /*  `0` and `none` are stated: they undo what the text inherits  */
+    if (run.charSpacing !== undefined)
+        rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)))
+    if (run.caps !== undefined)
+        rPr.setAttribute("cap", run.caps)
     if (run.color !== undefined) {
         const fill = doc.createElementNS(NS_A, "a:solidFill")
         fill.appendChild(colorElement(doc, run.color))

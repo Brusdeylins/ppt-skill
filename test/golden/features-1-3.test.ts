@@ -31,7 +31,9 @@
 **  the XML of the text bodies and the date placeholder, the notes body
 **  and what `state` reads back; review comments and replies on a new, a
 **  kept and a copied slide, pinned by the comment parts (GUIDs and
-**  times masked) and what `state` reads back.
+**  times masked) and what `state` reads back; text.replace in a crafted
+**  SmartArt graphic (data and drawing alike, on a copy, after a removal),
+**  pinned by both parts and the nodes `state` reads back.
 */
 
 import { describe, expect, it } from "vitest"
@@ -48,6 +50,7 @@ import { elements, firstElement, parseXml } from "../../src/engine/xml.js"
 import { expectIntact } from "../util/integrity.js"
 import { fingerprint } from "../util/fingerprint.js"
 import { craftDiagram } from "../util/crafted.js"
+import { craftSmartArt } from "../util/smartart.js"
 
 const here = path.dirname(fileURLToPath(import.meta.url))
 const FIXTURE = path.join(here, "..", "fixtures", "neutral-template.pptx")
@@ -414,5 +417,36 @@ describe("golden 1.3 features", () => {
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/"comments:[0-9a-f]{10}"/g, "\"comments:*\"")
             .replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*"))).toMatchSnapshot()
+    }, 120000)
+
+    /*  phase 5b: SmartArt text  */
+    it("replaces SmartArt text on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-smartart.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        await executeOps(deck, { ops: [ { op: "slide.add", layout: "Title Only", placeholders: { title: { text: "Ablauf" } } } ] } as never, opts)
+        await craftSmartArt(deck, 0, "Diagramm 1", [ { text: "Planen", level: 0 }, { text: "Planen im Team", level: 1 },
+            { text: "Bauen", level: 0 }, { text: "Prüfen", level: 0 } ])
+        const steps: Step[] = [
+            { ops: [ { op: "text.replace", find: "planen", replace: "Entwerfen" } ] },
+            { ops: [ { op: "slide.copy", slide: "0" }, { op: "text.replace", find: "Prüfen", replace: "Testen", slide: "1", wholeWord: true } ] },
+            { ops: [ { op: "el.rm", slide: "1", name: "Diagramm 1" }, { op: "text.replace", find: "Bauen", replace: "x" } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const parts: Record<string, string> = {}
+            for (const name of Object.keys(zip.files).filter((f) => /^ppt\/diagrams\/(data|drawing)\d+\.xml$/.test(f)).sort())
+                parts[name] = [ ...(await (zip.file(name) as JSZip.JSZipObject).async("string")).matchAll(/<a:t>([^<]*)<\/a:t>/g) ]
+                    .map((m) => m[1]).join("|")
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), replacements: result.result.replacements ?? null, parts,
+                nodes: state.slides.map((sl) => sl.shapes.find((sh) => sh.smartArt !== undefined)?.smartArt ?? null),
+                fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
     }, 120000)
 })

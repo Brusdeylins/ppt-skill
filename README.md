@@ -231,7 +231,8 @@ The deck read model and the **`rev` token** for optimistic locking.
 
 - `--level summary` -- ids, indices, titles, layout indices, `hidden:
   true` on every hidden slide ("Hide Slide"; preserved across `apply`),
-  and the `transition` of a slide that has one, by its type (`"fade"`)
+  the `transition` of a slide that has one, by its type (`"fade"`), and
+  the number of its review `comments`
 - `--level text` (default) -- plus all placeholder texts and notes (a
   group child's text with its `path`), the review `comments` of each
   slide (see [Review comments](#review-comments)), each slide's `transition` in the
@@ -263,7 +264,8 @@ The deck read model and the **`rev` token** for optimistic locking.
   file name (`image`), a chart's data (`chart`: `type`, `categories`,
   `series` with `name` and `values` -- `x`/`y`/`size` on scatter/bubble
   --, as its part caches them; `multiLevel: true` for multi-level
-  categories), and -- for a body with explicit run formatting or
+  categories), a SmartArt graphic's `smartArt` (`layout`, `nodes` with
+  `text` and `level`), and -- for a body with explicit run formatting or
   links -- its `paragraphs`/`runs` (per-run font, size, bold, italic,
   underline, strike, superscript/subscript, color, highlight, hyperlink, `lang`
   where a run's language differs from the shape's `lang`, `charSpacing`,
@@ -367,9 +369,10 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   tell the user) and `W_INPUT_DEFECT` (the input deck carries repair
   triggers pptc cannot repair, e.g. a slide listed twice; they stay as
   they were, only triggers pptc itself would add block the write), and
-  `W_REPLACE_SKIPPED` (a `text.replace` found its text in a chart or
-  SmartArt of a targeted slide, which it leaves as it is -- the message
-  names the slide and part; tell the user) and `W_CHART_WORKBOOK` (an
+  `W_REPLACE_SKIPPED` (a `text.replace` found its text in a chart -- or
+  in a SmartArt data part no graphic of the slide shows -- of a targeted
+  slide, which it leaves as it is -- the message names the slide and
+  part; tell the user) and `W_CHART_WORKBOOK` (an
   `el.set` `data` changed a chart whose embedded workbook pptc cannot
   rewrite -- linked from another file, unreadable, or not one table: the
   chart shows the new data, the workbook keeps the old one, which
@@ -862,11 +865,21 @@ one in the deck -- the skill does it only on the user's explicit request.
 text -- a case-insensitive substring match by default (`matchCase`,
 `wholeWord` narrow it), within one paragraph (a line break in `find` or
 `replace` fails with `E_SCHEMA`) -- in every shape, placeholder and table cell of the deck -- or of
-`slide` only --, in the speaker notes with `notes: true`, never in fields
-(slide number, date) and never in charts or SmartArt: a targeted slide
-whose chart (its titles, series names and categories -- not its numbers)
-or SmartArt holds the text raises `W_REPLACE_SKIPPED` (series names and
-categories change with `el.set` `data`). A match
+`slide` only --, in the node texts of its SmartArt graphics, in the
+speaker notes with `notes: true`, never in fields (slide number, date)
+and never in charts: a targeted slide whose chart (its titles, series
+names and categories -- not its numbers) holds the text raises
+`W_REPLACE_SKIPPED` (series names and categories change with `el.set`
+`data`). In a SmartArt graphic the replacement changes the node text in
+its data part (`dgm:dataModel`) and the shapes of its drawing cache
+(`dsp:drawing`, PowerPoint's laid-out copy) alike, so PowerPoint shows
+the new text without laying the graphic out anew; its layout, shapes and
+nodes stay, and the count includes it. `state` lists a SmartArt graphic
+(type `other`) with `smartArt: { layout, nodes: [{ text, level }] }`
+(the layout by the last segment of its id, the nodes depth first; also
+on the text level). The content guard lets only the runs of the
+SmartArt parts change and checks that every drawing shape that showed
+its node's text still does. A match
 may span runs (text split by formatting):
 the first touched run takes the replacement and keeps its format. The op
 sees the deck after every earlier op of the document (text set or

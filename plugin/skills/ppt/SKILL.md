@@ -107,9 +107,10 @@ Execution Rules
   triggers pptc cannot repair; they stay as they were -- tell the user,
   quoting the message, that they predate this edit (PowerPoint may still
   offer a repair) and were not caused by it. A W_REPLACE_SKIPPED warning
-  means `text.replace` found the text in a chart or SmartArt, which it
-  leaves as it is -- tell the user which slide and part still show the
-  old text (chart series names and categories: `el.set` `data`). A
+  means `text.replace` found the text in a chart (or a SmartArt data part
+  no graphic of the slide shows), which it leaves as it is -- tell the
+  user which slide and part still show the old text (chart series names
+  and categories: `el.set` `data`). A
   W_CHART_WORKBOOK warning means a chart now shows the new data but its
   embedded workbook could not follow (linked from another file,
   unreadable, not one table) -- tell the user that PowerPoint's *Edit
@@ -246,7 +247,9 @@ Plain notes stay plain. `state` (text and full level) reads formatted
 notes as `notesParagraphs` next to the plain `notes`; when you change
 such notes, give the paragraphs back with your change instead of a plain
 string, which would drop their formatting. `anim.explain` keeps the
-formatting of the paragraphs it does not write.
+formatting of the paragraphs it does not write. Notes in an approved plan
+that mark a phrase as **bold** or list points: write them as a bold run
+and `bullet` paragraphs, never with the asterisks.
 
 `el.add` element fields (authoritative: `schema el.add`):
 
@@ -587,11 +590,24 @@ E_ADDR_NOTFOUND). `text.replace {find, replace, slide?, matchCase?, wholeWord?,
 notes?}` replaces plain text -- a case-insensitive substring match by
 default (`matchCase`, `wholeWord` narrow it), within one paragraph (a line
 break in find or replace: E_SCHEMA) -- in shapes, placeholders and table
-cells (notes only with `notes: true`, fields, charts and SmartArt never --
-W_REPLACE_SKIPPED for chart titles, series names, categories and SmartArt text), across formatted runs, and sees
+cells and the node texts of SmartArt graphics (notes only with `notes:
+true`, fields and charts never -- W_REPLACE_SKIPPED for chart titles,
+series names and categories), across formatted runs, and sees
 every earlier op of the document; report `result.replacements` (count and
 slides per op) to the user -- zero matches is no error, say so. Under
 `--dry-run` there is no `replacements` (no preview of the counts).
+
+SmartArt: `state` (text and full level) lists a SmartArt graphic (type
+`other`) with `smartArt: {layout, nodes: [{text, level}]}` -- read the
+node texts there before you change them. `text.replace` is the way to
+change SmartArt text: give `slide` and a `find` that matches only the
+node text you mean (`wholeWord`, `matchCase`; check `result.replacements`
+-- the count includes the SmartArt). pptc changes the text in the
+graphic's data and in its drawing alike, so PowerPoint shows it as is;
+the layout, shapes, colours and the number of nodes stay -- adding,
+removing or reordering nodes or changing the layout is not possible:
+tell the user to do that in PowerPoint (or rebuild the content as native
+shapes with `el.add` when they ask for it).
 
 Sections: `section: "Name"` in a fill starts a PowerPoint section at that
 slide; it runs to the next section start, so a slide inside a section

@@ -34,7 +34,7 @@ import { NS_A, NS_P, NS_R, childrenOf, colorElement, elements, firstElement, par
 import type { Package } from "./package.js"
 import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, type Repair } from "./repair.js"
 import type { Generated } from "./transplant.js"
-import { applyEdit, replaceExisting, replaceNotes, type ImageSwap } from "./edits.js"
+import { applyEdit, replaceExisting, replaceInSmartArt, replaceNotes, type ImageSwap } from "./edits.js"
 import { applyRelayout } from "./relayout.js"
 import { setChartData, type ChartDataDone } from "./chart-data.js"
 import { childFramePatch, dropGlue, glueConnector, inheritedXfrm, makeConnector, refitGroups, routeGlued, type GlueEnd,
@@ -616,6 +616,7 @@ export interface SlideEdited extends Repair {
     swaps: ImageSwap[]
     pictures: PictureShown[]
     charts: ChartDataDone[]
+    diagrams: string[]
     adopted: ImageSwap[]
     replaced: { op: number, count: number }[]
     runImages: boolean
@@ -643,6 +644,9 @@ interface Pass {
     /**  images el.set replaced, charts whose data it rewrote  */
     swaps: ImageSwap[]
     charts: ChartDataDone[]
+    /**  relationship ids of the SmartArt parts (data, drawing) whose text
+         a text.replace changed  */
+    diagrams: string[]
     /**  the image each picture an el.set gave a new one shows last, by
          content hash  */
     shown: Map<Element, string>
@@ -777,7 +781,14 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         (earlier ops' changes are left out); its notes at the end  */
     replace: async (pass, { replace }) => {
         const done = replaceExisting(pass.slide, replace)
-        pass.replaced.push({ op: replace.op, count: done.count })
+        /*  the SmartArt it reaches: node texts and drawing alike  */
+        let count = done.count
+        for (const frame of done.diagrams) {
+            const smart = await replaceInSmartArt(pass.pkg, pass.part, pass.rels, frame, replace)
+            count += smart.count
+            pass.diagrams.push(...smart.parts.filter((id) => !pass.diagrams.includes(id)))
+        }
+        pass.replaced.push({ op: replace.op, count })
         for (const id of done.refs) {
             pass.unused.add(id)
             pass.runImages ||= pass.images.has(id)
@@ -1129,7 +1140,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     const pass: Pass = {
         pkg, work, part, slide, rels, unused: new Set(), forced: new Set(), gone: new Set(),
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
-        swaps: [], charts: [], shown: new Map(), relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
+        swaps: [], charts: [], diagrams: [], shown: new Map(), relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
         notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
         cleared: [], offsets: new Map(), along: new Map()
     }
@@ -1220,5 +1231,5 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         to.forEach((hash, i) => adopted.push({ from: i === 0 ? from : [], to: hash }))
     }
     return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], endsOverText, swaps: pass.swaps, pictures,
-        charts: pass.charts, adopted, replaced: pass.replaced, runImages: pass.runImages, notesReplaced }
+        charts: pass.charts, diagrams: pass.diagrams, adopted, replaced: pass.replaced, runImages: pass.runImages, notesReplaced }
 }

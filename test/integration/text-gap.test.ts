@@ -103,6 +103,14 @@ describe("character and paragraph formats", () => {
         expect((await shapeInfo(deck, "Box")).paragraphs?.[0]?.runs).toEqual([ { text: "normal", size: 20, bold: true } ])
     })
 
+    it("states caps none and a spacing of 0 on fresh text -- they undo what the text inherits", async () => {
+        const deck = await freshDeck("text-gap-none.pptx")
+        await apply(deck, [ { op: "slide.add", layout: "TITLE_SLIDE", placeholders: { title: { text: [ { text: "Normal", caps: "none", charSpacing: 0 } ] } } } ])
+        const title = elements(await slideDoc(deck, 0), "p:sp").find((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === "ctrTitle"
+            || firstElement(sp, "p:ph")?.getAttribute("type") === "title") as Element
+        expect(runFacts(title)).toEqual([ "Normal:0:none" ])
+    })
+
     it("a planned element takes columns from el.set; a bullet's hanging indent is no format of its own", async () => {
         const deck = await freshDeck("text-gap-planned.pptx")
         await apply(deck, [ { op: "slide.add", layout: "DEFAULT" }, { op: "el.add", slide: "0", elements: [

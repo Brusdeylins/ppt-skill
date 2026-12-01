@@ -314,6 +314,11 @@ export interface ShapeInfo {
     /**  the data of a chart as its part caches it (the numbers PowerPoint
          shows); mirrors el.add / el.set chart `data`  */
     chart?: ChartInfo
+    /**  a SmartArt graphic (type `other`): its layout (the last segment of
+         the layout's id, e.g. `default`, `process1`) and its nodes in
+         order with their text and level (0: top level) -- text.replace
+         changes them  */
+    smartArt?: { layout?: string, nodes: { text: string, level: number }[] }
 }
 
 /**  One glued end of a connector (read model): the element and the side

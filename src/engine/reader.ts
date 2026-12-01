@@ -27,6 +27,7 @@ import { tableStyleName, type DeckTableStyle } from "../core/table-styles.js"
 import { slideAnimations } from "./anim-state.js"
 import { readTransition } from "./transition.js"
 import { commentAuthors, readComments } from "./comments.js"
+import { smartArtLayout, smartArtNodes } from "./smartart.js"
 import type {
     BandSlot, ChartInfo, CommentInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
@@ -1074,6 +1075,14 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                         .map((c) => emuToInch(Number(c.getAttribute("w"))))
                 shape.rowHeights = elements(node, "a:tr").map((tr) => emuToInch(Number(tr.getAttribute("h") ?? "0") || 0))
                 Object.assign(shape, tableLayout(node, colors, tableStyles.styles))
+            }
+            /*  a SmartArt graphic: its layout and node texts  */
+            const relIds = node.nodeName === "p:graphicFrame" ? firstElement(node, "dgm:relIds") : null
+            if (relIds !== null) {
+                const data = await optXml(slideRelMap.get(relIds.getAttribute("r:dm") ?? "")?.target ?? null)
+                const layout = smartArtLayout(await optXml(slideRelMap.get(relIds.getAttribute("r:lo") ?? "")?.target ?? null))
+                if (data !== null)
+                    shape.smartArt = { ...layout !== null && { layout }, nodes: smartArtNodes(data) }
             }
             if (shape.type === "chart") {
                 const rid = firstElement(node, "c:chart")?.getAttribute("r:id") ?? ""

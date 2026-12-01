@@ -111,6 +111,9 @@ interface SlideState {
     pictures: PictureShown[]
     /**  relationship ids of the charts whose data el.set rewrote  */
     charts: string[]
+    /**  relationship ids of the SmartArt parts whose text a text.replace
+         changed  */
+    diagrams: string[]
     /**  replacements of each text.replace op in its existing content  */
     replaced: { op: number, count: number }[]
     /**  whether a text.replace removed a run that showed an image  */
@@ -146,12 +149,12 @@ const withStdoutShield = async <T>(fn: () => Promise<T>): Promise<T> => {
 const hasEdits = (e: SlidePlanEntry): boolean => e.changes
 
 /**  whether a text.replace of the plan may find something on a slide (in
-     its notes too, when it replaces there): a slide whose text holds no
-     possible match stays untouched  */
-const replacesMatch = (e: SlidePlanEntry, slide: Document | null, notes: Document | null): boolean => {
+     its notes too, when it replaces there, and the node texts of its
+     SmartArt): a slide whose text holds no possible match stays untouched  */
+const replacesMatch = (e: SlidePlanEntry, slide: Document | null, notes: Document | null, diagrams: (Document | null)[]): boolean => {
     const text = (doc: Document | null): string =>
         doc === null ? "" : elements(doc, "a:t").map((t) => t.textContent ?? "").join("")
-    const slideText = e.replaces.length > 0 ? text(slide) : ""
+    const slideText = e.replaces.length > 0 ? [ slide, ...diagrams ].map(text).join("") : ""
     const notesText = e.replaces.some((r) => r.notes) ? text(notes) : ""
     return e.replaces.some((r) => mayMatch(slideText, r) || (r.notes && mayMatch(notesText, r)))
 }
@@ -365,13 +368,14 @@ const classifySlides = async (pkg: Package, plan: MutationPlan, parts: string[],
         const show = slide.doc?.documentElement?.getAttribute("show") ?? ""
         const links = views.some((v) => v.rels.some((r) => r.kind === "slide" && r.target !== null && removed.has(r.target)))
         const touched = entry.virtualId <= 0 || hasEdits(entry) || (show === "0" || show === "false") !== entry.hidden
-            || defects.length > 0 || links || replacesMatch(entry, slide.doc, notesView?.doc ?? null)
+            || defects.length > 0 || links || replacesMatch(entry, slide.doc, notesView?.doc ?? null,
+                views.filter((v) => slide.rels.some((r) => r.kind === "diagramData" && r.target === v.part)).map((v) => v.doc))
         let sourceRepairs = repairs
         if (entry.virtualId <= 0 && entry.source.kind === "self" && repairs.length > 0)
             sourceRepairs = (await closure(pkg, entry.source.part)).slice(1)
                 .filter((v) => partDefects(v, exists).length > 0).map((v) => v.part)
         states.push({ entry, part, closure: views, touched, sharedNotes, repairs, sourceRepairs, defects, released: [], partReleased: [],
-            replacedImages: [], pictures: [], charts: [], replaced: [], runImages: false, notesReplaced: 0 })
+            replacedImages: [], pictures: [], charts: [], diagrams: [], replaced: [], runImages: false, notesReplaced: 0 })
     }
     return states
 }
@@ -442,7 +446,7 @@ const removeSlides = async (pkg: Package, removed: Set<string>): Promise<void> =
 /**  what the content guard allows to change on each output slide  */
 const expectations = (states: SlideState[]): SlideExpect[] =>
     states.map(({ entry, part, touched, defects, released, repairs, sourceRepairs, partReleased, replacedImages, pictures, charts,
-        runImages }, i) => ({
+        diagrams, runImages }, i) => ({
         source: entry.source.kind === "self" && touched ? entry.source.part : null,
         label: `#${i} '${entry.title ?? ""}'`,
         /*  notes change when an op sets them or a text.replace replaced
@@ -471,6 +475,7 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             && { comments: entry.comments.length },
         pictures,
         charts,
+        ...diagrams.length > 0 && { diagrams },
         /*  the connectors routed anew, and those an el.set gives a frame  */
         connectors: [ ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [ r.id ]),
             ...entry.edits.flatMap((e) => e.id !== undefined && e.set.frame !== undefined ? [ e.id ] : []) ],
@@ -546,6 +551,7 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
         s.replacedImages = [ ...own.swaps, ...own.adopted ]
         s.pictures = own.pictures
         s.charts = own.charts.map((c) => c.relId)
+        s.diagrams = own.diagrams
         for (const chart of own.charts)
             if (chart.warning !== null)
                 warnings.push({ code: "W_CHART_WORKBOOK", slide: { id: s.entry.virtualId > 0 ? s.entry.virtualId : null, index: i,
@@ -586,9 +592,10 @@ const inStringCache = (v: Element): boolean => {
 }
 
 /**  text.replace changes the text of shapes, placeholders, tables and
-     notes only: a chart or SmartArt part of a slide it targets whose text
-     holds a match is reported (W_REPLACE_SKIPPED) -- unless an earlier op
-     of the document removed the element showing it  */
+     notes only: a chart part, or a SmartArt part no graphic frame of the
+     slide shows, of a slide it targets whose text holds a match is
+     reported (W_REPLACE_SKIPPED) -- unless an earlier op of the document
+     removed the element showing it  */
 const replaceSkipped = (states: SlideState[], warnings: LintWarning[]): void => {
     states.forEach((s, index) => {
         if (s.entry.replaces.length === 0)
@@ -596,18 +603,29 @@ const replaceSkipped = (states: SlideState[], warnings: LintWarning[]): void => 
         const slide = s.closure[0]
         const target = new Map((slide?.rels ?? []).map((r) => [ r.id, r.target ]))
         const frameOf = new Map<string, string>()
-        for (const frame of slide?.doc === null || slide === undefined ? [] : elements(slide.doc, "p:graphicFrame"))
+        /*  the SmartArt of a graphic frame is replaced (data and drawing)  */
+        const replaced = new Set<string>()
+        for (const frame of slide?.doc === null || slide === undefined ? [] : elements(slide.doc, "p:graphicFrame")) {
             for (const ref of relRefs(frame)) {
                 const part = target.get(ref.attr.value) ?? null
                 if (part !== null)
                     frameOf.set(part, firstElement(frame, "p:cNvPr")?.getAttribute("name") ?? "")
             }
+            const data = target.get(firstElement(frame, "dgm:relIds")?.getAttribute("r:dm") ?? "") ?? null
+            const view = s.closure.find((v) => v.part === data)
+            if (data === null || view === undefined)
+                continue
+            replaced.add(data)
+            const drawing = target.get(view.doc === null ? "" : firstElement(view.doc, "dsp:dataModelExt")?.getAttribute("relId") ?? "")
+            if (drawing !== undefined && drawing !== null)
+                replaced.add(drawing)
+        }
         for (const replace of s.entry.replaces) {
             const found = new Map<string, string[]>()
             for (const view of s.closure) {
                 const kind = UNREPLACED_PARTS.find(([ re ]) => re.test(view.part))?.[1]
                 const frame = frameOf.get(view.part)
-                if (kind === undefined || view.doc === null || (frame !== undefined && replace.skip.includes(frame)))
+                if (kind === undefined || view.doc === null || (frame !== undefined && replace.skip.includes(frame)) || replaced.has(view.part))
                     continue
                 const texts = [ ...elements(view.doc, "a:t"), ...elements(view.doc, "c:v").filter(inStringCache) ]
                     .map((t) => t.textContent ?? "")

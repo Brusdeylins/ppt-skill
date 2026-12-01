@@ -3,9 +3,11 @@
 **  Copyright (c) 2026 Matthias Brusdeylins
 **  Licensed under MIT license <https://spdx.org/licenses/MIT>
 **
-**  Integration: text.replace leaves chart and SmartArt text as it is and
-**  says so -- W_REPLACE_SKIPPED for each targeted slide whose chart or
-**  SmartArt part holds a match.
+**  Integration: text.replace leaves chart text, and the text of a SmartArt
+**  data part no graphic frame shows, as it is and says so --
+**  W_REPLACE_SKIPPED for each targeted slide whose chart or such a
+**  SmartArt part holds a match (the SmartArt of a graphic frame:
+**  smartart.test.ts).
 */
 
 import { describe, expect, it } from "vitest"
@@ -20,7 +22,8 @@ type Warning = { code: string, slide: { index: number }, message: string }
 const skipped = async (deck: string, ops: unknown[]): Promise<Warning[]> =>
     ((await applyResult(deck, ops)).warnings as Warning[]).filter((w) => w.code === "W_REPLACE_SKIPPED")
 
-/**  give a slide a SmartArt data part (content and relationship only)  */
+/**  give a slide a SmartArt data part (content and relationship only, no
+     graphic frame shows it)  */
 const addSmartArt = async (deck: string, index: number, text: string): Promise<void> => {
     const part = ((await stateOf(deck)).slides[index] as { part: string }).part
     const zip = await JSZip.loadAsync(readFileSync(deck))

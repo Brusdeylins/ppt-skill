@@ -694,19 +694,62 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
 }
 
 /**
+ *  Apply a text.replace to the text of a SmartArt graphic: the node texts
+ *  of its data part (`dgm:t`) and, when they changed, the shapes of its
+ *  drawing part alike -- so PowerPoint shows the new text without laying
+ *  the graphic out anew.
+ *
+ *  @param pkg - the deck package
+ *  @param slidePart - the slide part
+ *  @param rels - the slide's relationships
+ *  @param frame - the SmartArt's graphic frame
+ *  @param replace - the planned replace
+ *  @returns the replacements in the node texts and the slide's
+ *           relationship ids of the parts that changed
+ */
+export const replaceInSmartArt = async (pkg: Package, slidePart: string, rels: Document, frame: Element,
+    replace: PlannedReplace): Promise<{ count: number, parts: string[] }> => {
+    const targetOf = new Map(pkg.targets(slidePart, rels).map((t) => [ t.id, t.target ]))
+    const dm = firstElement(frame, "dgm:relIds")?.getAttribute("r:dm") ?? ""
+    const dataPart = targetOf.get(dm) ?? null
+    if (dataPart === null || !pkg.has(dataPart))
+        return { count: 0, parts: [] }
+    const data = await pkg.xml(dataPart)
+    let count = 0
+    for (const t of elements(data, "dgm:t"))
+        count += replaceInBody(t, replace).count
+    if (count === 0)
+        return { count, parts: [] }
+    pkg.write(dataPart, data)
+    const parts = [ dm ]
+    const relId = firstElement(data, "dsp:dataModelExt")?.getAttribute("relId") ?? ""
+    const drawingPart = targetOf.get(relId) ?? null
+    if (drawingPart !== null && pkg.has(drawingPart)) {
+        const drawing = await pkg.xml(drawingPart)
+        for (const txBody of elements(drawing, "dsp:txBody"))
+            replaceInBody(txBody, replace)
+        pkg.write(drawingPart, drawing)
+        parts.push(relId)
+    }
+    return { count, parts }
+}
+
+/**
  *  Apply a text.replace to the content a slide carried before the apply:
  *  every text body of its shapes (group members included) and every table
  *  cell, but what an earlier op of the document replaced or removed.
  *
  *  @param slide - the slide DOM (changed in place)
  *  @param replace - the planned replace
- *  @returns the number of replacements and the relationship ids the
- *           removed runs referenced
+ *  @returns the number of replacements, the relationship ids the
+ *           removed runs referenced and the SmartArt graphics the
+ *           replace reaches (their parts: `replaceInSmartArt`)
  */
-export const replaceExisting = (slide: Document, replace: PlannedReplace): { count: number, refs: string[] } => {
+export const replaceExisting = (slide: Document, replace: PlannedReplace): { count: number, refs: string[], diagrams: Element[] } => {
     const spTree = firstElement(slide, "p:spTree")
     let count = 0
     const refs: string[] = []
+    const diagrams: Element[] = []
     const take = (done: { count: number, dropped: Element[] }): void => {
         count += done.count
         for (const run of done.dropped)
@@ -724,6 +767,8 @@ export const replaceExisting = (slide: Document, replace: PlannedReplace): { cou
             }
             return
         }
+        if (shape.nodeName === "p:graphicFrame" && firstElement(shape, "dgm:relIds") !== null)
+            diagrams.push(shape)
         for (const txBody of elements(shape, "p:txBody"))
             take(replaceInBody(txBody, replace))
         for (const tbl of elements(shape, "a:tbl"))
@@ -746,7 +791,7 @@ export const replaceExisting = (slide: Document, replace: PlannedReplace): { cou
             continue
         replaceIn(shape, name)
     }
-    return { count, refs }
+    return { count, refs, diagrams }
 }
 
 /**

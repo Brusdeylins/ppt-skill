@@ -22,6 +22,7 @@ import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
 import { NS_R, childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
 import { isEffectPar, sequences, timingOf } from "./timing.js"
 import { REL_COMMENTS } from "./comments.js"
+import { unlikeShapes } from "./smartart.js"
 import { transitionNode } from "./transition.js"
 
 /**  what the plan allows to change on one output slide  */
@@ -58,6 +59,11 @@ export interface SlideExpect {
          embedded workbook may change, its other parts (style, colors,
          images) not  */
     charts?: string[]
+    /**  relationship ids of the SmartArt parts (data, drawing) whose text
+         a text.replace changed: only their runs may change -- the parts
+         without their runs keep their content --, and a drawing shape
+         that showed its node's text still does  */
+    diagrams?: string[]
     /**  shape ids (of the source slide) of the connectors an op routes
          anew or gives a frame: only their geometry and glue may change;
          any other connector keeps both -- but the glue to a shape that
@@ -143,7 +149,7 @@ const digest = async (zip: JSZip, part: string): Promise<string> => {
     }
     return await hash
 }
-const computeDigest = async (zip: JSZip, part: string): Promise<string> => {
+const computeDigest = async (zip: JSZip, part: string, textless = false): Promise<string> => {
     const bytes = await bytesOf(zip, part)
     if (bytes === null)
         return "missing"
@@ -168,6 +174,10 @@ const computeDigest = async (zip: JSZip, part: string): Promise<string> => {
             .replace(/\br:(id|embed|link|pict|dm|lo|qs|cs)="[^"]*"/g, "r:$1=\"\"")
             .replace(/\brelId="[^"]*"/g, "relId=\"\"")
             .replace(/(<p:sldLayoutId\b[^>]*?\bid=")\d+"/g, "$1\"")
+        /*  a part whose text a text.replace changed: its runs (the text,
+            and the runs a replacement emptied) left out  */
+        if (textless)
+            data = data.replace(/<a:r>[\s\S]*?<\/a:r>/g, "")
     }
     return createHash("sha1").update(data).digest("hex").slice(0, 12)
 }
@@ -176,7 +186,7 @@ const computeDigest = async (zip: JSZip, part: string): Promise<string> => {
      deeper, so a swapped workbook or chart style is caught as well)  */
 const relatedDigests = async (zip: JSZip, part: string, xml: string | null, depth: number,
     skip: string[] = [], repaired: string[] = [], released: string[] = [], data: string[] = [],
-    inData = false): Promise<string[]> => {
+    inData = false, texts: string[] = []): Promise<string[]> => {
     const out: string[] = []
     const seen = new Set<string>(skip)
     for (const rel of await readRels(zip, part)) {
@@ -202,7 +212,8 @@ const relatedDigests = async (zip: JSZip, part: string, xml: string | null, dept
         /*  a chart whose data an op rewrote, and its workbook, count by kind  */
         const rewritten = data.includes(id) || (inData && kind === "package")
         const fixed = repaired.includes(target)
-        let hash = rewritten ? "data" : fixed ? "repaired" : await digest(zip, target)
+        let hash = rewritten ? "data" : fixed ? "repaired"
+            : texts.includes(id) ? `text-${await computeDigest(zip, target, true)}` : await digest(zip, target)
         if (depth > 0)
             hash += `[${(await relatedDigests(zip, target, null, depth - 1, fixed ? released : [], repaired, [], [],
                 data.includes(id))).join(",")}]`
@@ -221,10 +232,11 @@ const notesText = async (zip: JSZip, slidePart: string): Promise<string | null> 
 
 /**  fingerprint of one slide: notes text and related-part hashes  */
 const slidePrint = async (zip: JSZip, slidePart: string, skip: string[] = [],
-    repaired: string[] = [], released: string[] = [], charts: string[] = []): Promise<{ notes: string | null, assets: string[] }> => {
+    repaired: string[] = [], released: string[] = [], charts: string[] = [],
+    texts: string[] = []): Promise<{ notes: string | null, assets: string[] }> => {
     const xml = await canonText(zip, slidePart) ?? ""
     return { notes: await notesText(zip, slidePart),
-        assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts) }
+        assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts, false, texts) }
 }
 
 /**  one connector of a slide: its name, its geometry (transform, preset
@@ -470,6 +482,46 @@ const parseEntry = (entry: string): { base: string, children: string[] } => {
     return { base: entry.slice(0, i), children: entry.slice(i + 1, -1).split(",").filter((c) => c !== "") }
 }
 
+/**  the drawing shapes of a slide's SmartArt graphics whose text is not
+     their node's (`unlikeShapes`), by data part  */
+const unlikeOf = async (zip: JSZip, slidePart: string, ids: string[]): Promise<Map<string, string[]>> => {
+    const rels = await readRels(zip, slidePart)
+    const out = new Map<string, string[]>()
+    for (const rel of rels.filter((r) => ids.includes(r.id) && r.kind === "diagramData" && r.target !== null)) {
+        const data = await canonText(zip, rel.target as string)
+        const dataDoc = data === null ? null : parseXml(data)
+        const relId = dataDoc === null ? null : firstElement(dataDoc, "dsp:dataModelExt")?.getAttribute("relId") ?? null
+        const drawingPart = rels.find((r) => r.id === relId)?.target ?? null
+        const drawing = drawingPart === null ? null : await canonText(zip, drawingPart)
+        if (dataDoc !== null && drawing !== null)
+            out.set(rel.id, unlikeShapes(dataDoc, parseXml(drawing)))
+    }
+    return out
+}
+
+/**
+ *  The SmartArt graphics whose drawing a text.replace left out of step
+ *  with their node texts: a drawing shape that showed its node's text
+ *  before must still show it.
+ *
+ *  @param before - the input deck
+ *  @param source - the source slide part
+ *  @param after - the output deck
+ *  @param part - the output slide part
+ *  @param ids - the relationship ids of the SmartArt parts that changed
+ *  @returns the findings
+ */
+const unlikeSmartArt = async (before: JSZip, source: string, after: JSZip, part: string, ids: string[]): Promise<string[]> => {
+    if (ids.length === 0)
+        return []
+    const was = await unlikeOf(before, source, ids)
+    const findings: string[] = []
+    for (const [ id, now ] of await unlikeOf(after, part, ids))
+        for (const shape of now.filter((s) => !(was.get(id) ?? []).includes(s)))
+            findings.push(`the SmartArt drawing shape ${shape} would no longer show its node's text`)
+    return findings
+}
+
 /**  the modern review comments of a slide by id: a comment's XML
      without its replies and slide monikers, a reply's XML; null without
      a comment part  */
@@ -555,8 +607,11 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
         const outPart = outParts[i]
         if (exp.source === null || outPart === undefined)
             continue
-        const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released, exp.charts)
-        const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released, exp.charts)
+        const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released, exp.charts,
+            exp.diagrams)
+        const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released, exp.charts, exp.diagrams)
+        for (const finding of await unlikeSmartArt(before, exp.source, after, outPart, exp.diagrams ?? []))
+            blocked.push(`slide ${exp.label}: ${finding}`)
         if (!exp.notes && was.notes !== now.notes) {
             if (now.notes === null || now.notes === "")
                 lost.push({ slide: i, what: "speaker notes" })

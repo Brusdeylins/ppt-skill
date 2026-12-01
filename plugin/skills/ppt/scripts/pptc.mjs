@@ -19655,7 +19655,9 @@ Options:
                    the text language (lang), a
                    picture's media file name (image), a chart's data
                    (chart: type, categories, series with name and
-                   values -- x/y/size on scatter/bubble), and -- for a body
+                   values -- x/y/size on scatter/bubble), a SmartArt
+                   graphic's layout and nodes (smartArt: layout, nodes
+                   with text and level; also on the text level), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
                    underline, strike, super-/subscript, color, highlight, hyperlink,
@@ -19776,7 +19778,8 @@ Options:
                     repaired -- tell the user), W_INPUT_DEFECT (the input
                     deck carries repair triggers pptc cannot repair; they
                     stay as they were -- tell the user), W_REPLACE_SKIPPED
-                    (text.replace found its text in a chart or SmartArt,
+                    (text.replace found its text in a chart, or in a
+                    SmartArt data part no graphic of the slide shows,
                     which it leaves as it is -- tell the user),
                     W_CHART_WORKBOOK (el.set data changed a chart whose
                     embedded workbook pptc cannot rewrite: the chart shows
@@ -20139,12 +20142,15 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   text.replace find/replace plain text (a case-insensitive substring
                match by default, within one paragraph: no line break in
                "find"/"replace") in shapes, placeholders and table
-               cells of the deck (or of "slide"), notes only on request,
-               fields, charts and SmartArt never (W_REPLACE_SKIPPED when
-               a targeted slide's chart text -- titles, series names,
-               categories: el.set data -- or SmartArt holds the text); a
-               match may span runs (the first keeps its format); sees
-               every earlier op of the document
+               cells of the deck (or of "slide"), the node texts of its
+               SmartArt graphics (data part and drawing alike, the
+               layout stays; 'state' lists them as smartArt: layout,
+               nodes with text and level), notes only on request,
+               fields and charts never (W_REPLACE_SKIPPED when a
+               targeted slide's chart text -- titles, series names,
+               categories: el.set data -- holds the text); a match may
+               span runs (the first keeps its format); sees every
+               earlier op of the document
                { "op": "text.replace", "find": "2025", "replace": "2026",
                  "slide": SEL, "matchCase": false, "wholeWord": false,
                  "notes": false }
@@ -46620,6 +46626,56 @@ var readComments = (doc, authors) => {
   }));
 };
 
+// src/engine/smartart.ts
+var CONTENT = ["node", "asst"];
+var pointText = (pt) => {
+  const t = firstElement(pt, "dgm:t");
+  return t === null ? "" : drawingText(t);
+};
+var smartArtNodes = (data) => {
+  const points = new Map(elements(data, "dgm:pt").map((pt) => [pt.getAttribute("modelId") ?? "", pt]));
+  const children = /* @__PURE__ */ new Map();
+  for (const cxn of elements(data, "dgm:cxn"))
+    if ((cxn.getAttribute("type") ?? "parOf") === "parOf") {
+      const src = cxn.getAttribute("srcId") ?? "";
+      children.set(src, [...children.get(src) ?? [], { id: cxn.getAttribute("destId") ?? "", ord: Number(cxn.getAttribute("srcOrd") ?? "0") }]);
+    }
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const walk = (id, level) => {
+    for (const child of [...children.get(id) ?? []].sort((a, b) => a.ord - b.ord)) {
+      const pt = points.get(child.id);
+      if (pt === void 0 || seen.has(child.id) || !CONTENT.includes(pt.getAttribute("type") ?? "node"))
+        continue;
+      seen.add(child.id);
+      out.push({ text: pointText(pt), level });
+      walk(child.id, level + 1);
+    }
+  };
+  for (const doc of elements(data, "dgm:pt").filter((pt) => pt.getAttribute("type") === "doc"))
+    walk(doc.getAttribute("modelId") ?? "", 0);
+  return out;
+};
+var smartArtLayout = (layout) => {
+  const id = layout?.documentElement?.getAttribute("uniqueId") ?? "";
+  return id === "" ? null : id.slice(id.lastIndexOf("/") + 1);
+};
+var unlikeShapes = (data, drawing) => {
+  const points = new Map(elements(data, "dgm:pt").map((pt) => [pt.getAttribute("modelId") ?? "", pt]));
+  const sources = /* @__PURE__ */ new Map();
+  for (const cxn of elements(data, "dgm:cxn").filter((c) => c.getAttribute("type") === "presOf")) {
+    const dest = cxn.getAttribute("destId") ?? "";
+    sources.set(dest, [...sources.get(dest) ?? [], cxn.getAttribute("srcId") ?? ""]);
+  }
+  return elements(drawing, "dsp:sp").flatMap((sp) => {
+    const id = sp.getAttribute("modelId") ?? "";
+    const src = sources.get(id) ?? [];
+    const node2 = src.length === 1 ? points.get(src[0]) : void 0;
+    const txBody = firstElement(sp, "dsp:txBody");
+    return node2 === void 0 || txBody === null || drawingText(txBody) === pointText(node2) ? [] : [id];
+  });
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -47463,6 +47519,13 @@ var readDeckState = async (archive) => {
         shape.rowHeights = elements(node2, "a:tr").map((tr) => emuToInch(Number(tr.getAttribute("h") ?? "0") || 0));
         Object.assign(shape, tableLayout(node2, colors, tableStyles2.styles));
       }
+      const relIds = node2.nodeName === "p:graphicFrame" ? firstElement(node2, "dgm:relIds") : null;
+      if (relIds !== null) {
+        const data = await optXml(slideRelMap.get(relIds.getAttribute("r:dm") ?? "")?.target ?? null);
+        const layout = smartArtLayout(await optXml(slideRelMap.get(relIds.getAttribute("r:lo") ?? "")?.target ?? null));
+        if (data !== null)
+          shape.smartArt = { ...layout !== null && { layout }, nodes: smartArtNodes(data) };
+      }
       if (shape.type === "chart") {
         const rid = firstElement(node2, "c:chart")?.getAttribute("r:id") ?? "";
         const chart = await chartData(archive, slideRelMap.get(rid)?.target ?? null);
@@ -47669,7 +47732,7 @@ var digest = async (zip, part) => {
   }
   return await hash2;
 };
-var computeDigest = async (zip, part) => {
+var computeDigest = async (zip, part, textless2 = false) => {
   const bytes = await bytesOf(zip, part);
   if (bytes === null)
     return "missing";
@@ -47686,10 +47749,12 @@ var computeDigest = async (zip, part) => {
     } catch {
     }
     data = xml.replace(/>\s+</g, "><").replace(/\br:(id|embed|link|pict|dm|lo|qs|cs)="[^"]*"/g, 'r:$1=""').replace(/\brelId="[^"]*"/g, 'relId=""').replace(/(<p:sldLayoutId\b[^>]*?\bid=")\d+"/g, '$1"');
+    if (textless2)
+      data = data.replace(/<a:r>[\s\S]*?<\/a:r>/g, "");
   }
   return createHash2("sha1").update(data).digest("hex").slice(0, 12);
 };
-var relatedDigests = async (zip, part, xml, depth, skip = [], repaired = [], released = [], data = [], inData = false) => {
+var relatedDigests = async (zip, part, xml, depth, skip = [], repaired = [], released = [], data = [], inData = false, texts = []) => {
   const out = [];
   const seen = new Set(skip);
   for (const rel of await readRels(zip, part)) {
@@ -47707,7 +47772,7 @@ var relatedDigests = async (zip, part, xml, depth, skip = [], repaired = [], rel
       continue;
     const rewritten = data.includes(id) || inData && kind === "package";
     const fixed = repaired.includes(target);
-    let hash2 = rewritten ? "data" : fixed ? "repaired" : await digest(zip, target);
+    let hash2 = rewritten ? "data" : fixed ? "repaired" : texts.includes(id) ? `text-${await computeDigest(zip, target, true)}` : await digest(zip, target);
     if (depth > 0)
       hash2 += `[${(await relatedDigests(
         zip,
@@ -47729,11 +47794,11 @@ var notesText = async (zip, slidePart) => {
   const xml = notes === null ? null : await canonText(zip, notes);
   return xml === null ? null : [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((t) => t[1]).join("\n");
 };
-var slidePrint = async (zip, slidePart, skip = [], repaired = [], released = [], charts = []) => {
+var slidePrint = async (zip, slidePart, skip = [], repaired = [], released = [], charts = [], texts = []) => {
   const xml = await canonText(zip, slidePart) ?? "";
   return {
     notes: await notesText(zip, slidePart),
-    assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts)
+    assets: await relatedDigests(zip, slidePart, xml, 1, skip, repaired, released, charts, false, texts)
   };
 };
 var connectorPrints = (xml) => {
@@ -47896,6 +47961,30 @@ var parseEntry = (entry) => {
   const i = entry.indexOf("[");
   return { base: entry.slice(0, i), children: entry.slice(i + 1, -1).split(",").filter((c) => c !== "") };
 };
+var unlikeOf = async (zip, slidePart, ids) => {
+  const rels = await readRels(zip, slidePart);
+  const out = /* @__PURE__ */ new Map();
+  for (const rel of rels.filter((r) => ids.includes(r.id) && r.kind === "diagramData" && r.target !== null)) {
+    const data = await canonText(zip, rel.target);
+    const dataDoc = data === null ? null : parseXml(data);
+    const relId = dataDoc === null ? null : firstElement(dataDoc, "dsp:dataModelExt")?.getAttribute("relId") ?? null;
+    const drawingPart = rels.find((r) => r.id === relId)?.target ?? null;
+    const drawing = drawingPart === null ? null : await canonText(zip, drawingPart);
+    if (dataDoc !== null && drawing !== null)
+      out.set(rel.id, unlikeShapes(dataDoc, parseXml(drawing)));
+  }
+  return out;
+};
+var unlikeSmartArt = async (before, source, after, part, ids) => {
+  if (ids.length === 0)
+    return [];
+  const was = await unlikeOf(before, source, ids);
+  const findings = [];
+  for (const [id, now] of await unlikeOf(after, part, ids))
+    for (const shape of now.filter((s) => !(was.get(id) ?? []).includes(s)))
+      findings.push(`the SmartArt drawing shape ${shape} would no longer show its node's text`);
+  return findings;
+};
 var commentPrints = async (zip, slidePart) => {
   const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS);
   const xml = rel === void 0 || rel.target === null ? null : await canonText(zip, rel.target);
@@ -47940,8 +48029,18 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
     const outPart = outParts[i];
     if (exp.source === null || outPart === void 0)
       continue;
-    const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released, exp.charts);
-    const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released, exp.charts);
+    const was = await slidePrint(
+      before,
+      exp.source,
+      exp.released,
+      exp.repaired?.before,
+      exp.repaired?.released,
+      exp.charts,
+      exp.diagrams
+    );
+    const now = await slidePrint(after, outPart, [], exp.repaired?.after, exp.repaired?.released, exp.charts, exp.diagrams);
+    for (const finding2 of await unlikeSmartArt(before, exp.source, after, outPart, exp.diagrams ?? []))
+      blocked.push(`slide ${exp.label}: ${finding2}`);
     if (!exp.notes && was.notes !== now.notes) {
       if (now.notes === null || now.notes === "")
         lost.push({ slide: i, what: "speaker notes" });
@@ -49500,18 +49599,10 @@ var applyRunFormat = (doc, rPr, run, merge2) => {
     rPr.removeAttribute("baseline");
   if (run.size !== void 0)
     rPr.setAttribute("sz", String(Math.round(run.size * 100)));
-  if (run.charSpacing !== void 0) {
-    if (run.charSpacing === 0 && !merge2)
-      rPr.removeAttribute("spc");
-    else
-      rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)));
-  }
-  if (run.caps !== void 0) {
-    if (run.caps === "none" && !merge2)
-      rPr.removeAttribute("cap");
-    else
-      rPr.setAttribute("cap", run.caps);
-  }
+  if (run.charSpacing !== void 0)
+    rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)));
+  if (run.caps !== void 0)
+    rPr.setAttribute("cap", run.caps);
   if (run.color !== void 0) {
     const fill = doc.createElementNS(NS_A, "a:solidFill");
     fill.appendChild(colorElement(doc, run.color));
@@ -50981,10 +51072,36 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
     setFrame(shape, set2.frame);
   return swap;
 };
+var replaceInSmartArt = async (pkg, slidePart, rels, frame, replace) => {
+  const targetOf3 = new Map(pkg.targets(slidePart, rels).map((t) => [t.id, t.target]));
+  const dm = firstElement(frame, "dgm:relIds")?.getAttribute("r:dm") ?? "";
+  const dataPart = targetOf3.get(dm) ?? null;
+  if (dataPart === null || !pkg.has(dataPart))
+    return { count: 0, parts: [] };
+  const data = await pkg.xml(dataPart);
+  let count = 0;
+  for (const t of elements(data, "dgm:t"))
+    count += replaceInBody(t, replace).count;
+  if (count === 0)
+    return { count, parts: [] };
+  pkg.write(dataPart, data);
+  const parts = [dm];
+  const relId = firstElement(data, "dsp:dataModelExt")?.getAttribute("relId") ?? "";
+  const drawingPart = targetOf3.get(relId) ?? null;
+  if (drawingPart !== null && pkg.has(drawingPart)) {
+    const drawing = await pkg.xml(drawingPart);
+    for (const txBody of elements(drawing, "dsp:txBody"))
+      replaceInBody(txBody, replace);
+    pkg.write(drawingPart, drawing);
+    parts.push(relId);
+  }
+  return { count, parts };
+};
 var replaceExisting = (slide, replace) => {
   const spTree = firstElement(slide, "p:spTree");
   let count = 0;
   const refs = [];
+  const diagrams = [];
   const take = (done) => {
     count += done.count;
     for (const run of done.dropped)
@@ -50999,6 +51116,8 @@ var replaceExisting = (slide, replace) => {
       }
       return;
     }
+    if (shape.nodeName === "p:graphicFrame" && firstElement(shape, "dgm:relIds") !== null)
+      diagrams.push(shape);
     for (const txBody of elements(shape, "p:txBody"))
       take(replaceInBody(txBody, replace));
     for (const tbl of elements(shape, "a:tbl"))
@@ -51020,7 +51139,7 @@ var replaceExisting = (slide, replace) => {
       continue;
     replaceIn(shape, name);
   }
-  return { count, refs };
+  return { count, refs, diagrams };
 };
 var replaceNotes = (notes, replace) => {
   let count = 0;
@@ -52598,7 +52717,13 @@ var REPLAY = {
       (earlier ops' changes are left out); its notes at the end  */
   replace: async (pass, { replace }) => {
     const done = replaceExisting(pass.slide, replace);
-    pass.replaced.push({ op: replace.op, count: done.count });
+    let count = done.count;
+    for (const frame of done.diagrams) {
+      const smart = await replaceInSmartArt(pass.pkg, pass.part, pass.rels, frame, replace);
+      count += smart.count;
+      pass.diagrams.push(...smart.parts.filter((id) => !pass.diagrams.includes(id)));
+    }
+    pass.replaced.push({ op: replace.op, count });
     for (const id of done.refs) {
       pass.unused.add(id);
       pass.runImages ||= pass.images.has(id);
@@ -52918,6 +53043,7 @@ var editSlide = async (pkg, work) => {
     images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
     swaps: [],
     charts: [],
+    diagrams: [],
     shown: /* @__PURE__ */ new Map(),
     relaid: null,
     bands: [],
@@ -53005,6 +53131,7 @@ var editSlide = async (pkg, work) => {
     swaps: pass.swaps,
     pictures,
     charts: pass.charts,
+    diagrams: pass.diagrams,
     adopted,
     replaced: pass.replaced,
     runImages: pass.runImages,
@@ -58627,9 +58754,9 @@ var withStdoutShield = async (fn) => {
   }
 };
 var hasEdits = (e) => e.changes;
-var replacesMatch = (e, slide, notes) => {
+var replacesMatch = (e, slide, notes, diagrams) => {
   const text = (doc) => doc === null ? "" : elements(doc, "a:t").map((t) => t.textContent ?? "").join("");
-  const slideText = e.replaces.length > 0 ? text(slide) : "";
+  const slideText = e.replaces.length > 0 ? [slide, ...diagrams].map(text).join("") : "";
   const notesText2 = e.replaces.some((r) => r.notes) ? text(notes) : "";
   return e.replaces.some((r) => mayMatch(slideText, r) || r.notes && mayMatch(notesText2, r));
 };
@@ -58793,7 +58920,12 @@ var classifySlides = async (pkg, plan, parts, removed) => {
       defects.push({ rule: "notes-owner", part, text: `${part}: its notes part ${notes ?? ""} belongs to another slide or none` });
     const show = slide.doc?.documentElement?.getAttribute("show") ?? "";
     const links = views.some((v) => v.rels.some((r) => r.kind === "slide" && r.target !== null && removed.has(r.target)));
-    const touched = entry.virtualId <= 0 || hasEdits(entry) || (show === "0" || show === "false") !== entry.hidden || defects.length > 0 || links || replacesMatch(entry, slide.doc, notesView?.doc ?? null);
+    const touched = entry.virtualId <= 0 || hasEdits(entry) || (show === "0" || show === "false") !== entry.hidden || defects.length > 0 || links || replacesMatch(
+      entry,
+      slide.doc,
+      notesView?.doc ?? null,
+      views.filter((v) => slide.rels.some((r) => r.kind === "diagramData" && r.target === v.part)).map((v) => v.doc)
+    );
     let sourceRepairs = repairs;
     if (entry.virtualId <= 0 && entry.source.kind === "self" && repairs.length > 0)
       sourceRepairs = (await closure(pkg, entry.source.part)).slice(1).filter((v) => partDefects(v, exists).length > 0).map((v) => v.part);
@@ -58811,6 +58943,7 @@ var classifySlides = async (pkg, plan, parts, removed) => {
       replacedImages: [],
       pictures: [],
       charts: [],
+      diagrams: [],
       replaced: [],
       runImages: false,
       notesReplaced: 0
@@ -58881,6 +59014,7 @@ var expectations = (states) => states.map(({
   replacedImages,
   pictures,
   charts,
+  diagrams,
   runImages
 }, i) => ({
   source: entry.source.kind === "self" && touched ? entry.source.part : null,
@@ -58906,6 +59040,7 @@ var expectations = (states) => states.map(({
   ...(entry.comments.length > 0 || entry.source.kind === "self" && part !== entry.source.part) && { comments: entry.comments.length },
   pictures,
   charts,
+  ...diagrams.length > 0 && { diagrams },
   /*  the connectors routed anew, and those an el.set gives a frame  */
   connectors: [
     ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [r.id]),
@@ -58978,6 +59113,7 @@ var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
     s.replacedImages = [...own2.swaps, ...own2.adopted];
     s.pictures = own2.pictures;
     s.charts = own2.charts.map((c) => c.relId);
+    s.diagrams = own2.diagrams;
     for (const chart of own2.charts)
       if (chart.warning !== null)
         warnings.push({ code: "W_CHART_WORKBOOK", slide: {
@@ -59023,18 +59159,28 @@ var replaceSkipped = (states, warnings) => {
     const slide = s.closure[0];
     const target = new Map((slide?.rels ?? []).map((r) => [r.id, r.target]));
     const frameOf3 = /* @__PURE__ */ new Map();
-    for (const frame of slide?.doc === null || slide === void 0 ? [] : elements(slide.doc, "p:graphicFrame"))
+    const replaced = /* @__PURE__ */ new Set();
+    for (const frame of slide?.doc === null || slide === void 0 ? [] : elements(slide.doc, "p:graphicFrame")) {
       for (const ref of relRefs(frame)) {
         const part = target.get(ref.attr.value) ?? null;
         if (part !== null)
           frameOf3.set(part, firstElement(frame, "p:cNvPr")?.getAttribute("name") ?? "");
       }
+      const data = target.get(firstElement(frame, "dgm:relIds")?.getAttribute("r:dm") ?? "") ?? null;
+      const view = s.closure.find((v) => v.part === data);
+      if (data === null || view === void 0)
+        continue;
+      replaced.add(data);
+      const drawing = target.get(view.doc === null ? "" : firstElement(view.doc, "dsp:dataModelExt")?.getAttribute("relId") ?? "");
+      if (drawing !== void 0 && drawing !== null)
+        replaced.add(drawing);
+    }
     for (const replace of s.entry.replaces) {
       const found = /* @__PURE__ */ new Map();
       for (const view of s.closure) {
         const kind = UNREPLACED_PARTS.find(([re]) => re.test(view.part))?.[1];
         const frame = frameOf3.get(view.part);
-        if (kind === void 0 || view.doc === null || frame !== void 0 && replace.skip.includes(frame))
+        if (kind === void 0 || view.doc === null || frame !== void 0 && replace.skip.includes(frame) || replaced.has(view.part))
           continue;
         const texts = [...elements(view.doc, "a:t"), ...elements(view.doc, "c:v").filter(inStringCache)].map((t) => t.textContent ?? "");
         if (texts.some((t) => replacePlain(t, replace).count > 0))
@@ -59438,12 +59584,13 @@ var renderSlide = (slide, level) => {
     return {
       ...base,
       ...section,
-      texts: withChildren(slide.shapes).filter((s) => s.text !== null || s.table !== void 0).map((s) => ({
+      texts: withChildren(slide.shapes).filter((s) => s.text !== null || s.table !== void 0 || s.smartArt !== void 0).map((s) => ({
         name: s.name,
         ...s.path !== void 0 && { path: s.path },
         ...s.placeholderIdx !== null && { placeholder: s.placeholderIdx },
         ...s.text !== null && { text: s.text },
-        ...s.table !== void 0 && { table: s.table }
+        ...s.table !== void 0 && { table: s.table },
+        ...s.smartArt !== void 0 && { smartArt: s.smartArt }
       })),
       notes: slide.notes,
       ...notes,
