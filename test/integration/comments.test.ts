@@ -124,6 +124,22 @@ describe("comment.add", () => {
         expect((await verifyFile(deck)).join(" ")).toMatch(/names an author/)
     })
 
+    it("verify catches a comment id used twice and a comment part the slide does not name", async () => {
+        const deck = await freshDeck("comments-verify-ids.pptx")
+        await apply(deck, [ { op: "slide.add", layout: "DEFAULT" }, { op: "comment.add", slide: "0", author: "A B", text: "eins" },
+            { op: "comment.add", slide: "0", author: "A B", text: "zwei", replyTo: 0 } ])
+        expect(await verifyFile(deck)).toEqual([])
+        const zip = await partsOf(deck)
+        const cmPart = Object.keys(zip.files).find((f) => f.startsWith("ppt/comments/") && !f.endsWith("/")) as string
+        const slidePart = (await stateOf(deck)).slides[0]?.part as string
+        const id = /<p188:cm [^>]*id="(\{[^}]+\})"/.exec(await (zip.file(cmPart) as JSZip.JSZipObject).async("string"))?.[1] as string
+        await rewrite(deck, cmPart, (xml) => xml.replace(/(<p188:reply [^>]*id=")\{[^}]+\}"/, `$1${id}"`))
+        expect(await verifyFile(deck)).toEqual([ `${cmPart}: comment id ${id} is used twice` ])
+        await rewrite(deck, slidePart, (xml) => xml.replace(/<p188:commentRel [^>]*\/>/, ""))
+        expect(await verifyFile(deck)).toEqual([ `${cmPart}: comment id ${id} is used twice`,
+            `${slidePart}: its comment part ${cmPart} is not named by the slide's extension list` ])
+    })
+
     it("gives every comment and reply of an apply a creation time of its own, in op order", async () => {
         const deck = await freshDeck("comments-times.pptx")
         await apply(deck, [ { op: "slide.add", layout: "DEFAULT" }, { op: "comment.add", slide: "0", author: "A B", text: "eins" },

@@ -13,6 +13,7 @@ import { PptcError } from "../../infra/errors.js"
 import type { Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText } from "../../schema/payloads.js"
 import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
+import { textBox, type TextLayout } from "../geometry.js"
 import { BAND_TYPES, dropEdits, dropSteps, fileStep, keyWithin, slideAddrOf, type BandType, type OpHandler, type PlanContext,
     type PlannedElement, type SlidePlanEntry } from "./registry.js"
 import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEntry } from "./fill-common.js"
@@ -384,12 +385,55 @@ const emptyPlaceholder = (entry: SlidePlanEntry, sh: ShapeInfo): boolean => {
     return text !== undefined ? blank(text) : (sh.text ?? "").trim() === ""
 }
 
+/**  the inner margins of a box (inches): its own, else PowerPoint's  */
+const insetOf = (margin: number | [ number, number, number, number ] | undefined): TextLayout["inset"] =>
+    margin === undefined ? [ 0.1, 0.05, 0.1, 0.05 ] : typeof margin === "number" ? [ margin, margin, margin, margin ] : margin
+
+/**  the largest font size of a text (pt): its runs', the element's, else
+     18 pt  */
+const sizeOf = (text: RichText, size: number | undefined): number => Math.max(size ?? 18, ...richTextSizes(text))
+
+/**
+ *  The box the text of an element takes in its frame (inches), estimated
+ *  as the engine estimates it (`textBox`): a textbox's or autoshape's text
+ *  by its paragraphs (an existing one's as an el.set planned so far sets
+ *  them), font size, anchoring, alignment (an existing one's unknown: the
+ *  whole inner width) and margins. The whole frame counts for anything
+ *  else -- a placeholder (its formats inherited), a table, chart or group,
+ *  vertical text, text columns.
+ *
+ *  @param entry - the plan entry
+ *  @param below - the element: an existing shape or a planned spec
+ *  @param box - its frame
+ *  @returns the box of its text, null when it shows none
+ */
+const textArea = (entry: SlidePlanEntry, below: ShapeInfo | ElementSpec, box: Frame): Frame | null => {
+    if ("id" in below) {
+        if (below.placeholderIdx !== null || (below.type !== "shape" && below.type !== "textbox") || below.textDirection !== undefined
+            || (below.columns ?? 1) > 1)
+            return box
+        const text = entry.edits.findLast((e) => e.name === below.name && e.set.text !== undefined)?.set.text ?? below.text ?? ""
+        return textBox(box, { lines: richTextToPlain(text), sizePt: sizeOf(text, below.fontSize), anchor: below.valign ?? "top", align: null,
+            inset: insetOf(below.margin) }, 1 / 72)
+    }
+    if ((below.type !== "shape" && below.type !== "textbox") || below.text === undefined || below.textDirection !== undefined
+        || (below.columns ?? 1) > 1)
+        return box
+    const own = below.type === "shape" ? "center" : "left"
+    const aligns = new Set(typeof below.text === "string" ? [ own ] : below.text.map((p) => p.alignment ?? own))
+    const align = aligns.size === 1 ? [ ...aligns ][0] as string : null
+    return textBox(box, { lines: richTextToPlain(below.text), sizePt: sizeOf(below.text, below.type === "shape" ? below.fontSize : undefined),
+        anchor: below.valign ?? (below.type === "shape" ? "middle" : "top"),
+        align: align === "left" || align === "center" || align === "right" ? align : null, inset: insetOf(below.margin) }, 1 / 72)
+}
+
 /**
  *  The text-bearing elements lying under an element after the steps
- *  planned so far -- below it in the stacking order and overlapping its
- *  frame: text placeholders (a footer-band copy too), textboxes and
- *  autoshapes with text, tables, charts and groups; prompt boxes, lines
- *  and connectors, pictures and plain panels show none.
+ *  planned so far -- below it in the stacking order and overlapping the
+ *  box of their text (`textArea`): text placeholders (a footer-band copy
+ *  too), textboxes and autoshapes with text, tables, charts and groups;
+ *  prompt boxes, lines and connectors, pictures and plain panels show
+ *  none.
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
@@ -415,7 +459,8 @@ export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: str
             const inherited = sh.placeholderIdx === null ? null
                 : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null
             name = top.get(below)?.name ?? below
-            box = plannedFrame(entry, below, sh.frame ?? inherited)
+            const frame = plannedFrame(entry, below, sh.frame ?? inherited)
+            box = frame === null ? null : textArea(entry, sh, frame)
         }
         else if ("band" in below) {
             name = below.name
@@ -425,7 +470,8 @@ export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: str
             if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
                 continue
             name = below.name ?? below.spec.type
-            box = specFrame(below.spec)
+            const frame = specFrame(below.spec)
+            box = frame === null ? null : textArea(entry, below.spec, frame)
         }
         if (box !== null && lintElementOverlap("", frame, [ { name, frame: box } ], { id: null, index: 0, title: null }) !== null)
             covered.push(name)

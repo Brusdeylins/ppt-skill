@@ -489,17 +489,18 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
                     : [ { kind: "group", name: entry.renamed.get(s.group.key) ?? s.group.name, ids: s.group.ids } ]
                     : s.kind === "ungroup" && s.id > 0 ? [ { kind: "ungroup", id: s.id, ids: s.ids } ] : []) },
         /*  the animation changes: effects appended, effects removed by
-            sequence and target (input shape ids)  */
-        ...entry.anims.length > 0 && { timing: {
+            sequence and target (input shape ids), the effects of an
+            element on the parts it no longer has  */
+        ...(entry.anims.length > 0 || entry.trims.length > 0) && { timing: {
             adds: entry.anims.some((a) => a.action === "add"),
-            clears: entry.anims.flatMap((a) => {
+            clears: [ ...entry.anims.flatMap((a) => {
                 if (a.action !== "clear")
                     return []
                 const seq = a.seq === null ? null : a.seq.kind === "main" ? "main" as const : a.seq.id ?? undefined
                 const target = a.target === null ? null : a.id ?? undefined
                 /*  a planned trigger or target has no effects of the source  */
                 return seq === undefined || target === undefined ? [] : [ { seq, target } ]
-            })
+            }), ...entry.trims.flatMap(({ target: _, id, ...beyond }) => id === undefined ? [] : [ { seq: null, target: id, beyond } ]) ]
         } },
         /*  the animations a repair of a dead or missing reference (an
             effect's sound), a dead target or duplicate shape ids changed  */
@@ -649,8 +650,10 @@ const replaceSkipped = (states: SlideState[], warnings: LintWarning[]): void => 
     })
 }
 
-/**  the verify rules of a slide's transition  */
-const TRANSITION_RULES: readonly string[] = [ "transition-twice", "transition-place", "transition-branch", "transition-requires", "mc-ignorable" ]
+/**  the verify rules of a slide's own content a copy carries from its
+     source: its transition's, an effect on a part its shape lacks  */
+const COPIED_RULES: readonly string[] = [ "transition-twice", "transition-place", "transition-branch", "transition-requires", "mc-ignorable",
+    "timing-range" ]
 
 /**  the repair triggers of the output that the apply adds: a trigger the
      input already carried (same rule and part, as often) and pptc cannot
@@ -672,9 +675,10 @@ const newDefects = async (after: JSZip, before: JSZip, warnings: LintWarning[]):
         const left = inherited.get(key(f)) ?? 0
 
         /*  a part the input did not have inherits nothing -- but a
-            slide transition's defect, which a copy carries from its
-            source (pptc moves no foreign transition)  */
-        const copied = TRANSITION_RULES.includes(f.rule) && (inheritedRule.get(f.rule) ?? 0) > 0
+            slide transition's defect or an effect on a part its shape
+            lacks, which a copy carries from its source (pptc moves no
+            foreign transition)  */
+        const copied = COPIED_RULES.includes(f.rule) && (inheritedRule.get(f.rule) ?? 0) > 0
         if (copied && findPart(before, f.part) === null) {
             inheritedRule.set(f.rule, (inheritedRule.get(f.rule) ?? 0) - 1)
             kept.push(f)

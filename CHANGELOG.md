@@ -512,6 +512,42 @@
   (PowerPoint's) is kept and still follows the data. The golden
   snapshots were updated once for this, chart package hashes only (the
   1.0.11, 1.2 and 1.3 goldens; every other line is unchanged).
+- **Fix: animations of text and charts that shrink.** An `el.set`
+  text, `slide.fill` text or `el.set` data that left an element fewer
+  paragraphs, series or categories kept the effects on the lost ones --
+  stale build steps pointing at nothing. pptc now removes exactly those
+  effects at the end of the slide pass (with their build entry when none
+  is left) and warns with the new `W_ANIM_DROPPED` (it escalates under
+  `--strict`, like every plan warning; an `anim.clear` or `anim.set`
+  replace of the element in the same document removes them anyway and
+  silences it). The content guard lets exactly these effects go
+  (`SlideExpect.timing` `beyond`), and `verify` flags an effect on a
+  paragraph, series or category its shape does not have (`timing-range`)
+  -- an input deck carrying one stays editable and its copies too
+  (`W_INPUT_DEFECT`). A `text.replace` never changes the paragraphs.
+- **Fix: a token ending on a box's edge.** `W_ANIM_STATIC` fired on the
+  headline explainer case -- a token moved along a connector to a box's
+  edge, over the box's frame but beside its label, also when a later
+  step hid it -- and `--strict` failed the apply. A move counts only when
+  the element stays (its last effect is no exit), and only over the text
+  itself: the box the text takes in its frame, estimated from its lines,
+  font size, anchoring, alignment and margins (a placeholder's whole
+  frame, its formats being inherited) -- the same in the plan-time check
+  of moves and exits and in the engine's check of moves along a
+  connector. `references/explainer-animations.md` and `SKILL.md` say so.
+- **Deterministic output, three named exceptions.** The same input and
+  ops document write the same part content; a generated element's
+  `-<uuid>` name suffix and a review comment's GUID and creation time
+  are new on every apply by nature (ARCHITECTURE). `pptc help anim` and
+  `help transitions` sort their catalogues without the machine's locale.
+- **Tests: the guards proven.** The content guard is tested on a
+  sabotaged output (an effect gone or added, the transition changed,
+  with the `timingRepaired` and `transition` exemptions), and the verify
+  rules `transition-twice`, `comment-id` and `comment-rel` on crafted
+  defects -- each test failing when its guard or rule is switched off.
+- **Skill: trigger words.** The `ppt` skill's description names
+  groups, review comments, animations, transitions and Morph, and
+  explainer animations.
 
 ## 1.2.0
 

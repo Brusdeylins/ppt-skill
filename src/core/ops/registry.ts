@@ -155,6 +155,19 @@ export type PlannedAnim =
     | { action: "add", seq: PlannedAnimSeq, steps: PlannedAnimStep[] }
     | { action: "clear", seq: PlannedAnimSeq | null, target: AnimElement | null, id?: number }
 
+/**  an element whose text or chart data an op sets, with the paragraphs,
+     series and categories the document leaves it: at the end of the
+     slide pass its effects on parts beyond them go (`W_ANIM_DROPPED`) --
+     an existing element with its shape id before the apply (absent on a
+     new slide)  */
+export interface PlannedTrim {
+    target: AnimElement
+    id?: number
+    paragraphs?: number
+    series?: number
+    categories?: number
+}
+
 /**  the separator of the names in the key of a group's child: no shape
      name holds it (XML cannot store it)  */
 const KEY_SEP = "\u0001"
@@ -424,6 +437,9 @@ export class SlidePlanEntry {
     /**  the review comments and replies comment.add puts on the slide,
          in op order  */
     comments: PlannedComment[] = []
+    /**  the elements whose effects on parts they no longer have go at
+         the end of the slide pass, set after the whole document  */
+    trims: PlannedTrim[] = []
 
     /**
      *  Create a plan entry with an empty step list.

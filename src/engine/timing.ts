@@ -36,6 +36,29 @@ export type TargetPart =
          indices: -1 all, -3 background, -4 every one of the other axis)  */
     | { kind: "chart", series: number, category: number, step: string }
 
+/**  how many paragraphs, series and categories an element has (absent:
+     not counted)  */
+export interface PartCounts {
+    paragraphs?: number
+    series?: number
+    categories?: number
+}
+
+/**
+ *  Whether the part of an effect's target lies beyond what its element
+ *  has: a paragraph range reaching past its last paragraph, a series or
+ *  category of a chart past its last one (PowerPoint's negative indices
+ *  -- all, background, every one -- never do).
+ *
+ *  @param part - the part, null for the whole shape
+ *  @param counts - what the element has
+ *  @returns true when the part does not exist
+ */
+export const partBeyond = (part: TargetPart | null, counts: PartCounts): boolean =>
+    part !== null && (part.kind === "para" ? counts.paragraphs !== undefined && part.end >= counts.paragraphs
+        : part.kind === "chart" && ((counts.series !== undefined && part.series >= counts.series)
+            || (counts.categories !== undefined && part.category >= counts.categories)))
+
 /**  the target of an effect: a shape id and the part of it  */
 export interface EffectTarget {
     spid: string
@@ -544,7 +567,7 @@ const colorName = (el: Element | null): string | null => {
 }
 
 /**  the target of an `p:spTgt`  */
-const targetOf = (tgt: Element): EffectTarget => {
+export const targetOf = (tgt: Element): EffectTarget => {
     const spid = tgt.getAttribute("spid") ?? ""
     const sub = childrenOf(tgt)[0]
     if (sub === undefined)

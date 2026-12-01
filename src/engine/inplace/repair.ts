@@ -17,7 +17,7 @@ import type { Document, Element } from "@xmldom/xmldom"
 import { ANIMATION_TARGETS, deadAnimationTargets, shapeIdsOf } from "../defects.js"
 import { PartAllocator, RELS, relIs } from "../parts.js"
 import { NS_A, childrenOf, elements, firstElement, inFallback, relRefs } from "../xml.js"
-import { sequences, timingOf, type SequenceRef } from "../timing.js"
+import { partBeyond, sequences, targetOf, timingOf, type PartCounts, type SequenceRef } from "../timing.js"
 import type { Package } from "./package.js"
 
 /**  the elements a shape tree is made of: the smallest unit a dead
@@ -230,6 +230,27 @@ export const clearAnimations = (slide: Document, seq: SequenceRef | null, spid: 
                 && (spid === null || elements(par, "p:spTgt").some((t) => t.getAttribute("spid") === spid))))
     }
     return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value))
+}
+
+/**
+ *  Remove the effects on parts of a shape it no longer has (an op set its
+ *  text or chart data): an effect on a paragraph range reaching past its
+ *  last paragraph, on a series or category past its last one. The groups
+ *  and sequences left empty go, the build entries no effect keeps, the
+ *  timing when nothing is left of it; every other node keeps its bytes.
+ *
+ *  @param slide - the slide DOM (edited in place)
+ *  @param spid - the shape id of the effects' target
+ *  @param counts - the paragraphs, series and categories the shape has
+ *  @returns the relationship ids the removed effects referenced (a sound)
+ */
+export const trimAnimations = (slide: Document, spid: string, counts: PartCounts): string[] => {
+    const timing = timingOf(slide)
+    if (timing === null)
+        return []
+    const units = elements(timing, "p:spTgt").filter((t) => t.getAttribute("spid") === spid && partBeyond(targetOf(t).part, counts))
+        .map(animationUnit).filter((u): u is Element => u !== null && isEffect(u))
+    return removeAnimations(timing, [ ...new Set(units) ], () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value))
 }
 
 /**  what a dead reference takes down -- the first rule that applies

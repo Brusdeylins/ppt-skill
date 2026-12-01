@@ -5,7 +5,9 @@ description: >
   template-aware, atomic, schema-validated. Trigger this skill to BUILD a
   deck from an approved content plan, or to edit/modify an EXISTING .pptx --
   add or change slides, text, images, charts, tables, speaker notes,
-  footers, or image-generation prompts for picture placeholders. NOT for: a
+  footers, groups, review comments, animations, slide transitions and
+  Morph, explainer animations (a step-by-step animated diagram), or
+  image-generation prompts for picture placeholders. NOT for: a
   brand-new deck from just an idea or topic when no approved content plan
   exists yet -- even if the user says build or make -- that is
   `ppt-prepare`, which runs FIRST; this skill then builds its approved plan
@@ -85,11 +87,17 @@ Execution Rules
   glue them anew (el.rm + el.add) -- ask the user which, if the intent is
   unclear, W_ANIM_STATIC (an element an exit effect hides lies over text:
   the static picture -- print, PDF -- shows it, not the text; or an
-  explainer's move ends over text: the slide show's end picture hides
-  it -- a move along a connector is checked only by the real apply, not
-  by `--dry-run`, and under `--strict` that apply fails unwritten) ->
-  move it off the text, or let the text enter instead of the cover
-  leaving, W_MORPH_HIDDEN (a Morph slide is hidden, e.g. the slide.morph
+  explainer's move ends over text and the element stays: the slide
+  show's end picture hides it -- over the text itself, not a box's edge
+  beside it; a move along a connector is checked only by the real apply,
+  not by `--dry-run`, and under `--strict` that apply fails unwritten) ->
+  move it off the text, hide the token in a later step, or let the text
+  enter instead of the cover leaving, W_ANIM_DROPPED (el.set text,
+  slide.fill text or el.set data left an element fewer paragraphs,
+  series or categories than its animation built: the effects on the
+  lost ones went) -> read `state --level full` and, if it should still
+  build, animate it anew (anim.set); under `--strict` clear or set its
+  animation in the same ops document, W_MORPH_HIDDEN (a Morph slide is hidden, e.g. the slide.morph
   copy of a hidden slide: its Morph never plays) -> ask the user whether
   the slides should show,
   W_MORPH_UNMATCHED (on a Morph slide an element meant to morph has no
@@ -547,7 +555,9 @@ across the deck, no decoration. The slide must read completely WITHOUT
 animation (print, PDF, handout): the end picture is complete -- exit
 effects only for helper elements (a cue, a cover that reveals something
 underneath and lies over nothing that matters); an element that leaves
-over text warns (W_ANIM_STATIC). Read `references/animations.md` before
+over text warns (W_ANIM_STATIC). Changing the text or chart data of an
+animated element: effects on paragraphs, series or categories it no
+longer has go with them (W_ANIM_DROPPED). Read `references/animations.md` before
 the first animation op (effect names and options, examples).
 Existing animations: ALWAYS read `state <deck> --slide SEL --level full`
 first -- `animations` lists `main` (the click sequence) and `triggers`
@@ -644,7 +654,9 @@ itself changes (re-arrange, state change, zoom) -- a shape whose text
 changes morphs only as a `!!` pair. The STATIC picture (PDF, print) must
 tell the story: every element that matters stays, `hide` only helpers
 (the token), the explanation text holds every sentence; W_ANIM_STATIC
-flags a hidden element over text or a move ending over text. Report per
+flags a hidden element over text or a move ending over text that stays
+(a token ending on a box's edge beside its label, or hidden later, is
+fine). Report per
 click what happens ("click 1: the request travels from the browser to
 the load balancer, which lights up; ...") and that it plays only in the
 slide show.

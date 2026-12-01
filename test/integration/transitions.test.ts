@@ -221,6 +221,12 @@ describe("transition guard and verify", () => {
         expect(findings).toMatch(/out of the schema order/)
     })
 
+    it("flags a slide with two transitions", async () => {
+        await craftSlide(deck, 1, (xml) => xml.replace("</p:clrMapOvr>", "</p:clrMapOvr><p:transition><p:fade/></p:transition>"
+            + "<p:transition><p:cut/></p:transition>"))
+        expect(await verifyFile(deck)).toEqual([ expect.stringMatching(/slide\d+\.xml: 2 slide transitions$/) ])
+    })
+
     it("flags an undeclared ignorable prefix", async () => {
         await craftSlide(deck, 1, (xml) => xml.replace("<p:sld ", "<p:sld xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" "
             + "mc:Ignorable=\"p14 v\" "))

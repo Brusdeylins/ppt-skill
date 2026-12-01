@@ -293,9 +293,10 @@ describe("anim.explain", () => {
     })
 
     it("warns when a move along a connector ends over text, at apply time (W_ANIM_STATIC, --strict fails)", async () => {
+        /*  a pointer from the client into the first line of the text  */
         const marker = { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "ellipse", name: "Marke", frame: { x: 12, y: 1, w: 0.4, h: 0.4 },
-            fill: "accent2" } ] }
-        const steps = [ { move: { el: "Marke", along: "Req" } }, { move: { el: "Marke", along: "Query" } } ]
+            fill: "accent2" }, { type: "connector", name: "Zeiger", from: { el: "Client", side: "bottom" }, to: [ 1.4, 5.2 ] } ] }
+        const steps = [ { move: { el: "Marke", along: "Req" } }, { move: { el: "Marke", along: "Zeiger" } } ]
         await apply(deck, [ marker ])
         const before = readFileSync(deck)
         /*  on --dry-run the engine does not run: no finding yet  */
@@ -303,15 +304,33 @@ describe("anim.explain", () => {
         expect(codes((await executeOps(deck, { ops: [ explain ] } as never, { ...OPTS, dryRun: true })).warnings, "W_ANIM_STATIC")).toEqual([])
         await expect(executeOps(deck, { ops: [ explain ] } as never, { ...OPTS, strict: true })).rejects.toMatchObject({ code: "E_LINT" })
         expect(readFileSync(deck).equals(before)).toBe(true)
-        /*  along Req it ends on the server's left side, along Query on
-            the top of the DB  */
-        expect(codes(await apply(deck, [ { ...explain, steps: steps.slice(0, 1) } ]), "W_ANIM_STATIC").map((w) => w.message))
-            .toEqual([ expect.stringMatching(/'Marke-[^']*' ends its moves over the text of 'Server-/) ])
+        /*  along Zeiger it ends over the text's first line  */
         expect(codes(await apply(deck, [ explain ]), "W_ANIM_STATIC").map((w) => w.message))
-            .toEqual([ expect.stringMatching(/'Marke-[^']*' ends its moves over the text of 'DB-/) ])
+            .toEqual([ expect.stringMatching(/'Marke-[^']*' ends its moves over the text of 'Text-/) ])
         /*  one ending beside the text: none  */
         expect(codes(await apply(deck, [ { ...explain, steps: [ ...steps, { move: { el: "Marke", to: { dx: 2 } } } ] } ]), "W_ANIM_STATIC"))
             .toEqual([])
+    })
+
+    it("lets a move along a connector end on a box's edge or leave the end picture (no W_ANIM_STATIC)", async () => {
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "ellipse", name: "Marke",
+            frame: { x: 12, y: 1, w: 0.4, h: 0.4 }, fill: "accent2" }, { type: "connector", name: "Zeiger", from: { el: "Client", side: "bottom" },
+            to: [ 1.4, 5.2 ] } ] } ])
+        /*  the headline case: along Req to the server's edge -- over its
+            frame, beside its text --, along Query to the top of the DB  */
+        const strict = async (steps: unknown[]): Promise<unknown[]> =>
+            (await executeOps(deck, { ops: [ { op: "anim.explain", slide: "0", mode: "replace", steps } ] } as never, { ...OPTS, strict: true }))
+                .warnings as unknown[]
+        expect(codes(await strict([ { show: [ "Token" ], move: { el: "Token", along: "Req" } } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(codes(await strict([ { move: { el: "Marke", along: "Req" } }, { move: { el: "Marke", along: "Query" } } ]), "W_ANIM_STATIC"))
+            .toEqual([])
+        /*  over the text, but hidden afterwards: not in the end picture  */
+        expect(codes(await strict([ { move: { el: "Marke", along: "Zeiger" } }, { hide: [ "Marke" ] } ]), "W_ANIM_STATIC")).toEqual([])
+        /*  so a move to a place: over the text and hidden, or ending on
+            the server's frame beside its text  */
+        expect(codes(await strict([ { move: { el: "Marke", to: { x: 1.2, y: 5 } } }, { hide: [ "Marke" ] } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(codes(await strict([ { move: { el: "Marke", to: { x: 4.8, y: 2.3 } } } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(await verifyFile(deck)).toEqual([])
     })
 
     it("keeps the explainer consistent through el.rm, slide.copy and slide.morph", async () => {

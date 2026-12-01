@@ -18,8 +18,8 @@ import { readFileSync } from "node:fs"
 import type { Document, Element } from "@xmldom/xmldom"
 import { finding, notesOwner, partDefects, type Finding } from "./defects.js"
 import { ASSET_PART, bytesOf, findPart, partText, relTargets, relsOwner, slideList, type Rel } from "./parts.js"
-import { childrenOf, decodeXml, elements, parseXml } from "./xml.js"
-import { isEffectPar, timingOf } from "./timing.js"
+import { NS_R, childrenOf, decodeXml, elements, parseXml } from "./xml.js"
+import { isEffectPar, partBeyond, targetOf, timingOf, type PartCounts } from "./timing.js"
 import { NS_MC, isTransitionContent } from "./transition.js"
 import { REL_AUTHORS, REL_COMMENTS } from "./comments.js"
 
@@ -198,10 +198,34 @@ const orphanRules = (deck: Deck): Finding[] => {
         .map((n) => finding("orphan", n, "orphan asset (not referenced from any part)"))
 }
 
+/**  what a slide's shape has that an effect can animate a part of: the
+     paragraphs of its text, the series and categories of its chart (as
+     its part caches them); null when the shape is missing  */
+const partCounts = (deck: Deck, part: string, doc: Document, spid: string): PartCounts | null => {
+    const shape = elements(doc, "p:cNvPr").find((c) => c.getAttribute("id") === spid)?.parentNode?.parentNode as Element | undefined
+    if (shape === undefined)
+        return null
+    const body = childrenOf(shape, [ "p:txBody" ])[0]
+    const counts: PartCounts = { paragraphs: body === undefined ? 0 : childrenOf(body, [ "a:p" ]).length }
+    const rid = elements(shape, "c:chart")[0]?.getAttributeNS(NS_R, "id") ?? null
+    const chartPart = rid === null ? null : (deck.rels.get(part) ?? []).find((r) => r.id === rid)?.target ?? null
+    const chart = chartPart === null ? undefined : deck.docs.get(chartPart)
+    if (chart !== undefined) {
+        const series = elements(chart, "c:ser")
+        counts.series = series.length
+        const categories = elements(elements(series[0] ?? chart, "c:cat")[0] ?? chart, "c:ptCount")[0]?.getAttribute("val") ?? null
+        if (series.length > 0 && categories !== null)
+            counts.categories = Number(categories)
+    }
+    return counts
+}
+
 /**  a slide's animations hang together: every time node id once, every
      build entry with an effect of its shape and build group -- or an
      effect of its shape without a build group, as PowerPoint saves the
-     effect of a group's child (it keeps the build entry)  */
+     effect of a group's child (it keeps the build entry) --, every effect
+     on a part of a shape on one it has: a paragraph of its text, a
+     series or category of its chart  */
 const timingRules = (deck: Deck): Finding[] => {
     const findings: Finding[] = []
     for (const part of slideNames(deck)) {
@@ -221,6 +245,23 @@ const timingRules = (deck: Deck): Finding[] => {
                 && !groups.has(`${bld.getAttribute("spid") ?? ""}|*`))
                 findings.push(finding("timing-build", part,
                     `build entry of shape id ${bld.getAttribute("spid") ?? ""} (group ${bld.getAttribute("grpId") ?? ""}) has no effect`))
+        const counted = new Map<string, PartCounts | null>()
+        for (const par of elements(timing, "p:par").filter(isEffectPar)) {
+            const beyond = new Set<string>()
+            for (const { spid, part: sub } of elements(par, "p:spTgt").map(targetOf)) {
+                if (sub === null || sub.kind === "bg")
+                    continue
+                if (!counted.has(spid))
+                    counted.set(spid, partCounts(deck, part, doc as Document, spid))
+                const counts = counted.get(spid) ?? null
+                if (counts !== null && partBeyond(sub, counts))
+                    beyond.add(sub.kind === "para"
+                        ? `an animation effect of shape id ${spid} targets paragraph ${sub.end}, the shape has ${counts.paragraphs ?? 0}`
+                        : `an animation effect of shape id ${spid} targets series ${sub.series} / category ${sub.category}, the chart has `
+                            + `${counts.series ?? 0} series and ${counts.categories ?? "?"} categories`)
+            }
+            beyond.forEach((text) => findings.push(finding("timing-range", part, text)))
+        }
     }
     return findings
 }

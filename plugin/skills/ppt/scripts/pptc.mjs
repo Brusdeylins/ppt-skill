@@ -19451,9 +19451,13 @@ var wrap = (names) => {
       wrapped.push(e);
   return wrapped;
 };
+var byName = (a, b) => {
+  const [x, y] = [a.toLowerCase(), b.toLowerCase()];
+  return x < y ? -1 : x > y ? 1 : a < b ? -1 : a > b ? 1 : 0;
+};
 var animHelp = () => {
   const lines = Object.keys(CATALOGUE).map((type) => {
-    const effects = Object.entries(CATALOGUE[type]).sort(([a], [b]) => a.localeCompare(b)).map(([name, entry]) => {
+    const effects = Object.entries(CATALOGUE[type]).sort(([a], [b]) => byName(a, b)).map(([name, entry]) => {
       const dirs = Object.keys(entry.options).filter((d) => d !== "");
       return dirs.length === 0 ? name : `${name}(${dirs.map((d) => d === entry.default ? `${d}*` : d).join("|")})`;
     });
@@ -19554,7 +19558,7 @@ without animation.
 ${lines.join("\n")}`;
 };
 var transitionHelp = () => {
-  const entries = Object.entries(TRANSITIONS).sort(([a], [b]) => a.localeCompare(b)).map(([name, entry]) => {
+  const entries = Object.entries(TRANSITIONS).sort(([a], [b]) => byName(a, b)).map(([name, entry]) => {
     const dirs = Object.keys(entry.options).filter((d) => d !== "");
     const dur = entry.dur > 0 ? ` ${entry.dur / 1e3}s` : "";
     return dirs.length === 0 ? `${name}${dur}` : `${name}(${dirs.map((d) => d === entry.default ? `${d}*` : d).join("|")})${dur}`;
@@ -19765,7 +19769,15 @@ Options:
                     instead; or an anim.explain move ends over text:
                     the slide show's end picture hides it -- a move
                     along a connector is checked by the apply, not on
-                    --dry-run; under --strict it fails unwritten),
+                    --dry-run; under --strict it fails unwritten; over
+                    the text itself, not a box's edge beside it, and
+                    not for an element a later step hides),
+                    W_ANIM_DROPPED (el.set text, slide.fill text or
+                    el.set data left an element fewer paragraphs,
+                    series or categories than its effects animate: the
+                    effects on the lost ones went -- animate it anew
+                    if it should still build; under --strict clear or
+                    set its animation in the same document),
                     W_MORPH_HIDDEN (a Morph slide is hidden -- a
                     slide.morph copy of a hidden slide stays hidden:
                     its Morph never plays),
@@ -20437,6 +20449,9 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  the review comments and replies comment.add puts on the slide,
        in op order  */
   comments = [];
+  /**  the elements whose effects on parts they no longer have go at
+       the end of the slide pass, set after the whole document  */
+  trims = [];
   /**  the steps of one kind, in list order  */
   stepsOf(kind) {
     return this.steps.filter((s) => s.kind === kind);
@@ -42135,6 +42150,25 @@ var connectorPath = (xf, prst, adj) => {
   }
   return local.map((p2) => localToParent(xf, p2));
 };
+var CHAR_EM = 0.6;
+var LINE_EM = 1.2;
+var textBox = (frame, text, perPt) => {
+  if (text.lines.every((line) => line.trim() === ""))
+    return null;
+  const [l, t, r, b] = text.inset;
+  const inner = { x: frame.x + l, y: frame.y + t, w: Math.max(0, frame.w - l - r), h: Math.max(0, frame.h - t - b) };
+  const em = text.sizePt * perPt;
+  const widths = text.lines.map((line) => line.length * CHAR_EM * em);
+  const rows = widths.reduce((n, w2) => n + Math.max(1, Math.ceil(w2 / Math.max(inner.w, em))), 0);
+  const w = text.align === null ? inner.w : Math.min(inner.w, Math.max(...widths));
+  const h = Math.min(inner.h, rows * LINE_EM * em);
+  return {
+    x: inner.x + (text.align === "center" ? (inner.w - w) / 2 : text.align === "right" ? inner.w - w : 0),
+    y: inner.y + (text.anchor === "middle" ? (inner.h - h) / 2 : text.anchor === "bottom" ? inner.h - h : 0),
+    w,
+    h
+  };
+};
 
 // src/core/ops/address.ts
 var nameMatches = (shapeName, address) => shapeName === address || shapeName.startsWith(`${address}-`);
@@ -42686,6 +42720,114 @@ var dropAnimsOf = (entry, gone) => {
   });
 };
 var removedBy = (keys, planned) => (el) => typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el);
+var inputPartEffects = (ctx, entry, found) => {
+  const source = entry.source;
+  const anims = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations : void 0;
+  if (anims === void 0)
+    return [];
+  const sequences2 = [
+    { seq: "main", steps: anims.main },
+    ...anims.triggers.map((t) => ({ seq: elementKey(addressPath(t.click)), steps: t.steps }))
+  ];
+  return sequences2.flatMap(({ seq, steps }) => steps.flatMap((step) => {
+    const target = step.target;
+    if (typeof target === "string" || Array.isArray(target))
+      return [];
+    const el = elementKey(addressPath(target.el));
+    const part = "paragraph" in target ? { paragraph: target.paragraph } : "series" in target ? { series: target.series } : { category: target.category };
+    return [{ seq, el, part, text: found.get(el)?.shape.text ?? null }];
+  }));
+};
+var beyondCount = (effect, counts) => {
+  const part = effect.part;
+  if ("series" in part)
+    return counts.series !== void 0 && part.series >= counts.series ? 1 : 0;
+  if ("category" in part)
+    return counts.categories !== void 0 && part.category >= counts.categories ? 1 : 0;
+  const paragraphs2 = counts.paragraphs;
+  if (paragraphs2 === void 0)
+    return 0;
+  if (part.paragraph === "each")
+    return (effect.text ?? "").split("\n").filter((t, i) => i >= paragraphs2 && t.trim() !== "").length;
+  const [st, end] = typeof part.paragraph === "number" ? [part.paragraph, part.paragraph] : part.paragraph;
+  return Math.max(0, end - Math.max(st, paragraphs2) + 1);
+};
+var paragraphCount = (text) => richTextToPlain(text).length;
+var setCounts = (entry) => {
+  const counts = /* @__PURE__ */ new Map();
+  for (const s of entry.steps) {
+    if (s.kind === "fill" && s.fill.text !== void 0) {
+      const was = counts.get(s.fill.phName)?.paragraphs;
+      if (!s.fill.append)
+        counts.set(s.fill.phName, { paragraphs: paragraphCount(s.fill.text) });
+      else if (was !== void 0)
+        counts.set(s.fill.phName, { paragraphs: was + paragraphCount(s.fill.text) });
+    } else if (s.kind === "edit" && s.edit.band === void 0) {
+      const set2 = s.edit.set;
+      const data = set2.data;
+      if (set2.text !== void 0)
+        counts.set(s.edit.name, { ...counts.get(s.edit.name), paragraphs: paragraphCount(set2.text) });
+      if (data?.series !== void 0)
+        counts.set(s.edit.name, { ...counts.get(s.edit.name), series: data.series.length });
+      if (data?.categories !== void 0)
+        counts.set(s.edit.name, { ...counts.get(s.edit.name), categories: data.categories.length });
+    } else if (s.kind === "remove") {
+      for (const key of [...counts.keys()])
+        if (typeof key === "string" && keyWithin(key, s.name))
+          counts.delete(key);
+    }
+  }
+  for (const element of entry.elements) {
+    if (!entry.anims.some((a) => a.action === "add" && a.steps.some((st) => st.target === element && st.part !== null)))
+      continue;
+    const spec = element.spec;
+    const data = spec.type === "chart" ? spec.data : void 0;
+    if ((spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0)
+      counts.set(element, { paragraphs: paragraphCount(spec.text) });
+    else if (data !== void 0)
+      counts.set(element, {
+        ...data.series !== void 0 && { series: data.series.length },
+        ...data.categories !== void 0 && { categories: data.categories.length }
+      });
+  }
+  return counts;
+};
+var planTrims = (ctx) => {
+  for (const entry of ctx.plan.entries) {
+    const counts = setCounts(entry);
+    if (counts.size === 0)
+      continue;
+    const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
+    let live = inputPartEffects(ctx, entry, found);
+    const seqOf = (seq) => seq.kind === "main" ? "main" : seq.el;
+    for (const anim of entry.anims)
+      if (anim.action === "clear")
+        live = live.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)));
+      else
+        live.push(...anim.steps.flatMap((st) => st.part === null ? [] : [{ seq: seqOf(anim.seq), el: st.target, part: st.part, text: null }]));
+    entry.trims = [...counts].map(([target, c]) => {
+      const id = typeof target === "string" ? found.get(target)?.shape.id ?? 0 : 0;
+      return { target, ...id > 0 && { id }, ...c };
+    });
+    for (const trim of entry.trims) {
+      const gone = live.filter((e) => e.el === trim.target).reduce((n, e) => n + beyondCount(e, trim), 0);
+      if (gone === 0)
+        continue;
+      const label = typeof trim.target === "string" ? found.get(trim.target)?.label ?? trim.target : trim.target.name ?? trim.target.spec.type;
+      const has = [
+        ...trim.paragraphs !== void 0 ? [`${trim.paragraphs} paragraph(s)`] : [],
+        ...trim.series !== void 0 ? [`${trim.series} series`] : [],
+        ...trim.categories !== void 0 ? [`${trim.categories} categories`] : []
+      ];
+      ctx.plan.warnings.push({
+        code: "W_ANIM_DROPPED",
+        slide: slideAddrOf(ctx, entry),
+        element: label,
+        message: `'${label}' has ${has.join(" and ")} now: ${gone} animation effect(s) on the parts it no longer has go -- animate it anew (anim.set) if it should still build`
+      });
+    }
+  }
+};
 
 // src/core/describe/position.ts
 var horizontalBand = (frame, slideW) => {
@@ -43148,6 +43290,34 @@ var emptyPlaceholder = (entry, sh) => {
   const text = set2?.kind === "fill" ? set2.fill.text : set2?.kind === "edit" ? set2.edit.set.text : void 0;
   return text !== void 0 ? blank(text) : (sh.text ?? "").trim() === "";
 };
+var insetOf = (margin) => margin === void 0 ? [0.1, 0.05, 0.1, 0.05] : typeof margin === "number" ? [margin, margin, margin, margin] : margin;
+var sizeOf = (text, size) => Math.max(size ?? 18, ...richTextSizes(text));
+var textArea = (entry, below, box) => {
+  if ("id" in below) {
+    if (below.placeholderIdx !== null || below.type !== "shape" && below.type !== "textbox" || below.textDirection !== void 0 || (below.columns ?? 1) > 1)
+      return box;
+    const text = entry.edits.findLast((e) => e.name === below.name && e.set.text !== void 0)?.set.text ?? below.text ?? "";
+    return textBox(box, {
+      lines: richTextToPlain(text),
+      sizePt: sizeOf(text, below.fontSize),
+      anchor: below.valign ?? "top",
+      align: null,
+      inset: insetOf(below.margin)
+    }, 1 / 72);
+  }
+  if (below.type !== "shape" && below.type !== "textbox" || below.text === void 0 || below.textDirection !== void 0 || (below.columns ?? 1) > 1)
+    return box;
+  const own2 = below.type === "shape" ? "center" : "left";
+  const aligns = new Set(typeof below.text === "string" ? [own2] : below.text.map((p2) => p2.alignment ?? own2));
+  const align = aligns.size === 1 ? [...aligns][0] : null;
+  return textBox(box, {
+    lines: richTextToPlain(below.text),
+    sizePt: sizeOf(below.text, below.type === "shape" ? below.fontSize : void 0),
+    anchor: below.valign ?? (below.type === "shape" ? "middle" : "top"),
+    align: align === "left" || align === "center" || align === "right" ? align : null,
+    inset: insetOf(below.margin)
+  }, 1 / 72);
+};
 var coveredText = (ctx, entry, target, frame) => {
   const order = plannedStack(ctx, entry);
   const at = order.indexOf(target);
@@ -43163,7 +43333,8 @@ var coveredText = (ctx, entry, target, frame) => {
         continue;
       const inherited = sh.placeholderIdx === null ? null : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null;
       name = top.get(below)?.name ?? below;
-      box = plannedFrame(entry, below, sh.frame ?? inherited);
+      const frame2 = plannedFrame(entry, below, sh.frame ?? inherited);
+      box = frame2 === null ? null : textArea(entry, sh, frame2);
     } else if ("band" in below) {
       name = below.name;
       box = below.frame;
@@ -43171,7 +43342,8 @@ var coveredText = (ctx, entry, target, frame) => {
       if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
         continue;
       name = below.name ?? below.spec.type;
-      box = specFrame(below.spec);
+      const frame2 = specFrame(below.spec);
+      box = frame2 === null ? null : textArea(entry, below.spec, frame2);
     }
     if (box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null)
       covered2.push(name);
@@ -44765,6 +44937,8 @@ var lintMoves = (ctx, entry, planned) => {
   const warnings = [];
   const moved = [...new Set(planned.filter((s) => s.motion !== void 0).map((s) => s.target))];
   for (const el of moved) {
+    if (planned.findLast((s) => s.target === el && s.part === null)?.type === "exit")
+      continue;
     const moves = planned.filter((s) => s.target === el && s.motion !== void 0);
     let frame = frameOf(ctx, entry, { target: el });
     for (const m of moves) {
@@ -45177,6 +45351,7 @@ var planOps = (doc, deck, deckLayouts, template, minFontPt, grid) => {
     }
   });
   resolveLinks(ctx, doc);
+  planTrims(ctx);
   ctx.plan.morphs = planMorphs(ctx);
   return ctx.plan;
 };
@@ -46857,6 +47032,7 @@ var shapeChildren = (parent) => {
 };
 
 // src/engine/timing.ts
+var partBeyond = (part, counts) => part !== null && (part.kind === "para" ? counts.paragraphs !== void 0 && part.end >= counts.paragraphs : part.kind === "chart" && (counts.series !== void 0 && part.series >= counts.series || counts.categories !== void 0 && part.category >= counts.categories));
 var NODE_TYPE = { click: "clickEffect", with: "withEffect", after: "afterEffect" };
 var CTN_ORDER = [
   "id",
@@ -49098,7 +49274,8 @@ var timingPrint = (xml) => {
       effects.push({
         seq: trigger ?? "main",
         xml: serializeElement(copy),
-        targets: elements(par, "p:spTgt").map((t) => t.getAttribute("spid") ?? "")
+        targets: elements(par, "p:spTgt").map((t) => t.getAttribute("spid") ?? ""),
+        parts: elements(par, "p:spTgt").map(targetOf2)
       });
     }
   for (const bld of childrenOf(childOf(timing, ["p:bldLst"])))
@@ -49113,7 +49290,7 @@ var changedTiming = (before, after, timing) => {
   if (was === null || now === null)
     return [];
   const findings = [];
-  const cleared = (e) => (timing?.clears ?? []).some((c) => (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target))));
+  const cleared = (e) => (timing?.clears ?? []).some((c) => (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target))) && (c.beyond === void 0 || e.parts.some((t) => t.spid === String(c.target) && partBeyond(t.part, c.beyond))));
   const stays = (e) => e.targets.every((id) => now.ids.has(id)) && (e.seq === "main" || now.ids.has(e.seq)) && !cleared(e);
   const kept = was.effects.filter(stays);
   for (const seq of [...new Set(kept.map((e) => e.seq))]) {
@@ -49892,6 +50069,24 @@ var orphanRules = (deck) => {
   const live = new Set([...deck.rels.values()].flat().map((r) => r.target));
   return [...deck.names].filter((n) => ASSET_PART.test(n) && !n.includes("/_rels/") && !live.has(n)).map((n) => finding("orphan", n, "orphan asset (not referenced from any part)"));
 };
+var partCounts = (deck, part, doc, spid) => {
+  const shape = elements(doc, "p:cNvPr").find((c) => c.getAttribute("id") === spid)?.parentNode?.parentNode;
+  if (shape === void 0)
+    return null;
+  const body = childrenOf(shape, ["p:txBody"])[0];
+  const counts = { paragraphs: body === void 0 ? 0 : childrenOf(body, ["a:p"]).length };
+  const rid = elements(shape, "c:chart")[0]?.getAttributeNS(NS_R, "id") ?? null;
+  const chartPart = rid === null ? null : (deck.rels.get(part) ?? []).find((r) => r.id === rid)?.target ?? null;
+  const chart = chartPart === null ? void 0 : deck.docs.get(chartPart);
+  if (chart !== void 0) {
+    const series = elements(chart, "c:ser");
+    counts.series = series.length;
+    const categories = elements(elements(series[0] ?? chart, "c:cat")[0] ?? chart, "c:ptCount")[0]?.getAttribute("val") ?? null;
+    if (series.length > 0 && categories !== null)
+      counts.categories = Number(categories);
+  }
+  return counts;
+};
 var timingRules = (deck) => {
   const findings = [];
   for (const part of slideNames(deck)) {
@@ -49913,6 +50108,20 @@ var timingRules = (deck) => {
           part,
           `build entry of shape id ${bld.getAttribute("spid") ?? ""} (group ${bld.getAttribute("grpId") ?? ""}) has no effect`
         ));
+    const counted = /* @__PURE__ */ new Map();
+    for (const par of elements(timing, "p:par").filter(isEffectPar)) {
+      const beyond = /* @__PURE__ */ new Set();
+      for (const { spid, part: sub } of elements(par, "p:spTgt").map(targetOf2)) {
+        if (sub === null || sub.kind === "bg")
+          continue;
+        if (!counted.has(spid))
+          counted.set(spid, partCounts(deck, part, doc, spid));
+        const counts = counted.get(spid) ?? null;
+        if (counts !== null && partBeyond(sub, counts))
+          beyond.add(sub.kind === "para" ? `an animation effect of shape id ${spid} targets paragraph ${sub.end}, the shape has ${counts.paragraphs ?? 0}` : `an animation effect of shape id ${spid} targets series ${sub.series} / category ${sub.category}, the chart has ${counts.series ?? 0} series and ${counts.categories ?? "?"} categories`);
+      }
+      beyond.forEach((text) => findings.push(finding("timing-range", part, text)));
+    }
   }
   return findings;
 };
@@ -50341,6 +50550,13 @@ var clearAnimations = (slide, seq, spid) => {
       units.push(...elements(s.cTn, "p:par").filter((par) => isEffect(par) && (spid === null || elements(par, "p:spTgt").some((t) => t.getAttribute("spid") === spid))));
   }
   return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value));
+};
+var trimAnimations = (slide, spid, counts) => {
+  const timing = timingOf(slide);
+  if (timing === null)
+    return [];
+  const units = elements(timing, "p:spTgt").filter((t) => t.getAttribute("spid") === spid && partBeyond(targetOf2(t).part, counts)).map(animationUnit).filter((u) => u !== null && isEffect(u));
+  return removeAnimations(timing, [...new Set(units)], () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value));
 };
 var SCOPES = [
   /*  a link or tag goes alone  */
@@ -54234,6 +54450,28 @@ var REPLAY = {
   }
 };
 var COVERED_AREA = 0.05 * 914400 * 914400;
+var ALIGNS = { l: "left", ctr: "center", r: "right" };
+var textLayoutOf = (shape) => {
+  const body = childrenOf(shape, ["p:txBody"])[0];
+  const pr = body === void 0 ? void 0 : childrenOf(body, ["a:bodyPr"])[0];
+  if (body === void 0 || pr === void 0 || firstElement(shape, "p:ph") !== null || !["", "horz"].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
+    return null;
+  const paras = childrenOf(body, ["a:p"]);
+  const sizes = [...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr")].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100).filter((sz) => Number.isFinite(sz) && sz > 0);
+  const aligns = new Set(paras.map((para) => childrenOf(para, ["a:pPr"])[0]?.getAttribute("algn") ?? "l"));
+  const anchor2 = pr.getAttribute("anchor");
+  const inset = (name, def) => {
+    const v = Number(pr.getAttribute(name) ?? "NaN");
+    return Number.isFinite(v) ? v : def;
+  };
+  return {
+    lines: paras.map(paragraphText2),
+    sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
+    anchor: anchor2 === "ctr" ? "middle" : anchor2 === "b" ? "bottom" : "top",
+    align: aligns.size === 1 ? ALIGNS[[...aligns][0]] ?? null : null,
+    inset: [inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720)]
+  };
+};
 var coveredAtEnd = (shape, offset, inherited) => {
   const box = slideBoxOf(shape);
   if (box === null)
@@ -54259,7 +54497,11 @@ var coveredAtEnd = (shape, offset, inherited) => {
     const xf = xfrmOf(el) ?? inherited(el);
     if (xf === null)
       return;
-    const b = slideFrame(chainOf(el), xf);
+    const frame = slideFrame(chainOf(el), xf);
+    const layout = textLayoutOf(el);
+    const b = layout === null ? frame : textBox(frame, layout, 12700);
+    if (b === null)
+      return;
     const w = Math.min(end.x + end.w, b.x + b.w) - Math.max(end.x, b.x);
     const h = Math.min(end.y + end.h, b.y + b.h) - Math.max(end.y, b.y);
     if (w > 0 && h > 0 && w * h > COVERED_AREA)
@@ -54377,6 +54619,11 @@ var editSlide = async (pkg, work) => {
   ];
   const { unused, forced: forced2, gone } = pass;
   const animated2 = [...pass.cleared, ...gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid))];
+  for (const trim of entry.trims) {
+    const shape = typeof trim.target === "string" ? shapeNamed(pass, trim.target) : pass.placed?.get(trim.target) ?? null;
+    if (shape !== null)
+      animated2.push(...trimAnimations(slide, idOfShape(shape), trim));
+  }
   const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value));
   const animReleased = [...new Set(animated2)].filter((id) => !still.has(id));
   animReleased.forEach((id) => unused.add(id));
@@ -54396,8 +54643,11 @@ var editSlide = async (pkg, work) => {
   for (const shape of pass.placed?.values() ?? [])
     enter(slide, shape);
   const endsOverText = [];
+  const timing = pass.along.size === 0 ? null : readTiming(slide);
+  const lastEffects = new Map((timing === null ? [] : [...timing.main, ...timing.triggers.flatMap((t) => t.effects)]).flatMap((e) => e.target === null || e.target.part !== null ? [] : [[e.target.spid, e.cls]]));
   for (const [shape, element] of pass.along) {
-    const covers = onSlide(slide, shape) ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : [];
+    const leaves = lastEffects.get(idOfShape(shape)) === "exit";
+    const covers = onSlide(slide, shape) && !leaves ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : [];
     if (covers.length > 0)
       endsOverText.push({ element, covers });
   }
@@ -60389,16 +60639,17 @@ var expectations = (states) => states.map(({
       it; an existing group ungrouped  */
   ...entry.steps.some((s) => s.kind === "group" || s.kind === "ungroup") && { regroups: entry.steps.flatMap((s) => s.kind === "group" ? entry.stepsOf("ungroup").some((u) => u.target === s.group.key) ? [] : [{ kind: "group", name: entry.renamed.get(s.group.key) ?? s.group.name, ids: s.group.ids }] : s.kind === "ungroup" && s.id > 0 ? [{ kind: "ungroup", id: s.id, ids: s.ids }] : []) },
   /*  the animation changes: effects appended, effects removed by
-      sequence and target (input shape ids)  */
-  ...entry.anims.length > 0 && { timing: {
+      sequence and target (input shape ids), the effects of an
+      element on the parts it no longer has  */
+  ...(entry.anims.length > 0 || entry.trims.length > 0) && { timing: {
     adds: entry.anims.some((a) => a.action === "add"),
-    clears: entry.anims.flatMap((a) => {
+    clears: [...entry.anims.flatMap((a) => {
       if (a.action !== "clear")
         return [];
       const seq = a.seq === null ? null : a.seq.kind === "main" ? "main" : a.seq.id ?? void 0;
       const target = a.target === null ? null : a.id ?? void 0;
       return seq === void 0 || target === void 0 ? [] : [{ seq, target }];
-    })
+    }), ...entry.trims.flatMap(({ target: _, id, ...beyond }) => id === void 0 ? [] : [{ seq: null, target: id, beyond }])]
   } },
   /*  the animations a repair of a dead or missing reference (an
       effect's sound), a dead target or duplicate shape ids changed  */
@@ -60537,7 +60788,14 @@ var replaceSkipped = (states, warnings) => {
     }
   });
 };
-var TRANSITION_RULES = ["transition-twice", "transition-place", "transition-branch", "transition-requires", "mc-ignorable"];
+var COPIED_RULES = [
+  "transition-twice",
+  "transition-place",
+  "transition-branch",
+  "transition-requires",
+  "mc-ignorable",
+  "timing-range"
+];
 var newDefects = async (after, before, warnings) => {
   const found = await findDefects(after, before);
   if (found.length === 0)
@@ -60553,7 +60811,7 @@ var newDefects = async (after, before, warnings) => {
   const added = [];
   for (const f of found) {
     const left = inherited.get(key(f)) ?? 0;
-    const copied = TRANSITION_RULES.includes(f.rule) && (inheritedRule.get(f.rule) ?? 0) > 0;
+    const copied = COPIED_RULES.includes(f.rule) && (inheritedRule.get(f.rule) ?? 0) > 0;
     if (copied && findPart(before, f.part) === null) {
       inheritedRule.set(f.rule, (inheritedRule.get(f.rule) ?? 0) - 1);
       kept.push(f);

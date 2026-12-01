@@ -23,12 +23,19 @@ const wrap = (names: string[]): string[] => {
     return wrapped
 }
 
+/**  names in alphabetical order, case aside (then by code point) -- the
+     same on every machine, whatever its locale  */
+const byName = (a: string, b: string): number => {
+    const [ x, y ] = [ a.toLowerCase(), b.toLowerCase() ]
+    return x < y ? -1 : x > y ? 1 : a < b ? -1 : a > b ? 1 : 0
+}
+
 /**  the animation help: the ops' semantics and the effect catalogue,
      generated from it (every effect pptc writes, its options and the
      default one)  */
 const animHelp = (): string => {
     const lines = (Object.keys(CATALOGUE) as AnimType[]).map((type) => {
-        const effects = Object.entries(CATALOGUE[type]).sort(([ a ], [ b ]) => a.localeCompare(b)).map(([ name, entry ]) => {
+        const effects = Object.entries(CATALOGUE[type]).sort(([ a ], [ b ]) => byName(a, b)).map(([ name, entry ]) => {
             const dirs = Object.keys(entry.options).filter((d) => d !== "")
             return dirs.length === 0 ? name : `${name}(${dirs.map((d) => d === entry.default ? `${d}*` : d).join("|")})`
         })
@@ -132,7 +139,7 @@ ${lines.join("\n")}`
      catalogue, generated from it (every transition pptc writes, its
      options, the default one and the menu's duration)  */
 const transitionHelp = (): string => {
-    const entries = Object.entries(TRANSITIONS).sort(([ a ], [ b ]) => a.localeCompare(b)).map(([ name, entry ]) => {
+    const entries = Object.entries(TRANSITIONS).sort(([ a ], [ b ]) => byName(a, b)).map(([ name, entry ]) => {
         const dirs = Object.keys(entry.options).filter((d) => d !== "")
         const dur = entry.dur > 0 ? ` ${entry.dur / 1000}s` : ""
         return dirs.length === 0 ? `${name}${dur}` : `${name}(${dirs.map((d) => d === entry.default ? `${d}*` : d).join("|")})${dur}`
@@ -349,7 +356,15 @@ Options:
                     instead; or an anim.explain move ends over text:
                     the slide show's end picture hides it -- a move
                     along a connector is checked by the apply, not on
-                    --dry-run; under --strict it fails unwritten),
+                    --dry-run; under --strict it fails unwritten; over
+                    the text itself, not a box's edge beside it, and
+                    not for an element a later step hides),
+                    W_ANIM_DROPPED (el.set text, slide.fill text or
+                    el.set data left an element fewer paragraphs,
+                    series or categories than its effects animate: the
+                    effects on the lost ones went -- animate it anew
+                    if it should still build; under --strict clear or
+                    set its animation in the same document),
                     W_MORPH_HIDDEN (a Morph slide is hidden -- a
                     slide.morph copy of a hidden slide stays hidden:
                     its Morph never plays),

@@ -80,12 +80,17 @@ colours, the token at its start. It must tell the story on its own:
 - a token that travels shows where the flow starts.
 
 `W_ANIM_STATIC` warns when a hidden element lies over text (the static
-picture shows it, not the text) or a move ends over text (the slide
-show's end picture hides it) -- move the element off the text. A move
-`along` a connector is checked when the apply runs (the connector as
-routed), not under `--dry-run`; with `--strict` that apply fails and
-writes nothing -- let the token end beside the text (a last `to` move,
-or a connector ending at a box's edge outside its text).
+picture shows it, not the text) or a move ends over text and the
+element stays (the slide show's end picture hides that text) -- move the
+element off the text. "Over text" means over the text itself, not over
+the box around it: a token ending on a box's edge beside its label (the
+end of a connector glued to the box) is fine, and a token a later step
+hides (`hide`, its last effect an exit) is not in the end picture at
+all. A move `along` a connector is checked when the apply runs (the
+connector as routed), not under `--dry-run`; with `--strict` that apply
+fails and writes nothing -- let the token end beside the text (a last
+`to` move, a connector ending at a box's edge) or hide it in a later
+step.
 
 The op
 ------

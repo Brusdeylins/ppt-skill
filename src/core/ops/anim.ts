@@ -13,19 +13,22 @@
 **  chart part against the element's text and data as the document leaves
 **  them. An exit effect on an element lying over text: W_ANIM_STATIC (the
 **  static picture -- print, PDF, a viewer without animations -- shows the
-**  element, not the text).
+**  element, not the text). An element whose text or chart data an op
+**  sets loses its effects on the paragraphs, series and categories it no
+**  longer has (`planTrims`, W_ANIM_DROPPED).
 */
 
 import { PptcError } from "../../infra/errors.js"
 import type { AnimAddOp, AnimClearOp, AnimSetOp } from "../../schema/ops.js"
-import type { AnimSequence, AnimStep, AnimTarget, ElementAddress, ElementSpec } from "../../schema/payloads.js"
+import type { AnimSequence, AnimStep, AnimTarget, ElementAddress, ElementSpec, RichText } from "../../schema/payloads.js"
 import { effectParams, findEffect } from "../anim/effects.js"
 import type { Frame } from "../model.js"
 import { richTextToPlain, type LintWarning } from "../lint.js"
-import { fileStep, keyWithin, slideAddrOf, type AnimElement, type AnimPart, type OpHandler, type PlanContext, type PlannedAnim,
-    type PlannedAnimSeq, type PlannedAnimStep, type PlannedElement, type SlidePlanEntry, type SlideStep } from "./registry.js"
+import { elementKey, fileStep, keyWithin, slideAddrOf, type AnimElement, type AnimPart, type OpHandler, type PlanContext,
+    type PlannedAnim, type PlannedAnimSeq, type PlannedAnimStep, type PlannedElement, type PlannedTrim, type SlidePlanEntry,
+    type SlideStep } from "./registry.js"
 import { entryLayout, resolveEntry } from "./fill-common.js"
-import { allElements, editableShapes, resolveElement, type Found } from "./address.js"
+import { addressPath, allElements, editableShapes, resolveElement, type Found } from "./address.js"
 import { coveredText, plannedFrame, specFrame } from "./elements.js"
 
 /**  an element an animation names, resolved  */
@@ -298,3 +301,154 @@ export const dropAnimsOf = (entry: SlidePlanEntry, gone: (el: AnimElement) => bo
  */
 export const removedBy = (keys: string[], planned: PlannedElement[]) => (el: AnimElement): boolean =>
     typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el)
+
+/**  the paragraphs, series and categories of a trim  */
+type Counts = Omit<PlannedTrim, "target" | "id">
+
+/**  an effect on a part of an element as the document leaves the slide's
+     animations so far: its sequence (`main`, the trigger element), its
+     element, its part -- and the text of an existing element as read
+     (an effect on each of its paragraphs)  */
+interface PartEffect {
+    seq: AnimElement | "main"
+    el: AnimElement
+    part: AnimPart
+    text: string | null
+}
+
+/**  the effects of a slide's input on parts of its elements, by the
+     elements' keys  */
+const inputPartEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string, Found>): PartEffect[] => {
+    const source = entry.source
+    const anims = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations : undefined
+    if (anims === undefined)
+        return []
+    const sequences = [ { seq: "main" as const, steps: anims.main },
+        ...anims.triggers.map((t) => ({ seq: elementKey(addressPath(t.click)), steps: t.steps })) ]
+    return sequences.flatMap(({ seq, steps }) => steps.flatMap((step): PartEffect[] => {
+        const target = step.target
+        if (typeof target === "string" || Array.isArray(target))
+            return []
+        const el = elementKey(addressPath(target.el))
+        const part: AnimPart = "paragraph" in target ? { paragraph: target.paragraph }
+            : "series" in target ? { series: target.series } : { category: target.category }
+        return [ { seq, el, part, text: found.get(el)?.shape.text ?? null } ]
+    }))
+}
+
+/**  how many of the effects a part effect stands for lie beyond the
+     counts: one per paragraph of a range; `each` of the input: one per
+     paragraph with text, of a planned effect: none (it builds the
+     paragraphs the text has when it is written)  */
+const beyondCount = (effect: PartEffect, counts: Counts): number => {
+    const part = effect.part
+    if ("series" in part)
+        return counts.series !== undefined && part.series >= counts.series ? 1 : 0
+    if ("category" in part)
+        return counts.categories !== undefined && part.category >= counts.categories ? 1 : 0
+    const paragraphs = counts.paragraphs
+    if (paragraphs === undefined)
+        return 0
+    if (part.paragraph === "each")
+        return (effect.text ?? "").split("\n").filter((t, i) => i >= paragraphs && t.trim() !== "").length
+    const [ st, end ] = typeof part.paragraph === "number" ? [ part.paragraph, part.paragraph ] : part.paragraph
+    return Math.max(0, end - Math.max(st, paragraphs) + 1)
+}
+
+/**  the paragraphs of a text  */
+const paragraphCount = (text: RichText): number => richTextToPlain(text).length
+
+/**  the counts the steps leave the elements whose text or chart data an
+     op sets: the last text counts (an appended one adds its
+     paragraphs), the series and categories of the last data that give
+     them; a removed element has none  */
+const setCounts = (entry: SlidePlanEntry): Map<AnimElement, Counts> => {
+    const counts = new Map<AnimElement, Counts>()
+    for (const s of entry.steps) {
+        if (s.kind === "fill" && s.fill.text !== undefined) {
+            const was = counts.get(s.fill.phName)?.paragraphs
+            if (!s.fill.append)
+                counts.set(s.fill.phName, { paragraphs: paragraphCount(s.fill.text) })
+            else if (was !== undefined)
+                counts.set(s.fill.phName, { paragraphs: was + paragraphCount(s.fill.text) })
+        }
+        else if (s.kind === "edit" && s.edit.band === undefined) {
+            const set = s.edit.set
+            const data = set.data as { series?: unknown[], categories?: unknown[] } | undefined
+            if (set.text !== undefined)
+                counts.set(s.edit.name, { ...counts.get(s.edit.name), paragraphs: paragraphCount(set.text) })
+            if (data?.series !== undefined)
+                counts.set(s.edit.name, { ...counts.get(s.edit.name), series: data.series.length })
+            if (data?.categories !== undefined)
+                counts.set(s.edit.name, { ...counts.get(s.edit.name), categories: data.categories.length })
+        }
+        else if (s.kind === "remove")
+            for (const key of [ ...counts.keys() ])
+                if (typeof key === "string" && keyWithin(key, s.name))
+                    counts.delete(key)
+    }
+
+    /*  an element planned in the document with an effect on a part: its
+        text and data as written  */
+    for (const element of entry.elements) {
+        if (!entry.anims.some((a) => a.action === "add" && a.steps.some((st) => st.target === element && st.part !== null)))
+            continue
+        const spec = element.spec
+        const data = spec.type === "chart" ? spec.data as { series?: unknown[], categories?: unknown[] } : undefined
+        if ((spec.type === "textbox" || spec.type === "shape") && spec.text !== undefined)
+            counts.set(element, { paragraphs: paragraphCount(spec.text) })
+        else if (data !== undefined)
+            counts.set(element, { ...data.series !== undefined && { series: data.series.length },
+                ...data.categories !== undefined && { categories: data.categories.length } })
+    }
+    return counts
+}
+
+/**
+ *  The trims of every slide after the whole document: an element whose
+ *  text or chart data an op sets loses its effects on the paragraphs,
+ *  series and categories it no longer has -- the engine removes them at
+ *  the end of the slide pass, the content guard lets exactly them go.
+ *  Those of the input and those planned on a part are reported unless
+ *  an anim.clear (anim.set, anim.explain replace) removes them anyway
+ *  (W_ANIM_DROPPED: the text changed deliberately; animate the element
+ *  anew if it should still build).
+ *
+ *  @param ctx - the plan context with the whole document planned
+ */
+export const planTrims = (ctx: PlanContext): void => {
+    for (const entry of ctx.plan.entries) {
+        const counts = setCounts(entry)
+        if (counts.size === 0)
+            continue
+        const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
+
+        /*  the effects on parts as the document leaves them  */
+        let live = inputPartEffects(ctx, entry, found)
+        const seqOf = (seq: PlannedAnimSeq): AnimElement | "main" => seq.kind === "main" ? "main" : seq.el
+        for (const anim of entry.anims)
+            if (anim.action === "clear")
+                live = live.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)))
+            else
+                live.push(...anim.steps.flatMap((st): PartEffect[] => st.part === null ? []
+                    : [ { seq: seqOf(anim.seq), el: st.target, part: st.part, text: null } ]))
+
+        entry.trims = [ ...counts ].map(([ target, c ]): PlannedTrim => {
+            const id = typeof target === "string" ? found.get(target)?.shape.id ?? 0 : 0
+            return { target, ...id > 0 && { id }, ...c }
+        })
+        for (const trim of entry.trims) {
+            const gone = live.filter((e) => e.el === trim.target).reduce((n, e) => n + beyondCount(e, trim), 0)
+            if (gone === 0)
+                continue
+            const label = typeof trim.target === "string" ? found.get(trim.target)?.label ?? trim.target
+                : trim.target.name ?? trim.target.spec.type
+            const has = [ ...trim.paragraphs !== undefined ? [ `${trim.paragraphs} paragraph(s)` ] : [],
+                ...trim.series !== undefined ? [ `${trim.series} series` ] : [],
+                ...trim.categories !== undefined ? [ `${trim.categories} categories` ] : [] ]
+            ctx.plan.warnings.push({ code: "W_ANIM_DROPPED", slide: slideAddrOf(ctx, entry), element: label,
+                message: `'${label}' has ${has.join(" and ")} now: ${gone} animation effect(s) on the parts it no longer has go `
+                    + "-- animate it anew (anim.set) if it should still build" })
+        }
+    }
+}

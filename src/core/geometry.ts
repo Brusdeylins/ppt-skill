@@ -517,3 +517,50 @@ export const connectorPath = (xf: Xfrm, prst: string, adj: (number | undefined)[
     }
     return local.map((p) => localToParent(xf, p))
 }
+
+/**  how a text lies in its frame: its paragraphs, its font size (pt),
+     its vertical anchoring, its alignment (null: unknown or mixed) and
+     its inner margins (left, top, right, bottom; the caller's units)  */
+export interface TextLayout {
+    lines: string[]
+    sizePt: number
+    anchor: "top" | "middle" | "bottom"
+    align: "left" | "center" | "right" | null
+    inset: [ number, number, number, number ]
+}
+
+/**  the width of a character and the height of a line in em -- on the
+     generous side: the estimated text rather larger than it shows  */
+const CHAR_EM = 0.6
+const LINE_EM = 1.2
+
+/**
+ *  The box a text takes in its frame, estimated: its paragraphs wrap at
+ *  the frame's inner width (a character 0.6 em wide), each line 1.2 em
+ *  high, the block placed by the anchoring and the alignment -- an
+ *  unknown alignment takes the whole inner width --, never beyond the
+ *  inner frame.
+ *
+ *  @param frame - the frame (unrotated)
+ *  @param text - how the text lies in it
+ *  @param perPt - the caller's units per point (12700 in EMU, 1/72 in
+ *                 inches)
+ *  @returns the box, null for a text without a visible character
+ */
+export const textBox = (frame: { x: number, y: number, w: number, h: number }, text: TextLayout,
+    perPt: number): { x: number, y: number, w: number, h: number } | null => {
+    if (text.lines.every((line) => line.trim() === ""))
+        return null
+    const [ l, t, r, b ] = text.inset
+    const inner = { x: frame.x + l, y: frame.y + t, w: Math.max(0, frame.w - l - r), h: Math.max(0, frame.h - t - b) }
+    const em = text.sizePt * perPt
+    const widths = text.lines.map((line) => line.length * CHAR_EM * em)
+    const rows = widths.reduce((n, w) => n + Math.max(1, Math.ceil(w / Math.max(inner.w, em))), 0)
+    const w = text.align === null ? inner.w : Math.min(inner.w, Math.max(...widths))
+    const h = Math.min(inner.h, rows * LINE_EM * em)
+    return {
+        x: inner.x + (text.align === "center" ? (inner.w - w) / 2 : text.align === "right" ? inner.w - w : 0),
+        y: inner.y + (text.anchor === "middle" ? (inner.h - h) / 2 : text.anchor === "bottom" ? inner.h - h : 0),
+        w, h
+    }
+}

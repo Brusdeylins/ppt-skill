@@ -399,8 +399,10 @@ const explainNotes = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp
 /**
  *  W_ANIM_STATIC of a move: an element whose moves (by offsets and to
  *  places, from a frame the plan knows) end over text -- the end picture
- *  of the slide show hides that text. Moves along a connector end where
- *  the engine routes it: the engine checks them when the apply runs.
+ *  of the slide show hides that text; not one a later step hides (its
+ *  last effect an exit: it leaves the end picture). Moves along a
+ *  connector end where the engine routes it: the engine checks them when
+ *  the apply runs.
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
@@ -411,6 +413,8 @@ const lintMoves = (ctx: PlanContext, entry: SlidePlanEntry, planned: PlannedAnim
     const warnings: LintWarning[] = []
     const moved = [ ...new Set(planned.filter((s) => s.motion !== undefined).map((s) => s.target)) ]
     for (const el of moved) {
+        if (planned.findLast((s) => s.target === el && s.part === null)?.type === "exit")
+            continue
         const moves = planned.filter((s) => s.target === el && s.motion !== undefined)
         let frame: Frame | null = frameOf(ctx, entry, { target: el })
         for (const m of moves) {

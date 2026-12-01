@@ -20,7 +20,7 @@ import type { Element } from "@xmldom/xmldom"
 import { createHash } from "node:crypto"
 import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
 import { NS_R, childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
-import { isEffectPar, sequences, timingOf } from "./timing.js"
+import { isEffectPar, partBeyond, sequences, targetOf, timingOf, type EffectTarget, type PartCounts } from "./timing.js"
 import { REL_COMMENTS } from "./comments.js"
 import { unlikeShapes } from "./smartart.js"
 import { transitionNode } from "./transition.js"
@@ -73,11 +73,13 @@ export interface SlideExpect {
          appends effects, and which existing effects one may remove -- of a
          sequence (`main`, a trigger's shape id; null: every sequence) and
          of a target shape id (null: every target), as anim.clear and
-         anim.set replace name them. Absent: no animation op touches the
-         slide -- no effect may appear or change. Either way an effect may
-         go with its target or trigger shape, and every other effect keeps
-         its XML, its sequence and its order  */
-    timing?: { adds: boolean, clears: { seq: "main" | number | null, target: number | null }[] }
+         anim.set replace name them; with `beyond` only its effects on
+         the paragraphs, series and categories the target no longer has
+         (an op set its text or chart data). Absent: no animation op
+         touches the slide -- no effect may appear or change. Either way
+         an effect may go with its target or trigger shape, and every
+         other effect keeps its XML, its sequence and its order  */
+    timing?: { adds: boolean, clears: { seq: "main" | number | null, target: number | null, beyond?: PartCounts }[] }
     /**  whether a repair of the slide's content (a reference to a missing
          relationship, a dead animation target, a duplicate shape id) may
          have changed its animations -- they are not compared then  */
@@ -368,11 +370,12 @@ const unlikeRegroups = (after: string, regroups: NonNullable<SlideExpect["regrou
 /**  one animation effect of a slide as the timing guard compares it: its
      sequence (`main`, or the trigger's shape id), its XML (the effect
      node type left out: a click group that lost its click effect starts
-     with the next one), its target shape ids  */
+     with the next one), its target shape ids and their parts  */
 interface EffectPrint {
     seq: string
     xml: string
     targets: string[]
+    parts: EffectTarget[]
 }
 
 /**  the effects of a slide in sequence order, its build entries and its
@@ -393,7 +396,7 @@ const timingPrint = (xml: string): { effects: EffectPrint[], builds: Map<string,
             const copy = par.cloneNode(true) as Element
             childOf(copy, [ "p:cTn" ])?.removeAttribute("nodeType")
             effects.push({ seq: trigger ?? "main", xml: serializeElement(copy),
-                targets: elements(par, "p:spTgt").map((t) => t.getAttribute("spid") ?? "") })
+                targets: elements(par, "p:spTgt").map((t) => t.getAttribute("spid") ?? ""), parts: elements(par, "p:spTgt").map(targetOf) })
         }
     for (const bld of childrenOf(childOf(timing, [ "p:bldLst" ])))
         builds.set(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`, serializeElement(bld))
@@ -421,7 +424,8 @@ export const changedTiming = (before: string, after: string, timing: SlideExpect
         return []
     const findings: string[] = []
     const cleared = (e: EffectPrint): boolean => (timing?.clears ?? []).some((c) =>
-        (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target))))
+        (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target)))
+        && (c.beyond === undefined || e.parts.some((t) => t.spid === String(c.target) && partBeyond(t.part, c.beyond as PartCounts))))
     const stays = (e: EffectPrint): boolean => e.targets.every((id) => now.ids.has(id)) && (e.seq === "main" || now.ids.has(e.seq))
         && !cleared(e)
     const kept = was.effects.filter(stays)

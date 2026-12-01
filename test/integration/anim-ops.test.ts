@@ -11,8 +11,10 @@
 **  element's effects; triggers start interactive sequences; targets are
 **  names, group paths, paragraphs and chart series; el.rm, slide.copy and
 **  renames keep the animations consistent; unknown effects and targets
-**  fail at plan time; W_ANIM_STATIC flags an exit effect over text; the
-**  timing guard and the verify rules catch what the plan did not ask for.
+**  fail at plan time; W_ANIM_STATIC flags an exit effect over text; text
+**  or chart data that shrinks takes the effects on the parts it lost
+**  along (W_ANIM_DROPPED); the timing guard and the verify rules catch
+**  what the plan did not ask for.
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
@@ -20,12 +22,13 @@ import { readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import JSZip from "jszip"
 import type { Document, Element } from "@xmldom/xmldom"
-import { changedTiming } from "../../src/engine/guard.js"
+import { changedTiming, verifyContent } from "../../src/engine/guard.js"
 import { verifyFile } from "../../src/engine/verify.js"
 import { readTiming } from "../../src/engine/timing.js"
 import { elements, serializeElement } from "../../src/engine/xml.js"
 import type { AnimStepInfo, SlideAnimations } from "../../src/core/model.js"
-import { apply, applyResult, craftSlide, failure, freshDeck, slideDoc, stateOf } from "../util/elements.js"
+import { executeOps } from "../../src/commands/apply.js"
+import { OPTS, apply, applyResult, craftSlide, failure, freshDeck, slideDoc, stateOf } from "../util/elements.js"
 
 let deck: string
 
@@ -277,6 +280,107 @@ describe("plan-time checks", () => {
     })
 })
 
+describe("text and chart data that shrink", () => {
+    /*  the paragraphs the effects of a slide animate, as written  */
+    const ranges = async (): Promise<string[]> =>
+        [ ...timingText(await slideDoc(deck, 0)).matchAll(/<p:pRg st="(\d+)" end="(\d+)"\/>/g) ].map((m) => `${m[1]}-${m[2]}`)
+
+    it("el.set text with fewer paragraphs takes the effects on the others along (W_ANIM_DROPPED)", async () => {
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "append", steps: [
+            { target: { el: "T", paragraph: "each" }, type: "entrance", effect: "fade" },
+            { target: "A", type: "entrance", effect: "fly", dir: "left" } ] } ])
+        expect(await ranges()).toEqual([ "0-0", "0-0", "1-1", "1-1", "2-2", "2-2" ])
+        const warnings = await apply(deck, [ { op: "el.set", slide: "0", name: "T", text: "nur eins" } ])
+        expect(codes(warnings, "W_ANIM_DROPPED").map((w) => w.message))
+            .toEqual([ expect.stringMatching(/'T-[^']*' has 1 paragraph\(s\) now: 2 animation effect\(s\) on the parts it no longer has go/) ])
+        expect(await ranges()).toEqual([ "0-0", "0-0" ])
+        expect((await animsOf(0))?.main.map(bare)).toEqual([ { el: "T", paragraph: 0 }, "A" ])
+        expect(timingText(await slideDoc(deck, 0))).toMatch(/<p:bldP spid="\d+" grpId="0" build="p"/)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("drops a paragraph effect planned before the text shrinks, and the build entry it leaves empty", async () => {
+        const warnings = await apply(deck, [
+            { op: "anim.add", slide: "0", target: { el: "T", paragraph: [ 1, 2 ] }, type: "entrance", effect: "fade" },
+            { op: "el.set", slide: "0", name: "T", text: "nur eins" } ])
+        expect(codes(warnings, "W_ANIM_DROPPED").map((w) => w.message)).toEqual([ expect.stringContaining("2 animation effect(s)") ])
+        expect(timingText(await slideDoc(deck, 0))).toBe("")
+        expect(await verifyFile(deck)).toEqual([])
+        /*  so on an element the document adds  */
+        expect(codes(await apply(deck, [
+            { op: "el.add", slide: "0", elements: [ { type: "textbox", name: "U", frame: { x: 9, y: 1, w: 3, h: 1 }, text: "a\nb\nc" } ] },
+            { op: "anim.add", slide: "0", target: { el: "U", paragraph: 2 }, type: "entrance", effect: "fade" },
+            { op: "anim.add", slide: "0", target: { el: "U", paragraph: 0 }, type: "entrance", effect: "fade" },
+            { op: "el.set", slide: "0", name: "U", text: "a" } ]), "W_ANIM_DROPPED").map((w) => w.message))
+            .toEqual([ expect.stringContaining("'U' has 1 paragraph(s) now: 1 animation effect(s)") ])
+        expect(await ranges()).toEqual([ "0-0", "0-0" ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("warns only of effects no anim op of the document removes anyway; --strict fails on it", async () => {
+        await apply(deck, [ { op: "anim.add", slide: "0", target: { el: "T", paragraph: 2 }, type: "entrance", effect: "fade" } ])
+        const shrink = { op: "el.set", slide: "0", name: "T", text: "eins\nzwei" }
+        const before = readFileSync(deck)
+        await expect(executeOps(deck, { ops: [ shrink ] } as never, { ...OPTS, strict: true })).rejects.toMatchObject({ code: "E_LINT" })
+        expect(readFileSync(deck).equals(before)).toBe(true)
+        /*  the effect cleared before or after the change: nothing to report  */
+        expect(codes(await apply(deck, [ shrink, { op: "anim.set", slide: "0", mode: "replace", steps: [
+            { target: { el: "T", paragraph: "each" }, type: "entrance", effect: "wipe", dir: "left" } ] } ]), "W_ANIM_DROPPED")).toEqual([])
+        expect(await ranges()).toEqual([ "0-0", "0-0", "1-1", "1-1" ])
+        expect(codes(await apply(deck, [ { op: "anim.clear", slide: "0", target: "T" }, { op: "el.set", slide: "0", name: "T", text: "x" } ]),
+            "W_ANIM_DROPPED")).toEqual([])
+        /*  more paragraphs: every effect stays  */
+        await apply(deck, [ { op: "anim.add", slide: "0", target: { el: "T", paragraph: "each" }, type: "entrance", effect: "fade" } ])
+        expect(codes(await apply(deck, [ { op: "el.set", slide: "0", name: "T", text: "a\nb" } ]), "W_ANIM_DROPPED")).toEqual([])
+        expect(await ranges()).toEqual([ "0-0", "0-0" ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("slide.fill text of a placeholder with fewer paragraphs takes the effects on the others along", async () => {
+        await apply(deck, [ { op: "slide.fill", slide: "0", placeholders: { body: { text: "a\nb\nc" } } } ])
+        const body = (await stateOf(deck)).slides[0]?.shapes.find((sh) => sh.placeholderKind === "body")?.name as string
+        await apply(deck, [ { op: "anim.add", slide: "0", target: { el: body, paragraph: "each" }, type: "entrance", effect: "fade" } ])
+        const warnings = await apply(deck, [ { op: "slide.fill", slide: "0", placeholders: { body: { text: "a\nb" } } } ])
+        expect(codes(warnings, "W_ANIM_DROPPED").map((w) => w.message)).toEqual([ expect.stringContaining("has 2 paragraph(s) now: 1 animation") ])
+        expect(await ranges()).toEqual([ "0-0", "0-0", "1-1", "1-1" ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("el.set data without a series or category takes the effects on it along", async () => {
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "append", steps: [
+            { target: { el: "C", series: 1 }, type: "entrance", effect: "fade" },
+            { target: { el: "C", category: 1 }, type: "entrance", effect: "fade" },
+            { target: { el: "C", series: 0 }, type: "entrance", effect: "fade" } ] } ])
+        const warnings = await apply(deck, [ { op: "el.set", slide: "0", name: "C",
+            data: { categories: [ "a" ], series: [ { name: "s1", values: [ 1 ] } ] } } ])
+        expect(codes(warnings, "W_ANIM_DROPPED").map((w) => w.message))
+            .toEqual([ expect.stringMatching(/'C-[^']*' has 1 series and 1 categories now: 2 animation effect/) ])
+        expect((await animsOf(0))?.main.map(bare)).toEqual([ { el: "C", series: 0 } ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("verify flags an effect on a paragraph or series its shape lacks; an apply keeps such an input defect", async () => {
+        await apply(deck, [
+            { op: "anim.add", slide: "0", target: { el: "T", paragraph: 2 }, type: "entrance", effect: "fade" },
+            { op: "anim.add", slide: "0", target: { el: "C", series: 1 }, type: "entrance", effect: "fade" } ])
+        expect(await verifyFile(deck)).toEqual([])
+        await craftSlide(deck, 0, (xml) => xml.replace(/<p:pRg st="2" end="2"\/>/g, "<p:pRg st=\"5\" end=\"5\"/>")
+            .replace(/seriesIdx="1"/g, "seriesIdx=\"4\""))
+        expect(await verifyFile(deck)).toEqual([
+            expect.stringMatching(/slide\d+\.xml: an animation effect of shape id \d+ targets paragraph 5, the shape has 3$/),
+            expect.stringMatching(/an animation effect of shape id \d+ targets series 4 \/ category -4, the chart has 2 series and 2 categories$/) ])
+        /*  an apply editing the slide, or copying it, keeps the defect
+            and reports it; one shrinking the text removes the effect  */
+        const warnings = async (ops: unknown[]): Promise<unknown[]> => (await executeOps(deck, { ops } as never, OPTS)).warnings as unknown[]
+        expect(codes(await warnings([ { op: "el.set", slide: "0", name: "A", text: "B" }, { op: "slide.copy", slide: "0" } ]),
+            "W_INPUT_DEFECT").map((w) => w.message)).toEqual([ expect.stringContaining("targets paragraph 5") ])
+        expect(codes(await warnings([ { op: "el.set", slide: "0", name: "T", text: "eins" },
+            { op: "el.set", slide: "0", name: "C", data: { categories: [ "a", "b" ], series: [ { name: "s1", values: [ 1, 2 ] } ] } } ]),
+        "W_ANIM_DROPPED")).toHaveLength(2)
+        expect((await verifyFile(deck)).filter((f) => f.includes("slide1.xml"))).toEqual([])
+    })
+})
+
 describe("the timing guard and verify", () => {
     const effect = (id: number, spid: string, grp: number): string => `<p:par><p:cTn id="${id}" presetID="10" presetClass="entr" `
         + `presetSubtype="0" fill="hold" grpId="${grp}" nodeType="clickEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst>`
@@ -303,6 +407,65 @@ describe("the timing guard and verify", () => {
         expect(changedTiming(before, slide(effect(5, "2", 0), [ "2" ]), undefined)).toEqual([])
         /*  the order of the effects that stay  */
         expect(changedTiming(before, slide(effect(7, "3", 0) + effect(5, "2", 0)), { adds: true, clears: [] })).toHaveLength(1)
+    })
+
+    it("lets exactly the effects on parts beyond a shrunk text or chart go", () => {
+        const para = (id: number, spid: string, p: number): string => effect(id, spid, 0)
+            .replace(`<p:spTgt spid="${spid}"/>`, `<p:spTgt spid="${spid}"><p:txEl><p:pRg st="${p}" end="${p}"/></p:txEl></p:spTgt>`)
+        const before = slide(para(5, "2", 0) + para(7, "2", 1) + para(9, "2", 2) + effect(11, "3", 0))
+        const beyond = { adds: false, clears: [ { seq: null, target: 2, beyond: { paragraphs: 1 } } ] }
+        expect(changedTiming(before, slide(para(5, "2", 0) + effect(11, "3", 0)), beyond)).toEqual([])
+        /*  one in range, another shape's, a shape's whole: they stay  */
+        expect(changedTiming(before, slide(effect(11, "3", 0)), beyond)).toHaveLength(1)
+        expect(changedTiming(before, slide(para(5, "2", 0)), beyond)).toHaveLength(1)
+        expect(changedTiming(before, slide(para(5, "2", 0) + para(7, "2", 1) + effect(11, "3", 0)),
+            { adds: false, clears: [ { seq: null, target: 3, beyond: { paragraphs: 0 } } ] })).toHaveLength(1)
+        expect(changedTiming(before, slide(para(5, "2", 0) + effect(11, "3", 0)), { adds: false, clears: [] })).toHaveLength(1)
+    })
+
+    it("the content guard blocks a touched slide's animations or transition changed although no op asked", async () => {
+        await apply(deck, [
+            { op: "anim.add", slide: "0", target: "A", type: "entrance", effect: "fade" },
+            { op: "anim.add", slide: "0", target: { el: "T", paragraph: 1 }, type: "entrance", effect: "wipe", dir: "left" },
+            { op: "slide.fill", slide: "0", transition: { type: "fade" } } ])
+        const part = (await stateOf(deck)).slides[0]?.part as string
+        const before = await JSZip.loadAsync(readFileSync(deck))
+        await apply(deck, [ { op: "el.set", slide: "0", name: "A", text: "B" } ])
+        const bytes = readFileSync(deck)
+        const out = await (await JSZip.loadAsync(bytes)).file(part)?.async("string") as string
+
+        /*  the output with its slide sabotaged  */
+        const sabotaged = async (edit: (xml: string) => string): Promise<JSZip> => {
+            const zip = await JSZip.loadAsync(bytes)
+            zip.file(part, edit(out))
+            return await JSZip.loadAsync(await zip.generateAsync({ type: "nodebuffer" }))
+        }
+        const exp = (more: object = {}): Parameters<typeof verifyContent>[2] =>
+            [ { source: part, label: "#0", notes: false, assets: "same", ...more }, { source: null, label: "#1", notes: false, assets: "same" } ]
+        const blocked = async (zip: JSZip, more?: object): Promise<string> => (await verifyContent(before, zip, exp(more))).blocked.join(" ")
+        expect(await blocked(await JSZip.loadAsync(bytes))).toBe("")
+
+        /*  an effect gone: blocked, unless an op clears it or a repair
+            of the slide's references may have changed the animations  */
+        const effects = [ ...out.matchAll(/<p:par><p:cTn id="\d+" presetID[\s\S]*?<\/p:cTn><\/p:par>/g) ].map((m) => m[0])
+        expect(effects).toHaveLength(2)
+        const gone = await sabotaged((xml) => xml.replace(effects[1] as string, ""))
+        expect(await blocked(gone)).toMatch(/an animation effect of the main sequence would change or go although no op removed it/)
+        expect(await blocked(gone, { timing: { adds: false, clears: [ { seq: "main", target: null } ] } })).toBe("")
+        expect(await blocked(gone, { timingRepaired: true })).toBe("")
+        /*  an effect more: blocked, unless an op adds effects  */
+        const more = await sabotaged((xml) => xml.replace(effects[1] as string, `${effects[1] as string}${(effects[0] as string)
+            .replace(/id="(\d+)"/g, (_, id: string) => `id="${Number(id) + 100}"`)}`))
+        expect(await blocked(more)).toMatch(/an animation effect would appear or change although no op animates the slide/)
+        expect(await blocked(more, { timing: { adds: true, clears: [] } })).toBe("")
+        expect(await blocked(more, { timingRepaired: true })).toBe("")
+        /*  the transition changed: blocked, unless an op sets it  */
+        expect(out).toContain("<p:fade/>")
+        const cut = await sabotaged((xml) => xml.replaceAll("<p:fade/>", "<p:cut/>"))
+        expect(await blocked(cut)).toMatch(/the slide transition would change although no op set it/)
+        expect(await blocked(cut, { transition: true })).toBe("")
+        expect(await blocked(await sabotaged((xml) => xml.replace(/<p:transition[\s\S]*?<\/p:transition>/, ""))))
+            .toMatch(/the slide transition would change/)
     })
 
     it("verify flags duplicate time node ids and a build entry without its effect", async () => {

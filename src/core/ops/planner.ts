@@ -21,7 +21,7 @@ import { elSet } from "./el-set.js"
 import { textReplace } from "./replace.js"
 import { sectionRename, sectionRm } from "./sections.js"
 import { resolveEntry } from "./fill-common.js"
-import { animAdd, animClear, animSet } from "./anim.js"
+import { animAdd, animClear, animSet, planTrims } from "./anim.js"
 import { animExplain } from "./explain.js"
 import { planMorphs, slideMorph, useChangeHandlers } from "./morph.js"
 import { commentAdd } from "./comments.js"
@@ -130,6 +130,7 @@ export const planOps = (
         }
     })
     resolveLinks(ctx, doc)
+    planTrims(ctx)
     ctx.plan.morphs = planMorphs(ctx)
     return ctx.plan
 }

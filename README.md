@@ -348,10 +348,17 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   another one: the static picture -- print, PDF, a viewer without
   animations -- shows the element, not the text; keep the end picture
   complete: move it off the text, or let the text enter instead; or an
-  `anim.explain` move ends over text: the slide show's end picture hides
-  it -- a move along a connector is checked when the apply runs, on the
-  routed connector, not under `--dry-run`; under `--strict` it fails the
-  apply before anything is written) and
+  `anim.explain` move ends over text and the element stays: the slide
+  show's end picture hides it -- over the estimated box of the text, not
+  the frame around it, so a token ending on a box's edge beside its
+  label or one a later step hides is fine; a move along a connector is
+  checked when the apply runs, on the routed connector, not under
+  `--dry-run`; under `--strict` it fails the apply before anything is
+  written) and `W_ANIM_DROPPED` (an `el.set` text, `slide.fill` text or
+  `el.set` data left an element fewer paragraphs, series or categories
+  than its effects animate: the effects on the lost ones went with them
+  -- animate it anew if it should still build; under `--strict` clear or
+  set its animation in the same document) and
   `W_MORPH_HIDDEN` (a slide the document gives a Morph transition is
   hidden -- e.g. the copy `slide.morph` makes of a hidden slide, which
   stays hidden like its source: the slide show skips it, its Morph never
@@ -1076,7 +1083,11 @@ sequence, in the order they play.
   (or an earlier apply) wrote keeps its XML byte for byte, pptc's
   effects follow it (`with`/`after` join its last click). Effects go only
   as an op says -- `replace`, `anim.clear`, or with their element:
-  `el.rm` removes the element's effects and the sequence it triggers. A
+  `el.rm` removes the element's effects and the sequence it triggers;
+  an `el.set` text, `slide.fill` text or `el.set` data that leaves an
+  element fewer paragraphs, series or categories removes its effects on
+  the lost ones (with their build entry when none is left,
+  `W_ANIM_DROPPED`; a `text.replace` never changes the paragraphs). A
   `slide.copy` keeps the animations; an `el.set rename` keeps them on
   the element (later ops address the new name).
 - **Read back.** `state --level full` lists a slide's `animations` as
@@ -1090,8 +1101,10 @@ sequence, in the order they play.
 - **Guard.** The content guard compares the animations of every touched
   slide: an effect of the input keeps its XML, sequence and order unless
   its element left or an op removed it, and a slide no animation op
-  touches gains none; verify checks that every time node id is unique
-  and every build entry has its effect.
+  touches gains none; verify checks that every time node id is unique,
+  every build entry has its effect and every effect on a paragraph,
+  series or category names one its shape has (an input deck with such
+  a stale effect stays editable: `W_INPUT_DEFECT`).
 
 ### Explainer animations
 
@@ -1154,8 +1167,12 @@ content area and guides); the op only says what happens per click.
   highlight without a fill, a move along no connector or a curved one,
   a step that animates nothing fail with `E_SCHEMA`. `W_ANIM_STATIC`
   warns when a hidden element covers text or a move (by offsets or to
-  places) ends over text; where moves along a connector end the apply
-  checks (the engine routes the connector: not under `--dry-run`).
+  places) ends over text and the element stays (its last effect no
+  exit); where moves along a connector end the apply checks (the engine
+  routes the connector: not under `--dry-run`). Text counts by the box
+  it takes in its frame (estimated from its lines, font size, anchoring,
+  alignment and margins; a placeholder's whole frame), so a token on a
+  box's edge beside its label does not warn.
 - **Read back.** `state --level full` reads the expansion as the normal
   flat list of `anim.set` steps; `el.rm`, `slide.copy` and `slide.morph`
   treat its effects as any others.

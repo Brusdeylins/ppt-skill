@@ -21,7 +21,7 @@ import { inchToEmu, type Frame } from "../../core/model.js"
 import { BAND_TYPES, elementKey, keyPath, type AnimElement, type BandType, type PlannedAnimSeq, type PlannedAnimStep, type PlannedElement,
     type PlannedReplace, type SlidePlanEntry, type SlideStep, type StepOf } from "../../core/ops/registry.js"
 import { findEffect } from "../../core/anim/effects.js"
-import { appendEffects, type EffectSpec, type SequenceRef } from "../timing.js"
+import { appendEffects, readTiming, type EffectSpec, type SequenceRef } from "../timing.js"
 import { writeTransition } from "../transition.js"
 import type { RichText, SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
@@ -32,7 +32,7 @@ import { digestBytes, type PictureShown } from "../guard.js"
 import { HLINK_ATTR, notesListStyle, placeholderListStyle, setBodyText, setDateField, setShapeText, type ListStyle } from "../text.js"
 import { NS_A, NS_P, NS_R, childrenOf, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
 import type { Package } from "./package.js"
-import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, type Repair } from "./repair.js"
+import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, trimAnimations, type Repair } from "./repair.js"
 import type { Generated } from "./transplant.js"
 import { applyEdit, replaceExisting, replaceInSmartArt, replaceNotes, type ImageSwap } from "./edits.js"
 import { applyRelayout } from "./relayout.js"
@@ -40,7 +40,7 @@ import { setChartData, type ChartDataDone } from "./chart-data.js"
 import { childFramePatch, dropGlue, glueConnector, inheritedXfrm, makeConnector, refitGroups, routeGlued, type GlueEnd,
     type Inherited } from "./connectors.js"
 import { chainOf, shapeChildren, slideBoxOf, xfrmOf } from "../xfrm.js"
-import { slideFrame } from "../../core/geometry.js"
+import { slideFrame, textBox, type TextLayout } from "../../core/geometry.js"
 import { PROMPT_BOX_PREFIX } from "../../core/ops/elements.js"
 import { motionPath, type Offsets } from "./motion.js"
 import { groupShapes, ungroupShape } from "./groups.js"
@@ -1046,10 +1046,43 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
      hide it, as the overlap lint counts  */
 const COVERED_AREA = 0.05 * 914400 * 914400
 
+/**  the alignments of a paragraph (`algn`) the text box estimate knows  */
+const ALIGNS: Readonly<Record<string, TextLayout["align"]>> = { l: "left", ctr: "center", r: "right" }
+
+/**  how the text of a shape lies in its frame (EMU) as its XML says: its
+     paragraphs, its largest font size (18 pt when it inherits one), the
+     body's anchoring and inner margins, the paragraphs' alignment; null
+     when the estimate would not hold -- a placeholder (its text formats
+     inherited), vertical text, text columns: its whole frame counts  */
+const textLayoutOf = (shape: Element): TextLayout | null => {
+    const body = childrenOf(shape, [ "p:txBody" ])[0]
+    const pr = body === undefined ? undefined : childrenOf(body, [ "a:bodyPr" ])[0]
+    if (body === undefined || pr === undefined || firstElement(shape, "p:ph") !== null
+        || ![ "", "horz" ].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
+        return null
+    const paras = childrenOf(body, [ "a:p" ])
+    const sizes = [ ...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr") ].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100)
+        .filter((sz) => Number.isFinite(sz) && sz > 0)
+    const aligns = new Set(paras.map((para) => childrenOf(para, [ "a:pPr" ])[0]?.getAttribute("algn") ?? "l"))
+    const anchor = pr.getAttribute("anchor")
+    const inset = (name: string, def: number): number => {
+        const v = Number(pr.getAttribute(name) ?? "NaN")
+        return Number.isFinite(v) ? v : def
+    }
+    return {
+        lines: paras.map(paragraphText),
+        sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
+        anchor: anchor === "ctr" ? "middle" : anchor === "b" ? "bottom" : "top",
+        align: aligns.size === 1 ? ALIGNS[[ ...aligns ][0] as string] ?? null : null,
+        inset: [ inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720) ]
+    }
+}
+
 /**  the texts an element covers where its moves end (its offset from its
      place, EMU): the shapes with text below it in the stacking order (its
-     top-level element's), by their frame on the slide -- prompt boxes
-     and empty placeholders aside  */
+     top-level element's), by the box their text takes in their frame on
+     the slide (estimated: `textBox`; a placeholder's whole frame) --
+     prompt boxes and empty placeholders aside  */
 const coveredAtEnd = (shape: Element, offset: { x: number, y: number }, inherited: Inherited): string[] => {
     const box = slideBoxOf(shape)
     if (box === null)
@@ -1075,7 +1108,11 @@ const coveredAtEnd = (shape: Element, offset: { x: number, y: number }, inherite
         const xf = xfrmOf(el) ?? inherited(el)
         if (xf === null)
             return
-        const b = slideFrame(chainOf(el), xf)
+        const frame = slideFrame(chainOf(el), xf)
+        const layout = textLayoutOf(el)
+        const b = layout === null ? frame : textBox(frame, layout, 12700)
+        if (b === null)
+            return
         const w = Math.min(end.x + end.w, b.x + b.w) - Math.max(end.x, b.x)
         const h = Math.min(end.y + end.h, b.y + b.h) - Math.max(end.y, b.y)
         if (w > 0 && h > 0 && w * h > COVERED_AREA)
@@ -1201,11 +1238,18 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         .filter((t) => t.kind === "image" && t.target !== null && relaid.refs.has(t.id)).map((t) => t.target as string) },
     ...pass.bands ]
 
-    /*  exactly the animations of the removed shapes go; a sound only they
-        (or the effects an animation step removed) used goes with its
-        relationship (legitimately gone content)  */
+    /*  exactly the animations of the removed shapes go, and the effects
+        of an element on the paragraphs, series and categories it no
+        longer has once an op set its text or chart data; a sound only
+        they (or the effects an animation step removed) used goes with
+        its relationship (legitimately gone content)  */
     const { unused, forced, gone } = pass
     const animated = [ ...pass.cleared, ...gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid)) ]
+    for (const trim of entry.trims) {
+        const shape = typeof trim.target === "string" ? shapeNamed(pass, trim.target) : pass.placed?.get(trim.target) ?? null
+        if (shape !== null)
+            animated.push(...trimAnimations(slide, idOfShape(shape), trim))
+    }
     const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value))
     const animReleased = [ ...new Set(animated) ].filter((id) => !still.has(id))
     animReleased.forEach((id) => unused.add(id))
@@ -1231,10 +1275,16 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         enter(slide, shape)
 
     /*  the moves along connectors: where the element ends, by the routed
-        geometry the planner does not know  */
+        geometry the planner does not know -- unless it leaves the end
+        picture (its last effect is an exit)  */
     const endsOverText: SlideEdited["endsOverText"] = []
+    const timing = pass.along.size === 0 ? null : readTiming(slide)
+    const lastEffects = new Map((timing === null ? [] : [ ...timing.main, ...timing.triggers.flatMap((t) => t.effects) ])
+        .flatMap((e) => e.target === null || e.target.part !== null ? [] : [ [ e.target.spid, e.cls ] as const ]))
     for (const [ shape, element ] of pass.along) {
-        const covers = onSlide(slide, shape) ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : []
+        const leaves = lastEffects.get(idOfShape(shape)) === "exit"
+        const covers = onSlide(slide, shape) && !leaves
+            ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : []
         if (covers.length > 0)
             endsOverText.push({ element, covers })
     }

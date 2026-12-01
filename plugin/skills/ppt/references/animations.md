@@ -195,3 +195,9 @@ Errors
   the element does not have; the message lists the valid values.
 - `E_ADDR_NOTFOUND` -- the target or trigger element does not exist.
 - `W_ANIM_STATIC` -- an exit effect on an element that lies over text.
+- `W_ANIM_DROPPED` -- `el.set` text, `slide.fill` text or `el.set` data
+  left an element fewer paragraphs, series or categories than its
+  effects animate: the effects on the lost ones went with them. Read
+  `state --level full` and animate it anew (`anim.set`) if it should
+  still build; under `--strict` the apply fails -- clear or set the
+  element's animation in the same ops document.

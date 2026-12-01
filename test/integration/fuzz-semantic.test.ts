@@ -21,7 +21,8 @@
 **  as the ops left them; the animations of every slide (anim.add on the
 **  main sequence and on triggers, anim.set replace, anim.clear, el.rm of
 **  animated and triggering textboxes, slide copies, renames by path;
-**  anim.explain in place of the main sequence, its notes paragraph) and
+**  anim.explain in place of the main sequence, its notes paragraph; the
+**  effect on a paragraph a text change then removes) and
 **  the transitions (the `transition` field set, replaced and removed;
 **  slide.morph copies with their changes, animations dropped, the Morph
 **  transition; copies keeping their source's), rich speaker notes (set,
@@ -807,6 +808,17 @@ const fuzz = async (template: string, tag: string, seed: number, rounds: number)
             else if (action === 5) {
                 ops.push({ op: "anim.clear", slide })
                 target.anims = { main: [], triggers: [] }
+            }
+            else if (action === 6 && boxes.length > 0) {
+                /*  a textbox's second paragraph animated, then its text
+                    cut to one paragraph: that effect goes along
+                    (W_ANIM_DROPPED), the others stay  */
+                const box = (boxes[0] as { box: string }).box
+                const [ , ...rest ] = (target.boxes[box] as string).split("|")
+                ops.push({ op: "el.set", slide, name: box, text: `zwei ${round}\nZeilen` },
+                    { op: "anim.add", slide, target: { el: box, paragraph: 1 }, type: "entrance", effect: "fade" },
+                    { op: "el.set", slide, name: box, text: `eine ${round}` })
+                target.boxes[box] = [ `eine ${round}`, ...rest ].join("|")
             }
             else if (action === 7 && boxes.length > 0) {
                 /*  an explainer in place of the main sequence: a textbox
