@@ -21,7 +21,7 @@ import { layoutTable } from "../core/table-grid.js"
 import { SCHEME_COLORS, isSchemeColor, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
     type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
 import { fitImage, imageSize, type ImageSize } from "./image-size.js"
-import { BASELINE, runsOf, setClickLink } from "./text.js"
+import { BASELINE, finishText, runsOf, setClickLink, setColumns } from "./text.js"
 import { ThemeResolver } from "./theme.js"
 import { NS_A, elements, firstElement } from "./xml.js"
 
@@ -552,7 +552,9 @@ const finishTable = (shape: Element, el: Extract<ElementSpec, { type: "table" }>
  *  Finish a generated shape after its move into the target slide: its
  *  alt text and title are the element's own -- PptxGenJS describes a
  *  picture by its local file path (a chart by ""), which never leaves
- *  pptc --, a box or shape gets its click target, a table with headers
+ *  pptc --, a box or shape gets its click target and what PptxGenJS cannot
+ *  write of its text (indents, tab stops, character spacing, capitals,
+ *  columns), a table with headers
  *  its header row, and a picture with `fit: crop` or `contain` its
  *  centered `a:srcRect` in the unchanged frame (the same fit as picture
  *  placeholders: positive insets crop, negative ones letterbox).
@@ -572,6 +574,15 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
         pictures only); wired with the slide's other links  */
     if ((el.type === "textbox" || el.type === "shape") && el.hyperlink !== undefined)
         setClickLink(shape, el.hyperlink)
+
+    /*  what PptxGenJS cannot write of a box's text: indents, tab stops,
+        character spacing, capitals, columns  */
+    const txBody = el.type === "textbox" || el.type === "shape" ? firstElement(shape, "p:txBody") : null
+    if (txBody !== null && (el.type === "textbox" || el.type === "shape")) {
+        if (el.text !== undefined)
+            finishText(txBody, el.text)
+        setColumns(txBody, el.columns, el.columnGap)
+    }
 
     if (el.type === "table")
         finishTable(shape, el)

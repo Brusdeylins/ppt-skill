@@ -113,6 +113,8 @@ export interface RunInfo {
     bold?: boolean
     /**  italic when set on the run  */
     italic?: boolean
+    /**  underlined when set on the run (any underline style)  */
+    underline?: boolean
     /**  font color RRGGBB (theme colors resolved) when set on the run  */
     color?: string
     /**  struck through when set on the run  */
@@ -126,6 +128,12 @@ export interface RunInfo {
     /**  click target when the run is a link: the URL, or `slide:id:N` for
          a jump to another slide of the deck  */
     hyperlink?: string
+    /**  character spacing in pt when the run sets one (`spc`); mirrors a
+         run `charSpacing`  */
+    charSpacing?: number
+    /**  capitals when the run sets them (`all`, `small`); mirrors a run
+         `caps`  */
+    caps?: "all" | "small"
     /**  text language when the run sets one other than the element's
          (`lang` of the shape: its first run's), e.g. an English term in
          German text; pass as a run `lang`  */
@@ -147,6 +155,14 @@ export interface ParaInfo {
     spaceAfter?: number
     /**  line spacing as a multiple when set in percent  */
     lineSpacing?: number
+    /**  left indent in inches when set and not 0 (`marL`); mirrors a
+         paragraph `indent`  */
+    indent?: number
+    /**  first-line indent in inches when set and not 0 (`indent`,
+         negative: hanging); mirrors a paragraph `firstLine`  */
+    firstLine?: number
+    /**  tab stops when set (`a:tabLst`); mirror a paragraph `tabs`  */
+    tabs?: { pos: number, align?: "center" | "right" | "decimal" }[]
 }
 
 /**  Direction of text that does not run horizontally (read model), as
@@ -224,6 +240,16 @@ export interface ShapeInfo {
          [l, t, r, b] (unset sides at PowerPoint's default); mirrors el.add
          `margin`  */
     margin?: number | [ number, number, number, number ]
+    /**  the format of the updating date the shape shows (its first date
+         field, `datetime1` ... `datetime13`, `datetime`): the date
+         placeholder of a slide whose date updates; a fixed date is plain
+         text. Mirrors slide.fill `date: {format}`  */
+    dateFormat?: string
+    /**  text columns of a shape's body when more than one (`numCol`)
+         and the gap between them in inches when set (`spcCol`); mirror
+         el.add / el.set `columns` and `columnGap`  */
+    columns?: number
+    columnGap?: number
     /**  line end decorations of a line or connector (headEnd/tailEnd) when
          set; mirror el.add connector `startArrow`/`endArrow`  */
     startArrow?: string
@@ -378,6 +404,11 @@ export interface SlideInfo {
     shapes: ShapeInfo[]
     /**  speaker notes text, null if none  */
     notes: string | null
+    /**  the speaker notes as paragraphs and runs, only when they carry
+         formatting (a run's font, size, bold, italic, colour, ..., a
+         bullet, a level); mirrors slide.add / slide.fill `notes` given as
+         paragraphs. Absent for plain notes, where `notes` says it all  */
+    notesParagraphs?: ParaInfo[]
     /**  true when the slide is hidden ("Hide Slide" in PowerPoint, the
          `show="0"` attribute on the `<p:sld>` root); preserved across edits  */
     hidden: boolean

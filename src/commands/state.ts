@@ -40,6 +40,8 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
             ...slide.transition !== undefined && { transition: slide.transition.type } }
     const transition = slide.transition !== undefined ? { transition: slide.transition } : {}
     const section = slide.section !== null ? { section: slide.section } : {}
+    /*  rich notes: their paragraphs and runs next to the plain text  */
+    const notes = slide.notesParagraphs !== undefined ? { notesParagraphs: slide.notesParagraphs } : {}
     if (level === "text")
         return {
             ...base,
@@ -54,10 +56,11 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
                     ...(s.table !== undefined && { table: s.table })
                 })),
             notes: slide.notes,
+            ...notes,
             ...transition
         }
-    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...slide.animations !== undefined && { animations: slide.animations },
-        ...transition }
+    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...notes,
+        ...slide.animations !== undefined && { animations: slide.animations }, ...transition }
 }
 
 /**  the deck's table styles (full level): the default style of new

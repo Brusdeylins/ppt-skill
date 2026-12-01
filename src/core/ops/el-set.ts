@@ -60,7 +60,9 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     banding: [ "table" ],
     data: [ "chart" ],
     zOrder: ALL,
-    rename: ALL
+    rename: ALL,
+    columns: [ "placeholder", "textbox", "shape" ],
+    columnGap: [ "placeholder", "textbox", "shape" ]
 }
 
 /**  the planned element types each el.set field applies to  */
@@ -86,7 +88,9 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     banding: [ "table" ],
     data: [ "chart" ],
     zOrder: [ "textbox", "shape", "table", "chart", "image", "connector" ],
-    rename: [ "textbox", "shape", "table", "chart", "image", "connector" ]
+    rename: [ "textbox", "shape", "table", "chart", "image", "connector" ],
+    columns: [ "textbox", "shape" ],
+    columnGap: [ "textbox", "shape" ]
 }
 
 /**  preset geometries of lines and connectors (el.add draws a connector
@@ -153,6 +157,10 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
                     throw new PptcError("E_SCHEMA", `element '${name}' has no border -- give 'border' with 'dash'`)
                 spec.dash = set.dash
             }
+            if (set.columns !== undefined)
+                spec.columns = set.columns
+            if (set.columnGap !== undefined)
+                spec.columnGap = set.columnGap
             if (set.fontColor !== undefined && spec.type === "shape")
                 spec.fontColor = set.fontColor
             else if (set.fontColor !== undefined && spec.type === "textbox")

@@ -264,10 +264,15 @@ The deck read model and the **`rev` token** for optimistic locking.
   --, as its part caches them; `multiLevel: true` for multi-level
   categories), and -- for a body with explicit run formatting or
   links -- its `paragraphs`/`runs` (per-run font, size, bold, italic,
-  strike, superscript/subscript, color, highlight, hyperlink, and `lang`
-  where a run's language differs from the shape's `lang`; per
-  paragraph bullet and spacing -- round-tripping into
-  `slide.fill`) -- enough to recreate or edit a styled table, diagram or
+  underline, strike, superscript/subscript, color, highlight, hyperlink, `lang`
+  where a run's language differs from the shape's `lang`, `charSpacing`,
+  `caps`; per paragraph bullet, spacing, `indent`, `firstLine` and `tabs`
+  -- a bullet's standard hanging indent is left out --, round-tripping
+  into `slide.fill`), the text `columns` and `columnGap` of a body, the
+  `dateFormat` of a shape showing an updating date (the date
+  placeholder; a fixed date is plain text), formatted speaker notes as
+  `notesParagraphs` next to the plain `notes` (also on the text level;
+  there a bullet or a level is formatting too) -- enough to recreate or edit a styled table, diagram or
   code block without touching the raw XML; and the slide's `animations`
   (`main`, `triggers: [{ click, steps }]`) in the form `anim.set` takes
   them (see [Animations](#animations)) and its `transition`. Colors read as RRGGBB, theme
@@ -275,8 +280,8 @@ The deck read model and the **`rev` token** for optimistic locking.
   theme color variant (PowerPoint's lighter/darker: `lumMod`/`lumOff`,
   `tint`, `shade`) as the color it shows. A date placeholder reads the
   text its date field last showed (often an old date): PowerPoint shows
-  the current date in the layout's format when the deck opens; for a
-  fixed date set the text (`el.set` `text` replaces the field)
+  the current date in the layout's format when the deck opens; set
+  another format or a fixed date with the fill field `date`
   `--level full` also lists the deck's table styles (`tableStyles`:
   `default` -- the style PowerPoint gives new tables -- and the styles
   the deck `defined` in `ppt/tableStyles.xml`)
@@ -484,14 +489,20 @@ Anatomy:
   empty (negative `a:srcRect` insets, PowerPoint's Crop > Fit), so the
   template's placeholder keeps its geometry; `"stretch"` distorts it to the frame (pixel
   sizes are read from PNG, JPEG, GIF, WebP, BMP and SVG; an unknown size
-  stretches). Plus optional `notes`, `footer`,
+  stretches). Plus optional `notes` (plain or rich text, see below),
+  `footer`,
   `background` and `hidden` (`true` hides the slide -- "Hide Slide" --,
   `false` shows it; omitted keeps the current state), `slideNumber` and
   `date` (`true` clones the layout's slide-number / date placeholder with
   its field and layout content, a picture included -- on a layout
   without one the slide keeps its own, if any, and `el.set` edits apply
   to it --, `false` removes it with that content; omitted keeps
-  it as it is), `section` (starts a PowerPoint section at
+  it as it is; `date: { "format": "datetime4" }` shows an updating date
+  in that format -- `datetime1` to `datetime13`, `datetime` the
+  language's default; en-US e.g. `datetime1` 12/1/2026, `datetime3` 1
+  December 2026, `datetime4` December 1, 2026, `datetime10` 13:30 --,
+  `date: { "fixed": "1 December 2026" }` a date that never changes in
+  place of the field), `section` (starts a PowerPoint section at
   the slide -- see [Sections](#sections)), `transition` (the slide's
   transition in place of the one it has, `"none"` removes it; omitted
   keeps it -- see [Transitions and Morph](#transitions-and-morph)). Text accepts plain
@@ -503,16 +514,27 @@ Anatomy:
   `false`; in placeholders `true` keeps the placeholder's own bullet
   style where its level shows one, else -- a subtitle, a caption, a
   textbox, shape or table cell -- it writes a bullet `•` with a hanging
-  indent), `spaceBefore`/`spaceAfter` (pt) and `lineSpacing`
-  (a multiple, `1.5`); a run takes `bold`, `italic`, `underline`, `strike`,
+  indent), `spaceBefore`/`spaceAfter` (pt), `lineSpacing`
+  (a multiple, `1.5`), `indent` (the left indent in inches, PowerPoint's
+  "Before text"), `firstLine` (inches against `indent`: positive indents
+  the first line, negative hangs it) and `tabs` (`[{ "pos": 2, "align":
+  "decimal" }]`: inches from the box's left edge, `left`, `center`,
+  `right`, `decimal`; a tab character jumps to the next stop); a run
+  takes `bold`, `italic`, `underline`, `strike`,
   `superscript`, `subscript`, `size`, `font`, `color`, `highlight`,
-  `hyperlink` (see *Links*) and `lang` (character fields given on a
+  `hyperlink` (see *Links*), `lang`, `charSpacing` (pt: positive spreads
+  the letters, negative condenses them) and `caps` (`all`, `small`;
+  `none` undoes inherited capitals) (character fields given on a
   paragraph apply to its runs that do not set them -- `{ "size": 28,
   "runs": [...] }` sizes every run without a size of its own -- and to a
   paragraph without runs). `font` takes a typeface name or a
   theme font: `+mj-lt` (the theme's heading font), `+mn-lt` (its body
   font) -- the text then follows the template's fonts. The same vocabulary works in
-  `slide.fill`, `el.set` and `el.add`. A `\v` in a text is a line break
+  `slide.fill`, `el.set`, `el.add` and the speaker `notes` (formatted
+  notes: bold, colour, bullets, levels -- plain notes stay plain). A
+  textbox or shape (`el.add`) and a placeholder, textbox or shape
+  (`el.set`) take `columns` (1-16 text columns; 1 is one again) and
+  `columnGap` (inches). A `\v` in a text is a line break
   inside its paragraph (`a:br`); `state` reads a line break back as `\v`.
   Characters a PowerPoint file cannot store (control characters but tab,
   line feed and carriage return; `\v` outside text) fail with `E_SCHEMA`
@@ -569,7 +591,7 @@ Recommended agent loop:
 | `slide.rm` / `slide.move` / `slide.copy` | structure edits (a copy keeps the transition and the animations; the copy of a slide planned in the same document keeps its elements' names) |
 | `slide.morph` | the next state of a slide for a Morph transition: copy `from` right after it (its animations dropped), apply `changes` (`el.add`/`el.set`/`el.rm` payloads without `slide`) to the copy, give it the Morph transition (`by`, `duration` default 1 s, `advance`); `ref` names the copy -- see [Transitions and Morph](#transitions-and-morph) |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
-| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); a group's child by its path (`"name": ["Gruppe", "Kind"]`, nested groups one name per level, as `state --level full` lists them); `el.set` takes text, frame, style, border dash, alt text, image, table cells, rows, columns, style and style options, chart data, the stacking order and a new name -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes), a group's child (not the last one: remove the group) and the glue of the connectors glued to it (they keep their place, `W_CONNECTOR_UNGLUED`) |
+| `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); a group's child by its path (`"name": ["Gruppe", "Kind"]`, nested groups one name per level, as `state --level full` lists them); `el.set` takes text, frame, style, border dash, alt text, image, table cells, rows, columns, style and style options, chart data, the stacking order, a new name and text columns (`columns`, `columnGap`) -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes), a group's child (not the last one: remove the group) and the glue of the connectors glued to it (they keep their place, `W_CONNECTOR_UNGLUED`) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `anim.add` / `anim.set` / `anim.clear` | native PowerPoint animations: append one effect to a slide's main sequence or to the sequence a click on an element starts (`on: {click}`), a sequence's effects as one list (`mode`: `append` or `replace`), remove effects (all, of a sequence, of an element) -- see [Animations](#animations) |

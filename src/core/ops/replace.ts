@@ -114,7 +114,7 @@ export const textReplace: OpHandler<TextReplaceOp> = {
                 footer.content = plain(footer.content)
             const notes = entry.stepsOf("notes").at(-1)
             if (op.notes === true && notes !== undefined)
-                notes.text = plain(notes.text)
+                notes.text = rich(notes.text)
             if (count > 0)
                 entry.replaced.push({ op: ctx.opIndex, count })
 

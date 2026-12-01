@@ -147,7 +147,8 @@ describe("slide links", () => {
     it("drops links to slides a later document removes", async () => {
         await apply(deck, [ { op: "slide.rm", slide: "title:Schluss" } ])
         expect(shape(await slide("Kapitel 1"), "PptcPh-0").hyperlink).toBeUndefined()
-        expect(runLinks(shape(await slide("Agenda"), "Box"))).toEqual([])
+        /*  the run keeps its underline, not its link  */
+        expect(runLinks(shape(await slide("Agenda"), "Box")).filter((l) => l !== undefined)).toEqual([])
         expect((await slide("Agenda")).shapes.find((s) => s.name.startsWith("Box"))?.text).toBe("Ende")
     })
 })

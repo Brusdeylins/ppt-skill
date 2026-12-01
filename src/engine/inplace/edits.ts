@@ -23,7 +23,7 @@ import { contrastSlot, ooxmlDash } from "../elements.js"
 import { digestBytes } from "../guard.js"
 import { fitImage, imageSize, type ImageFit, type ImageSize } from "../image-size.js"
 import { REL } from "../parts.js"
-import { replaceInBody, setBodyText, setClickLink, setShapeText, type ListStyle } from "../text.js"
+import { replaceInBody, setBodyText, setClickLink, setColumns, setShapeText, textBodyOf, type ListStyle } from "../text.js"
 import { NS_A, NS_R, childrenOf, colorElement, elements, firstElement, relRefs } from "../xml.js"
 import type { Package } from "./package.js"
 
@@ -641,6 +641,11 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
     if (set.fontColor !== undefined)
         for (const rPr of runProps(shape))
             setSolidFill(rPr, set.fontColor, RUN_FILL_FOLLOWERS)
+    if (set.columns !== undefined || set.columnGap !== undefined) {
+        const txBody = textBodyOf(shape, true)
+        if (txBody !== null)
+            setColumns(txBody, set.columns, set.columnGap)
+    }
 
     /*  the frame first: a new image is cut to fit the final frame -- a
         table's last: it scales the rows and columns the op added too  */

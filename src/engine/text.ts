@@ -13,9 +13,11 @@
 
 import type { Document, Element, Node } from "@xmldom/xmldom"
 import { PptcError } from "../infra/errors.js"
-import { NS_A, childrenOf, colorElement, firstElement } from "./xml.js"
+import { inchToEmu } from "../core/model.js"
+import { NS_A, childrenOf, colorElement, elements, firstElement } from "./xml.js"
 import type { Paragraph, RichText, Run } from "../schema/payloads.js"
 import { replaceRuns, type ReplaceSpec } from "../core/text-replace.js"
+import type { DateSetting } from "../core/ops/registry.js"
 
 /**  the format a body keeps for new text that sets none: its first
      paragraph's `a:pPr` and its first run's `a:rPr` (else the
@@ -111,6 +113,18 @@ const applyRunFormat = (doc: Document, rPr: Element, run: Partial<Run>, merge: b
         rPr.removeAttribute("baseline")
     if (run.size !== undefined)
         rPr.setAttribute("sz", String(Math.round(run.size * 100)))
+    if (run.charSpacing !== undefined) {
+        if (run.charSpacing === 0 && !merge)
+            rPr.removeAttribute("spc")
+        else
+            rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)))
+    }
+    if (run.caps !== undefined) {
+        if (run.caps === "none" && !merge)
+            rPr.removeAttribute("cap")
+        else
+            rPr.setAttribute("cap", run.caps)
+    }
     if (run.color !== undefined) {
         const fill = doc.createElementNS(NS_A, "a:solidFill")
         fill.appendChild(colorElement(doc, run.color))
@@ -147,7 +161,7 @@ const buildRunProps = (doc: Document, run: Partial<Run>, lang: string): Element 
 /**  whether a run sets any character format of its own  */
 const runFormatted = (run: Partial<Run>): boolean =>
     [ run.bold, run.italic, run.underline, run.strike, run.superscript, run.subscript, run.size, run.font,
-        run.color, run.highlight, run.hyperlink ].some((v) => v !== undefined)
+        run.color, run.highlight, run.hyperlink, run.charSpacing, run.caps ].some((v) => v !== undefined)
 
 /**  the kept run properties: a copy without links (they belong to the old
      text) and spelling marks, in the run's language, else the kept one,
@@ -224,7 +238,9 @@ export const paragraphRun = (p: Paragraph): Run => ({
     ...(p.size !== undefined && { size: p.size }),
     ...(p.font !== undefined && { font: p.font }),
     ...(p.color !== undefined && { color: p.color }),
-    ...(p.highlight !== undefined && { highlight: p.highlight })
+    ...(p.highlight !== undefined && { highlight: p.highlight }),
+    ...(p.charSpacing !== undefined && { charSpacing: p.charSpacing }),
+    ...(p.caps !== undefined && { caps: p.caps })
 })
 
 /**  the runs of a paragraph: its own, each taking the character fields
@@ -288,14 +304,33 @@ export const placeholderListStyle = (shape: Element, layout: Document | null, ma
     const txStyles = master === null ? null : firstElement(master, "p:txStyles")
     const textStyle = txStyles === null ? null : childrenOf(txStyles, [
         kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle" ])[0] ?? null
-    const chain = [ ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle ]
-    return (lvl) => {
+    return chainedListStyle([ ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle ])
+}
+
+/**
+ *  The list style the notes body of a notes slide inherits, level by
+ *  level: its own `a:lstStyle`, the notes master's body placeholder's and
+ *  the notes master's text style (`p:notesStyle`).
+ *
+ *  @param shape - the notes body placeholder
+ *  @param master - the notes master DOM, null when unknown
+ *  @returns the inherited list style
+ */
+export const notesListStyle = (shape: Element, master: Document | null): ListStyle => {
+    const masterSp = placeholdersOf(master).find((p) => p.ph.getAttribute("type") === "body")?.sp ?? null
+    return chainedListStyle([ ownListStyle(shape), ownListStyle(masterSp), master === null ? null : firstElement(master, "p:notesStyle") ])
+}
+
+/**  a list style from the list styles it inherits, the nearest first:
+     the first level that states a bullet (or `a:buNone`) decides the
+     bullet, the first that states an indent the hanging indent  */
+const chainedListStyle = (chain: (Element | null)[]): ListStyle =>
+    (lvl) => {
         const levels = chain.map((style) => levelProps(style, lvl)).filter((l): l is Element => l !== null)
         const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== undefined)
         const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0"
         return { bullet: bullet !== undefined && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 }
     }
-}
 
 /**  apply a paragraph's bullet to its properties: `false` none, `"number"`
      a numbered list, `true` a bullet -- the list style's own where the
@@ -342,6 +377,99 @@ const applyBullet = (doc: Document, pPr: Element, bullet: boolean | "number", st
     place(pPr, char, PPR_ORDER, [])
 }
 
+/**  the OOXML alignment of a tab stop  */
+const TAB_ALIGN = { left: "l", center: "ctr", right: "r", decimal: "dec" } as const
+
+/**  apply a paragraph's indents and tab stops to its properties: they
+     take the place of what the properties (kept, or a bullet's hanging
+     indent) state  */
+const applyParagraphLayout = (pPr: Element, p: Paragraph): void => {
+    const doc = pPr.ownerDocument as Document
+    if (p.indent !== undefined)
+        pPr.setAttribute("marL", String(inchToEmu(p.indent)))
+    if (p.firstLine !== undefined)
+        pPr.setAttribute("indent", String(inchToEmu(p.firstLine)))
+    if (p.tabs !== undefined) {
+        const list = doc.createElementNS(NS_A, "a:tabLst")
+        for (const stop of p.tabs) {
+            const tab = doc.createElementNS(NS_A, "a:tab")
+            tab.setAttribute("pos", String(inchToEmu(stop.pos)))
+            tab.setAttribute("algn", TAB_ALIGN[stop.align ?? "left"])
+            list.appendChild(tab)
+        }
+        place(pPr, list, PPR_ORDER, [ "a:tabLst" ])
+    }
+}
+
+/**
+ *  Set the text columns of a text body (`a:bodyPr` `numCol`, `spcCol`):
+ *  one column drops the attribute (PowerPoint's default), a gap of 0 too.
+ *
+ *  @param txBody - the text body
+ *  @param columns - the number of columns, undefined to keep it
+ *  @param gap - the gap between the columns in inches, undefined to keep it
+ */
+export const setColumns = (txBody: Element, columns: number | undefined, gap: number | undefined): void => {
+    const bodyPr = childrenOf(txBody, [ "a:bodyPr" ])[0]
+    if (bodyPr === undefined)
+        return
+    if (columns !== undefined) {
+        if (columns === 1)
+            bodyPr.removeAttribute("numCol")
+        else
+            bodyPr.setAttribute("numCol", String(columns))
+    }
+    if (gap !== undefined) {
+        if (gap === 0)
+            bodyPr.removeAttribute("spcCol")
+        else
+            bodyPr.setAttribute("spcCol", String(inchToEmu(gap)))
+    }
+}
+
+/**
+ *  Finish text a generator wrote from rich text (el.add through
+ *  PptxGenJS) with what the generator cannot write: a paragraph's indents
+ *  and tab stops, a run's character spacing and capitals. The generator
+ *  writes one `a:p` per paragraph and one `a:r` per non-empty piece of a
+ *  run (a vertical tab splits it), so the pieces map onto the runs in
+ *  order; a body that does not match is left as it is.
+ *
+ *  @param txBody - the generated text body
+ *  @param text - the rich text it was generated from
+ */
+export const finishText = (txBody: Element, text: RichText): void => {
+    const doc = txBody.ownerDocument as Document
+    const paragraphs = toParagraphs(text)
+    const ps = childrenOf(txBody, [ "a:p" ])
+    if (ps.length !== paragraphs.length)
+        return
+    paragraphs.forEach((p, i) => {
+        const el = ps[i] as Element
+        if (p.indent !== undefined || p.firstLine !== undefined || p.tabs !== undefined) {
+            let pPr = childrenOf(el, [ "a:pPr" ])[0]
+            if (pPr === undefined) {
+                pPr = doc.createElementNS(NS_A, "a:pPr")
+                el.insertBefore(pPr, el.firstChild)
+            }
+            applyParagraphLayout(pPr, p)
+        }
+        const pieces = runsOf(p).flatMap((run) => run.text.split("\v").filter((piece) => piece !== "").map(() => run))
+        const rs = childrenOf(el, [ "a:r" ])
+        if (rs.length !== pieces.length)
+            return
+        pieces.forEach((run, k) => {
+            if (run.charSpacing === undefined && run.caps === undefined)
+                return
+            const rPr = childrenOf(rs[k] as Element, [ "a:rPr" ])[0]
+            if (rPr === undefined)
+                return
+            applyRunFormat(doc, rPr, { ...(run.charSpacing !== undefined && { charSpacing: run.charSpacing }),
+                ...(run.caps !== undefined && { caps: run.caps }) }, false)
+        })
+    })
+}
+
 /**  build one `a:p` paragraph including paragraph properties; its runs
      take the paragraph's language, else the given one. The paragraph's
      own fields go onto the kept first paragraph's properties (el.set),
@@ -352,7 +480,8 @@ const buildParagraph = (doc: Document, p: Paragraph, lang: string, kept: KeptFor
     const style = styleAt(p.level ?? keptLevel)
     const needsPPr = p.level !== undefined || p.alignment !== undefined || p.bullet === false
         || p.bullet === "number" || (p.bullet === true && !style.bullet) || p.lineSpacing !== undefined
-        || p.spaceBefore !== undefined || p.spaceAfter !== undefined
+        || p.spaceBefore !== undefined || p.spaceAfter !== undefined || p.indent !== undefined || p.firstLine !== undefined
+        || p.tabs !== undefined
     const pPr = kept?.pPr !== null && kept?.pPr !== undefined ? doc.importNode(kept.pPr, true) as Element
         : needsPPr ? doc.createElementNS(NS_A, "a:pPr") : null
     if (pPr !== null) {
@@ -379,6 +508,7 @@ const buildParagraph = (doc: Document, p: Paragraph, lang: string, kept: KeptFor
             place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p.spaceAfter * 100), PPR_ORDER, [ "a:spcAft" ])
         if (p.bullet !== undefined)
             applyBullet(doc, pPr, p.bullet, style)
+        applyParagraphLayout(pPr, p)
         el.appendChild(pPr)
     }
     const runs = runsOf(p)
@@ -430,6 +560,95 @@ export const setBodyText = (txBody: Element, text: RichText, append: boolean, la
 }
 
 /**
+ *  The text body of a shape; a shape (`p:sp`) without one gets one,
+ *  after its style.
+ *
+ *  @param shape - the shape
+ *  @param paragraph - whether a new body gets its empty paragraph (a
+ *                     body without new text needs one)
+ *  @returns the text body, null when the element takes none
+ */
+export const textBodyOf = (shape: Element, paragraph: boolean): Element | null => {
+    let txBody = firstElement(shape, "p:txBody")
+    if (txBody === null && shape.nodeName === "p:sp") {
+        const doc = shape.ownerDocument as Document
+        txBody = doc.createElementNS(shape.namespaceURI, "p:txBody")
+        txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"))
+        txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"))
+        if (paragraph)
+            txBody.appendChild(doc.createElementNS(NS_A, "a:p"))
+        let anchor: Node | null = shape.firstChild
+        while (anchor !== null && !(anchor.nodeType === 1 && anchor.nodeName === "p:extLst"))
+            anchor = anchor.nextSibling
+        shape.insertBefore(txBody, anchor)
+    }
+    return txBody
+}
+
+/**  the id of a date field pptc puts in (`a:fld id`): fields are
+     PowerPoint's by type, the id only tells one field from another  */
+const DATE_FIELD_ID = "{0C7E3A51-2B6D-4F18-9E42-7D5A1C3B8F60}"
+
+/**  the date fields of a scope (`a:fld` of a `datetime` type)  */
+export const dateFields = (scope: Element): Element[] =>
+    elements(scope, "a:fld").filter((f) => /^datetime\d*$/.test(f.getAttribute("type") ?? ""))
+
+/**
+ *  Set the date a shape shows (slide.fill `date`): an updating date in a
+ *  format -- its date fields take the format, a shape without one gets
+ *  one in place of its text, in the format of its first run --, or a
+ *  fixed date: its first date field becomes a run of the text in the
+ *  field's format (the other date fields go), a shape without one gets
+ *  the text in the kept format.
+ *
+ *  @param shape - the date placeholder
+ *  @param date - the format of an updating date or the fixed text
+ *  @param lang - the language of new runs
+ */
+export const setDateField = (shape: Element, date: DateSetting, lang: string): void => {
+    const txBody = textBodyOf(shape, true)
+    if (txBody === null)
+        return
+    const doc = txBody.ownerDocument as Document
+    const fields = dateFields(txBody)
+    if ("fixed" in date) {
+        if (fields.length === 0) {
+            setBodyText(txBody, date.fixed, false, lang, true, true)
+            return
+        }
+        const [ first, ...rest ] = fields as [ Element, ...Element[] ]
+        const r = doc.createElementNS(NS_A, "a:r")
+        const rPr = childrenOf(first, [ "a:rPr" ])[0]
+        r.appendChild(rPr !== undefined ? rPr.cloneNode(true) : buildRunProps(doc, {}, lang))
+        const t = doc.createElementNS(NS_A, "a:t")
+        t.appendChild(doc.createTextNode(date.fixed))
+        r.appendChild(t)
+        first.parentNode?.replaceChild(r, first)
+        for (const field of rest)
+            field.parentNode?.removeChild(field)
+        return
+    }
+    if (fields.length > 0) {
+        for (const field of fields)
+            field.setAttribute("type", date.format)
+        return
+    }
+    const ps = childrenOf(txBody, [ "a:p" ])
+    const p = ps[0] ?? txBody.appendChild(doc.createElementNS(NS_A, "a:p")) as Element
+    for (const other of ps.slice(1))
+        txBody.removeChild(other)
+    const kept = childrenOf(p, [ "a:r" ]).map((run) => childrenOf(run, [ "a:rPr" ])[0])[0]
+    for (const old of childrenOf(p, [ "a:r", "a:br", "a:fld" ]))
+        p.removeChild(old)
+    const field = doc.createElementNS(NS_A, "a:fld")
+    field.setAttribute("id", DATE_FIELD_ID)
+    field.setAttribute("type", date.format)
+    field.appendChild(kept !== undefined ? kept.cloneNode(true) : buildRunProps(doc, {}, lang))
+    field.appendChild(doc.createElementNS(NS_A, "a:t"))
+    p.insertBefore(field, childrenOf(p, [ "a:endParaRPr" ])[0] ?? null)
+}
+
+/**
  *  Replace (or append to) the text content of a shape's txBody. A
  *  placeholder keeps the bullets of its list style.
  *
@@ -446,18 +665,7 @@ export const setBodyText = (txBody: Element, text: RichText, append: boolean, la
  */
 export const setShapeText = (shape: Element, text: RichText, append: boolean, lang: string, keep = false,
     listStyle: ListStyle | null = null): void => {
-    let txBody = firstElement(shape, "p:txBody")
-    if (txBody === null && shape.nodeName === "p:sp") {
-        /*  a shape without a text body gets one (after its style)  */
-        const doc = shape.ownerDocument as Document
-        txBody = doc.createElementNS(shape.namespaceURI, "p:txBody")
-        txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"))
-        txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"))
-        let anchor: Node | null = shape.firstChild
-        while (anchor !== null && !(anchor.nodeType === 1 && anchor.nodeName === "p:extLst"))
-            anchor = anchor.nextSibling
-        shape.insertBefore(txBody, anchor)
-    }
+    const txBody = textBodyOf(shape, false)
     if (txBody === null)
         throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' `
             + `(${shape.nodeName}) has no text body to take text`)

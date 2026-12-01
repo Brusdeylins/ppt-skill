@@ -23,13 +23,13 @@ import { BAND_TYPES, elementKey, keyPath, type AnimElement, type BandType, type 
 import { findEffect } from "../../core/anim/effects.js"
 import { appendEffects, type EffectSpec, type SequenceRef } from "../timing.js"
 import { writeTransition } from "../transition.js"
-import type { SchemeColor, ZOrder } from "../../schema/payloads.js"
+import type { RichText, SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
 import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.js"
 import { fitImage, imageSize, type Box, type ImageFit, type ImageSize } from "../image-size.js"
 import { slideFromLayout } from "../seed.js"
 import { digestBytes, type PictureShown } from "../guard.js"
-import { HLINK_ATTR, placeholderListStyle, setBodyText, setShapeText, type ListStyle } from "../text.js"
+import { HLINK_ATTR, notesListStyle, placeholderListStyle, setBodyText, setDateField, setShapeText, type ListStyle } from "../text.js"
 import { NS_A, NS_P, NS_R, childrenOf, colorElement, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
 import type { Package } from "./package.js"
 import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, type Repair } from "./repair.js"
@@ -435,6 +435,15 @@ const notesBodyText = (notes: Document, master: Document | null, lang: string): 
     return txBody
 }
 
+/**  write the text of a notes part's notes body: a bullet is always one
+     of the paragraph's own (state reads it back as written), its hanging
+     indent the inherited list style's where it has one  */
+const writeNotesBody = (notes: Document, master: Document | null, text: RichText, lang: string): void => {
+    const txBody = notesBodyText(notes, master, lang)
+    const style = notesListStyle(txBody.parentNode as Element, master)
+    setBodyText(txBody, text, false, lang, false, (lvl) => ({ bullet: false, hanging: style(lvl).hanging }))
+}
+
 /**
  *  Write the speaker notes of a slide. An existing notes part keeps
  *  everything but the text of its notes body (the slide's own copy when
@@ -445,20 +454,22 @@ const notesBodyText = (notes: Document, master: Document | null, lang: string): 
  *  @param pkg - the deck package
  *  @param slidePart - the slide part
  *  @param slideRels - the slide's relationships (edited in place)
- *  @param text - the notes text
+ *  @param text - the notes text: plain or paragraphs and runs (a bullet
+ *                where the notes master's list style shows none: a bullet
+ *                character)
  *  @param notesMaster - the deck's notes master part
  *  @param lang - the language of the notes text
  *  @param shared - whether the slide's notes part belongs to another
  *                  slide or none
  */
-const setNotes = async (pkg: Package, slidePart: string, slideRels: Document, text: string, notesMaster: string,
+const setNotes = async (pkg: Package, slidePart: string, slideRels: Document, text: RichText, notesMaster: string,
     lang: string, shared: boolean): Promise<void> => {
     const master = notesMaster !== "" && pkg.has(notesMaster) ? await pkg.xml(notesMaster) : null
     const current = pkg.targets(slidePart, slideRels).find((t) => t.kind === "notesSlide")?.target ?? null
     if (current !== null && pkg.has(current)) {
         const own = shared ? await unshareNotes(pkg, slidePart, slideRels) ?? current : current
         const notes = await pkg.xml(own)
-        setBodyText(notesBodyText(notes, master, lang), text, false, lang, false, true)
+        writeNotesBody(notes, master, text, lang)
         pkg.write(own, notes)
         return
     }
@@ -468,7 +479,7 @@ const setNotes = async (pkg: Package, slidePart: string, slideRels: Document, te
         + "<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>"
         + `<p:grpSpPr/>${notesShapes(master, lang)}</p:spTree></p:cSld>`
         + "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>")
-    setBodyText(notesBodyText(notes, master, lang), text, false, lang, false, true)
+    writeNotesBody(notes, master, text, lang)
     pkg.write(notesPart, notes)
     pkg.write(relsPartOf(notesPart),
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
@@ -872,6 +883,12 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             pass.copies.set(step.band, band.clone)
         else if (step.content === false)
             pass.copies.delete(step.band)
+
+        /*  a date's format or fixed text: on the layout's copy, else on
+            the slide's own date placeholder  */
+        if (step.date !== undefined)
+            for (const sp of band.clone !== null ? [ band.clone ] : bandShapes(pass.slide, step.band))
+                setDateField(sp, step.date, pass.work.lang)
     },
 
     notes: async (pass, step) => {

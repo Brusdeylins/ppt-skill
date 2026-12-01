@@ -23,10 +23,10 @@
 import { PptcError } from "../../infra/errors.js"
 import type { AnimExplainOp } from "../../schema/ops.js"
 import type { AnimStep, AnimType, ElementAddress, ExplainDefaults, ExplainHighlight, ExplainMove, ExplainStep,
-    ExplainTarget } from "../../schema/payloads.js"
+    ExplainTarget, Paragraph, RichText } from "../../schema/payloads.js"
 import { effectParams, findEffect } from "../anim/effects.js"
 import type { Frame } from "../model.js"
-import { replacePlain } from "../text-replace.js"
+import { replaceRichText } from "../text-replace.js"
 import type { LintWarning } from "../lint.js"
 import { fileStep, slideAddrOf, type AnimElement, type PlanContext, type OpHandler, type MotionPath, type PlannedAnimStep,
     type PlannedMotion, type SlidePlanEntry } from "./registry.js"
@@ -332,12 +332,17 @@ const checkVisibility = (steps: Visibility[][], actors: { step: number, el: Anim
 /**  the paragraphs of speaker notes  */
 const paragraphs = (text: string): string[] => text === "" ? [] : text.split("\n")
 
+/**  the plain text of a paragraph of rich notes  */
+const paragraphText = (p: Paragraph): string =>
+    p.runs?.map((r) => r.text).join("") ?? p.text ?? ""
+
 /**
  *  The speaker notes with what the steps say: the paragraphs of the
  *  sequence (`[n] ...`, `[Trigger n] ...`) a former anim.explain wrote
  *  give way to the new ones (`replace`) or are continued (`append`); the
- *  other paragraphs stay. The notes as the document leaves them so far
- *  are the base -- an earlier text.replace of the slide's notes applied.
+ *  other paragraphs stay -- with their formatting, when the notes are
+ *  rich text. The notes as the document leaves them so far are the base
+ *  -- an earlier text.replace of the slide's notes applied.
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
@@ -346,16 +351,17 @@ const paragraphs = (text: string): string[] => text === "" ? [] : text.split("\n
  *           made in them, null when the notes stay as they are
  */
 const explainNotes = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp):
-    { text: string, replaced: { op: number, count: number }[] } | null => {
+    { text: RichText, replaced: { op: number, count: number }[] } | null => {
     const says = op.steps.map((s) => s.say)
     const replaced: { op: number, count: number }[] = []
-    let base = entry.notes
-    if (base === null) {
+    let base: RichText = entry.notes ?? ""
+    if (entry.notes === null) {
         const part = entry.source.kind === "self" ? entry.source.part : null
-        base = part === null ? "" : ctx.deck.slides.find((s) => s.part === part)?.notes ?? ""
+        const slide = part === null ? undefined : ctx.deck.slides.find((s) => s.part === part)
+        base = slide?.notesParagraphs?.map((p): Paragraph => ({ ...p })) ?? slide?.notes ?? ""
         for (const { replace } of entry.stepsOf("replace"))
             if (replace.notes) {
-                const done = replacePlain(base, replace)
+                const done = replaceRichText(base, replace)
                 base = done.text
                 if (done.count > 0)
                     replaced.push({ op: replace.op, count: done.count })
@@ -364,24 +370,30 @@ const explainNotes = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp
     const label = op.on === undefined || op.on === "main" ? "" : `${addressText(op.on.click)} `
     const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     const mark = new RegExp(`^\\[${escaped}(\\d+)\\] `)
-    const lines = paragraphs(base)
+    /*  plain notes stay plain: a paragraph per line  */
+    const rich = typeof base === "string" ? null : base
+    const lines = typeof base === "string" ? paragraphs(base) : base.map(paragraphText)
     const mine = lines.flatMap((line, k) => mark.test(line) ? [ k ] : [])
     if (says.every((s) => s === undefined) && (op.mode === "append" || mine.length === 0))
         return null
     const offset = op.mode === "append" ? Math.max(0, ...mine.map((k) => Number(mark.exec(lines[k] as string)?.[1] ?? "0"))) : 0
     const block = says.flatMap((say, i) => say === undefined ? [] : [ `[${label}${offset + i + 1}] ${say}` ])
-    let out: string[]
+    const items: (string | Paragraph)[] = rich ?? lines
+    const blockItems: (string | Paragraph)[] = rich === null ? block : block.map((text) => ({ text }))
+    let out: (string | Paragraph)[]
     if (op.mode === "append") {
-        const after = mine.length === 0 ? lines.length : (mine.at(-1) as number) + 1
-        out = [ ...lines.slice(0, after), ...block, ...lines.slice(after) ]
+        const after = mine.length === 0 ? items.length : (mine.at(-1) as number) + 1
+        out = [ ...items.slice(0, after), ...blockItems, ...items.slice(after) ]
     }
     else {
-        const first = mine[0] ?? lines.length
-        const kept = lines.filter((_, k) => !mine.includes(k))
+        const first = mine[0] ?? items.length
+        const kept = items.filter((_, k) => !mine.includes(k))
         const insert = first - mine.filter((k) => k < first).length
-        out = [ ...kept.slice(0, insert), ...block, ...kept.slice(insert) ]
+        out = [ ...kept.slice(0, insert), ...blockItems, ...kept.slice(insert) ]
     }
-    return { text: out.join("\n"), replaced }
+    if (rich === null)
+        return { text: (out as string[]).join("\n"), replaced }
+    return { text: out.length === 0 ? "" : out as Paragraph[], replaced }
 }
 
 /**

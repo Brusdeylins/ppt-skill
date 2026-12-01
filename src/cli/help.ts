@@ -236,10 +236,14 @@ Options:
                    values -- x/y/size on scatter/bubble), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
-                   strike, super-/subscript, color, highlight, hyperlink,
-                   lang where it differs from the shape's;
-                   per paragraph bullet, spacing), which pass straight
-                   back into slide.fill; the slide's animations
+                   underline, strike, super-/subscript, color, highlight, hyperlink,
+                   lang where it differs from the shape's, charSpacing,
+                   caps; per paragraph bullet, spacing, indent, firstLine,
+                   tabs -- a bullet's standard hanging indent is not
+                   read), which pass straight back into slide.fill; text
+                   columns (columns, columnGap); formatted speaker notes
+                   as notesParagraphs (also on the text level; bullets
+                   and levels count as format there); the slide's animations
                    (animations: main, triggers [{ click, steps }]) as
                    anim.set takes them ('pptc help anim'), and its
                    transition (also on the text level; summary: its
@@ -248,7 +252,8 @@ Options:
                    RRGGBB, theme colors resolved (color map, lighter/
                    darker variants applied); a date placeholder reads
                    its field's last text (PowerPoint shows the current
-                   date; a fixed date: el.set text). This is the COMPLETE
+                   date) and the field's format (dateFormat; none: a
+                   fixed date -- set either with slide.fill "date"). This is the COMPLETE
                    structure: enough
                    to recreate or edit a styled table, diagram or code
                    block, so there is never a need to unzip the .pptx and
@@ -512,10 +517,14 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                                    "body":  { "text": "A\\nB" },
                                    "image": { "image": "photo.png",
                                               "fit": "crop" } },  // crop|contain|stretch
-                 "notes": "...", "footer": "...",
+                 "notes": "..." | [ paragraphs ],  // rich text as below
+                 "footer": "...",
                  "slideNumber": true, "date": false,  // show/remove (true on
                                             // a layout without one: the slide
                                             // keeps its own, if any)
+                 "date": { "format": "datetime4" }  // updating, in that
+                                            // format (datetime, datetime1-13)
+                 "date": { "fixed": "1 December 2026" }  // never changes
                  "background": { "color": "1F4E79" },
                  "hidden": true,            // optional: hide/show the slide
                  "section": "Teil 2",       // start a section at the slide
@@ -552,7 +561,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  longDashDotDot|sysDash|sysDot|sysDashDot|sysDashDotDot;
                  needs "border", but on a "line"),
                  "valign": top|middle|bottom, "margin": 0.1 | [l,t,r,b],
-                 "textDirection": horizontal|rotate90|rotate270|stacked
+                 "textDirection": horizontal|rotate90|rotate270|stacked,
+                 "columns": 2 (text columns, 1-16), "columnGap": 0.3 (")
                  (shape also "shape", "fontColor", "fontSize")
                shape presets: rect roundRect round1Rect round2SameRect
                  snip1Rect ellipse diamond triangle parallelogram
@@ -694,7 +704,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    selection pane; later ops address the new name; a
                    name another element beside it -- on the slide or in
                    the group -- is addressed by: E_ADDR_AMBIGUOUS; pptc
-                   never renames on its own)
+                   never renames on its own),
+                 "columns", "columnGap" (placeholder/textbox/shape: text
+                   columns 1-16 -- 1 is one column again -- and the gap
+                   in inches)
                -- also on elements planned earlier in the document (a
                   planned connector takes no frame and no hyperlink, a
                   planned image no border). Ops on one element compose
@@ -799,10 +812,16 @@ paragraphs { "text" | "runs", "level", "alignment", "bullet": true|
 "number"|false (true: the placeholder's own bullet where its level
 shows one, elsewhere a bullet character with hanging indent),
 "spaceBefore"/"spaceAfter" (pt),
-"lineSpacing" (1.5) }, runs { "text", "bold", "italic", "underline",
-"strike", "superscript", "subscript", "size", "font", "color",
-"highlight", "hyperlink", "lang" }; character fields on a paragraph
-apply to its runs that do not set them; "font" also takes the theme fonts
+"lineSpacing" (1.5), "indent" (left indent, inches), "firstLine" (the
+first line against "indent": positive indents it, negative hangs it),
+"tabs": [{ "pos": 2, "align": left|center|right|decimal }] (inches from
+the box's left edge; a tab character in the text jumps to the next) },
+runs { "text", "bold", "italic", "underline", "strike", "superscript",
+"subscript", "size", "font", "color", "highlight", "hyperlink", "lang",
+"charSpacing" (pt: + expands, - condenses), "caps": all|small|none };
+character fields on a paragraph apply to its runs that do not set them;
+speaker notes take the same rich text ('state' reads formatted notes
+as "notesParagraphs" next to the plain "notes"); "font" also takes the theme fonts
 "+mj-lt" (heading) and "+mn-lt" (body).
 Links: "hyperlink" takes a URL or a slide link "slide:SEL" -- slide:$ref,
 slide:id:256, slide:title:Agenda, slide:index:2 -- resolved after the

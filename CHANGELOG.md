@@ -329,6 +329,38 @@
   axes are not checked against a PowerPoint-made chart. Morph's pairing
   without `!!` is what PowerPoint was seen doing, not documented: the
   skill gives a pair that matters a `!!name`.
+- **Character and paragraph formats.** A run (and a paragraph, for its
+  runs that set none) takes `charSpacing` (pt, `a:rPr spc`) and `caps`
+  (`all`, `small`, `none` -- `cap`); a paragraph takes `indent` (the
+  left indent in inches, `marL`), `firstLine` (inches against it,
+  negative a hanging indent, `indent`) and `tabs` (`[{pos, align:
+  left|center|right|decimal}]`, `a:tabLst`). `el.add` textboxes and
+  shapes and `el.set`/`slide.fill` take them; PptxGenJS's output is
+  finished with what it cannot write. `state --level full` reads them
+  back in the same form -- a bullet's standard hanging indent (pptc's,
+  PptxGenJS's, PowerPoint's) is left out, so bulleted text reads as
+  before.
+- **Text columns.** `el.add` textboxes and shapes and `el.set` on
+  placeholders, textboxes and shapes take `columns` (1-16, `a:bodyPr
+  numCol`) and `columnGap` (inches, `spcCol`); `state` reads them back.
+- **Date format.** The fill field `date` takes `{format: "datetime1"}`
+  ... `"datetime13"` (or `"datetime"`, the language's default): an
+  updating date in that format -- the layout's copy of the date
+  placeholder gets it, a placeholder without a date field gets one --,
+  or `{fixed: "1 December 2026"}`: a date that never changes in place of
+  the field (in the field's format). `state` reads the format of an
+  updating date as the shape's `dateFormat`.
+- **Speaker notes as rich text.** `notes` (slide.add, slide.fill) takes
+  paragraphs and runs like shape text -- bold, italic, colour, bullets
+  (always a bullet of the paragraph's own, its hanging indent the notes
+  master's where it has one), levels; plain notes are written byte for
+  byte as before. `state` (text and full level) reads formatted notes as
+  `notesParagraphs` next to the plain `notes`; plain notes read as
+  before. `anim.explain` keeps the format of the notes paragraphs it
+  does not write, `text.replace notes: true` replaces in rich notes
+  planned in the same document. The `rev` hashes the format of rich
+  notes (decks without them keep their `rev`). `state` reads a run's
+  `underline` too (a body with underlined runs lists its paragraphs).
 
 ## 1.2.0
 

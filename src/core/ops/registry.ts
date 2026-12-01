@@ -179,6 +179,10 @@ export const keyWithin = (key: string, of: string): boolean => key === of || key
 
 export type { BandType }
 
+/**  the format of an updating date or the text of a fixed one
+     (slide.fill `date`)  */
+export type DateSetting = { format: string } | { fixed: string }
+
 /**  the band types in the order their layout copies enter a slide  */
 export const BAND_TYPES: readonly BandType[] = [ "ftr", "sldNum", "dt" ]
 
@@ -253,10 +257,11 @@ export type SlideStep =
     /**  a solid background colour  */
     | { kind: "background", color: string }
     /**  a footer-band placeholder set anew: the footer text, `true` to
-         show the layout's copy, `false` to remove it  */
-    | { kind: "band", band: BandType, content: string | boolean }
+         show the layout's copy, `false` to remove it; a date's format or
+         fixed text (`date`)  */
+    | { kind: "band", band: BandType, content: string | boolean, date?: DateSetting }
     /**  the speaker notes  */
-    | { kind: "notes", text: string }
+    | { kind: "notes", text: RichText }
     /**  an element el.add generates: it enters in front, then moves where
          its `zOrder` says  */
     | { kind: "add", element: PlannedElement, zOrder: ZOrder }
@@ -450,7 +455,7 @@ export class SlidePlanEntry {
     }
 
     /**  speaker notes to set, null = leave untouched  */
-    get notes(): string | null {
+    get notes(): RichText | null {
         return this.stepsOf("notes").at(-1)?.text ?? null
     }
 

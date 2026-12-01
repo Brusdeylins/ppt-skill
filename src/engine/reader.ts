@@ -705,8 +705,8 @@ const description = (node: Element, chain: Chain = []): Pick<ShapeInfo, "rotatio
     }
 }
 
-/**  the anchoring and inner margin a text body sets (`a:bodyPr`)  */
-const bodyLayout = (bodyPr: Element | null): Pick<ShapeInfo, "valign" | "margin"> => {
+/**  the anchoring, inner margin and columns a text body sets (`a:bodyPr`)  */
+const bodyLayout = (bodyPr: Element | null): Pick<ShapeInfo, "valign" | "margin" | "columns" | "columnGap"> => {
     if (bodyPr === null)
         return {}
     const valign = ({ t: "top", ctr: "middle", b: "bottom" } as const)[bodyPr.getAttribute("anchor") as "t" | "ctr" | "b"]
@@ -716,9 +716,13 @@ const bodyLayout = (bodyPr: Element | null): Pick<ShapeInfo, "valign" | "margin"
         const v = Number(bodyPr.getAttribute(attr) ?? "")
         return emuToInch((bodyPr.getAttribute(attr) ?? "") !== "" && Number.isFinite(v) ? v : def)
     }) as [ number, number, number, number ]
+    const columns = Number(bodyPr.getAttribute("numCol") ?? "1")
+    const columnGap = lengthOf(bodyPr, "spcCol")
     return {
         ...(valign !== undefined && { valign }),
-        ...(set && { margin: margin.every((m) => m === margin[0]) ? margin[0] : margin })
+        ...(set && { margin: margin.every((m) => m === margin[0]) ? margin[0] : margin }),
+        ...(Number.isInteger(columns) && columns > 1 && { columns }),
+        ...(columnGap !== undefined && { columnGap })
     }
 }
 
@@ -746,6 +750,9 @@ const runStyle = (r: Element, colors: Record<string, string>, linkOf: LinkOf): R
         out.bold = true
     if (rPr.getAttribute("i") === "1")
         out.italic = true
+    const u = rPr.getAttribute("u")
+    if (u !== null && u !== "" && u !== "none")
+        out.underline = true
     const strike = rPr.getAttribute("strike")
     if (strike !== null && strike !== "" && strike !== "noStrike")
         out.strike = true
@@ -760,6 +767,12 @@ const runStyle = (r: Element, colors: Record<string, string>, linkOf: LinkOf): R
     const highlight = colorOf(childOf(rPr, ["a:highlight"]), colors)
     if (highlight !== undefined)
         out.highlight = highlight
+    const spc = Number(rPr.getAttribute("spc") ?? "0")
+    if (Number.isFinite(spc) && spc !== 0)
+        out.charSpacing = spc / 100
+    const cap = rPr.getAttribute("cap")
+    if (cap === "all" || cap === "small")
+        out.caps = cap
     return out
 }
 
@@ -807,20 +820,62 @@ const spacingOf = (pPr: Element, tag: string, unit: "a:spcPts" | "a:spcPct"): nu
     return unit === "a:spcPts" ? Number(val) / 100 : Number(val) / 100000
 }
 
+/**  the OOXML alignments of a tab stop  */
+const TAB_ALIGN_OF: Record<string, "center" | "right" | "decimal"> = { ctr: "center", r: "right", dec: "decimal" }
+
+/**  an EMU length attribute in inches, undefined when absent, invalid or 0  */
+const lengthOf = (el: Element, attr: string): number | undefined => {
+    const v = Number(el.getAttribute(attr) ?? "")
+    return (el.getAttribute(attr) ?? "") === "" || !Number.isFinite(v) || v === 0 ? undefined : emuToInch(v)
+}
+
+/**  the hanging indents in EMU a bullet comes with when written by
+     pptc and PptxGenJS (27 pt) or PowerPoint (22.5 pt, 18 pt): `marL`
+     one per level  */
+const BULLET_HANGS = [ 342900, 285750, 228600 ]
+
+/**  a paragraph's indents and tab stops as a paragraph takes them, and
+     whether they are a format of their own -- the hanging indent a
+     bullet comes with is neither read nor one (`bullet` writes it)  */
+const paragraphLayout = (pPr: Element): { layout: Pick<ParaInfo, "indent" | "firstLine" | "tabs">, own: boolean } => {
+    const bulleted = childOf(pPr, ["a:buChar", "a:buAutoNum", "a:buBlip"]) !== null
+    const hang = -Number(pPr.getAttribute("indent") ?? "0")
+    const level = Number(pPr.getAttribute("lvl") ?? "0")
+    const standard = bulleted && BULLET_HANGS.includes(hang) && Number(pPr.getAttribute("marL") ?? "0") === hang * (level + 1)
+    const indent = standard ? undefined : lengthOf(pPr, "marL")
+    const firstLine = standard ? undefined : lengthOf(pPr, "indent")
+    const tabs = elements(childOf(pPr, ["a:tabLst"]) ?? pPr, "a:tab").filter((t) => t.parentNode?.nodeName === "a:tabLst")
+        .map((t) => {
+            const align = TAB_ALIGN_OF[t.getAttribute("algn") ?? "l"]
+            return { pos: emuToInch(Number(t.getAttribute("pos") ?? "0") || 0), ...(align !== undefined && { align }) }
+        })
+    return {
+        layout: {
+            ...(indent !== undefined && { indent }),
+            ...(firstLine !== undefined && { firstLine }),
+            ...(tabs.length > 0 && { tabs })
+        },
+        own: tabs.length > 0 || indent !== undefined || firstLine !== undefined
+    }
+}
+
 /**  Break a text body into paragraphs and runs, but only when it carries
      explicit run formatting (a per-run font, bold or italic, a language
      other than the element's) -- e.g. a monospace code block, an emphasized
      word or an English term in German text. Returns undefined for plain
      uniform text, where the flat `text` already says everything and the
-     extra structure would only be noise.  */
-const richParagraphs = (txBody: Element, colors: Record<string, string>, linkOf: LinkOf, lang?: string): ParaInfo[] | undefined => {
+     extra structure would only be noise. In speaker notes (`structured`)
+     a bullet or a level is formatting too -- a placeholder's bullets come
+     from its list style, the notes' are the speaker's own.  */
+const richParagraphs = (txBody: Element, colors: Record<string, string>, linkOf: LinkOf, lang?: string,
+    structured = false): ParaInfo[] | undefined => {
     const paras: ParaInfo[] = []
     let formatted = false
     for (const p of elements(txBody, "a:p")) {
         const runs = paragraphRuns(p, colors, linkOf, lang)
-        if (runs.some((rn) => rn.font !== undefined || rn.bold === true || rn.italic === true
+        if (runs.some((rn) => rn.font !== undefined || rn.bold === true || rn.italic === true || rn.underline === true
             || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== undefined
-            || rn.hyperlink !== undefined || rn.lang !== undefined))
+            || rn.hyperlink !== undefined || rn.lang !== undefined || rn.charSpacing !== undefined || rn.caps !== undefined))
             formatted = true
         const para: ParaInfo = { runs }
         const pPr = firstElement(p, "a:pPr")
@@ -843,6 +898,10 @@ const richParagraphs = (txBody: Element, colors: Record<string, string>, linkOf:
                 para.spaceAfter = spaceAfter
             if (lineSpacing !== undefined)
                 para.lineSpacing = lineSpacing
+            const { layout, own } = paragraphLayout(pPr)
+            Object.assign(para, layout)
+            if (own || (structured && (para.level !== undefined || para.bullet === true || para.bullet === "number")))
+                formatted = true
         }
         paras.push(para)
     }
@@ -977,6 +1036,11 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 if (lang !== null && lang !== undefined && lang !== "")
                     shape.lang = lang
             }
+            /*  an updating date: the format of its first date field  */
+            const date = txBody === null ? undefined
+                : elements(txBody, "a:fld").map((f) => f.getAttribute("type") ?? "").find((t) => /^datetime\d*$/.test(t))
+            if (date !== undefined)
+                shape.dateFormat = date
             if (txBody !== null) {
                 const paras = richParagraphs(txBody, colors, linkOf, shape.lang)
                 if (paras !== undefined)
@@ -1046,6 +1110,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         /*  speaker notes  */
         const notesPart = slideRels.find((r) => r.kind === "notesSlide")?.target ?? null
         let notes: string | null = null
+        let notesParagraphs: ParaInfo[] | undefined
         if (notesPart !== null) {
             const notesText = await archive.text(notesPart)
             if (notesText !== null) {
@@ -1053,6 +1118,13 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 const body = elements(notesDoc, "p:sp")
                     .find((sp) => phFacts(sp)?.kind === "body")
                 notes = body === undefined ? null : (drawingText(body) || null)
+                const txBody = body === undefined ? null : firstElement(body, "p:txBody")
+                if (notes !== null && txBody !== null) {
+                    /*  theme colours resolve through the first master's theme  */
+                    const lang = firstElement(txBody, "a:rPr")?.getAttribute("lang")
+                    notesParagraphs = richParagraphs(txBody, await themes.palette(), () => undefined,
+                        lang === null || lang === undefined || lang === "" ? undefined : lang, true)
+                }
             }
         }
         /*  slide visibility: `show="0"` (or "false") on the <p:sld> root is PowerPoint's
@@ -1062,7 +1134,8 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         /*  the animations, their targets by element address  */
         const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null)
         const transition = readTransition(doc)
-        slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, hidden, part, section: sectionOf.get(id) ?? null,
+        slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, ...notesParagraphs !== undefined && { notesParagraphs },
+            hidden, part, section: sectionOf.get(id) ?? null,
             slots, ...animations !== null && { animations }, ...transition !== null && { transition } })
     }
 
@@ -1083,6 +1156,9 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         /*  notes live in their own part: hash them too, or a notes-only edit
             by someone else would pass an --expect-rev check  */
         rev: contentHash(...hashParts, JSON.stringify(slides.map((s) => [ s.id, s.notes ])),
+            /*  the format of rich notes too (plain decks hash as before)  */
+            ...(slides.some((s) => s.notesParagraphs !== undefined)
+                ? [ JSON.stringify(slides.map((s) => s.notesParagraphs ?? null)) ] : []),
             ...(sections.length > 0 ? [ JSON.stringify(sections) ] : []),
             /*  chart data lives in the chart parts: hash it too, or a data
                 edit would pass an --expect-rev check  */

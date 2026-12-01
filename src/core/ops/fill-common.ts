@@ -15,10 +15,10 @@ import { lintFontSize, lintPlaceholderText, richTextSizes, richTextToPlain } fro
 import { isFooterKind, seedPlaceholderName, type BandType, type Layout, type Placeholder, type PlaceholderKind,
     type ShapeInfo } from "../model.js"
 import type { PlaceholderFill } from "../../schema/ops.js"
-import type { Transition } from "../../schema/payloads.js"
+import type { DateField, RichText, Transition } from "../../schema/payloads.js"
 import { planTransition } from "./transition.js"
 import { dropEdits, fileBand, fileStep, selectableEntries, slideAddrOf, stepTarget, supersedeText, type PlanContext,
-    type SlidePlanEntry, type SlideStep } from "./registry.js"
+    type DateSetting, type SlidePlanEntry, type SlideStep } from "./registry.js"
 import { startSection } from "./sections.js"
 
 /**
@@ -106,12 +106,12 @@ export const resolvePlaceholderKey = (layout: Layout, key: string): Placeholder 
 /**  the fill-capable fields shared by slide.add and slide.fill payloads  */
 export interface FillProps {
     placeholders?: Record<string, PlaceholderFill> | undefined
-    notes?: string | undefined
+    notes?: RichText | undefined
     footer?: string | undefined
     background?: { color: string } | undefined
     hidden?: boolean | undefined
     slideNumber?: boolean | undefined
-    date?: boolean | undefined
+    date?: DateField | undefined
     section?: string | undefined
     transition?: Transition | undefined
 }
@@ -253,7 +253,7 @@ export const bandTag = (entry: SlidePlanEntry, shape: ShapeInfo): BandType | und
  *  @param content - the footer text, true to show the layout's copy,
  *                   false to remove the placeholder
  */
-const planBand = (ctx: PlanContext, entry: SlidePlanEntry, band: BandType, content: string | boolean): void => {
+const planBand = (ctx: PlanContext, entry: SlidePlanEntry, band: BandType, content: string | boolean, date?: DateSetting): void => {
     const names = ownBand(ctx, entry, band).map((sh) => sh.name)
     const ours = (s: SlideStep): boolean => {
         const target = stepTarget(s)
@@ -273,7 +273,7 @@ const planBand = (ctx: PlanContext, entry: SlidePlanEntry, band: BandType, conte
             else if (s.kind === "zOrder")
                 s.band = band
     }
-    fileBand(entry, { kind: "band", band, content }, addressing, (s) => s.kind === "remove" && ours(s))
+    fileBand(entry, { kind: "band", band, content, ...date !== undefined && { date } }, addressing, (s) => s.kind === "remove" && ours(s))
 }
 
 /**
@@ -357,7 +357,7 @@ export const planFill = (ctx: PlanContext, entry: SlidePlanEntry, fill: FillProp
     if (fill.slideNumber !== undefined)
         planBand(ctx, entry, "sldNum", fill.slideNumber)
     if (fill.date !== undefined)
-        planBand(ctx, entry, "dt", fill.date)
+        planBand(ctx, entry, "dt", fill.date !== false, typeof fill.date === "object" ? fill.date : undefined)
     if (fill.section !== undefined)
         startSection(ctx, entry, fill.section, added)
     if (fill.transition !== undefined)

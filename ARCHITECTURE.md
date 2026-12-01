@@ -59,7 +59,7 @@ second leaf: every layer above may import it, it imports nothing but zod.
 | `core/table-styles.ts` | PowerPoint's 74 built-in table styles (name and fixed GUID, verified against Microsoft's list and LibreOffice's predefined styles) and the resolution of a style name or GUID -- built in or defined in the deck's `ppt/tableStyles.xml` -- to the `a:tableStyleId` GUID, and back to a name |
 | `core/ops/sections.ts` | sections in the plan: modelled on first use (the deck's sections, entries filed by the engine's rule), then section starts (`section` fill field: splits, "Default Section"), `section.rename`, `section.rm`, and added/copied/moved slides joining their predecessor's section |
 | `core/ops/planner.ts` | registry assembly, rev check, whole-document planning, slide links (`slide:SEL`) resolved against the plan after the whole document |
-| `engine/reader.ts` | read-only OOXML: TemplateInfo, DeckState, rev hashing |
+| `engine/reader.ts` | read-only OOXML: TemplateInfo, DeckState, rev hashing; rich text read back only where it carries formatting (`paragraphs`; speaker notes as `notesParagraphs`, where a bullet or level counts too) |
 | `engine/seed.ts` | slides and decks from layouts: `slideFromLayout` (empty slide with cloned placeholders `PptcPh-<idx>`), `buildEmptyDeck` for `new` |
 | `engine/inplace/engine.ts` | `runSession`: package repairs, slide structure, slide classification (touched, repairs), one pass per touched slide, slide list, package-wide steps, self-checks (verify, content guard, byte guard), atomic write; `preflight` for `--dry-run` |
 | `engine/inplace/package.ts` | part-level package access; rel-graph clone under fresh names (`slide.copy`, transplanted parts) |
@@ -71,7 +71,7 @@ second leaf: every layer above may import it, it imports nothing but zod.
 | `engine/inplace/workbook.ts` | the cells of a chart's embedded workbook: names, categories and values written (shared strings, styles of the neighbouring cells), the old ones and empty points emptied, shared strings no cell uses dropped (counts kept right), dimension, the table over the data and its column names, a stale calculation chain dropped |
 | `engine/chart.ts` | the data of a chart part as cached: groups, series in plot order, names, categories, values -- read back by `state` and by the data update |
 | `engine/inplace/transplant.ts` | `el.add`: one PptxGenJS deck per apply (one generator slide per target slide), shapes moved by object name with their parts; a slide link PptxGenJS carried as a URL becomes a link marker again |
-| `engine/text.ts` | DOM rich-text builder (`a:p`/`a:r`/`a:t`), every run with its `lang`; link markers of runs and whole elements; el.set's kept format (first paragraph's and run's properties, the given fields merged in); `\v` as a line break (`a:br`); bullet characters where the inherited list style shows none (a placeholder's style resolved level by level: slide, layout, master placeholder, master text style); text.replace on a body's runs (fields and line breaks separate) |
+| `engine/text.ts` | DOM rich-text builder (`a:p`/`a:r`/`a:t`), every run with its `lang`; link markers of runs and whole elements; el.set's kept format (first paragraph's and run's properties, the given fields merged in); `\v` as a line break (`a:br`); bullet characters where the inherited list style shows none (a placeholder's style resolved level by level: slide, layout, master placeholder, master text style; the notes body's: notes master placeholder, `p:notesStyle`); character spacing, capitals, indents, tab stops, text columns -- on el.add's generated text too (`finishText`: PptxGenJS writes one `a:p` per paragraph, one `a:r` per non-empty run piece); a date placeholder's format or fixed date (`setDateField`); text.replace on a body's runs (fields and line breaks separate) |
 | `engine/lang.ts` | the deck language of written text: `pptcDeckLang`, else the deck's default text language, else the first run language, else `en-US` |
 | `engine/image-size.ts` | pixel size from image headers (PNG, JPEG, GIF, WebP, BMP, SVG) and the crop/contain/stretch fit of an image into a frame |
 | `engine/elements.ts` | ElementSpec → PptxGenJS calls on a generator slide, and the finishing of its output for what PptxGenJS cannot write: theme colors (passed as hex tokens, turned into `a:schemeClr`), text without a color (a token whose fill is removed, so it inherits -- on a fill the theme's `dk1`/`lt1` by contrast), `\v` line breaks (soft breaks), one `a:pPr` per paragraph, picture crops, a scatter chart's x-axis format, an area chart's grouping, a table's style options and style (a styled table without pptc's own header format and cell borders) |
@@ -298,7 +298,8 @@ effects at the end of the pass).
   replaced, removed and copied, slide.morph series with the pairing;
   anim.explain on the diagram: a token along straight and elbow
   connectors, highlights, paragraph builds, waits, a trigger's
-  explainer, re-runs, the notes)
+  explainer, re-runs, the notes; character and paragraph formats, text
+  columns, date formats and rich notes)
 - `test/integration/` -- real write path against the committed neutral
   template fixture, incl. all-or-nothing and rev semantics
 - `test/integration/untouched.test.ts` -- every part of every untouched
@@ -310,7 +311,8 @@ effects at the end of the pass).
   copies and removals, the animations read back after anim ops and
   anim.explain (with its notes paragraph), el.rm, copies and renames,
   the transitions after the field, slide.morph and
-  copies) after every apply; long runs via
+  copies, rich notes, the character and paragraph formats and columns of
+  textboxes) after every apply; long runs via
   `PPTC_FUZZ_ROUNDS` and `PPTC_FUZZ_SEEDS`
 - `test/integration/stress.test.ts` -- agent-like sessions: many applies in
   a row covering every op kind and element type, plus seeded-random edit

@@ -180,18 +180,33 @@ field with its layout content -- on a layout without that placeholder
 the slide keeps its own, if any --, `false` removes it; the date field
 shows the CURRENT date when the deck opens, in the layout's format --
 `state` reads the date it last showed, which may be old: never "correct"
-it. Only when the user wants a fixed date, set it with `el.set` `text`
-on the date placeholder; that replaces the field), `background`,
+it. `date: {format: "datetime4"}` keeps it updating in another format
+(`datetime1`-`datetime13`, `datetime` = the language's default; how a
+format looks depends on the deck language -- en-US: `datetime1`
+12/1/2026, `datetime3` 1 December 2026, `datetime4` December 1, 2026,
+`datetime10` 13:30; `pptc help ops`), `date: {fixed: "1 December 2026"}`
+puts a date that never changes in place of the field. Only on the user's
+request -- ASK which format or which fixed text they want instead of
+picking one; `state --level full` shows the date placeholder's
+`dateFormat` (none: a fixed date)), `background`,
 `hidden`, `section` and `transition` (see "Transitions and Morph");
 `slide.fill` also `layout` (layout change, see below).
 
 Text and colors (every op that writes text or color): rich text paragraphs
 take `level`, `alignment`, `bullet` (`true`, `"number"`, `false`),
-`spaceBefore`/`spaceAfter` (pt), `lineSpacing` (multiple) -- `bullet:
+`spaceBefore`/`spaceAfter` (pt), `lineSpacing` (multiple), `indent`
+(left indent in inches), `firstLine` (inches against `indent`: positive
+indents the first line, negative hangs it -- e.g. `{indent: 0.5,
+firstLine: -0.5}` for a label in front of wrapped text), `tabs` (`[{pos:
+2, align: "right"}]`, inches from the box's left edge, `left`/`center`/
+`right`/`decimal`; a tab character `\t` in the text jumps to the next
+stop -- for aligned label/value lines, never several spaces) -- `bullet:
 true` is the placeholder's own bullet where its level shows one,
 elsewhere (subtitle, caption, textbox, shape, cell) a bullet character; runs
 take `bold`, `italic`, `underline`, `strike`, `superscript`, `subscript`,
-`size`, `font`, `color`, `highlight`, `hyperlink`, `lang` -- the same
+`size`, `font`, `color`, `highlight`, `hyperlink`, `lang`, `charSpacing`
+(pt; positive spreads the letters, negative condenses), `caps` (`all`,
+`small`; `none` undoes capitals the template gives) -- the same
 fields on a paragraph apply to its runs that do not set them (`{size: 28,
 runs: [...]}` sizes them all; the overflow estimate counts it). `state`
 reads a run's `lang` back where it differs from the shape's -- pass it
@@ -211,7 +226,27 @@ and backgrounds `bg1`/`bg2` (they follow the master's color map, also on
 dark templates); `dk1`/`lt1`/`dk2`/`lt2` only for absolute contrast on
 images (see color-roles.md). A `fill` takes `transparency` in percent
 (0 opaque - 100 invisible). Without `lang` text gets the deck
-language (`pptcDeckLang`). There is NO shrink-to-fit.
+language (`pptcDeckLang`). There is NO shrink-to-fit. Text columns: a
+textbox or shape (`el.add`) and a placeholder, textbox or shape
+(`el.set`) take `columns` (1-16; 1 is one column again) and `columnGap`
+(inches) -- the text flows from column to column; the capacity estimate
+does not split the box, so check the slide after a long text. `state
+--level full` reads every one of these fields back in the form the ops
+take them (`charSpacing`, `caps` on runs; `indent`, `firstLine`, `tabs`
+on paragraphs -- a bullet's standard hanging indent is not shown;
+`columns`, `columnGap` on the shape): pass them back unchanged when you
+rewrite the text, or `el.set` `text` keeps the first paragraph's and
+run's format anyway.
+
+Speaker notes take the same rich text as a shape: plain text (a line per
+paragraph) or paragraphs with runs -- `bold`, `italic`, `color`,
+`bullet`, `level`, ... (`notes: [{runs: [{text: "Key point:", bold:
+true}, {text: " say it slowly"}]}, {text: "first", bullet: true}]`).
+Plain notes stay plain. `state` (text and full level) reads formatted
+notes as `notesParagraphs` next to the plain `notes`; when you change
+such notes, give the paragraphs back with your change instead of a plain
+string, which would drop their formatting. `anim.explain` keeps the
+formatting of the paragraphs it does not write.
 
 `el.add` element fields (authoritative: `schema el.add`):
 

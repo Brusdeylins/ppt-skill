@@ -10,9 +10,9 @@
 */
 
 import { z } from "zod"
-import { AnimSequenceSchema, AnimStepSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, DashSchema, ElementAddressSchema,
-    ElementSchema, ExplainDefaultsSchema, ExplainStepSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextStringSchema,
-    TransitionAdvanceSchema, TransitionSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
+import { AnimSequenceSchema, AnimStepSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, ColumnGapSchema, DashSchema, DateFieldSchema, ElementAddressSchema,
+    ElementSchema, ExplainDefaultsSchema, ExplainStepSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextColumnsSchema,
+    TextStringSchema, TransitionAdvanceSchema, TransitionSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
 
 /**
  *  Slide selector grammar:
@@ -58,7 +58,10 @@ export const SectionNameSchema = XmlStringSchema.min(1).max(255)
 /**  Shared shape of the `fill` payload used by slide.add and slide.fill.  */
 const fillProps = {
     placeholders: z.record(PlaceholderKeySchema, PlaceholderFillSchema).optional(),
-    notes: TextStringSchema.optional(),
+    /**  the speaker notes: plain text (a line per paragraph) or
+         paragraphs with runs as shape text takes them (bold, italic,
+         colour, bullets, levels, ...)  */
+    notes: RichTextSchema.optional(),
     footer: TextStringSchema.optional(),
     background: z.object({ color: ColorSchema }).strict().optional(),
     /**  hide ("Hide Slide", `show="0"`) or show the slide; omitted leaves the
@@ -67,9 +70,11 @@ const fillProps = {
     /**  show the slide number (`true`: the layout's slide-number placeholder
          with its field) or remove it (`false`); omitted leaves it as it is  */
     slideNumber: z.boolean().optional(),
-    /**  show the date (`true`: the layout's date placeholder with its field)
-         or remove it (`false`); omitted leaves it as it is  */
-    date: z.boolean().optional(),
+    /**  show the date (`true`: the layout's date placeholder with its
+         field, updating in the layout's format; `{format: "datetime4"}`
+         updating in that format; `{fixed: "1 December 2026"}` a date that
+         never changes) or remove it (`false`); omitted leaves it as it is  */
+    date: DateFieldSchema.optional(),
     /**  start a PowerPoint section of this name at the slide (created if
          missing): it runs up to the next section start, so a slide inside
          a section splits it  */
@@ -156,7 +161,7 @@ const RowCellSchema = z.union([RichTextSchema, z.number(), z.boolean()])
 /**  the fields of `el.set` that change something  */
 const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "dash", "fontColor", "altText", "title",
     "hyperlink", "image", "cells", "addRows", "removeRows", "addCols", "removeCols", "style", "banding", "data", "zOrder",
-    "rename" ] as const
+    "rename", "columns", "columnGap" ] as const
 
 /**  the fields of an el.set cell that change something  */
 const CELL_FIELDS = [ "text", "fill", "color", "bold", "align" ] as const
@@ -253,7 +258,11 @@ const elSetFields = {
     /**  a new name of the element (`cNvPr@name`, as the selection pane
          shows it): later ops address it by this name; a name another
          element of the slide (or of the group) is addressed by fails  */
-    rename: XmlStringSchema.min(1).max(255).optional()
+    rename: XmlStringSchema.min(1).max(255).optional(),
+    /**  text columns of a placeholder, textbox or shape (1-16; 1: one
+         column again) and the gap between them in inches  */
+    columns: TextColumnsSchema.optional(),
+    columnGap: ColumnGapSchema.optional()
 }
 
 /**  an el.set needs a field that changes something  */

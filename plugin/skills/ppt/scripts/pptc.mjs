@@ -19655,10 +19655,14 @@ Options:
                    values -- x/y/size on scatter/bubble), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
-                   strike, super-/subscript, color, highlight, hyperlink,
-                   lang where it differs from the shape's;
-                   per paragraph bullet, spacing), which pass straight
-                   back into slide.fill; the slide's animations
+                   underline, strike, super-/subscript, color, highlight, hyperlink,
+                   lang where it differs from the shape's, charSpacing,
+                   caps; per paragraph bullet, spacing, indent, firstLine,
+                   tabs -- a bullet's standard hanging indent is not
+                   read), which pass straight back into slide.fill; text
+                   columns (columns, columnGap); formatted speaker notes
+                   as notesParagraphs (also on the text level; bullets
+                   and levels count as format there); the slide's animations
                    (animations: main, triggers [{ click, steps }]) as
                    anim.set takes them ('pptc help anim'), and its
                    transition (also on the text level; summary: its
@@ -19667,7 +19671,8 @@ Options:
                    RRGGBB, theme colors resolved (color map, lighter/
                    darker variants applied); a date placeholder reads
                    its field's last text (PowerPoint shows the current
-                   date; a fixed date: el.set text). This is the COMPLETE
+                   date) and the field's format (dateFormat; none: a
+                   fixed date -- set either with slide.fill "date"). This is the COMPLETE
                    structure: enough
                    to recreate or edit a styled table, diagram or code
                    block, so there is never a need to unzip the .pptx and
@@ -19916,10 +19921,14 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                                    "body":  { "text": "A\\nB" },
                                    "image": { "image": "photo.png",
                                               "fit": "crop" } },  // crop|contain|stretch
-                 "notes": "...", "footer": "...",
+                 "notes": "..." | [ paragraphs ],  // rich text as below
+                 "footer": "...",
                  "slideNumber": true, "date": false,  // show/remove (true on
                                             // a layout without one: the slide
                                             // keeps its own, if any)
+                 "date": { "format": "datetime4" }  // updating, in that
+                                            // format (datetime, datetime1-13)
+                 "date": { "fixed": "1 December 2026" }  // never changes
                  "background": { "color": "1F4E79" },
                  "hidden": true,            // optional: hide/show the slide
                  "section": "Teil 2",       // start a section at the slide
@@ -19956,7 +19965,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  longDashDotDot|sysDash|sysDot|sysDashDot|sysDashDotDot;
                  needs "border", but on a "line"),
                  "valign": top|middle|bottom, "margin": 0.1 | [l,t,r,b],
-                 "textDirection": horizontal|rotate90|rotate270|stacked
+                 "textDirection": horizontal|rotate90|rotate270|stacked,
+                 "columns": 2 (text columns, 1-16), "columnGap": 0.3 (")
                  (shape also "shape", "fontColor", "fontSize")
                shape presets: rect roundRect round1Rect round2SameRect
                  snip1Rect ellipse diamond triangle parallelogram
@@ -20098,7 +20108,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    selection pane; later ops address the new name; a
                    name another element beside it -- on the slide or in
                    the group -- is addressed by: E_ADDR_AMBIGUOUS; pptc
-                   never renames on its own)
+                   never renames on its own),
+                 "columns", "columnGap" (placeholder/textbox/shape: text
+                   columns 1-16 -- 1 is one column again -- and the gap
+                   in inches)
                -- also on elements planned earlier in the document (a
                   planned connector takes no frame and no hyperlink, a
                   planned image no border). Ops on one element compose
@@ -20203,10 +20216,16 @@ paragraphs { "text" | "runs", "level", "alignment", "bullet": true|
 "number"|false (true: the placeholder's own bullet where its level
 shows one, elsewhere a bullet character with hanging indent),
 "spaceBefore"/"spaceAfter" (pt),
-"lineSpacing" (1.5) }, runs { "text", "bold", "italic", "underline",
-"strike", "superscript", "subscript", "size", "font", "color",
-"highlight", "hyperlink", "lang" }; character fields on a paragraph
-apply to its runs that do not set them; "font" also takes the theme fonts
+"lineSpacing" (1.5), "indent" (left indent, inches), "firstLine" (the
+first line against "indent": positive indents it, negative hangs it),
+"tabs": [{ "pos": 2, "align": left|center|right|decimal }] (inches from
+the box's left edge; a tab character in the text jumps to the next) },
+runs { "text", "bold", "italic", "underline", "strike", "superscript",
+"subscript", "size", "font", "color", "highlight", "hyperlink", "lang",
+"charSpacing" (pt: + expands, - condenses), "caps": all|small|none };
+character fields on a paragraph apply to its runs that do not set them;
+speaker notes take the same rich text ('state' reads formatted notes
+as "notesParagraphs" next to the plain "notes"); "font" also takes the theme fonts
 "+mj-lt" (heading) and "+mn-lt" (body).
 Links: "hyperlink" takes a URL or a slide link "slide:SEL" -- slide:$ref,
 slide:id:256, slide:title:Agenda, slide:index:2 -- resolved after the
@@ -21122,7 +21141,7 @@ var bandTag = (entry, shape) => {
   const content = band === null ? null : entry.bandContent(band);
   return band === null || content === null || content === false ? void 0 : band;
 };
-var planBand = (ctx, entry, band, content) => {
+var planBand = (ctx, entry, band, content, date5) => {
   const names = ownBand(ctx, entry, band).map((sh) => sh.name);
   const ours = (s) => {
     const target = stepTarget(s);
@@ -21142,7 +21161,7 @@ var planBand = (ctx, entry, band, content) => {
       else if (s.kind === "zOrder")
         s.band = band;
   }
-  fileBand(entry, { kind: "band", band, content }, addressing, (s) => s.kind === "remove" && ours(s));
+  fileBand(entry, { kind: "band", band, content, ...date5 !== void 0 && { date: date5 } }, addressing, (s) => s.kind === "remove" && ours(s));
 };
 var planFill = (ctx, entry, fill, added = false) => {
   const layout = entryLayout(ctx, entry);
@@ -21208,7 +21227,7 @@ var planFill = (ctx, entry, fill, added = false) => {
   if (fill.slideNumber !== void 0)
     planBand(ctx, entry, "sldNum", fill.slideNumber);
   if (fill.date !== void 0)
-    planBand(ctx, entry, "dt", fill.date);
+    planBand(ctx, entry, "dt", fill.date !== false, typeof fill.date === "object" ? fill.date : void 0);
   if (fill.section !== void 0)
     startSection(ctx, entry, fill.section, added);
   if (fill.transition !== void 0)
@@ -42893,6 +42912,8 @@ var FramePatchSchema = external_exports.object({
 var LangSchema = external_exports.string().regex(/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/, "expected a language tag like 'de-DE' or 'en-US'");
 var TextDirectionSchema = external_exports.enum(["horizontal", "rotate90", "rotate270", "stacked"]);
 var ValignSchema = external_exports.enum(["top", "middle", "bottom"]);
+var TextColumnsSchema = external_exports.number().int().min(1).max(16);
+var ColumnGapSchema = external_exports.number().min(0).max(50);
 var MarginSchema = external_exports.union([
   external_exports.number().min(0),
   external_exports.tuple([external_exports.number().min(0), external_exports.number().min(0), external_exports.number().min(0), external_exports.number().min(0)])
@@ -42916,9 +42937,19 @@ var fontProps = {
   /**  text highlight (marker) color  */
   highlight: ColorSchema.optional(),
   /**  text language; a paragraph's applies to its runs  */
-  lang: LangSchema.optional()
+  lang: LangSchema.optional(),
+  /**  character spacing in pt: positive expands, negative condenses
+       (`spc`)  */
+  charSpacing: external_exports.number().min(-4e3).max(4e3).optional(),
+  /**  capitals: `all` (ALL CAPS), `small` (Small Caps), `none` undoes
+       capitals the text inherits (`cap`)  */
+  caps: external_exports.enum(["all", "small", "none"]).optional()
 };
 var oneBaseline = (f) => f.superscript !== true || f.subscript !== true;
+var TabStopSchema = external_exports.object({
+  pos: external_exports.number().min(0).max(50),
+  align: external_exports.enum(["left", "center", "right", "decimal"]).optional()
+}).strict();
 var RunSchema = external_exports.object({
   text: TextStringSchema,
   hyperlink: HyperlinkSchema.optional(),
@@ -42937,6 +42968,16 @@ var ParagraphSchema = external_exports.object({
   spaceAfter: external_exports.number().min(0).optional(),
   /**  line spacing as a multiple of single spacing (1.5 = 150%)  */
   lineSpacing: external_exports.number().positive().max(10).optional(),
+  /**  indent of the paragraph's text from the left edge of the box in
+       inches (PowerPoint's "Before text", `marL`)  */
+  indent: external_exports.number().min(0).max(50).optional(),
+  /**  the first line's indent relative to `indent` in inches: positive
+       a first-line indent, negative a hanging indent (`indent`)  */
+  firstLine: external_exports.number().min(-50).max(50).optional(),
+  /**  tab stops: position from the left edge of the box in inches and
+       alignment (default `left`); a tab character in the text jumps to
+       the next one  */
+  tabs: external_exports.array(TabStopSchema).min(1).max(32).optional(),
   ...fontProps
 }).strict().refine(
   (p2) => p2.text !== void 0 !== (p2.runs !== void 0),
@@ -43223,7 +43264,11 @@ var DASH_NEEDS_BORDER = { message: "'dash' needs a 'border'", path: ["dash"] };
 var boxTextProps = {
   valign: ValignSchema.optional(),
   margin: MarginSchema.optional(),
-  textDirection: TextDirectionSchema.optional()
+  textDirection: TextDirectionSchema.optional(),
+  /**  text columns of the box (1-16, `numCol`) and the gap between
+       them in inches (`spcCol`)  */
+  columns: TextColumnsSchema.optional(),
+  columnGap: ColumnGapSchema.optional()
 };
 var describedProps = {
   altText: XmlStringSchema.optional(),
@@ -43463,6 +43508,28 @@ var TransitionSchema = external_exports.union([external_exports.literal("none"),
   /**  how the slide show leaves the slide  */
   advance: TransitionAdvanceSchema.optional()
 }).strict()]);
+var DATE_FORMATS = [
+  "datetime",
+  "datetime1",
+  "datetime2",
+  "datetime3",
+  "datetime4",
+  "datetime5",
+  "datetime6",
+  "datetime7",
+  "datetime8",
+  "datetime9",
+  "datetime10",
+  "datetime11",
+  "datetime12",
+  "datetime13"
+];
+var DateFormatSchema = external_exports.enum(DATE_FORMATS);
+var DateFieldSchema = external_exports.union([
+  external_exports.boolean(),
+  external_exports.object({ format: DateFormatSchema }).strict(),
+  external_exports.object({ fixed: XmlStringSchema.min(1).refine((s) => !/[\r\n\v]/.test(s), "a fixed date is one line") }).strict()
+]);
 
 // src/core/ops/el-set-chart.ts
 var checkChartData = (name, chart, data) => {
@@ -43559,7 +43626,9 @@ var EXISTING_TYPES = {
   banding: ["table"],
   data: ["chart"],
   zOrder: ALL,
-  rename: ALL
+  rename: ALL,
+  columns: ["placeholder", "textbox", "shape"],
+  columnGap: ["placeholder", "textbox", "shape"]
 };
 var PLANNED_TYPES = {
   text: ["textbox", "shape"],
@@ -43583,7 +43652,9 @@ var PLANNED_TYPES = {
   banding: ["table"],
   data: ["chart"],
   zOrder: ["textbox", "shape", "table", "chart", "image", "connector"],
-  rename: ["textbox", "shape", "table", "chart", "image", "connector"]
+  rename: ["textbox", "shape", "table", "chart", "image", "connector"],
+  columns: ["textbox", "shape"],
+  columnGap: ["textbox", "shape"]
 };
 var LINE_GEOMETRY = /^(line|straightConnector\d|bentConnector\d|curvedConnector\d)$/;
 var fieldsOf = (patch) => Object.keys(patch).filter((k) => patch[k] !== void 0);
@@ -43633,6 +43704,10 @@ var patchSpec = (spec, set2, name, styles) => {
           throw new PptcError("E_SCHEMA", `element '${name}' has no border -- give 'border' with 'dash'`);
         spec.dash = set2.dash;
       }
+      if (set2.columns !== void 0)
+        spec.columns = set2.columns;
+      if (set2.columnGap !== void 0)
+        spec.columnGap = set2.columnGap;
       if (set2.fontColor !== void 0 && spec.type === "shape")
         spec.fontColor = set2.fontColor;
       else if (set2.fontColor !== void 0 && spec.type === "textbox")
@@ -43973,7 +44048,7 @@ var textReplace = {
         footer.content = plain(footer.content);
       const notes = entry.stepsOf("notes").at(-1);
       if (op.notes === true && notes !== void 0)
-        notes.text = plain(notes.text);
+        notes.text = rich(notes.text);
       if (count > 0)
         entry.replaced.push({ op: ctx.opIndex, count });
       if (entry.title !== null)
@@ -44199,16 +44274,18 @@ var checkVisibility = (steps, actors) => {
   });
 };
 var paragraphs = (text) => text === "" ? [] : text.split("\n");
+var paragraphText = (p2) => p2.runs?.map((r) => r.text).join("") ?? p2.text ?? "";
 var explainNotes = (ctx, entry, op) => {
   const says = op.steps.map((s) => s.say);
   const replaced = [];
-  let base = entry.notes;
-  if (base === null) {
+  let base = entry.notes ?? "";
+  if (entry.notes === null) {
     const part = entry.source.kind === "self" ? entry.source.part : null;
-    base = part === null ? "" : ctx.deck.slides.find((s) => s.part === part)?.notes ?? "";
+    const slide = part === null ? void 0 : ctx.deck.slides.find((s) => s.part === part);
+    base = slide?.notesParagraphs?.map((p2) => ({ ...p2 })) ?? slide?.notes ?? "";
     for (const { replace } of entry.stepsOf("replace"))
       if (replace.notes) {
-        const done = replacePlain(base, replace);
+        const done = replaceRichText(base, replace);
         base = done.text;
         if (done.count > 0)
           replaced.push({ op: replace.op, count: done.count });
@@ -44217,23 +44294,28 @@ var explainNotes = (ctx, entry, op) => {
   const label = op.on === void 0 || op.on === "main" ? "" : `${addressText(op.on.click)} `;
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const mark = new RegExp(`^\\[${escaped}(\\d+)\\] `);
-  const lines = paragraphs(base);
+  const rich = typeof base === "string" ? null : base;
+  const lines = typeof base === "string" ? paragraphs(base) : base.map(paragraphText);
   const mine = lines.flatMap((line, k) => mark.test(line) ? [k] : []);
   if (says.every((s) => s === void 0) && (op.mode === "append" || mine.length === 0))
     return null;
   const offset = op.mode === "append" ? Math.max(0, ...mine.map((k) => Number(mark.exec(lines[k])?.[1] ?? "0"))) : 0;
   const block = says.flatMap((say, i) => say === void 0 ? [] : [`[${label}${offset + i + 1}] ${say}`]);
+  const items = rich ?? lines;
+  const blockItems = rich === null ? block : block.map((text) => ({ text }));
   let out;
   if (op.mode === "append") {
-    const after = mine.length === 0 ? lines.length : mine.at(-1) + 1;
-    out = [...lines.slice(0, after), ...block, ...lines.slice(after)];
+    const after = mine.length === 0 ? items.length : mine.at(-1) + 1;
+    out = [...items.slice(0, after), ...blockItems, ...items.slice(after)];
   } else {
-    const first = mine[0] ?? lines.length;
-    const kept = lines.filter((_, k) => !mine.includes(k));
+    const first = mine[0] ?? items.length;
+    const kept = items.filter((_, k) => !mine.includes(k));
     const insert = first - mine.filter((k) => k < first).length;
-    out = [...kept.slice(0, insert), ...block, ...kept.slice(insert)];
+    out = [...kept.slice(0, insert), ...blockItems, ...kept.slice(insert)];
   }
-  return { text: out.join("\n"), replaced };
+  if (rich === null)
+    return { text: out.join("\n"), replaced };
+  return { text: out.length === 0 ? "" : out, replaced };
 };
 var lintMoves = (ctx, entry, planned) => {
   const warnings = [];
@@ -44553,7 +44635,10 @@ var PlaceholderFillSchema = external_exports.object({
 var SectionNameSchema = XmlStringSchema.min(1).max(255);
 var fillProps = {
   placeholders: external_exports.record(PlaceholderKeySchema, PlaceholderFillSchema).optional(),
-  notes: TextStringSchema.optional(),
+  /**  the speaker notes: plain text (a line per paragraph) or
+       paragraphs with runs as shape text takes them (bold, italic,
+       colour, bullets, levels, ...)  */
+  notes: RichTextSchema.optional(),
   footer: TextStringSchema.optional(),
   background: external_exports.object({ color: ColorSchema }).strict().optional(),
   /**  hide ("Hide Slide", `show="0"`) or show the slide; omitted leaves the
@@ -44562,9 +44647,11 @@ var fillProps = {
   /**  show the slide number (`true`: the layout's slide-number placeholder
        with its field) or remove it (`false`); omitted leaves it as it is  */
   slideNumber: external_exports.boolean().optional(),
-  /**  show the date (`true`: the layout's date placeholder with its field)
-       or remove it (`false`); omitted leaves it as it is  */
-  date: external_exports.boolean().optional(),
+  /**  show the date (`true`: the layout's date placeholder with its
+       field, updating in the layout's format; `{format: "datetime4"}`
+       updating in that format; `{fixed: "1 December 2026"}` a date that
+       never changes) or remove it (`false`); omitted leaves it as it is  */
+  date: DateFieldSchema.optional(),
   /**  start a PowerPoint section of this name at the slide (created if
        missing): it runs up to the next section start, so a slide inside
        a section splits it  */
@@ -44647,7 +44734,9 @@ var EL_SET_FIELDS = [
   "banding",
   "data",
   "zOrder",
-  "rename"
+  "rename",
+  "columns",
+  "columnGap"
 ];
 var CELL_FIELDS = ["text", "fill", "color", "bold", "align"];
 var elSetFields = {
@@ -44743,7 +44832,11 @@ var elSetFields = {
   /**  a new name of the element (`cNvPr@name`, as the selection pane
        shows it): later ops address it by this name; a name another
        element of the slide (or of the group) is addressed by fails  */
-  rename: XmlStringSchema.min(1).max(255).optional()
+  rename: XmlStringSchema.min(1).max(255).optional(),
+  /**  text columns of a placeholder, textbox or shape (1-16; 1: one
+       column again) and the gap between them in inches  */
+  columns: TextColumnsSchema.optional(),
+  columnGap: ColumnGapSchema.optional()
 };
 var EL_SET_NEEDS = `el.set needs at least one of ${EL_SET_FIELDS.join(", ")}`;
 var ElSetSchema = external_exports.object({
@@ -45040,7 +45133,7 @@ var childrenOf = (parent, names) => {
 };
 var childOf = (parent, names) => childrenOf(parent, names)[0] ?? null;
 var childrenNS = (parent, ns, local) => childrenOf(parent).filter((el) => el.localName === local && el.namespaceURI === ns);
-var paragraphText = (p2) => {
+var paragraphText2 = (p2) => {
   let text = "";
   const walk = (el) => {
     for (let n = el.firstChild; n !== null; n = n.nextSibling)
@@ -45056,7 +45149,7 @@ var paragraphText = (p2) => {
   walk(p2);
   return text;
 };
-var drawingText = (scope) => elements(scope, "a:p").map(paragraphText).join("\n");
+var drawingText = (scope) => elements(scope, "a:p").map(paragraphText2).join("\n");
 var colorElement = (doc, color) => {
   const el = doc.createElementNS(NS_A, isSchemeColor(color) ? "a:schemeClr" : "a:srgbClr");
   el.setAttribute("val", color);
@@ -46262,7 +46355,7 @@ var stepOf = (effect, addressOf) => {
     ...params.path && spec.path !== null && spec.path !== base.path && { path: spec.path }
   };
 };
-var textParagraphs = (shape) => childrenOf(firstElement(shape ?? parseXml("<x/>").documentElement, "p:txBody"), ["a:p"]).flatMap((p2, i) => paragraphText(p2).trim() === "" ? [] : [i]);
+var textParagraphs = (shape) => childrenOf(firstElement(shape ?? parseXml("<x/>").documentElement, "p:txBody"), ["a:p"]).flatMap((p2, i) => paragraphText2(p2).trim() === "" ? [] : [i]);
 var sequenceSteps = (effects, addressOf, shapeOf3) => {
   const out = [];
   for (let i = 0; i < effects.length; i++) {
@@ -46975,9 +47068,13 @@ var bodyLayout = (bodyPr) => {
     const v = Number(bodyPr.getAttribute(attr) ?? "");
     return emuToInch((bodyPr.getAttribute(attr) ?? "") !== "" && Number.isFinite(v) ? v : def);
   });
+  const columns = Number(bodyPr.getAttribute("numCol") ?? "1");
+  const columnGap = lengthOf(bodyPr, "spcCol");
   return {
     ...valign !== void 0 && { valign },
-    ...set2 && { margin: margin.every((m) => m === margin[0]) ? margin[0] : margin }
+    ...set2 && { margin: margin.every((m) => m === margin[0]) ? margin[0] : margin },
+    ...Number.isInteger(columns) && columns > 1 && { columns },
+    ...columnGap !== void 0 && { columnGap }
   };
 };
 var runStyle = (r, colors, linkOf) => {
@@ -46998,6 +47095,9 @@ var runStyle = (r, colors, linkOf) => {
     out.bold = true;
   if (rPr.getAttribute("i") === "1")
     out.italic = true;
+  const u = rPr.getAttribute("u");
+  if (u !== null && u !== "" && u !== "none")
+    out.underline = true;
   const strike = rPr.getAttribute("strike");
   if (strike !== null && strike !== "" && strike !== "noStrike")
     out.strike = true;
@@ -47012,6 +47112,12 @@ var runStyle = (r, colors, linkOf) => {
   const highlight = colorOf(childOf(rPr, ["a:highlight"]), colors);
   if (highlight !== void 0)
     out.highlight = highlight;
+  const spc = Number(rPr.getAttribute("spc") ?? "0");
+  if (Number.isFinite(spc) && spc !== 0)
+    out.charSpacing = spc / 100;
+  const cap = rPr.getAttribute("cap");
+  if (cap === "all" || cap === "small")
+    out.caps = cap;
   return out;
 };
 var paragraphRuns = (p2, colors, linkOf, lang) => {
@@ -47049,12 +47155,38 @@ var spacingOf = (pPr, tag2, unit2) => {
     return void 0;
   return unit2 === "a:spcPts" ? Number(val) / 100 : Number(val) / 1e5;
 };
-var richParagraphs = (txBody, colors, linkOf, lang) => {
+var TAB_ALIGN_OF = { ctr: "center", r: "right", dec: "decimal" };
+var lengthOf = (el, attr) => {
+  const v = Number(el.getAttribute(attr) ?? "");
+  return (el.getAttribute(attr) ?? "") === "" || !Number.isFinite(v) || v === 0 ? void 0 : emuToInch(v);
+};
+var BULLET_HANGS = [342900, 285750, 228600];
+var paragraphLayout = (pPr) => {
+  const bulleted = childOf(pPr, ["a:buChar", "a:buAutoNum", "a:buBlip"]) !== null;
+  const hang = -Number(pPr.getAttribute("indent") ?? "0");
+  const level = Number(pPr.getAttribute("lvl") ?? "0");
+  const standard = bulleted && BULLET_HANGS.includes(hang) && Number(pPr.getAttribute("marL") ?? "0") === hang * (level + 1);
+  const indent = standard ? void 0 : lengthOf(pPr, "marL");
+  const firstLine = standard ? void 0 : lengthOf(pPr, "indent");
+  const tabs = elements(childOf(pPr, ["a:tabLst"]) ?? pPr, "a:tab").filter((t) => t.parentNode?.nodeName === "a:tabLst").map((t) => {
+    const align = TAB_ALIGN_OF[t.getAttribute("algn") ?? "l"];
+    return { pos: emuToInch(Number(t.getAttribute("pos") ?? "0") || 0), ...align !== void 0 && { align } };
+  });
+  return {
+    layout: {
+      ...indent !== void 0 && { indent },
+      ...firstLine !== void 0 && { firstLine },
+      ...tabs.length > 0 && { tabs }
+    },
+    own: tabs.length > 0 || indent !== void 0 || firstLine !== void 0
+  };
+};
+var richParagraphs = (txBody, colors, linkOf, lang, structured = false) => {
   const paras = [];
   let formatted = false;
   for (const p2 of elements(txBody, "a:p")) {
     const runs = paragraphRuns(p2, colors, linkOf, lang);
-    if (runs.some((rn) => rn.font !== void 0 || rn.bold === true || rn.italic === true || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== void 0 || rn.hyperlink !== void 0 || rn.lang !== void 0))
+    if (runs.some((rn) => rn.font !== void 0 || rn.bold === true || rn.italic === true || rn.underline === true || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== void 0 || rn.hyperlink !== void 0 || rn.lang !== void 0 || rn.charSpacing !== void 0 || rn.caps !== void 0))
       formatted = true;
     const para = { runs };
     const pPr = firstElement(p2, "a:pPr");
@@ -47077,6 +47209,10 @@ var richParagraphs = (txBody, colors, linkOf, lang) => {
         para.spaceAfter = spaceAfter;
       if (lineSpacing !== void 0)
         para.lineSpacing = lineSpacing;
+      const { layout, own: own2 } = paragraphLayout(pPr);
+      Object.assign(para, layout);
+      if (own2 || structured && (para.level !== void 0 || para.bullet === true || para.bullet === "number"))
+        formatted = true;
     }
     paras.push(para);
   }
@@ -47187,6 +47323,9 @@ var readDeckState = async (archive) => {
         if (lang !== null && lang !== void 0 && lang !== "")
           shape.lang = lang;
       }
+      const date5 = txBody === null ? void 0 : elements(txBody, "a:fld").map((f) => f.getAttribute("type") ?? "").find((t) => /^datetime\d*$/.test(t));
+      if (date5 !== void 0)
+        shape.dateFormat = date5;
       if (txBody !== null) {
         const paras = richParagraphs(txBody, colors, linkOf, shape.lang);
         if (paras !== void 0)
@@ -47251,12 +47390,24 @@ var readDeckState = async (archive) => {
     }
     const notesPart = slideRels.find((r) => r.kind === "notesSlide")?.target ?? null;
     let notes = null;
+    let notesParagraphs;
     if (notesPart !== null) {
       const notesText2 = await archive.text(notesPart);
       if (notesText2 !== null) {
         const notesDoc = parseXml(notesText2);
         const body = elements(notesDoc, "p:sp").find((sp) => phFacts(sp)?.kind === "body");
         notes = body === void 0 ? null : drawingText(body) || null;
+        const txBody = body === void 0 ? null : firstElement(body, "p:txBody");
+        if (notes !== null && txBody !== null) {
+          const lang = firstElement(txBody, "a:rPr")?.getAttribute("lang");
+          notesParagraphs = richParagraphs(
+            txBody,
+            await themes.palette(),
+            () => void 0,
+            lang === null || lang === void 0 || lang === "" ? void 0 : lang,
+            true
+          );
+        }
       }
     }
     const show = doc.documentElement?.getAttribute("show");
@@ -47271,6 +47422,7 @@ var readDeckState = async (archive) => {
       layoutIndex,
       shapes,
       notes,
+      ...notesParagraphs !== void 0 && { notesParagraphs },
       hidden,
       part,
       section: sectionOf.get(id) ?? null,
@@ -47296,6 +47448,7 @@ var readDeckState = async (archive) => {
     rev: contentHash(
       ...hashParts,
       JSON.stringify(slides.map((s) => [s.id, s.notes])),
+      ...slides.some((s) => s.notesParagraphs !== void 0) ? [JSON.stringify(slides.map((s) => s.notesParagraphs ?? null))] : [],
       ...sections.length > 0 ? [JSON.stringify(sections)] : [],
       ...charts.length > 0 ? [JSON.stringify(charts)] : []
     ),
@@ -49152,6 +49305,18 @@ var applyRunFormat = (doc, rPr, run, merge2) => {
     rPr.removeAttribute("baseline");
   if (run.size !== void 0)
     rPr.setAttribute("sz", String(Math.round(run.size * 100)));
+  if (run.charSpacing !== void 0) {
+    if (run.charSpacing === 0 && !merge2)
+      rPr.removeAttribute("spc");
+    else
+      rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)));
+  }
+  if (run.caps !== void 0) {
+    if (run.caps === "none" && !merge2)
+      rPr.removeAttribute("cap");
+    else
+      rPr.setAttribute("cap", run.caps);
+  }
   if (run.color !== void 0) {
     const fill = doc.createElementNS(NS_A, "a:solidFill");
     fill.appendChild(colorElement(doc, run.color));
@@ -49190,7 +49355,9 @@ var runFormatted = (run) => [
   run.font,
   run.color,
   run.highlight,
-  run.hyperlink
+  run.hyperlink,
+  run.charSpacing,
+  run.caps
 ].some((v) => v !== void 0);
 var keptRunProps = (doc, kept, lang, deckLang2) => {
   const rPr = doc.createElementNS(NS_A, "a:rPr");
@@ -49249,7 +49416,9 @@ var paragraphRun = (p2) => ({
   ...p2.size !== void 0 && { size: p2.size },
   ...p2.font !== void 0 && { font: p2.font },
   ...p2.color !== void 0 && { color: p2.color },
-  ...p2.highlight !== void 0 && { highlight: p2.highlight }
+  ...p2.highlight !== void 0 && { highlight: p2.highlight },
+  ...p2.charSpacing !== void 0 && { charSpacing: p2.charSpacing },
+  ...p2.caps !== void 0 && { caps: p2.caps }
 });
 var runsOf = (p2) => p2.runs?.map((r) => ({ ...paragraphRun(p2), ...r })) ?? [paragraphRun(p2)];
 var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
@@ -49277,13 +49446,17 @@ var placeholderListStyle = (shape, layout, master) => {
   const textStyle = txStyles === null ? null : childrenOf(txStyles, [
     kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
   ])[0] ?? null;
-  const chain = [ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle];
-  return (lvl) => {
-    const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
-    const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== void 0);
-    const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
-    return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
-  };
+  return chainedListStyle([ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle]);
+};
+var notesListStyle = (shape, master) => {
+  const masterSp = placeholdersOf(master).find((p2) => p2.ph.getAttribute("type") === "body")?.sp ?? null;
+  return chainedListStyle([ownListStyle(shape), ownListStyle(masterSp), master === null ? null : firstElement(master, "p:notesStyle")]);
+};
+var chainedListStyle = (chain) => (lvl) => {
+  const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
+  const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== void 0);
+  const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
+  return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
 };
 var applyBullet = (doc, pPr, bullet, style) => {
   if (bullet === false) {
@@ -49320,11 +49493,79 @@ var applyBullet = (doc, pPr, bullet, style) => {
   char.setAttribute("char", "\u2022");
   place(pPr, char, PPR_ORDER, []);
 };
+var TAB_ALIGN = { left: "l", center: "ctr", right: "r", decimal: "dec" };
+var applyParagraphLayout = (pPr, p2) => {
+  const doc = pPr.ownerDocument;
+  if (p2.indent !== void 0)
+    pPr.setAttribute("marL", String(inchToEmu(p2.indent)));
+  if (p2.firstLine !== void 0)
+    pPr.setAttribute("indent", String(inchToEmu(p2.firstLine)));
+  if (p2.tabs !== void 0) {
+    const list = doc.createElementNS(NS_A, "a:tabLst");
+    for (const stop of p2.tabs) {
+      const tab = doc.createElementNS(NS_A, "a:tab");
+      tab.setAttribute("pos", String(inchToEmu(stop.pos)));
+      tab.setAttribute("algn", TAB_ALIGN[stop.align ?? "left"]);
+      list.appendChild(tab);
+    }
+    place(pPr, list, PPR_ORDER, ["a:tabLst"]);
+  }
+};
+var setColumns = (txBody, columns, gap) => {
+  const bodyPr = childrenOf(txBody, ["a:bodyPr"])[0];
+  if (bodyPr === void 0)
+    return;
+  if (columns !== void 0) {
+    if (columns === 1)
+      bodyPr.removeAttribute("numCol");
+    else
+      bodyPr.setAttribute("numCol", String(columns));
+  }
+  if (gap !== void 0) {
+    if (gap === 0)
+      bodyPr.removeAttribute("spcCol");
+    else
+      bodyPr.setAttribute("spcCol", String(inchToEmu(gap)));
+  }
+};
+var finishText = (txBody, text) => {
+  const doc = txBody.ownerDocument;
+  const paragraphs2 = toParagraphs(text);
+  const ps = childrenOf(txBody, ["a:p"]);
+  if (ps.length !== paragraphs2.length)
+    return;
+  paragraphs2.forEach((p2, i) => {
+    const el = ps[i];
+    if (p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0) {
+      let pPr = childrenOf(el, ["a:pPr"])[0];
+      if (pPr === void 0) {
+        pPr = doc.createElementNS(NS_A, "a:pPr");
+        el.insertBefore(pPr, el.firstChild);
+      }
+      applyParagraphLayout(pPr, p2);
+    }
+    const pieces = runsOf(p2).flatMap((run) => run.text.split("\v").filter((piece) => piece !== "").map(() => run));
+    const rs = childrenOf(el, ["a:r"]);
+    if (rs.length !== pieces.length)
+      return;
+    pieces.forEach((run, k) => {
+      if (run.charSpacing === void 0 && run.caps === void 0)
+        return;
+      const rPr = childrenOf(rs[k], ["a:rPr"])[0];
+      if (rPr === void 0)
+        return;
+      applyRunFormat(doc, rPr, {
+        ...run.charSpacing !== void 0 && { charSpacing: run.charSpacing },
+        ...run.caps !== void 0 && { caps: run.caps }
+      }, false);
+    });
+  });
+};
 var buildParagraph = (doc, p2, lang, kept, styleAt) => {
   const el = doc.createElementNS(NS_A, "a:p");
   const keptLevel = Number(kept?.pPr?.getAttribute("lvl") ?? "0");
   const style = styleAt(p2.level ?? keptLevel);
-  const needsPPr = p2.level !== void 0 || p2.alignment !== void 0 || p2.bullet === false || p2.bullet === "number" || p2.bullet === true && !style.bullet || p2.lineSpacing !== void 0 || p2.spaceBefore !== void 0 || p2.spaceAfter !== void 0;
+  const needsPPr = p2.level !== void 0 || p2.alignment !== void 0 || p2.bullet === false || p2.bullet === "number" || p2.bullet === true && !style.bullet || p2.lineSpacing !== void 0 || p2.spaceBefore !== void 0 || p2.spaceAfter !== void 0 || p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0;
   const pPr = kept?.pPr !== null && kept?.pPr !== void 0 ? doc.importNode(kept.pPr, true) : needsPPr ? doc.createElementNS(NS_A, "a:pPr") : null;
   if (pPr !== null) {
     const relevel = p2.level !== void 0 && kept?.pPr !== null && kept?.pPr !== void 0 && p2.level !== keptLevel;
@@ -49346,6 +49587,7 @@ var buildParagraph = (doc, p2, lang, kept, styleAt) => {
       place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p2.spaceAfter * 100), PPR_ORDER, ["a:spcAft"]);
     if (p2.bullet !== void 0)
       applyBullet(doc, pPr, p2.bullet, style);
+    applyParagraphLayout(pPr, p2);
     el.appendChild(pPr);
   }
   const runs = runsOf(p2);
@@ -49373,18 +49615,68 @@ var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = fals
   for (const paragraph of toParagraphs(text))
     txBody.appendChild(buildParagraph(doc, paragraph, lang, kept, styleAt));
 };
-var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) => {
+var textBodyOf = (shape, paragraph) => {
   let txBody = firstElement(shape, "p:txBody");
   if (txBody === null && shape.nodeName === "p:sp") {
     const doc = shape.ownerDocument;
     txBody = doc.createElementNS(shape.namespaceURI, "p:txBody");
     txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
     txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
+    if (paragraph)
+      txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
     let anchor2 = shape.firstChild;
     while (anchor2 !== null && !(anchor2.nodeType === 1 && anchor2.nodeName === "p:extLst"))
       anchor2 = anchor2.nextSibling;
     shape.insertBefore(txBody, anchor2);
   }
+  return txBody;
+};
+var DATE_FIELD_ID = "{0C7E3A51-2B6D-4F18-9E42-7D5A1C3B8F60}";
+var dateFields = (scope) => elements(scope, "a:fld").filter((f) => /^datetime\d*$/.test(f.getAttribute("type") ?? ""));
+var setDateField = (shape, date5, lang) => {
+  const txBody = textBodyOf(shape, true);
+  if (txBody === null)
+    return;
+  const doc = txBody.ownerDocument;
+  const fields = dateFields(txBody);
+  if ("fixed" in date5) {
+    if (fields.length === 0) {
+      setBodyText(txBody, date5.fixed, false, lang, true, true);
+      return;
+    }
+    const [first, ...rest] = fields;
+    const r = doc.createElementNS(NS_A, "a:r");
+    const rPr = childrenOf(first, ["a:rPr"])[0];
+    r.appendChild(rPr !== void 0 ? rPr.cloneNode(true) : buildRunProps(doc, {}, lang));
+    const t = doc.createElementNS(NS_A, "a:t");
+    t.appendChild(doc.createTextNode(date5.fixed));
+    r.appendChild(t);
+    first.parentNode?.replaceChild(r, first);
+    for (const field2 of rest)
+      field2.parentNode?.removeChild(field2);
+    return;
+  }
+  if (fields.length > 0) {
+    for (const field2 of fields)
+      field2.setAttribute("type", date5.format);
+    return;
+  }
+  const ps = childrenOf(txBody, ["a:p"]);
+  const p2 = ps[0] ?? txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
+  for (const other of ps.slice(1))
+    txBody.removeChild(other);
+  const kept = childrenOf(p2, ["a:r"]).map((run) => childrenOf(run, ["a:rPr"])[0])[0];
+  for (const old of childrenOf(p2, ["a:r", "a:br", "a:fld"]))
+    p2.removeChild(old);
+  const field = doc.createElementNS(NS_A, "a:fld");
+  field.setAttribute("id", DATE_FIELD_ID);
+  field.setAttribute("type", date5.format);
+  field.appendChild(kept !== void 0 ? kept.cloneNode(true) : buildRunProps(doc, {}, lang));
+  field.appendChild(doc.createElementNS(NS_A, "a:t"));
+  p2.insertBefore(field, childrenOf(p2, ["a:endParaRPr"])[0] ?? null);
+};
+var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) => {
+  const txBody = textBodyOf(shape, false);
   if (txBody === null)
     throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' (${shape.nodeName}) has no text body to take text`);
   setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true);
@@ -49823,6 +50115,12 @@ var finishShape = (shape, el) => {
       cNvPr?.removeAttribute(attr);
   if ((el.type === "textbox" || el.type === "shape") && el.hyperlink !== void 0)
     setClickLink(shape, el.hyperlink);
+  const txBody = el.type === "textbox" || el.type === "shape" ? firstElement(shape, "p:txBody") : null;
+  if (txBody !== null && (el.type === "textbox" || el.type === "shape")) {
+    if (el.text !== void 0)
+      finishText(txBody, el.text);
+    setColumns(txBody, el.columns, el.columnGap);
+  }
   if (el.type === "table")
     finishTable(shape, el);
   if (el.type !== "image" || el.fit !== "crop" && el.fit !== "contain")
@@ -50435,6 +50733,11 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
   if (set2.fontColor !== void 0)
     for (const rPr of runProps(shape))
       setSolidFill(rPr, set2.fontColor, RUN_FILL_FOLLOWERS);
+  if (set2.columns !== void 0 || set2.columnGap !== void 0) {
+    const txBody = textBodyOf(shape, true);
+    if (txBody !== null)
+      setColumns(txBody, set2.columns, set2.columnGap);
+  }
   const table = [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
   if (set2.frame !== void 0 && !table)
     setFrame(shape, set2.frame);
@@ -51943,20 +52246,25 @@ var notesBodyText = (notes, master, lang) => {
   }
   return txBody;
 };
+var writeNotesBody = (notes, master, text, lang) => {
+  const txBody = notesBodyText(notes, master, lang);
+  const style = notesListStyle(txBody.parentNode, master);
+  setBodyText(txBody, text, false, lang, false, (lvl) => ({ bullet: false, hanging: style(lvl).hanging }));
+};
 var setNotes = async (pkg, slidePart, slideRels, text, notesMaster, lang, shared) => {
   const master = notesMaster !== "" && pkg.has(notesMaster) ? await pkg.xml(notesMaster) : null;
   const current = pkg.targets(slidePart, slideRels).find((t) => t.kind === "notesSlide")?.target ?? null;
   if (current !== null && pkg.has(current)) {
     const own2 = shared ? await unshareNotes(pkg, slidePart, slideRels) ?? current : current;
     const notes2 = await pkg.xml(own2);
-    setBodyText(notesBodyText(notes2, master, lang), text, false, lang, false, true);
+    writeNotesBody(notes2, master, text, lang);
     pkg.write(own2, notes2);
     return;
   }
   const notesPart = pkg.alloc.part("ppt/notesSlides", "notesSlide", ".xml");
   const notes = parseXml(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <p:notes xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${notesShapes(master, lang)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`);
-  setBodyText(notesBodyText(notes, master, lang), text, false, lang, false, true);
+  writeNotesBody(notes, master, text, lang);
   pkg.write(notesPart, notes);
   pkg.write(
     relsPartOf(notesPart),
@@ -52209,6 +52517,9 @@ var REPLAY = {
       pass.copies.set(step.band, band.clone);
     else if (step.content === false)
       pass.copies.delete(step.band);
+    if (step.date !== void 0)
+      for (const sp of band.clone !== null ? [band.clone] : bandShapes(pass.slide, step.band))
+        setDateField(sp, step.date, pass.work.lang);
   },
   notes: async (pass, step) => {
     const { work } = pass;
@@ -52378,7 +52689,7 @@ var effectSpecs = (pass, step, shape, spid) => {
     const [st, end] = typeof part.paragraph === "number" ? [part.paragraph, part.paragraph] : part.paragraph;
     return [{ ...base, target: { spid, part: { kind: "para", st, end } } }];
   }
-  const paras = childrenOf(firstElement(shape, "p:txBody"), ["a:p"]).flatMap((para, i) => paragraphText(para).trim() === "" ? [] : [i]);
+  const paras = childrenOf(firstElement(shape, "p:txBody"), ["a:p"]).flatMap((para, i) => paragraphText2(para).trim() === "" ? [] : [i]);
   if (paras.length === 0)
     throw missing(pass, `text in '${step.label}' to animate by paragraph`);
   return paras.map((i, n) => ({ ...base, start: n === 0 ? step.start : "click", target: { spid, part: { kind: "para", st: i, end: i } } }));
@@ -58766,6 +59077,7 @@ var renderSlide = (slide, level) => {
     };
   const transition = slide.transition !== void 0 ? { transition: slide.transition } : {};
   const section = slide.section !== null ? { section: slide.section } : {};
+  const notes = slide.notesParagraphs !== void 0 ? { notesParagraphs: slide.notesParagraphs } : {};
   if (level === "text")
     return {
       ...base,
@@ -58778,6 +59090,7 @@ var renderSlide = (slide, level) => {
         ...s.table !== void 0 && { table: s.table }
       })),
       notes: slide.notes,
+      ...notes,
       ...transition
     };
   return {
@@ -58785,6 +59098,7 @@ var renderSlide = (slide, level) => {
     ...section,
     shapes: slide.shapes,
     notes: slide.notes,
+    ...notes,
     ...slide.animations !== void 0 && { animations: slide.animations },
     ...transition
   };

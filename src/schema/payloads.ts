@@ -132,6 +132,12 @@ export const TextDirectionSchema = z.enum(["horizontal", "rotate90", "rotate270"
 /**  Vertical anchoring of text in its box or cell.  */
 export const ValignSchema = z.enum(["top", "middle", "bottom"])
 
+/**  The number of text columns of a box (`a:bodyPr numCol`).  */
+export const TextColumnsSchema = z.number().int().min(1).max(16)
+
+/**  The gap between the text columns of a box in inches (`spcCol`).  */
+export const ColumnGapSchema = z.number().min(0).max(50)
+
 /**  Inner text margin in inches: one value for all sides or `[l, t, r, b]`.  */
 export const MarginSchema = z.union([
     z.number().min(0),
@@ -172,12 +178,25 @@ const fontProps = {
     /**  text highlight (marker) color  */
     highlight: ColorSchema.optional(),
     /**  text language; a paragraph's applies to its runs  */
-    lang: LangSchema.optional()
+    lang: LangSchema.optional(),
+    /**  character spacing in pt: positive expands, negative condenses
+         (`spc`)  */
+    charSpacing: z.number().min(-4000).max(4000).optional(),
+    /**  capitals: `all` (ALL CAPS), `small` (Small Caps), `none` undoes
+         capitals the text inherits (`cap`)  */
+    caps: z.enum([ "all", "small", "none" ]).optional()
 }
 
 /**  superscript and subscript exclude each other  */
 const oneBaseline = (f: { superscript?: boolean | undefined, subscript?: boolean | undefined }): boolean =>
     f.superscript !== true || f.subscript !== true
+
+/**  One tab stop of a paragraph: its position from the left edge of the
+     box in inches and how text aligns at it.  */
+export const TabStopSchema = z.object({
+    pos: z.number().min(0).max(50),
+    align: z.enum([ "left", "center", "right", "decimal" ]).optional()
+}).strict()
 
 /**  One formatted text run inside a paragraph.  */
 export const RunSchema = z.object({
@@ -200,6 +219,16 @@ export const ParagraphSchema = z.object({
     spaceAfter: z.number().min(0).optional(),
     /**  line spacing as a multiple of single spacing (1.5 = 150%)  */
     lineSpacing: z.number().positive().max(10).optional(),
+    /**  indent of the paragraph's text from the left edge of the box in
+         inches (PowerPoint's "Before text", `marL`)  */
+    indent: z.number().min(0).max(50).optional(),
+    /**  the first line's indent relative to `indent` in inches: positive
+         a first-line indent, negative a hanging indent (`indent`)  */
+    firstLine: z.number().min(-50).max(50).optional(),
+    /**  tab stops: position from the left edge of the box in inches and
+         alignment (default `left`); a tab character in the text jumps to
+         the next one  */
+    tabs: z.array(TabStopSchema).min(1).max(32).optional(),
     ...fontProps
 }).strict().refine((p) => (p.text !== undefined) !== (p.runs !== undefined),
     "a paragraph needs either 'text' or 'runs' (not both)")
@@ -502,7 +531,11 @@ const DASH_NEEDS_BORDER = { message: "'dash' needs a 'border'", path: [ "dash" ]
 const boxTextProps = {
     valign: ValignSchema.optional(),
     margin: MarginSchema.optional(),
-    textDirection: TextDirectionSchema.optional()
+    textDirection: TextDirectionSchema.optional(),
+    /**  text columns of the box (1-16, `numCol`) and the gap between
+         them in inches (`spcCol`)  */
+    columns: TextColumnsSchema.optional(),
+    columnGap: ColumnGapSchema.optional()
 }
 
 /**  Accessibility description of an element: `altText` (screen readers,
@@ -809,10 +842,33 @@ export const TransitionSchema = z.union([ z.literal("none"), z.object({
     advance: TransitionAdvanceSchema.optional()
 }).strict() ])
 
+/**  The date formats of a date field (`a:fld type`), as PowerPoint's
+     Date and Time dialog lists them; how a format shows depends on the
+     field's language (en-US: `datetime1` 12/1/2026, `datetime2`
+     Tuesday, December 1, 2026, `datetime3` 1 December 2026, `datetime4`
+     December 1, 2026, `datetime5` 1-Dec-26, `datetime6` December 26,
+     `datetime7` Dec-26, `datetime8` 12/1/2026 1:30 PM, `datetime9`
+     12/1/2026 1:30:45 PM, `datetime10` 13:30, `datetime11` 13:30:45,
+     `datetime12` 1:30 PM, `datetime13` 1:30:45 PM); `datetime` is the
+     language's default.  */
+export const DATE_FORMATS = [ "datetime", "datetime1", "datetime2", "datetime3", "datetime4", "datetime5", "datetime6", "datetime7",
+    "datetime8", "datetime9", "datetime10", "datetime11", "datetime12", "datetime13" ] as const
+
+/**  A date field's format (`DATE_FORMATS`).  */
+export const DateFormatSchema = z.enum(DATE_FORMATS)
+
+/**  The date of a slide's date placeholder (slide.add / slide.fill
+     `date`): `true` the layout's date field (updating, in the layout's
+     format), `false` none, `{format}` an updating date in that format,
+     `{fixed}` a date that never changes (the text as given).  */
+export const DateFieldSchema = z.union([ z.boolean(), z.object({ format: DateFormatSchema }).strict(),
+    z.object({ fixed: XmlStringSchema.min(1).refine((s) => !/[\r\n\v]/.test(s), "a fixed date is one line") }).strict() ])
+
 /**  Inferred payload types (single source of truth: the schemas above).  */
 export type RichText = z.infer<typeof RichTextSchema>
 export type Paragraph = z.infer<typeof ParagraphSchema>
 export type Run = z.infer<typeof RunSchema>
+export type TabStop = z.infer<typeof TabStopSchema>
 export type TableData = z.infer<typeof TableSchema>
 export type TableCell = z.infer<typeof TableCellSchema>
 export type TableBanding = z.infer<typeof TableBandingSchema>
@@ -836,3 +892,4 @@ export type ExplainMove = z.infer<typeof ExplainMoveSchema>
 export type ExplainStep = z.infer<typeof ExplainStepSchema>
 export type ExplainDefaults = z.infer<typeof ExplainDefaultsSchema>
 export type Transition = z.infer<typeof TransitionSchema>
+export type DateField = z.infer<typeof DateFieldSchema>

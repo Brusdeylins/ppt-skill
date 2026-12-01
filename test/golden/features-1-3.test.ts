@@ -25,6 +25,11 @@
 **  elbow connectors (the token put on the start), waits, a trigger's
 **  explainer, re-runs and an append --, pinned by the timings written,
 **  the flat lists `state` reads back, the token frames and the notes.
+**  Phase 5b: character spacing, capitals, indents, tab stops and text
+**  columns written by el.add, el.set and slide.fill, date formats and a
+**  fixed date, rich speaker notes continued by anim.explain -- pinned by
+**  the XML of the text bodies and the date placeholder, the notes body
+**  and what `state` reads back.
 */
 
 import { describe, expect, it } from "vitest"
@@ -315,6 +320,57 @@ describe("golden 1.3 features", () => {
                 const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
                 slides.push({ timing: /<p:timing>.*<\/p:timing>/s.exec(xml)?.[0] ?? null, animations: slide.animations ?? null,
                     token: slide.shapes.find((sh) => sh.name.startsWith("Paket"))?.frame ?? null, notes: slide.notes })
+            }
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+
+    /*  phase 5b: text formats, dates and rich notes  */
+    it("formats text, dates and notes on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-text.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [
+                { op: "slide.add", layout: "CONTENT", placeholders: { title: { text: [ { text: "Gesperrt", charSpacing: 4, caps: "all" } ] } },
+                    date: { format: "datetime4" }, notes: [ { runs: [ { text: "Kern:", bold: true }, { text: " langsam sagen" } ] },
+                        { text: "erstens", bullet: true }, { text: "zweitens", bullet: true, level: 1 } ] },
+                { op: "el.add", slide: "0", elements: [
+                    { type: "textbox", name: "Spalten", frame: { x: 1, y: 2, w: 6, h: 2 }, columns: 2, columnGap: 0.3,
+                        text: [ { text: "Name\tWert", tabs: [ { pos: 2, align: "right" }, { pos: 3.5, align: "decimal" } ] },
+                            { text: "Hängend eingerückt", indent: 0.5, firstLine: -0.5 },
+                            { runs: [ { text: "klein", caps: "small" }, { text: " eng", charSpacing: -1 } ], firstLine: 0.25 } ] } ] },
+                { op: "slide.add", layout: "CONTENT", date: { fixed: "1. Dezember 2026" }, notes: "nur Text" }
+            ] },
+            { ops: [
+                { op: "el.set", slide: "0", name: "Spalten", columns: 3, text: [ { text: "neu\tzwei", tabs: [ { pos: 1 } ], indent: 0.25 } ] },
+                { op: "slide.fill", slide: "1", date: { format: "datetime10" } },
+                { op: "slide.fill", slide: "0", date: { fixed: "Q4" } },
+                { op: "el.add", slide: "0", elements: [ { type: "shape", name: "Box", shape: "rect", frame: { x: 8, y: 2, w: 2, h: 1 } } ] },
+                { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Box" ], say: "Die Box." } ] }
+            ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides) {
+                const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
+                const rels = await (zip.file(slide.part.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels")) as JSZip.JSZipObject)
+                    .async("string")
+                const notesPart = /notesSlides\/(notesSlide\d+\.xml)/.exec(rels)?.[1]
+                const notesXml = notesPart === undefined ? ""
+                    : await (zip.file(`ppt/notesSlides/${notesPart}`) as JSZip.JSZipObject).async("string")
+                slides.push({ bodies: [ ...xml.matchAll(/<p:txBody>.*?<\/p:txBody>/gs) ].map((m) => m[0]),
+                    notesBody: /<p:txBody>.*?<\/p:txBody>/s.exec(notesXml.slice(notesXml.indexOf("type=\"body\"")))?.[0] ?? null,
+                    shapes: slide.shapes.map((sh) => ({ name: sh.name.replace(/-[0-9a-f-]{36}$/, ""), columns: sh.columns, columnGap: sh.columnGap,
+                        dateFormat: sh.dateFormat, paragraphs: sh.paragraphs })),
+                    notes: slide.notes, notesParagraphs: slide.notesParagraphs ?? null, animations: slide.animations ?? null })
             }
             prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
         }
