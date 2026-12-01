@@ -1109,8 +1109,11 @@ const onSlide = (slide: Document, shape: Element): boolean => {
 }
 
 /**  the effects of one planned animation step on its shape: one, or one
-     per paragraph with text (`each`: the first at the step's start, the
-     others on click)  */
+     per paragraph -- `each`: per paragraph with text, the first at the
+     step's start, the others on click; a range: per paragraph of it, the
+     first at the step's start, the others with it (PowerPoint's build by
+     paragraph takes one paragraph per effect: an effect over a range it
+     turns into one per paragraph of the whole text when it opens it)  */
 const effectSpecs = (pass: Pass, step: PlannedAnimStep, shape: Element, spid: string): EffectSpec[] => {
     const ref = findEffect(step.type, step.effect, step.dir === "" ? undefined : step.dir)
     if (typeof ref === "string")
@@ -1134,7 +1137,8 @@ const effectSpecs = (pass: Pass, step: PlannedAnimStep, shape: Element, spid: st
         return [ { ...base, target: { spid, part: { kind: "chart", series: -4, category: part.category, step: "category" } } } ]
     if (part.paragraph !== "each") {
         const [ st, end ] = typeof part.paragraph === "number" ? [ part.paragraph, part.paragraph ] : part.paragraph
-        return [ { ...base, target: { spid, part: { kind: "para", st, end } } } ]
+        return Array.from({ length: end - st + 1 }, (_, n) => ({ ...base, start: n === 0 ? step.start : "with",
+            target: { spid, part: { kind: "para", st: st + n, end: st + n } } }))
     }
     const paras = childrenOf(firstElement(shape, "p:txBody"), [ "a:p" ]).flatMap((para, i) => paragraphText(para).trim() === "" ? [] : [ i ])
     if (paras.length === 0)

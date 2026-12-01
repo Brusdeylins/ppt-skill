@@ -90,6 +90,16 @@ describe("anim.add and anim.set", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("writes a paragraph range as one effect per paragraph, the others with the first (PowerPoint's build by paragraph)", async () => {
+        await apply(deck, [ { op: "anim.add", slide: "0", target: { el: "T", paragraph: [ 1, 2 ] }, type: "entrance", effect: "fade",
+            start: "after" } ])
+        const timing = timingText(await slideDoc(deck, 0))
+        expect([ ...timing.matchAll(/<p:pRg st="(\d+)" end="(\d+)"\/>/g) ].map((m) => `${m[1]}-${m[2]}`)).toEqual([ "1-1", "1-1", "2-2", "2-2" ])
+        expect([ ...timing.matchAll(/nodeType="(\w+)"/g) ].map((m) => m[1]).filter((t) => t?.endsWith("Effect") === true)).toEqual([ "afterEffect", "withEffect" ])
+        expect((await animsOf(0))?.main.map((s) => s.target)).toMatchObject([ { paragraph: [ 1, 2 ] } ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("round-trips: the state's steps written by anim.set replace give the same timing", async () => {
         await apply(deck, [ { op: "anim.set", slide: "0", mode: "append", steps: [
             { target: "A", type: "entrance", effect: "zoom", dir: "out" },
@@ -302,5 +312,12 @@ describe("the timing guard and verify", () => {
         const findings = (await verifyFile(deck)).join(" ")
         expect(findings).toContain("animation time node id 4 is used twice")
         expect(findings).toContain("(group 7) has no effect")
+    })
+
+    it("verify takes a build entry whose effect has no build group, as PowerPoint saves a group child's", async () => {
+        await apply(deck, [ { op: "anim.add", slide: "0", target: "A", type: "emphasis", effect: "growShrink" } ])
+        await craftSlide(deck, 0, (xml) => xml.replace(/(presetClass="emph"[^>]*?) grpId="0"/, "$1"))
+        expect((await slideDoc(deck, 0)).documentElement?.toString()).toMatch(/<p:bldP spid="\d+" grpId="0"/)
+        expect(await verifyFile(deck)).toEqual([])
     })
 })

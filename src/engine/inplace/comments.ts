@@ -193,7 +193,11 @@ export const writeComments = async (pkg: Package, slides: { entry: SlidePlanEntr
     if (slides.every((s) => s.entry.comments.length === 0))
         return
     const authors = await authorsOf(pkg)
-    const created = new Date().toISOString()
+    /*  every comment and reply a creation time of its own, a millisecond
+        apart in op order: PowerPoint orders a slide's comments by it (of
+        one time it reorders them when it saves)  */
+    const now = Date.now()
+    let made = 0
     for (const [ i, { entry, part } ] of slides.entries()) {
         if (entry.comments.length === 0)
             continue
@@ -223,7 +227,7 @@ export const writeComments = async (pkg: Package, slides: { entry: SlidePlanEntr
             const el = doc.createElementNS(NS_P188, own ? "p188:cm" : "p188:reply")
             el.setAttribute("id", guid())
             el.setAttribute("authorId", authorId(authors.doc, comment))
-            el.setAttribute("created", created)
+            el.setAttribute("created", new Date(now + made++).toISOString())
             if (own) {
                 const monikers = doc.createElementNS(NS_PC, "pc:sldMkLst")
                 monikers.appendChild(doc.createElementNS(NS_PC, "pc:docMk"))

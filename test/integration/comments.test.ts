@@ -124,6 +124,21 @@ describe("comment.add", () => {
         expect((await verifyFile(deck)).join(" ")).toMatch(/names an author/)
     })
 
+    it("gives every comment and reply of an apply a creation time of its own, in op order", async () => {
+        const deck = await freshDeck("comments-times.pptx")
+        await apply(deck, [ { op: "slide.add", layout: "DEFAULT" }, { op: "comment.add", slide: "0", author: "A B", text: "eins" },
+            { op: "comment.add", slide: "0", author: "C D", text: "zwei" }, { op: "comment.add", slide: "0", author: "A B", text: "drei", replyTo: 0 },
+            { op: "comment.add", slide: "0", author: "C D", text: "vier" } ])
+        const zip = await partsOf(deck)
+        const part = Object.keys(zip.files).find((f) => f.startsWith("ppt/comments/") && !f.endsWith("/")) as string
+        const xml = await (zip.file(part) as JSZip.JSZipObject).async("string")
+        /*  in document order: eins (its reply drei inside), zwei, vier  */
+        const times = [ ...xml.matchAll(/created="([^"]+)"/g) ].map((m) => Date.parse(m[1] as string))
+        expect(times).toHaveLength(4)
+        const [ eins, drei, zwei, vier ] = times as [ number, number, number, number ]
+        expect([ eins < zwei, zwei < drei, drei < vier ]).toEqual([ true, true, true ])
+    })
+
     it("gives every slide copy a creation id of its own, its comments naming it", async () => {
         const deck = await freshDeck("comments-copy-ids.pptx")
         await apply(deck, [ { op: "slide.add", layout: "DEFAULT", ref: "a" }, { op: "slide.add", layout: "DEFAULT" },

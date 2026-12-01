@@ -1377,7 +1377,13 @@ Morph check decks, `node scripts/dev/explain-check.mjs <out-dir>` those
 of `anim.explain` (one slide per feature, and one explainer built as
 the skill instructs), `node scripts/dev/video-check.mjs <deck>...` has
 PowerPoint export them as movies into `demo/render/video/` and extracts
-frames for a look (macOS only).
+frames for a look (macOS only). `node scripts/dev/roundtrip-check.mjs
+<deck>...` has PowerPoint open each check deck (after `pptc verify
+--strict`), save it as a presentation of its own and as a PDF in
+`demo/render/`, compares `pptc state --level full` of the deck and of
+PowerPoint's save (normalising only what PowerPoint rewrites: package,
+part names, ids, media names, comment times, the shown text of date and
+slide-number fields) and has pptc edit PowerPoint's save (macOS only).
 
 The animation effect catalogue (`src/core/anim/catalogue.ts`) is
 generated, never edited: on macOS with Microsoft PowerPoint, a

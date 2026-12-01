@@ -478,6 +478,31 @@
   fails when the generator calls `Math.random` for any chart type or
   gains a call site of it. Charts within the colour list are written as
   before.
+- **PowerPoint round trip.** `scripts/dev/roundtrip-check.mjs` (macOS,
+  dev time only) has PowerPoint open every check deck, save it anew and
+  export a PDF; `pptc state --level full` of the deck and of PowerPoint's
+  save must be equal after normalising what PowerPoint rewrites (package,
+  part names, ids, media names, comment times, the shown text of date and
+  slide-number fields), and pptc must edit PowerPoint's save. Every check
+  deck of 1.3 passes; what the round trip found is fixed:
+- **Fix: a paragraph range kept by PowerPoint.** An effect on
+  `paragraph: [first, last]` was written as one effect over the range;
+  PowerPoint's build by paragraph takes one paragraph per effect and,
+  opening such a deck, turned it into one effect per paragraph of the
+  whole text -- paragraphs outside the range animated too. A range is now
+  written as one effect per paragraph, the others with the first (as
+  PowerPoint writes a build of some paragraphs), and `state` folds them
+  back into the range.
+- **Fix: verify on PowerPoint's own animations.** PowerPoint saves the
+  effect of a group's child without its build group and keeps the build
+  entry; `verify` took that for a build entry without its effect (and
+  failed PowerPoint's own save). A build entry whose shape has an effect
+  without a build group passes now.
+- **Fix: comment order kept by PowerPoint.** The comments and replies of
+  one apply had one creation time; PowerPoint, which orders a slide's
+  comments by it, reordered them when it saved (and `replyTo` counts by
+  that order). Each now gets a time of its own, a millisecond apart in op
+  order.
 - **Chart workbooks without a stray table.** PptxGenJS writes every
   chart's embedded workbook with a table part the sheet never lists, its
   range with a stray apostrophe (`A1:B3'`). pptc drops that table part

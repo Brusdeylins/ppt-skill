@@ -8,7 +8,8 @@
 **  round trip): targets by element address (a group's child by its
 **  path), paragraph and chart parts, times in seconds, the fields at
 **  their default left out, one effect per paragraph of a text folded
-**  back into `paragraph: "each"`.
+**  back into `paragraph: "each"`, one per paragraph of a range (the
+**  others with the first) into `paragraph: [first, last]`.
 */
 
 import type { Document, Element } from "@xmldom/xmldom"
@@ -81,7 +82,8 @@ const textParagraphs = (shape: Element | null): number[] =>
 /**  the steps of one sequence: effects with one paragraph each, of one
      build group, the second on starting on click, covering every
      paragraph with text of their shape alike, fold back into one step
-     with `paragraph: "each"`  */
+     with `paragraph: "each"`; effects alike on paragraphs one after the
+     other, the second on with the first, into one step with the range  */
 const sequenceSteps = (effects: ReadEffect[], addressOf: (spid: string) => ElementAddress | null,
     shapeOf: (spid: string) => Element | null): AnimStepInfo[] => {
     const out: AnimStepInfo[] = []
@@ -105,6 +107,22 @@ const sequenceSteps = (effects: ReadEffect[], addressOf: (spid: string) => Eleme
             if (paras.length > 1 && run.length === paras.length && run.every(same)) {
                 out.push({ ...step, target: { el: (step.target as { el: ElementAddress }).el, paragraph: "each" } })
                 i += paras.length - 1
+                continue
+            }
+            /*  a range: the next paragraphs, each with the first  */
+            let n = i + 1
+            for (; n < effects.length; n++) {
+                const e = effects[n] as ReadEffect
+                const p = e.target?.part
+                const a = e.spec === null ? null : stepOf(e, addressOf)
+                if (p?.kind !== "para" || p.st !== part.st + (n - i) || p.end !== p.st || e.target?.spid !== first.target.spid
+                    || e.spec?.grpId !== first.spec.grpId || e.start !== "with" || a === null
+                    || JSON.stringify({ ...a, target: null, start: null }) !== JSON.stringify({ ...step, target: null, start: null }))
+                    break
+            }
+            if (n - i > 1) {
+                out.push({ ...step, target: { el: (step.target as { el: ElementAddress }).el, paragraph: [ part.st, part.st + n - i - 1 ] } })
+                i = n - 1
                 continue
             }
         }

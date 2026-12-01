@@ -199,7 +199,9 @@ const orphanRules = (deck: Deck): Finding[] => {
 }
 
 /**  a slide's animations hang together: every time node id once, every
-     build entry with an effect of its shape and build group  */
+     build entry with an effect of its shape and build group -- or an
+     effect of its shape without a build group, as PowerPoint saves the
+     effect of a group's child (it keeps the build entry)  */
 const timingRules = (deck: Deck): Finding[] => {
     const findings: Finding[] = []
     for (const part of slideNames(deck)) {
@@ -211,11 +213,12 @@ const timingRules = (deck: Deck): Finding[] => {
         for (const id of new Set(ids.filter((id, i) => ids.indexOf(id) !== i)))
             findings.push(finding("timing-ids", part, `animation time node id ${id} is used twice`))
         const groups = new Set(elements(timing, "p:par").filter(isEffectPar).flatMap((par) => {
-            const grp = childrenOf(par, [ "p:cTn" ])[0]?.getAttribute("grpId") ?? null
-            return grp === null ? [] : elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`)
+            const grp = childrenOf(par, [ "p:cTn" ])[0]?.getAttribute("grpId") ?? "*"
+            return elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`)
         }))
         for (const bld of childrenOf(elements(timing, "p:bldLst")[0] ?? null))
-            if (!groups.has(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`))
+            if (!groups.has(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`)
+                && !groups.has(`${bld.getAttribute("spid") ?? ""}|*`))
                 findings.push(finding("timing-build", part,
                     `build entry of shape id ${bld.getAttribute("spid") ?? ""} (group ${bld.getAttribute("grpId") ?? ""}) has no effect`))
     }

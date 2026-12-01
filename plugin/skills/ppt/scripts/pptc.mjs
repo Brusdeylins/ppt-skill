@@ -47362,9 +47362,9 @@ var sequenceSteps = (effects, addressOf, shapeOf3) => {
     if (part?.kind === "para" && part.st === part.end && first.spec !== null && first.target !== null) {
       const paras = textParagraphs(shapeOf3(first.target.spid));
       const run = effects.slice(i, i + paras.length);
-      const same2 = (e, n) => {
+      const same2 = (e, n2) => {
         const p2 = e.target?.part;
-        if (e.spec === null || p2?.kind !== "para" || p2.st !== paras[n] || p2.end !== paras[n] || e.target?.spid !== first.target?.spid || e.spec.grpId !== first.spec?.grpId || n > 0 && e.start !== "click")
+        if (e.spec === null || p2?.kind !== "para" || p2.st !== paras[n2] || p2.end !== paras[n2] || e.target?.spid !== first.target?.spid || e.spec.grpId !== first.spec?.grpId || n2 > 0 && e.start !== "click")
           return false;
         const a = stepOf(e, addressOf);
         return a !== null && JSON.stringify({ ...a, target: null, start: null }) === JSON.stringify({ ...step, target: null, start: null });
@@ -47372,6 +47372,19 @@ var sequenceSteps = (effects, addressOf, shapeOf3) => {
       if (paras.length > 1 && run.length === paras.length && run.every(same2)) {
         out.push({ ...step, target: { el: step.target.el, paragraph: "each" } });
         i += paras.length - 1;
+        continue;
+      }
+      let n = i + 1;
+      for (; n < effects.length; n++) {
+        const e = effects[n];
+        const p2 = e.target?.part;
+        const a = e.spec === null ? null : stepOf(e, addressOf);
+        if (p2?.kind !== "para" || p2.st !== part.st + (n - i) || p2.end !== p2.st || e.target?.spid !== first.target.spid || e.spec?.grpId !== first.spec.grpId || e.start !== "with" || a === null || JSON.stringify({ ...a, target: null, start: null }) !== JSON.stringify({ ...step, target: null, start: null }))
+          break;
+      }
+      if (n - i > 1) {
+        out.push({ ...step, target: { el: step.target.el, paragraph: [part.st, part.st + n - i - 1] } });
+        i = n - 1;
         continue;
       }
     }
@@ -49890,11 +49903,11 @@ var timingRules = (deck) => {
     for (const id of new Set(ids.filter((id2, i) => ids.indexOf(id2) !== i)))
       findings.push(finding("timing-ids", part, `animation time node id ${id} is used twice`));
     const groups = new Set(elements(timing, "p:par").filter(isEffectPar).flatMap((par) => {
-      const grp = childrenOf(par, ["p:cTn"])[0]?.getAttribute("grpId") ?? null;
-      return grp === null ? [] : elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`);
+      const grp = childrenOf(par, ["p:cTn"])[0]?.getAttribute("grpId") ?? "*";
+      return elements(par, "p:spTgt").map((t) => `${t.getAttribute("spid") ?? ""}|${grp}`);
     }));
     for (const bld of childrenOf(elements(timing, "p:bldLst")[0] ?? null))
-      if (!groups.has(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`))
+      if (!groups.has(`${bld.getAttribute("spid") ?? ""}|${bld.getAttribute("grpId") ?? ""}`) && !groups.has(`${bld.getAttribute("spid") ?? ""}|*`))
         findings.push(finding(
           "timing-build",
           part,
@@ -54298,7 +54311,11 @@ var effectSpecs = (pass, step, shape, spid) => {
     return [{ ...base, target: { spid, part: { kind: "chart", series: -4, category: part.category, step: "category" } } }];
   if (part.paragraph !== "each") {
     const [st, end] = typeof part.paragraph === "number" ? [part.paragraph, part.paragraph] : part.paragraph;
-    return [{ ...base, target: { spid, part: { kind: "para", st, end } } }];
+    return Array.from({ length: end - st + 1 }, (_, n) => ({
+      ...base,
+      start: n === 0 ? step.start : "with",
+      target: { spid, part: { kind: "para", st: st + n, end: st + n } }
+    }));
   }
   const paras = childrenOf(firstElement(shape, "p:txBody"), ["a:p"]).flatMap((para, i) => paragraphText2(para).trim() === "" ? [] : [i]);
   if (paras.length === 0)
@@ -59991,7 +60008,8 @@ var writeComments = async (pkg, slides, lang) => {
   if (slides.every((s) => s.entry.comments.length === 0))
     return;
   const authors = await authorsOf(pkg);
-  const created = (/* @__PURE__ */ new Date()).toISOString();
+  const now = Date.now();
+  let made = 0;
   for (const [i, { entry, part }] of slides.entries()) {
     if (entry.comments.length === 0)
       continue;
@@ -60021,7 +60039,7 @@ var writeComments = async (pkg, slides, lang) => {
       const el = doc.createElementNS(NS_P188, own2 ? "p188:cm" : "p188:reply");
       el.setAttribute("id", guid3());
       el.setAttribute("authorId", authorId(authors.doc, comment));
-      el.setAttribute("created", created);
+      el.setAttribute("created", new Date(now + made++).toISOString());
       if (own2) {
         const monikers = doc.createElementNS(NS_PC, "pc:sldMkLst");
         monikers.appendChild(doc.createElementNS(NS_PC, "pc:docMk"));
