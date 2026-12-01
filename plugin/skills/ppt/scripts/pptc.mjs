@@ -52347,6 +52347,56 @@ var compactStrings = async (zip, wbRels, edited, sheet, sst, write) => {
   root.setAttribute("uniqueCount", String(renumber.size));
   return true;
 };
+var dropOrphanTables = async (zip, wbRels) => {
+  const listed = /* @__PURE__ */ new Set();
+  const orphans = [];
+  for (const part of wbRels.filter((r) => r.kind === "worksheet" && r.target !== null).map((r) => r.target)) {
+    if (findPart(zip, part) === null)
+      continue;
+    const rels = await readRels(zip, part);
+    const tables = rels.filter((r) => r.kind === "table" && r.target !== null);
+    if (tables.length === 0)
+      continue;
+    const ids = new Set(all(parseXml(await partText(zip, part)), "tablePart").map((t) => t.getAttributeNS(NS_R, "id") ?? t.getAttribute("r:id") ?? ""));
+    for (const rel of tables)
+      if (ids.has(rel.id))
+        listed.add(rel.target.toLowerCase());
+      else
+        orphans.push({ rels, rel, sheet: part });
+  }
+  if (orphans.length === 0)
+    return false;
+  const emptied = [];
+  for (const { rels, rel, sheet } of orphans) {
+    rel.el.parentNode?.removeChild(rel.el);
+    const relsPart = findPart(zip, relsPartOf(sheet)) ?? relsPartOf(sheet);
+    if (rels.every((r) => r.el.parentNode === null)) {
+      zip.remove(relsPart);
+      emptied.push(relsPart);
+    } else
+      zip.file(relsPart, serializeXml(rel.el.ownerDocument), { date: zip.file(relsPart)?.date ?? /* @__PURE__ */ new Date(0) });
+  }
+  const gone = [...new Set(orphans.map((o) => o.rel.target))].filter((t) => !listed.has(t.toLowerCase()));
+  await removeParts(zip, gone);
+  for (const dir of new Set([...gone, ...emptied].map((t) => t.replace(/[^/]*$/, ""))))
+    if (zip.files[dir]?.dir === true && !Object.keys(zip.files).some((f) => f.startsWith(dir) && f !== dir))
+      zip.remove(dir);
+  return true;
+};
+var cleanWorkbook = async (bytes) => {
+  let zip;
+  try {
+    zip = await import_jszip6.default.loadAsync(bytes);
+  } catch {
+    return null;
+  }
+  const wbPart = await relOf(zip, "", "officeDocument");
+  if (wbPart === null || findPart(zip, wbPart) === null)
+    return null;
+  if (!await dropOrphanTables(zip, await readRels(zip, wbPart)))
+    return null;
+  return await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
+};
 var editWorkbook = async (bytes, edit) => {
   let zip;
   try {
@@ -52480,6 +52530,7 @@ var editWorkbook = async (bytes, edit) => {
       r2: Math.max(...used.map((u) => u[1]))
     }));
   write(sheetPart, sheet);
+  await dropOrphanTables(zip, wbRels);
   for (const rel of (await readRels(zip, sheetPart)).filter((r) => r.kind === "table" && r.target !== null)) {
     const part = rel.target;
     if (findPart(zip, part) === null)
@@ -59586,6 +59637,11 @@ var finishSource = async (source, entries, placed, colors) => {
     const changed = finishGenerated(doc, colors.tokens, colors.inherit);
     if (chart !== void 0 && finishChart(doc, chart) || changed)
       source.write(part, doc);
+  }
+  for (const part of Object.keys(source.zip.files).filter((f) => /^ppt\/embeddings\/[^/]+\.xlsx$/.test(f))) {
+    const clean = await cleanWorkbook(await source.zip.file(part).async("uint8array"));
+    if (clean !== null)
+      source.write(part, clean);
   }
 };
 var generateElements = async (entries, lang, palettes = /* @__PURE__ */ new Map()) => {

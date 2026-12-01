@@ -44,7 +44,9 @@
 **  backgrounds (a cropped, tiled picture, linear and radial gradients in
 **  theme colours, back to the layout's, copied) and crop focus (picture
 **  placeholder, el.add image, el.set focus), pinned by the `p:bg` and
-**  crop XML and what `state` reads back.
+**  crop XML and what `state` reads back. Updated once in 1.3 for
+**  Decision D: chart package hashes only (the chart workbooks lost the
+**  table part no sheet lists).
 */
 
 import { describe, expect, it } from "vitest"

@@ -9,10 +9,12 @@
 **  into its target slide by its unique object name, together with the parts
 **  it references (charts with their workbook, media) under fresh names.
 **  The generator output is finished first (engine/elements: theme colors,
-**  paragraph properties, chart axes), each moved shape after its move.
+**  paragraph properties, chart axes; chart workbooks without the table
+**  part no sheet lists), each moved shape after its move.
 */
 
 import PptxGenJsPkg from "pptxgenjs"
+import type JSZip from "jszip"
 import { randomUUID } from "node:crypto"
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
@@ -23,6 +25,7 @@ import { PartAllocator, relTarget, relsPartOf } from "../parts.js"
 import { NS_R, elements, firstElement, relRefs } from "../xml.js"
 import { HLINK_ATTR } from "../text.js"
 import { Package } from "./package.js"
+import { cleanWorkbook } from "./workbook.js"
 
 /**  the PptxGenJS API surface used here  */
 interface Generator extends GenRoot {
@@ -111,6 +114,13 @@ const finishSource = async (source: Package, entries: SlidePlanEntry[],
         const changed = finishGenerated(doc, colors.tokens, colors.inherit)
         if ((chart !== undefined && finishChart(doc, chart)) || changed)
             source.write(part, doc)
+    }
+
+    /*  the chart workbooks lose the table part no sheet lists  */
+    for (const part of Object.keys(source.zip.files).filter((f) => /^ppt\/embeddings\/[^/]+\.xlsx$/.test(f))) {
+        const clean = await cleanWorkbook(await (source.zip.file(part) as JSZip.JSZipObject).async("uint8array"))
+        if (clean !== null)
+            source.write(part, clean)
     }
 }
 

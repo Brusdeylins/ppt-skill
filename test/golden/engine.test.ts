@@ -8,7 +8,9 @@
 **  (pptx-automizer) before it was replaced by the in-place engine. The
 **  neutral fixture's snapshots are committed; those of the demo deck and
 **  the private templates stay local (gitignored private-templates/golden/),
-**  as their content must never be published.
+**  as their content must never be published. Updated once in 1.3 for
+**  Decision D: chart package hashes only (the chart workbooks lost the
+**  table part no sheet lists; every other line is the 1.0.11 engine's).
 */
 
 import { describe, expect, it } from "vitest"

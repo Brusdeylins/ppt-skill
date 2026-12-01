@@ -5,7 +5,8 @@
 **
 **  Integration: el.set `data` rewrites the data of an existing chart in
 **  place -- caches, point counts, series names, formulas and the embedded
-**  workbook's cells and table -- for every chart type pptc generates and
+**  workbook's cells and table (a table no sheet lists goes, at generation
+**  too) -- for every chart type pptc generates and
 **  for a chart part written the way PowerPoint writes it (string
 **  categories, theme colours, unique series ids, a calculation chain).
 **  Series grow from the last one with the next colour or shrink at the
@@ -74,6 +75,38 @@ const workbook = async (name: string): Promise<{ cells: Record<string, string>, 
         dimension: firstElement(sheet, "dimension")?.getAttribute("ref") ?? null }
 }
 
+/**  rewrite the embedded workbook of a chart on slide 0  */
+const rewriteBook = async (name: string, edit: (inner: JSZip) => Promise<void>): Promise<void> => {
+    const { book, zip } = await chartParts(name)
+    const inner = await JSZip.loadAsync(await (zip.file(book as string) as JSZip.JSZipObject).async("nodebuffer"))
+    await edit(inner)
+    zip.file(book as string, await inner.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }))
+    writeFileSync(deck, await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" }))
+}
+
+/**  give a chart's workbook a table over its data block -- listed by the
+     sheet, as PowerPoint's workbooks carry one, or unlisted with a stray
+     apostrophe in its range, as the generator wrote it up to 1.2  */
+const addTable = async (name: string, ref: string, columns: string[], listed = true): Promise<void> => {
+    await rewriteBook(name, async (inner) => {
+        const cols = columns.map((c, i) => `<tableColumn id="${i + 1}" name="${c}"/>`).join("")
+        inner.file("xl/tables/table1.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            + "<table xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" id=\"1\" name=\"Table1\" "
+            + `displayName="Table1" ref="${ref}${listed ? "" : "'"}" totalsRowShown="0"><tableColumns count="${columns.length}">${cols}`
+            + "</tableColumns><tableStyleInfo showFirstColumn=\"0\" showLastColumn=\"0\" showRowStripes=\"1\" showColumnStripes=\"0\"/></table>")
+        inner.file("xl/worksheets/_rels/sheet1.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
+            + "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" "
+            + "Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/table\" Target=\"../tables/table1.xml\"/></Relationships>")
+        const ct = await (inner.file("[Content_Types].xml") as JSZip.JSZipObject).async("string")
+        inner.file("[Content_Types].xml", ct.replace("</Types>", "<Override PartName=\"/xl/tables/table1.xml\" "
+            + "ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.table+xml\"/></Types>"))
+        if (listed) {
+            const sheet = await (inner.file("xl/worksheets/sheet1.xml") as JSZip.JSZipObject).async("string")
+            inner.file("xl/worksheets/sheet1.xml", sheet.replace("</worksheet>", "<tableParts count=\"1\"><tablePart r:id=\"rId1\"/></tableParts></worksheet>"))
+        }
+    })
+}
+
 /**  the cached point values of every series' data source of a role  */
 const cached = (doc: Document, role: string): string[][] =>
     elements(doc, "c:ser").map((ser) => elements(firstElement(ser, role) ?? ser, "c:v").map((v) => v.textContent ?? ""))
@@ -133,6 +166,7 @@ describe("el.set data on a pptc chart", () => {
     })
 
     it("grows series and categories: the new series cloned from the last one with the next colour", async () => {
+        await addTable("Bars", "A1:C4", [ "Column1", "A", "B" ])
         await apply(deck, [ setData("Bars", { categories: [ "Q1", "Q2", "Q3", "Q4" ], series: [
             { name: "A", values: [ 1, 2, 3, 4 ] }, { name: "B", values: [ 4, 5, 6, 7 ] }, { name: "C", values: [ 7, 8, 9, 10 ] },
             { name: "D", values: [ 0, 0, 0, 1 ] } ] }) ])
@@ -154,6 +188,7 @@ describe("el.set data on a pptc chart", () => {
     })
 
     it("shrinks series and categories: trailing ones go, their cells are emptied", async () => {
+        await addTable("Bars", "A1:C4", [ "Column1", "A", "B" ])
         await apply(deck, [ setData("Bars", { categories: [ "H1", "H2" ], series: [ { name: "Only", values: [ 10, 20 ] } ] }) ])
         const { doc } = await chartParts("Bars")
         expect(elements(doc, "c:ser")).toHaveLength(1)
@@ -178,6 +213,28 @@ describe("el.set data on a pptc chart", () => {
         expect(formulas(scatter, "c:xVal")).toEqual([ "Sheet1!$A$2:$A$3", "Sheet1!$A$2:$A$3" ])
         expect(formulas(scatter, "c:yVal")).toEqual([ "Sheet1!$B$2:$B$3", "Sheet1!$C$2:$C$3" ])
         expect((await workbook("Scatter")).cells).toMatchObject({ A2: "1", B1: "S", C1: "T", C2: "2", C3: "1" })
+    })
+
+    it("writes every chart workbook without a table part no sheet lists", async () => {
+        for (const name of Object.keys(CHARTS)) {
+            const { book, zip } = await chartParts(name)
+            const inner = await JSZip.loadAsync(await (zip.file(book as string) as JSZip.JSZipObject).async("nodebuffer"))
+            expect(Object.keys(inner.files).filter((f) => f.includes("table")), name).toEqual([])
+            expect(await (inner.file("[Content_Types].xml") as JSZip.JSZipObject).async("string"), name).not.toContain("table")
+        }
+    })
+
+    it("drops the unlisted table of an older workbook and keeps a listed one", async () => {
+        await addTable("Bars", "A1:C4", [ "Column1", "A", "B" ], false)
+        await addTable("Pie", "A1:B4", [ "Column1", "P" ])
+        await apply(deck, [ setData("Bars", { series: [ { name: "A", values: [ 7, 8, 9 ] }, { name: "B", values: [ 1, 2, 3 ] } ] }),
+            setData("Pie", { categories: [ "u", "v", "w" ], series: [ { name: "P", values: [ 3, 2, 1 ] } ] }) ])
+        const { book, zip } = await chartParts("Bars")
+        const inner = await JSZip.loadAsync(await (zip.file(book as string) as JSZip.JSZipObject).async("nodebuffer"))
+        expect(Object.keys(inner.files).filter((f) => f.includes("table") || f.includes("_rels/sheet"))).toEqual([])
+        expect(await (inner.file("[Content_Types].xml") as JSZip.JSZipObject).async("string")).not.toContain("table")
+        expect((await workbook("Bars")).cells).toMatchObject({ B2: "7", C4: "3" })
+        expect((await workbook("Pie")).table).toBe("A1:B4")
     })
 
     it("keeps the other charts and slides byte-identical", async () => {
@@ -426,6 +483,7 @@ describe("el.set data: empty points and the workbook's leftovers", () => {
     })
 
     it("names a series without a name 'Series N' in its header cell, its table column and the chart", async () => {
+        await addTable("Bars", "A1:C4", [ "Column1", "A", "B" ])
         await apply(deck, [ setData("Bars", { series: [ { name: "A", values: [ 1, 2, 3 ] }, { name: "", values: [ 4, 5, 6 ] } ] }) ])
         const book = await workbook("Bars")
         expect(book.cells.C1).toBe("Series 2")

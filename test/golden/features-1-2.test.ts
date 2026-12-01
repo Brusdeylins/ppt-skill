@@ -19,7 +19,9 @@
 **  idx and frames), on the "Phase 8" slide the tables (style, style
 **  options, grid, cell fills, run colours and texts); the generic
 **  fingerprint carries the sections and the cached chart values (el.set
-**  data on the "Phase 3" charts).
+**  data on the "Phase 3" charts). Updated once in 1.3 for Decision D:
+**  chart package hashes only (the chart workbooks lost the table part no
+**  sheet lists).
 */
 
 import { describe, expect, it } from "vitest"

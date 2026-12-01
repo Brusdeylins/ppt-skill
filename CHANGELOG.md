@@ -453,6 +453,15 @@
   one type is written byte for byte as before. Checked in PowerPoint:
   the combinations and the in-place moves (also on PowerPoint's own
   save of them) open without repair and draw both axes.
+- **Chart workbooks without a stray table.** PptxGenJS writes every
+  chart's embedded workbook with a table part the sheet never lists, its
+  range with a stray apostrophe (`A1:B3'`). pptc drops that table part
+  (its relationship and content type too) when it generates a chart and
+  when `el.set` `data` rewrites a workbook -- also one an earlier pptc
+  wrote --, so every workbook pptc writes is clean; a table a sheet lists
+  (PowerPoint's) is kept and still follows the data. The golden
+  snapshots were updated once for this, chart package hashes only (the
+  1.0.11, 1.2 and 1.3 goldens; every other line is unchanged).
 
 ## 1.2.0
 

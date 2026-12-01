@@ -7,12 +7,14 @@
 **  rewritten for el.set `data` -- series names, categories and values on
 **  the sheet the chart's formulas name, its shared strings, dimension and
 **  the table over the data -- so PowerPoint's "Edit Data in Excel" shows
-**  what the chart shows. Every other cell, sheet and part stays.
+**  what the chart shows. Every other cell, sheet and part stays, but for a
+**  table part no sheet lists (the generator's, dropped here and at
+**  generation).
 */
 
 import JSZip from "jszip"
 import type { Document, Element } from "@xmldom/xmldom"
-import { findPart, partText, readRels, relsPartOf, removeParts } from "../parts.js"
+import { type Rel, findPart, partText, readRels, relsPartOf, removeParts } from "../parts.js"
 import { NS_R, childrenNS, parseXml, serializeXml } from "../xml.js"
 
 /**  the SpreadsheetML main namespace  */
@@ -215,6 +217,84 @@ const compactStrings = async (zip: JSZip, wbRels: { kind: string, target: string
 }
 
 /**
+ *  Drop the table parts no sheet lists in its `tableParts`: PptxGenJS
+ *  writes one per chart workbook, related from the sheet but never listed,
+ *  its range with a stray apostrophe (`A1:B3'`) -- a table Excel does not
+ *  know. Its relationship (the sheet's rels part, when nothing else is
+ *  left in it), the part and its content type go; a table a sheet lists
+ *  stays as it is.
+ *
+ *  @param zip - the workbook package (changed in place)
+ *  @param wbRels - the workbook's relationships
+ *  @returns whether a table part went
+ */
+const dropOrphanTables = async (zip: JSZip, wbRels: { kind: string, target: string | null }[]): Promise<boolean> => {
+    const listed = new Set<string>()
+    const orphans: { rels: Rel[], rel: Rel, sheet: string }[] = []
+    for (const part of wbRels.filter((r) => r.kind === "worksheet" && r.target !== null).map((r) => r.target as string)) {
+        if (findPart(zip, part) === null)
+            continue
+        const rels = await readRels(zip, part)
+        const tables = rels.filter((r) => r.kind === "table" && r.target !== null)
+        if (tables.length === 0)
+            continue
+        const ids = new Set(all(parseXml(await partText(zip, part)), "tablePart")
+            .map((t) => t.getAttributeNS(NS_R, "id") ?? t.getAttribute("r:id") ?? ""))
+        for (const rel of tables)
+            if (ids.has(rel.id))
+                listed.add((rel.target as string).toLowerCase())
+            else
+                orphans.push({ rels, rel, sheet: part })
+    }
+    if (orphans.length === 0)
+        return false
+    const emptied: string[] = []
+    for (const { rels, rel, sheet } of orphans) {
+        rel.el.parentNode?.removeChild(rel.el)
+        const relsPart = findPart(zip, relsPartOf(sheet)) ?? relsPartOf(sheet)
+        if (rels.every((r) => r.el.parentNode === null)) {
+            zip.remove(relsPart)
+            emptied.push(relsPart)
+        }
+        else
+            zip.file(relsPart, serializeXml(rel.el.ownerDocument as Document), { date: zip.file(relsPart)?.date ?? new Date(0) })
+    }
+    const gone = [ ...new Set(orphans.map((o) => o.rel.target as string)) ].filter((t) => !listed.has(t.toLowerCase()))
+    await removeParts(zip, gone)
+
+    /*  a folder entry left empty goes with its parts  */
+    for (const dir of new Set([ ...gone, ...emptied ].map((t) => t.replace(/[^/]*$/, ""))))
+        if (zip.files[dir]?.dir === true && !Object.keys(zip.files).some((f) => f.startsWith(dir) && f !== dir))
+            zip.remove(dir)
+    return true
+}
+
+/**
+ *  Clean a chart workbook the generator wrote: its unlisted table parts go
+ *  (`dropOrphanTables`), so every workbook pptc writes opens in Excel as
+ *  PowerPoint's "Edit Data" shows it.
+ *
+ *  @param bytes - the workbook package
+ *  @returns the cleaned package, null when there was nothing to clean (or
+ *           it is no workbook)
+ */
+export const cleanWorkbook = async (bytes: Uint8Array): Promise<Buffer | null> => {
+    let zip: JSZip
+    try {
+        zip = await JSZip.loadAsync(bytes)
+    }
+    catch {
+        return null
+    }
+    const wbPart = await relOf(zip, "", "officeDocument")
+    if (wbPart === null || findPart(zip, wbPart) === null)
+        return null
+    if (!await dropOrphanTables(zip, await readRels(zip, wbPart)))
+        return null
+    return await zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" })
+}
+
+/**
  *  Rewrite the data cells of an embedded workbook.
  *
  *  @param bytes - the workbook package
@@ -366,6 +446,7 @@ export const editWorkbook = async (bytes: Buffer, edit: SheetEdit): Promise<Buff
         dimension.setAttribute("ref", boxRef({ c1: Math.min(...used.map((u) => u[0])), r1: Math.min(...used.map((u) => u[1])),
             c2: Math.max(...used.map((u) => u[0])), r2: Math.max(...used.map((u) => u[1])) }))
     write(sheetPart, sheet)
+    await dropOrphanTables(zip, wbRels)
 
     /*  a table over the old data block covers the new one; its column
         names follow the header cells  */
