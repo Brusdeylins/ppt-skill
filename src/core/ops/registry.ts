@@ -191,6 +191,29 @@ export interface PlannedComment {
     replyTo: number | null
 }
 
+/**  a group el.group forms: its name, the key its step list gives it
+     (`\u0002group:<op>`, no element of the slide has it) and its
+     members -- existing elements by key, elements planned before it  */
+export interface PlannedGroup {
+    name: string
+    key: string
+    members: (string | PlannedElement)[]
+    /**  the input shape ids of the existing members (content guard)  */
+    ids: number[]
+}
+
+/**  what an el.group or el.ungroup regrouped: the keys of the existing
+     elements it moved (with what lies in them) and the planned ones,
+     and the names that changed their level (the new group, the
+     ungrouped children) -- later ops of the document cannot address
+     them  */
+export interface Regrouped {
+    op: number
+    keys: string[]
+    planned: PlannedElement[]
+    names: string[]
+}
+
 /**  the format of an updating date or the text of a fixed one
      (slide.fill `date`)  */
 export type DateSetting = { format: string } | { fixed: string }
@@ -286,6 +309,13 @@ export type SlideStep =
     | { kind: "route", target: string | PlannedElement, name: string, id: number | null }
     /**  an animation change (anim.add, anim.set, anim.clear, anim.explain)  */
     | { kind: "anim", anim: PlannedAnim }
+    /**  elements grouped (el.group)  */
+    | { kind: "group", group: PlannedGroup }
+    /**  an existing group ungrouped (el.ungroup), by key: its children
+         (by key) take its place, the transform baked into them; the
+         input shape ids of the connectors in it (their geometry
+         changes), of the group and of what lies in it (content guard)  */
+    | { kind: "ungroup", target: string, name: string, children: string[], connectors: number[], id: number, ids: number[] }
 
 /**  a step of one kind  */
 export type StepOf<K extends SlideStep["kind"]> = Extract<SlideStep, { kind: K }>
@@ -395,6 +425,8 @@ export class SlidePlanEntry {
     /**  the review comments and replies comment.add puts on the slide,
          in op order  */
     comments: PlannedComment[] = []
+    /**  what el.group and el.ungroup regrouped on the slide, in op order  */
+    regrouped: Regrouped[] = []
 
     /**
      *  Create a plan entry with an empty step list.
@@ -521,13 +553,14 @@ export class SlidePlanEntry {
         for (const element of this.elements)
             element.uid ??= randomUUID()
         const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed,
-            transition: this.transition, comments: this.comments })
+            transition: this.transition, comments: this.comments, regrouped: this.regrouped })
         copy.steps = work.steps
         copy.relayout = work.relayout
         copy.replaced = work.replaced
         copy.renamed = work.renamed
         copy.transition = work.transition
         copy.comments = work.comments
+        copy.regrouped = work.regrouped
         copy.section = this.section
         return copy
     }

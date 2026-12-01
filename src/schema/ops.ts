@@ -430,12 +430,33 @@ export const CommentAddSchema = z.object({
     replyTo: z.number().int().min(0).optional()
 }).strict()
 
+/**  Op: group elements of one level -- the slide's top-level elements,
+     or the children of one group -- under a new name; none moves on the
+     slide, the group lies where the frontmost of them lay.  */
+export const ElGroupSchema = z.object({
+    op: z.literal("el.group"),
+    slide: SlideSelectorSchema,
+    /**  the elements by name or group path (at least two)  */
+    els: z.array(ElementAddressSchema).min(2),
+    /**  the group's name, as later applies address it  */
+    name: XmlStringSchema.min(1).max(255)
+}).strict()
+
+/**  Op: ungroup a group: its children take its place (one level up),
+     none moves on the slide.  */
+export const ElUngroupSchema = z.object({
+    op: z.literal("el.ungroup"),
+    slide: SlideSelectorSchema,
+    /**  the group by name or path  */
+    el: ElementAddressSchema
+}).strict()
+
 /**  Any single op, discriminated by the `op` field.  */
 export const OpSchema = z.discriminatedUnion("op", [
     SlideAddSchema, SlideFillSchema, SlideRmSchema, SlideMoveSchema,
     SlideCopySchema, SlideMorphSchema, ElAddSchema, ElRmSchema, ElSetSchema,
     ImgPromptsSchema, MetaPropsSchema, TextReplaceSchema, SectionRenameSchema, SectionRmSchema,
-    AnimAddSchema, AnimSetSchema, AnimClearSchema, AnimExplainSchema, CommentAddSchema
+    AnimAddSchema, AnimSetSchema, AnimClearSchema, AnimExplainSchema, CommentAddSchema, ElGroupSchema, ElUngroupSchema
 ])
 
 /**  The ops document: optional revision lock plus the ordered op list.  */
@@ -461,11 +482,13 @@ export type AnimClearOp = z.infer<typeof AnimClearSchema>
 export type AnimExplainOp = z.infer<typeof AnimExplainSchema>
 export type SlideMorphOp = z.infer<typeof SlideMorphSchema>
 export type CommentAddOp = z.infer<typeof CommentAddSchema>
+export type ElGroupOp = z.infer<typeof ElGroupSchema>
+export type ElUngroupOp = z.infer<typeof ElUngroupSchema>
 export type MorphChange = z.infer<typeof MorphChangeSchema>
 
 /**  All op names, used by `pptc schema` for enumeration.  */
 export const OP_NAMES = [
     "slide.add", "slide.fill", "slide.rm", "slide.move", "slide.copy", "slide.morph",
     "el.add", "el.rm", "el.set", "img.prompts", "meta.props", "text.replace",
-    "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear", "anim.explain", "comment.add"
+    "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear", "anim.explain", "comment.add", "el.group", "el.ungroup"
 ] as const

@@ -773,6 +773,22 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                                             // comment 0 ('state' lists
                                             // them; classic comments on
                                             // the slide: E_SCHEMA)
+  el.group     group elements of one level (the slide's top level, or one
+               group's children; existing ones and ones added earlier in
+               the document) -- nothing moves, the group lies where the
+               frontmost one lay, ids (glue, animations) stay:
+               { "op": "el.group", "slide": SEL, "els": [ "Box",
+                 ["Gruppe", "Kind A"] ... ], "name": "Paar" }
+               no placeholder, table, SmartArt or media (E_SCHEMA); the
+               elements it takes and the group are addressed in the NEXT
+               apply (later ops of the document: E_SCHEMA)
+  el.ungroup   a group's children take its place one level up, the
+               group's offset, scale, flips and rotation baked into them
+               -- nothing moves:
+               { "op": "el.ungroup", "slide": SEL, "el": "Paar" }
+               an animated group (or one starting a sequence): E_SCHEMA
+               -- anim.clear it first; the children are addressed in the
+               next apply
   anim.add     append ONE animation effect to a slide's sequence -- the
                main one, or the one a click on an element starts (a
                trigger: "on": { "click": "Button" }); effects play in op

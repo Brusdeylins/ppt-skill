@@ -478,7 +478,12 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
         ...diagrams.length > 0 && { diagrams },
         /*  the connectors routed anew, and those an el.set gives a frame  */
         connectors: [ ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [ r.id ]),
-            ...entry.edits.flatMap((e) => e.id !== undefined && e.set.frame !== undefined ? [ e.id ] : []) ],
+            ...entry.edits.flatMap((e) => e.id !== undefined && e.set.frame !== undefined ? [ e.id ] : []),
+            ...entry.stepsOf("ungroup").flatMap((u) => u.connectors) ],
+        /*  the groups formed and ungrouped  */
+        ...entry.regrouped.length > 0 && { regroups: entry.steps.flatMap((s): NonNullable<SlideExpect["regroups"]> =>
+            s.kind === "group" ? [ { kind: "group", name: s.group.name, ids: s.group.ids } ]
+                : s.kind === "ungroup" ? [ { kind: "ungroup", id: s.id, ids: s.ids } ] : []) },
         /*  the animation changes: effects appended, effects removed by
             sequence and target (input shape ids)  */
         ...entry.anims.length > 0 && { timing: {

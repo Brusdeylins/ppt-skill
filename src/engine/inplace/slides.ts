@@ -43,6 +43,7 @@ import { chainOf, shapeChildren, slideBoxOf, xfrmOf } from "../xfrm.js"
 import { slideFrame } from "../../core/geometry.js"
 import { PROMPT_BOX_PREFIX } from "../../core/ops/elements.js"
 import { motionPath, type Offsets } from "./motion.js"
+import { groupShapes, ungroupShape } from "./groups.js"
 
 /**  is the shape the placeholder with the given idx  */
 const isPlaceholder = (idx: number) => (shape: Element): boolean => {
@@ -715,7 +716,8 @@ const listStyleOf = async (pass: Pass, shape: Element): Promise<ListStyle> => {
 const nameOf = (shape: Element): string => firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""
 
 /**  an element by its key: a top-level shape by name, a group's child
-     by its path, an element an earlier step renamed by its key -- a
+     by its path, an element an earlier step renamed, grouped or
+     ungrouped by its key -- a
      footer-band placeholder of a step tagged with its type is what the
      band step left (the layout's copy, else the slide's own by name)  */
 const shapeNamed = (pass: Pass, name: string, band?: BandType): Element | null => {
@@ -723,8 +725,16 @@ const shapeNamed = (pass: Pass, name: string, band?: BandType): Element | null =
     if (copy !== undefined)
         return copy
     const path = keyPath(name)
+    /*  the deepest part of the path a step put elsewhere (a rename, a
+        group, an ungroup) starts the walk  */
+    let start = 0
+    for (let i = path.length - 1; i > 0; i--)
+        if (pass.renamed.has(elementKey(path.slice(0, i + 1)))) {
+            start = i
+            break
+        }
     let shape: Element | null = null
-    for (let i = 0; i < path.length; i++) {
+    for (let i = start; i < path.length; i++) {
         const renamed = pass.renamed.get(elementKey(path.slice(0, i + 1)))
         if (renamed !== undefined)
             shape = renamed.parentNode === null ? null : renamed
@@ -959,6 +969,35 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         const shape = typeof step.target === "string" ? shapeNamed(pass, step.target) : pass.placed?.get(step.target) ?? null
         if (shape !== null && shape.parentNode !== null && shape.nodeName === "p:cxnSp")
             routeGlued(pass.slide, shape, await inheritedOf(pass))
+    },
+
+    /*  elements grouped: existing ones (by key) and generated ones;
+        later steps find them, and the group, by their keys  */
+    group: async (pass, { group }) => {
+        const members = group.members.map((m) => typeof m === "string" ? shapeNamed(pass, m) : pass.placed?.get(m) ?? null)
+        if (members.some((m) => m === null || m.parentNode === null))
+            throw missing(pass, `element of group '${group.name}'`)
+        const el = groupShapes(pass.slide, members as Element[], group.name)
+        pass.renamed.set(group.key, el)
+        group.members.forEach((m, i) => {
+            if (typeof m === "string")
+                pass.renamed.set(m, members[i] as Element)
+        })
+    },
+
+    /*  a group ungrouped: its children take its place, found by their
+        keys later; the group's id leaves the slide  */
+    ungroup: async (pass, step) => {
+        const group = shapeNamed(pass, step.target)
+        if (group === null || group.nodeName !== "p:grpSp")
+            throw missing(pass, `group '${step.name}'`)
+        const children = step.children.map((key) => [ key, shapeNamed(pass, key) ] as const)
+        const id = idOfShape(group)
+        ungroupShape(group)
+        for (const [ key, child ] of children)
+            if (child !== null)
+                pass.renamed.set(key, child)
+        leave(pass, [ id ])
     },
 
     /*  an animation change: effects removed (their sounds may go) or

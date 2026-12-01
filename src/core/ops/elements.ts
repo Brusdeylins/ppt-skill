@@ -16,7 +16,7 @@ import { seedPlaceholderName, type Frame, type ShapeInfo } from "../model.js"
 import { BAND_TYPES, dropEdits, dropSteps, fileStep, slideAddrOf, type BandType, type OpHandler, type PlanContext,
     type PlannedElement, type SlidePlanEntry } from "./registry.js"
 import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEntry } from "./fill-common.js"
-import { addressPath, addressText, candidates, editableShapes, nameMatches, siblings } from "./address.js"
+import { addressPath, addressText, candidates, checkRegrouped, editableShapes, nameMatches, siblings } from "./address.js"
 import { planGlue, planUnglue } from "./connectors.js"
 import { dropAnimsOf, removedBy } from "./anim.js"
 
@@ -475,12 +475,29 @@ export const elRm: OpHandler<Extract<Op, { op: "el.rm" }>> = {
         /*  remove all matching existing elements (full names, incl. UUID
             suffix; in a group by its path); the edits planned for them
             go with them  */
-        const { list, parent } = path.length > 1 ? candidates(entry, existingShapes(ctx, entry), op.name)
+        const level = (): ReturnType<typeof candidates> => {
+            try {
+                return candidates(entry, existingShapes(ctx, entry), op.name)
+            }
+            catch (err) {
+                if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
+                    checkRegrouped(entry, null, op.name)
+                throw err
+            }
+        }
+        const { list, parent } = path.length > 1 ? level()
             /*  at the top level a removed element matches again (nothing
                 more to do)  */
             : { list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
                 parent: null }
         const matches = list.filter((f) => nameMatches(f.name, last))
+        /*  what a regroup of the document moved is not addressed here  */
+        for (const element of cancel)
+            checkRegrouped(entry, { kind: "planned", element }, op.name)
+        for (const found of matches)
+            checkRegrouped(entry, { kind: "existing", found: { ...found, groups: [], parent: null, label: found.name } }, op.name)
+        if (cancel.length === 0 && matches.length === 0)
+            checkRegrouped(entry, null, op.name)
         if (cancel.length === 0 && matches.length === 0)
             throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'`
                 : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) })

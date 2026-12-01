@@ -599,6 +599,7 @@ Recommended agent loop:
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `anim.add` / `anim.set` / `anim.clear` | native PowerPoint animations: append one effect to a slide's main sequence or to the sequence a click on an element starts (`on: {click}`), a sequence's effects as one list (`mode`: `append` or `replace`), remove effects (all, of a sequence, of an element) -- see [Animations](#animations) |
+| `el.group` / `el.ungroup` | group elements of one level under a new `name` (`els`: names or group paths) / put a group's children in its place (`el`) -- nothing moves on the slide; see [Groups](#groups) |
 | `comment.add` | a review comment (PowerPoint's modern, threaded comments) or a reply on a slide: `author` (required -- the person the comment shows), `initials`, `text`, `replyTo` -- see [Review comments](#review-comments) |
 | `anim.explain` | an explainer animation in plain steps -- `show`, `hide`, `highlight`, `move` (by an offset, to a place, along a connector), `say` (speaker notes), `wait` --, one click per step, expanded into the effects `anim.set` writes (`mode`: `append` or `replace`) -- see [Explainer animations](#explainer-animations) |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
@@ -928,6 +929,36 @@ moved slides join the section of the slide before them (the first section
 when they lead the deck). The ops compose in document order; `state`
 reports each slide's `section` (levels `text` and `full`) and the section
 names in deck order (`sections`).
+
+### Groups
+
+`{ "op": "el.group", "slide": "id:257", "els": [ "Box", "Kreis" ],
+"name": "Paar" }` groups elements of one level -- the slide's top-level
+elements, or the children of one group (`["Gruppe", "Kind A"]`) -- under
+a new name: existing elements and elements added earlier in the document,
+shapes, textboxes, pictures, connectors, groups and charts (PowerPoint
+groups no placeholder, table, SmartArt or media: `E_SCHEMA`). The group
+lies where the frontmost element lay, its members in their stacking
+order; its child space is its box (the bounds of the members' turned
+boxes), so every member keeps its transform and nothing moves on the
+slide. `{ "op": "el.ungroup", "slide": "id:257", "el": "Paar" }` puts a
+group's children in its place, one level up, and bakes the group's
+offset, scale, flips and rotation into each child's own transform (a
+child group keeps its child space, so what lies in it follows) -- again
+nothing moves (`state` reads the same frames and rotations); a child
+turned in a group scaled unequally keeps its box scaled (PowerPoint's
+ungroup does the same). Ids stay, so connectors stay glued and effects
+stay on their elements; an animated group (an effect on the group, or an
+interactive sequence it starts) is not ungrouped (`E_SCHEMA`: clear its
+animations first, `anim.clear` with `target` or `on: {click}`), nor is a
+rotated or mirrored group holding a table or chart. The regrouped
+elements change their addresses: later ops of the same document cannot
+address them, the new group or the ungrouped children (`E_SCHEMA`), nor
+change the slide's layout -- the next apply addresses them as `state`
+then lists them (`children` with their `path`). The content guard checks
+that the members lie in their group, that an ungrouped group is gone and
+everything in it stays, and lets exactly the connectors in an ungrouped
+group change their geometry.
 
 ### Review comments
 

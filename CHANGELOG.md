@@ -387,6 +387,26 @@
   SmartArt parts change and keeps every drawing shape on its node's
   text. Checked on a SmartArt PowerPoint laid out: PowerPoint opens the
   result without repair and shows the new text.
+- **Group and ungroup.** `el.group {slide, els, name}` groups elements
+  of one level (the slide's, or one group's children; existing ones and
+  ones added earlier in the document) where the frontmost one lay, its
+  child space its box -- nothing moves; `el.ungroup {slide, el}` puts a
+  group's children in its place and bakes the group's offset, scale,
+  flips and rotation into them -- nothing moves, `state` reads the same
+  frames. Ids stay: connectors stay glued, effects stay on their
+  elements (PowerPoint keeps an effect on a group's child). Plan-time
+  `E_SCHEMA`: a placeholder, table, SmartArt or media in a group,
+  elements of different levels, an animated group to ungroup (clear its
+  animations first), a rotated or mirrored group holding a table or
+  chart, and every later op of the document that addresses what a
+  regroup moved (the next apply addresses it as `state` lists it); a
+  name taken: `E_ADDR_AMBIGUOUS`. The content guard checks the members
+  in their group, the ungrouped group gone and everything in it kept,
+  and lets exactly the connectors in an ungrouped group change their
+  geometry. `state` reads the rotation of an element in a mirrored group
+  as it shows (a mirror turns it the other way). Checked in PowerPoint:
+  grouped, moved and ungrouped (rotated, mirrored, scaled, nested)
+  groups open without repair and show every element where it was.
 - **Combination charts.** A series of a `column`, `columnStacked`,
   `line`, `lineMarkers`, `area` or `areaStacked` chart takes its own
   `type` (`column`, `columnStacked`, `line`, `area`, `areaStacked`) and

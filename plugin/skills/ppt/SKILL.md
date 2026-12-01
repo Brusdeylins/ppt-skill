@@ -408,7 +408,19 @@ connector glued to a box added in the same ops document blocks removing
 that box (E_SCHEMA): remove or re-glue the connector first. What stays
 unchanged: every other element, the groups' other children, the
 connectors not glued to a moved box (the content guard refuses anything
-else). Renaming (`el.set` `rename`) changes only the name in PowerPoint's
+else).
+Group or ungroup ONLY when the user asks ("group the boxes", "make it
+one object", "ungroup the logo"), or when the plan needs one element
+to move or animate as a whole: `el.group {slide, els: [names or paths],
+name}` (elements of one level: the slide's, or one group's children;
+no placeholders, tables or SmartArt) and `el.ungroup {slide, el}`.
+Nothing moves on the slide, connectors stay glued, effects stay on their
+elements. Ask the user for the group's name when it matters to them,
+else take a short descriptive one in <deck-lang/>. An animated group
+cannot be ungrouped (E_SCHEMA): ask whether its animation may go, then
+`anim.clear` it first. After a regroup the elements have new addresses:
+address them only in the NEXT apply, after reading `state --level full`
+again (later ops of the same document fail with E_SCHEMA). Renaming (`el.set` `rename`) changes only the name in PowerPoint's
 selection pane; pptc never renames on its own and neither do you, unless
 the user asks for it -- a name another element on the slide (or in the
 group) is addressed by fails with E_ADDR_AMBIGUOUS. Dashes (`dash` on a

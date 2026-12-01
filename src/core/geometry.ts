@@ -171,7 +171,7 @@ export const dirFromSlide = (chain: Chain, d: Point): Point =>
 /**
  *  The frame a shape shows on the slide: its box mapped through the
  *  groups it lies in -- the center exactly, the size scaled, the rotation
- *  the sum of its own and the groups' (a flipped group mirrors it).
+ *  the sum of its own and the groups' (a mirrored group reverses it).
  *
  *  @param chain - the groups the shape lies in, outermost first
  *  @param xf - the shape's transform in the innermost child space
@@ -181,14 +181,54 @@ export const slideFrame = (chain: Chain, xf: Xfrm): { x: number, y: number, w: n
     const c = toSlide(chain, centerOf(xf))
     let w = xf.w
     let h = xf.h
-    let rot = xf.rot
     for (const g of chain) {
         const s = scaleOf(g)
         w *= s.x
         h *= s.y
-        rot += g.rot
     }
+    /*  from the inside out: a mirrored group turns what lies in it the
+        other way  */
+    const rot = chain.reduceRight((sum, g) => (g.flipH !== g.flipV ? -sum : sum) + g.rot, xf.rot)
     return { x: c.x - w / 2, y: c.y - h / 2, w, h, rot: ((rot % 360) + 360) % 360 }
+}
+
+/**
+ *  The transform a group's child takes in the group's parent when the
+ *  group goes (ungroup): its center mapped through the group, its size
+ *  scaled (the group's scales swapped for a child turned by a quarter),
+ *  its flips joined with the group's, its rotation added to the group's
+ *  (reversed under a single mirror). A child group keeps its child
+ *  space, so what lies in it follows.
+ *
+ *  @param g - the group's transform (with its child space)
+ *  @param xf - the child's transform in the group's child space
+ *  @returns the child's transform in the group's parent
+ */
+export const bakeChild = (g: Xfrm, xf: Xfrm): Xfrm => {
+    const s = scaleOf(g)
+    const c = childToParent(g, centerOf(xf))
+    const turned = ((xf.rot % 180) + 180) % 180
+    const quarter = turned >= 45 && turned < 135
+    const w = xf.w * (quarter ? s.y : s.x)
+    const h = xf.h * (quarter ? s.x : s.y)
+    const mirrored = g.flipH !== g.flipV
+    const rot = (((mirrored ? -xf.rot : xf.rot) + g.rot) % 360 + 360) % 360
+    return { x: c.x - w / 2, y: c.y - h / 2, w, h, rot, flipH: xf.flipH !== g.flipH, flipV: xf.flipV !== g.flipV,
+        ...(xf.ch !== undefined && { ch: xf.ch }) }
+}
+
+/**
+ *  The box a shape covers in its parent's coordinates: the bounds of its
+ *  turned box.
+ *
+ *  @param xf - the shape's transform
+ *  @returns the bounds
+ */
+export const coverBox = (xf: Xfrm): { x: number, y: number, w: number, h: number } => {
+    const corners = [ { x: 0, y: 0 }, { x: xf.w, y: 0 }, { x: 0, y: xf.h }, { x: xf.w, y: xf.h } ].map((p) => localToParent(xf, p))
+    const x = Math.min(...corners.map((p) => p.x))
+    const y = Math.min(...corners.map((p) => p.y))
+    return { x, y, w: Math.max(...corners.map((p) => p.x)) - x, h: Math.max(...corners.map((p) => p.y)) - y }
 }
 
 /**  the side of an element a connector attaches to  */

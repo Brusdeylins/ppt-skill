@@ -697,7 +697,9 @@ const description = (node: Element, chain: Chain = []): Pick<ShapeInfo, "rotatio
     const descr = cNvPr?.getAttribute("descr") ?? ""
     const title = cNvPr?.getAttribute("title") ?? ""
     const rot = Number((firstElement(node, "a:xfrm") ?? firstElement(node, "p:xfrm"))?.getAttribute("rot") ?? "0")
-    const turned = (Number.isFinite(rot) ? rot / 60000 : 0) + chain.reduce((sum, g) => sum + g.rot, 0)
+    /*  through the groups from the inside out: a mirrored group turns
+        what lies in it the other way  */
+    const turned = chain.reduceRight((sum, g) => (g.flipH !== g.flipV ? -sum : sum) + g.rot, Number.isFinite(rot) ? rot / 60000 : 0)
     const rotation = chain.length === 0 ? (Number.isFinite(rot) ? Math.round(rot / 600) / 100 : 0)
         : Math.round((((turned % 360) + 360) % 360) * 100) / 100
     return {

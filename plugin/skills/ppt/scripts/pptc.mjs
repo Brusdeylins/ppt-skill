@@ -20178,6 +20178,22 @@ Second line",
                                             // comment 0 ('state' lists
                                             // them; classic comments on
                                             // the slide: E_SCHEMA)
+  el.group     group elements of one level (the slide's top level, or one
+               group's children; existing ones and ones added earlier in
+               the document) -- nothing moves, the group lies where the
+               frontmost one lay, ids (glue, animations) stay:
+               { "op": "el.group", "slide": SEL, "els": [ "Box",
+                 ["Gruppe", "Kind A"] ... ], "name": "Paar" }
+               no placeholder, table, SmartArt or media (E_SCHEMA); the
+               elements it takes and the group are addressed in the NEXT
+               apply (later ops of the document: E_SCHEMA)
+  el.ungroup   a group's children take its place one level up, the
+               group's offset, scale, flips and rotation baked into them
+               -- nothing moves:
+               { "op": "el.ungroup", "slide": SEL, "el": "Paar" }
+               an animated group (or one starting a sequence): E_SCHEMA
+               -- anim.clear it first; the children are addressed in the
+               next apply
   anim.add     append ONE animation effect to a slide's sequence -- the
                main one, or the one a click on an element starts (a
                trigger: "on": { "click": "Button" }); effects play in op
@@ -20405,6 +20421,8 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  the review comments and replies comment.add puts on the slide,
        in op order  */
   comments = [];
+  /**  what el.group and el.ungroup regrouped on the slide, in op order  */
+  regrouped = [];
   /**  the steps of one kind, in list order  */
   stepsOf(kind) {
     return this.steps.filter((s) => s.kind === kind);
@@ -20496,7 +20514,8 @@ var SlidePlanEntry = class _SlidePlanEntry {
       replaced: this.replaced,
       renamed: this.renamed,
       transition: this.transition,
-      comments: this.comments
+      comments: this.comments,
+      regrouped: this.regrouped
     });
     copy.steps = work.steps;
     copy.relayout = work.relayout;
@@ -20504,6 +20523,7 @@ var SlidePlanEntry = class _SlidePlanEntry {
     copy.renamed = work.renamed;
     copy.transition = work.transition;
     copy.comments = work.comments;
+    copy.regrouped = work.regrouped;
     copy.section = this.section;
     return copy;
   }
@@ -20880,7 +20900,7 @@ var lintFontSize = (target, sizes, minPt, slide) => {
 var isFooterKind = (kind) => kind === "footer" || kind === "slideNumber" || kind === "date";
 var seedPlaceholderName = (idx) => `PptcPh-${idx}`;
 var EMU_PER_INCH = 914400;
-var emuToInch = (emu) => Math.round(emu / EMU_PER_INCH * 100) / 100;
+var emuToInch = (emu2) => Math.round(emu2 / EMU_PER_INCH * 100) / 100;
 var inchToEmu = (inch) => Math.round(inch * EMU_PER_INCH);
 
 // src/core/anim/transitions.ts
@@ -21354,7 +21374,27 @@ var candidates = (entry, shapes, address) => {
   }
   return { list, parent };
 };
+var checkRegrouped = (entry, hit, address) => {
+  const first = addressPath(address)[0];
+  const by = entry.regrouped.find((r) => hit === null ? r.names.some((n) => nameMatches(n, first)) : hit.kind === "planned" ? r.planned.includes(hit.element) : r.keys.some((k) => keyWithin(hit.found.key, k)));
+  if (by !== void 0)
+    throw new PptcError("E_SCHEMA", `'${addressText(address)}' was regrouped by op ${by.op} (el.group / el.ungroup) of this document -- address the regrouped elements in the next apply, by the names and paths 'state' then lists`);
+};
 var resolveElement = (entry, shapes, address) => {
+  if (entry.regrouped.length === 0)
+    return resolveAddress(entry, shapes, address);
+  let hit;
+  try {
+    hit = resolveAddress(entry, shapes, address);
+  } catch (err) {
+    if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
+      checkRegrouped(entry, null, address);
+    throw err;
+  }
+  checkRegrouped(entry, hit, address);
+  return hit;
+};
+var resolveAddress = (entry, shapes, address) => {
   const path11 = addressPath(address);
   const last = path11[path11.length - 1];
   if (path11.length === 1) {
@@ -21459,14 +21499,39 @@ var slideFrame = (chain, xf) => {
   const c = toSlide(chain, centerOf(xf));
   let w = xf.w;
   let h = xf.h;
-  let rot = xf.rot;
   for (const g of chain) {
     const s = scaleOf(g);
     w *= s.x;
     h *= s.y;
-    rot += g.rot;
   }
+  const rot = chain.reduceRight((sum, g) => (g.flipH !== g.flipV ? -sum : sum) + g.rot, xf.rot);
   return { x: c.x - w / 2, y: c.y - h / 2, w, h, rot: (rot % 360 + 360) % 360 };
+};
+var bakeChild = (g, xf) => {
+  const s = scaleOf(g);
+  const c = childToParent(g, centerOf(xf));
+  const turned = (xf.rot % 180 + 180) % 180;
+  const quarter = turned >= 45 && turned < 135;
+  const w = xf.w * (quarter ? s.y : s.x);
+  const h = xf.h * (quarter ? s.x : s.y);
+  const mirrored = g.flipH !== g.flipV;
+  const rot = (((mirrored ? -xf.rot : xf.rot) + g.rot) % 360 + 360) % 360;
+  return {
+    x: c.x - w / 2,
+    y: c.y - h / 2,
+    w,
+    h,
+    rot,
+    flipH: xf.flipH !== g.flipH,
+    flipV: xf.flipV !== g.flipV,
+    ...xf.ch !== void 0 && { ch: xf.ch }
+  };
+};
+var coverBox = (xf) => {
+  const corners = [{ x: 0, y: 0 }, { x: xf.w, y: 0 }, { x: 0, y: xf.h }, { x: xf.w, y: xf.h }].map((p2) => localToParent(xf, p2));
+  const x = Math.min(...corners.map((p2) => p2.x));
+  const y = Math.min(...corners.map((p2) => p2.y));
+  return { x, y, w: Math.max(...corners.map((p2) => p2.x)) - x, h: Math.max(...corners.map((p2) => p2.y)) - y };
 };
 var SIDE_DIRS = {
   top: { x: 0, y: -1 },
@@ -22491,11 +22556,26 @@ var elRm = {
     const path11 = addressPath(op.name);
     const last = path11[path11.length - 1];
     const cancel = path11.length > 1 ? [] : entry.elements.filter((e) => e.name !== null && nameMatches(e.name, last));
-    const { list, parent } = path11.length > 1 ? candidates(entry, existingShapes(ctx, entry), op.name) : {
+    const level = () => {
+      try {
+        return candidates(entry, existingShapes(ctx, entry), op.name);
+      } catch (err) {
+        if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
+          checkRegrouped(entry, null, op.name);
+        throw err;
+      }
+    };
+    const { list, parent } = path11.length > 1 ? level() : {
       list: existingShapes(ctx, entry).map((sh) => ({ key: sh.name, name: entry.renamed.get(sh.name) ?? sh.name, shape: sh })),
       parent: null
     };
     const matches = list.filter((f) => nameMatches(f.name, last));
+    for (const element of cancel)
+      checkRegrouped(entry, { kind: "planned", element }, op.name);
+    for (const found of matches)
+      checkRegrouped(entry, { kind: "existing", found: { ...found, groups: [], parent: null, label: found.name } }, op.name);
+    if (cancel.length === 0 && matches.length === 0)
+      checkRegrouped(entry, null, op.name);
     if (cancel.length === 0 && matches.length === 0)
       throw new PptcError("E_ADDR_NOTFOUND", parent === null ? `slide has no element named '${last}'` : `group '${parent.label}' has no element named '${last}'`, { available: list.map((f) => f.name) });
     if (parent !== null && matches.length === list.length && matches.length > 0)
@@ -22602,9 +22682,9 @@ var shows = (entry, slot) => {
     return "text";
   return null;
 };
-var match = (slots, targets) => {
+var match = (slots, targets2) => {
   const taken = /* @__PURE__ */ new Map();
-  const free = [...targets].sort((a, b) => a.idx - b.idx);
+  const free = [...targets2].sort((a, b) => a.idx - b.idx);
   const order = [...slots].sort((a, b) => a.slot.idx - b.slot.idx);
   const rounds = [
     ({ slot }, t) => slot.idx === t.idx && family(slot.type) === family(t.type),
@@ -22709,7 +22789,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
     return;
   const before = entryLayout(ctx, entry);
   const after = ctx.deckLayouts[layoutIndex];
-  const targets = ctx.deck.layoutSlots?.[layoutIndex] ?? after.placeholders.map((p2) => ({
+  const targets2 = ctx.deck.layoutSlots?.[layoutIndex] ?? after.placeholders.map((p2) => ({
     idx: p2.idx,
     type: p2.kind === "title" ? "title" : p2.kind === "subtitle" ? "subTitle" : p2.kind === "picture" ? "pic" : "obj"
   }));
@@ -22719,14 +22799,14 @@ var planRelayout = (ctx, entry, layoutIndex) => {
   const live = plan.slots.filter((s) => !gone(s));
   const matched = match(
     live.filter((s) => !BANDS.includes(s.type)).map((slot) => ({ slot, content: shows(entry, slot) })),
-    targets.filter((t) => !BANDS.includes(t.type))
+    targets2.filter((t) => !BANDS.includes(t.type))
   );
   for (const slot of live.filter((s) => BANDS.includes(s.type))) {
-    const band = targets.find((t) => t.type === slot.type);
+    const band = targets2.find((t) => t.type === slot.type);
     if (band !== void 0)
       matched.set(slot, band);
   }
-  const used = /* @__PURE__ */ new Set([...targets.map((t) => t.idx), ...[...matched.values()].map((t) => t.idx)]);
+  const used = /* @__PURE__ */ new Set([...targets2.map((t) => t.idx), ...[...matched.values()].map((t) => t.idx)]);
   let fresh = Math.max(0, ...used, ...plan.slots.map((s) => s.idx)) + 1;
   const actions = [];
   const kept = [];
@@ -22809,7 +22889,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
   renameSeeded(entry, actions);
   const create2 = [];
   const taken = new Set(matched.values());
-  for (const target of targets.filter((t) => !BANDS.includes(t.type) && !taken.has(t))) {
+  for (const target of targets2.filter((t) => !BANDS.includes(t.type) && !taken.has(t))) {
     const newPh = after.placeholders.find((p2) => p2.idx === target.idx);
     let name = seedPlaceholderName(target.idx);
     for (let n = 2; plan.shapes.some((sh) => sh.name === name); n++)
@@ -22839,6 +22919,8 @@ var slideFill = {
   name: "slide.fill",
   plan(ctx, op) {
     const entry = resolveEntry(ctx, op.slide);
+    if (op.layout !== void 0 && entry.regrouped.length > 0)
+      throw new PptcError("E_SCHEMA", `the slide was regrouped by op ${entry.regrouped[0]?.op ?? 0} (el.group / el.ungroup) of this document -- change its layout in an apply before the regroup, or in the next one`);
     if (op.layout !== void 0)
       planRelayout(ctx, entry, resolveLayout(ctx, op.layout, ctx.deckLayouts));
     planFill(ctx, entry, op);
@@ -24572,7 +24654,7 @@ function defineLazyInternal(inst, key, compute) {
     }
   });
 }
-function installLazyProp(inst, key, make3, enumerable) {
+function installLazyProp(inst, key, make4, enumerable) {
   const proto = claim(inst, key);
   if (!proto)
     return;
@@ -24581,7 +24663,7 @@ function installLazyProp(inst, key, make3, enumerable) {
     get() {
       const desc = { configurable: true, writable: true, enumerable, value: void 0 };
       Object.defineProperty(this, key, desc);
-      desc.value = make3(this);
+      desc.value = make4(this);
       Object.defineProperty(this, key, desc);
       return desc.value;
     },
@@ -24763,12 +24845,12 @@ var $ZodError = $constructor("$ZodError", initializer);
 var $ZodRealError = $constructor("$ZodError", initializer, void 0, {
   Parent: Error
 });
-function node(obj, key, make3) {
+function node(obj, key, make4) {
   if (!Object.prototype.hasOwnProperty.call(obj, key)) {
     if (key === "__proto__") {
-      Object.defineProperty(obj, key, { value: make3(), writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(obj, key, { value: make4(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj[key] = make3();
+      obj[key] = make4();
     }
   }
   return obj[key];
@@ -40349,12 +40431,12 @@ __export(checks_exports2, {
 
 // node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
-function _lazyMethod(proto, key, make3) {
+function _lazyMethod(proto, key, make4) {
   Object.defineProperty(proto, key, {
     configurable: true,
     enumerable: false,
     get() {
-      const value = make3(this);
+      const value = make4(this);
       Object.defineProperty(this, key, { value, configurable: true, writable: true });
       return value;
     },
@@ -44633,6 +44715,108 @@ var commentAdd = {
   }
 };
 
+// src/core/ops/group.ts
+var GROUPABLE = ["textbox", "shape", "picture", "connector", "group", "chart"];
+var GROUPABLE_SPECS = ["textbox", "shape", "image", "connector", "chart"];
+var labelOf = (hit) => hit.kind === "planned" ? hit.element.name ?? hit.element.spec.type : hit.found.label;
+var readPath = (found) => found.shape.path ?? [found.shape.name];
+var targets = (target, path11) => {
+  const el = typeof target === "string" || Array.isArray(target) ? target : target.el;
+  return JSON.stringify(addressPath(el)) === JSON.stringify(path11);
+};
+var animated = (ctx, entry, found) => {
+  const key = found.key;
+  const anims = entry.anims;
+  if (anims.some((a) => a.action === "add" && (a.seq.kind === "trigger" && a.seq.el === key || a.steps.some((s) => s.target === key))))
+    return true;
+  if (entry.source.kind !== "self")
+    return false;
+  const part = entry.source.part;
+  const read = ctx.deck.slides.find((s) => s.part === part)?.animations;
+  if (read === void 0)
+    return false;
+  const path11 = readPath(found);
+  const cleared = (trigger, target) => anims.some((a) => a.action === "clear" && (a.seq === null || (trigger === null ? a.seq.kind === "main" : a.seq.kind === "trigger" && a.seq.el === trigger)) && (a.target === null || a.target === target));
+  const main2 = read.main.some((s) => targets(s.target, path11) && !cleared(null, key));
+  const triggered = read.triggers.some((t) => {
+    const trigger = elementKey(addressPath(t.click));
+    return JSON.stringify(addressPath(t.click)) === JSON.stringify(path11) && !cleared(trigger, null) || t.steps.some((s) => targets(s.target, path11) && !cleared(trigger, key));
+  });
+  return main2 || triggered;
+};
+var elGroup = {
+  name: "el.group",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const shapes = editableShapes(ctx, entry);
+    const hits = op.els.map((address) => resolveElement(entry, shapes, address));
+    const members2 = [];
+    let level;
+    for (const [i, hit] of hits.entries()) {
+      const label = labelOf(hit);
+      if (hit.kind === "planned") {
+        if (!GROUPABLE_SPECS.includes(hit.element.spec.type))
+          throw new PptcError("E_SCHEMA", `element '${label}' is a ${hit.element.spec.type} -- PowerPoint groups ${GROUPABLE_SPECS.join(", ")} elements only`);
+      } else if (hit.found.shape.placeholderIdx !== null || !GROUPABLE.includes(hit.found.shape.type))
+        throw new PptcError("E_SCHEMA", `element '${label}' is a ${hit.found.shape.type === "placeholder" || hit.found.shape.placeholderIdx !== null ? "placeholder" : hit.found.shape.type} -- PowerPoint groups ${GROUPABLE.join(", ")} elements only (no placeholder, table, SmartArt or media)`);
+      const parent = hit.kind === "planned" ? null : hit.found.parent?.key ?? null;
+      if (level !== void 0 && parent !== level)
+        throw new PptcError("E_SCHEMA", `'${addressText(op.els[i])}' lies on another level than '${addressText(op.els[0])}' -- a group takes elements of one level (the slide's, or one group's children)`);
+      level = parent;
+      const member = hit.kind === "planned" ? hit.element : hit.found.key;
+      if (members2.includes(member))
+        throw new PptcError("E_SCHEMA", `'${label}' is named twice -- give each element once`);
+      members2.push(member);
+    }
+    const parentFound = level === null || level === void 0 ? null : allElements(entry, shapes).find((f) => f.key === level) ?? null;
+    const others = [
+      ...siblings(entry, shapes, parentFound).filter((f) => !members2.includes(f.key)).map((f) => f.name),
+      ...parentFound !== null ? [] : entry.elements.filter((e) => e.name !== null && !members2.includes(e)).map((e) => e.name)
+    ];
+    const taken = others.filter((other) => nameMatches(other, op.name) || nameMatches(op.name, other));
+    if (taken.length > 0)
+      throw new PptcError("E_ADDR_AMBIGUOUS", `cannot name the group '${op.name}': ${parentFound === null ? "the slide" : `group '${parentFound.label}'`} has ${taken.length === 1 ? "an element" : "elements"} named ${taken.map((t) => `'${t}'`).join(", ")} -- choose another name`, { conflicts: taken });
+    const key = `group:${ctx.opIndex}`;
+    const ids = hits.flatMap((h) => h.kind === "existing" && h.found.shape.id > 0 ? [h.found.shape.id] : []);
+    fileStep(entry, { kind: "group", group: { name: op.name, key, members: members2, ids } });
+    entry.regrouped.push({
+      op: ctx.opIndex,
+      keys: members2.filter((m) => typeof m === "string"),
+      planned: members2.filter((m) => typeof m !== "string"),
+      names: [op.name]
+    });
+  }
+};
+var elUngroup = {
+  name: "el.ungroup",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const shapes = editableShapes(ctx, entry);
+    const hit = resolveElement(entry, shapes, op.el);
+    if (hit.kind === "planned" || hit.found.shape.type !== "group")
+      throw new PptcError("E_SCHEMA", `element '${labelOf(hit)}' is a ${hit.kind === "planned" ? hit.element.spec.type : hit.found.shape.type}, not a group -- el.ungroup takes a group`);
+    const found = hit.found;
+    if (animated(ctx, entry, found))
+      throw new PptcError("E_SCHEMA", `group '${found.label}' is animated (an effect, or an interactive sequence it starts) -- ungrouping would remove that; clear its animations first (anim.clear with target or on: {click}), then ungroup and animate its elements`);
+    const inside2 = allElements(entry, shapes).filter((f) => keyWithin(f.key, found.key) && f.key !== found.key);
+    const turned = (found.shape.rotation ?? 0) !== (found.groups.at(-1)?.rotation ?? 0) || found.shape.flipH === true || found.shape.flipV === true;
+    const frame = inside2.find((f) => f.shape.type === "table" || f.shape.type === "chart" || f.shape.type === "other");
+    if (turned && frame !== void 0)
+      throw new PptcError("E_SCHEMA", `group '${found.label}' is rotated or mirrored and holds a ${frame.shape.type} ('${frame.label}'), which PowerPoint cannot turn -- ungroup it in PowerPoint`);
+    const children = siblings(entry, shapes, found);
+    fileStep(entry, {
+      kind: "ungroup",
+      target: found.key,
+      name: found.label,
+      children: children.map((f) => f.key),
+      connectors: inside2.filter((f) => f.shape.type === "connector" && f.shape.id > 0).map((f) => f.shape.id),
+      id: found.shape.id,
+      ids: inside2.filter((f) => f.shape.id > 0).map((f) => f.shape.id)
+    });
+    entry.regrouped.push({ op: ctx.opIndex, keys: [found.key], planned: [], names: children.map((f) => f.name) });
+  }
+};
+
 // src/core/ops/planner.ts
 var HANDLERS = new Map(
   [
@@ -44654,7 +44838,9 @@ var HANDLERS = new Map(
     animSet,
     animClear,
     animExplain,
-    commentAdd
+    commentAdd,
+    elGroup,
+    elUngroup
   ].map((h) => [h.name, h])
 );
 useChangeHandlers([elAdd, elSet, elRm]);
@@ -45064,6 +45250,20 @@ var CommentAddSchema = external_exports.object({
        lists the slide's comments  */
   replyTo: external_exports.number().int().min(0).optional()
 }).strict();
+var ElGroupSchema = external_exports.object({
+  op: external_exports.literal("el.group"),
+  slide: SlideSelectorSchema,
+  /**  the elements by name or group path (at least two)  */
+  els: external_exports.array(ElementAddressSchema).min(2),
+  /**  the group's name, as later applies address it  */
+  name: XmlStringSchema.min(1).max(255)
+}).strict();
+var ElUngroupSchema = external_exports.object({
+  op: external_exports.literal("el.ungroup"),
+  slide: SlideSelectorSchema,
+  /**  the group by name or path  */
+  el: ElementAddressSchema
+}).strict();
 var OpSchema = external_exports.discriminatedUnion("op", [
   SlideAddSchema,
   SlideFillSchema,
@@ -45083,7 +45283,9 @@ var OpSchema = external_exports.discriminatedUnion("op", [
   AnimSetSchema,
   AnimClearSchema,
   AnimExplainSchema,
-  CommentAddSchema
+  CommentAddSchema,
+  ElGroupSchema,
+  ElUngroupSchema
 ]);
 var OpsDocumentSchema = external_exports.object({
   /**  optimistic lock: must equal the deck's current `rev` when given  */
@@ -45109,7 +45311,9 @@ var OP_NAMES = [
   "anim.set",
   "anim.clear",
   "anim.explain",
-  "comment.add"
+  "comment.add",
+  "el.group",
+  "el.ungroup"
 ];
 
 // src/engine/reader.ts
@@ -47008,8 +47212,8 @@ var writeTransition = (slide, planned, live = () => true) => {
   if (xml !== "") {
     const holder = parseXml(`<x xmlns:p="${NS_P}" xmlns:a="${NS_A}" xmlns:r="${NS_R}">${xml}</x>`).documentElement;
     node2 = slide.importNode(childrenOf(holder)[0], true);
-    const targets = node2.nodeName === "p:transition" ? [node2] : childrenOf(node2).flatMap((branch) => childrenOf(branch, ["p:transition"]));
-    for (const t of targets)
+    const targets2 = node2.nodeName === "p:transition" ? [node2] : childrenOf(node2).flatMap((branch) => childrenOf(branch, ["p:transition"]));
+    for (const t of targets2)
       for (const snd of sound)
         t.appendChild(snd.cloneNode(true));
   }
@@ -47656,7 +47860,7 @@ var description = (node2, chain = []) => {
   const descr = cNvPr?.getAttribute("descr") ?? "";
   const title = cNvPr?.getAttribute("title") ?? "";
   const rot = Number((firstElement(node2, "a:xfrm") ?? firstElement(node2, "p:xfrm"))?.getAttribute("rot") ?? "0");
-  const turned = (Number.isFinite(rot) ? rot / 6e4 : 0) + chain.reduce((sum, g) => sum + g.rot, 0);
+  const turned = chain.reduceRight((sum, g) => (g.flipH !== g.flipV ? -sum : sum) + g.rot, Number.isFinite(rot) ? rot / 6e4 : 0);
   const rotation = chain.length === 0 ? Number.isFinite(rot) ? Math.round(rot / 600) / 100 : 0 : Math.round((turned % 360 + 360) % 360 * 100) / 100;
   return {
     ...rotation !== 0 && { rotation },
@@ -48299,6 +48503,32 @@ var changedConnectors = (before, after, allowed) => {
   }
   return changed;
 };
+var unlikeRegroups = (after, regroups) => {
+  let doc;
+  try {
+    doc = parseXml(after);
+  } catch {
+    return [];
+  }
+  const byId = /* @__PURE__ */ new Map();
+  for (const cNvPr of elements(doc, "p:cNvPr"))
+    if (!byId.has(cNvPr.getAttribute("id") ?? ""))
+      byId.set(cNvPr.getAttribute("id") ?? "", cNvPr.parentNode?.parentNode);
+  const findings = [];
+  for (const r of regroups) {
+    const shapes = r.ids.map((id) => byId.get(String(id)));
+    if (shapes.some((sh) => sh === void 0))
+      findings.push(`an element ${r.kind === "group" ? `of group '${r.name}'` : `of ungrouped group id ${r.id}`} would be missing`);
+    else if (r.kind === "group" && shapes.length > 0) {
+      const parents = new Set(shapes.map((sh) => sh?.parentNode));
+      const parent = [...parents][0];
+      if (parents.size !== 1 || parent?.nodeName !== "p:grpSp" || firstElement(parent, "p:cNvPr")?.getAttribute("name") !== r.name)
+        findings.push(`the elements of group '${r.name}' would not lie in that group`);
+    } else if (r.kind === "ungroup" && byId.get(String(r.id))?.nodeName === "p:grpSp")
+      findings.push(`the ungrouped group id ${r.id} would still be there`);
+  }
+  return findings;
+};
 var timingPrint = (xml) => {
   let doc;
   try {
@@ -48492,6 +48722,8 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
     }
     const sourceXml = await canonText(before, exp.source) ?? "";
     const outXml = await canonText(after, outPart) ?? "";
+    for (const finding2 of unlikeRegroups(outXml, exp.regroups ?? []))
+      blocked.push(`slide ${exp.label}: ${finding2}`);
     for (const name of changedConnectors(sourceXml, outXml, exp.connectors ?? []))
       blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`);
     for (const finding2 of exp.timingRepaired === true ? [] : changedTiming(sourceXml, outXml, exp.timing))
@@ -51411,11 +51643,11 @@ var replaceImage = async (pkg, slidePart, rels, shape, file2) => {
   const blip = childrenOf(blipFill, ["a:blip"])[0] ?? null;
   if (blipFill === null || blip === null)
     throw new PptcError("E_ADDR_NOTFOUND", `slide ${slidePart}: the picture has no image`);
-  const targets = new Map(pkg.targets(slidePart, rels).map((t) => [t.id, t.target]));
+  const targets2 = new Map(pkg.targets(slidePart, rels).map((t) => [t.id, t.target]));
   const svgBlips = elements(blip, "asvg:svgBlip");
   const from = [];
   for (const id of [blip.getAttributeNS(NS_R, "embed"), ...svgBlips.map((s) => s.getAttributeNS(NS_R, "embed"))]) {
-    const hash2 = await partDigest(pkg, targets.get(id ?? "") ?? null);
+    const hash2 = await partDigest(pkg, targets2.get(id ?? "") ?? null);
     if (hash2 !== null)
       from.push(hash2);
   }
@@ -52753,6 +52985,82 @@ var motionPath = (motion, shape, connector, size, offsets, label) => {
   return `M ${head ?? "0 0"} ${rest.map((p2) => `L ${p2} `).join("")}E`;
 };
 
+// src/engine/inplace/groups.ts
+var make3 = (doc, ns, name, attrs = {}) => {
+  const el = doc.createElementNS(ns, name);
+  for (const [key, value] of Object.entries(attrs))
+    el.setAttribute(key, value);
+  return el;
+};
+var emu = (v) => String(Math.round(v));
+var groupShapes = (slide, members2, name) => {
+  const parent = members2[0]?.parentNode ?? null;
+  if (parent === null || members2.some((m) => m.parentNode !== parent))
+    throw new PptcError("E_SCHEMA", `the elements of group '${name}' do not lie side by side (one group level)`);
+  const order = shapeChildren(parent);
+  const sorted = [...members2].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const covers = sorted.map((m) => {
+    const xf = xfrmOf(m);
+    if (xf === null)
+      throw new PptcError("E_SCHEMA", `an element of group '${name}' has no frame of its own (it inherits one)`);
+    return coverBox(xf);
+  });
+  const x = Math.min(...covers.map((c) => c.x));
+  const y = Math.min(...covers.map((c) => c.y));
+  const w = Math.max(...covers.map((c) => c.x + c.w)) - x;
+  const h = Math.max(...covers.map((c) => c.y + c.h)) - y;
+  const group = make3(slide, NS_P, "p:grpSp");
+  const nv = make3(slide, NS_P, "p:nvGrpSpPr");
+  nv.appendChild(make3(slide, NS_P, "p:cNvPr", { id: String(PartAllocator.shapeIds(slide)()), name }));
+  nv.appendChild(make3(slide, NS_P, "p:cNvGrpSpPr"));
+  nv.appendChild(make3(slide, NS_P, "p:nvPr"));
+  group.appendChild(nv);
+  const grpSpPr = make3(slide, NS_P, "p:grpSpPr");
+  const xfrm = make3(slide, NS_A, "a:xfrm");
+  xfrm.appendChild(make3(slide, NS_A, "a:off", { x: emu(x), y: emu(y) }));
+  xfrm.appendChild(make3(slide, NS_A, "a:ext", { cx: emu(w), cy: emu(h) }));
+  xfrm.appendChild(make3(slide, NS_A, "a:chOff", { x: emu(x), y: emu(y) }));
+  xfrm.appendChild(make3(slide, NS_A, "a:chExt", { cx: emu(w), cy: emu(h) }));
+  grpSpPr.appendChild(xfrm);
+  group.appendChild(grpSpPr);
+  parent.insertBefore(group, sorted[sorted.length - 1]);
+  for (const member of sorted)
+    group.appendChild(member);
+  return group;
+};
+var writeXfrm = (shape, xf) => {
+  const xfrm = xfrmElement(shape);
+  if (xfrm === null)
+    return;
+  childOf(xfrm, ["a:off"])?.setAttribute("x", emu(xf.x));
+  childOf(xfrm, ["a:off"])?.setAttribute("y", emu(xf.y));
+  childOf(xfrm, ["a:ext"])?.setAttribute("cx", emu(xf.w));
+  childOf(xfrm, ["a:ext"])?.setAttribute("cy", emu(xf.h));
+  const rot = Math.round(xf.rot * 6e4) % 216e5;
+  if (rot === 0)
+    xfrm.removeAttribute("rot");
+  else
+    xfrm.setAttribute("rot", String(rot));
+  for (const [attr, on3] of [["flipH", xf.flipH], ["flipV", xf.flipV]])
+    if (on3)
+      xfrm.setAttribute(attr, "1");
+    else
+      xfrm.removeAttribute(attr);
+};
+var ungroupShape = (group) => {
+  const parent = group.parentNode;
+  const g = xfrmOf(group);
+  const children = shapeChildren(group);
+  for (const child of children) {
+    const xf = xfrmOf(child);
+    if (g !== null && xf !== null)
+      writeXfrm(child, bakeChild(g, xf));
+    parent.insertBefore(child, group);
+  }
+  parent.removeChild(group);
+  return children;
+};
+
 // src/engine/inplace/slides.ts
 var isPlaceholder = (idx) => (shape) => {
   const ph = firstElement(shape, "p:ph");
@@ -53133,8 +53441,14 @@ var shapeNamed = (pass, name, band) => {
   if (copy !== void 0)
     return copy;
   const path11 = keyPath(name);
+  let start = 0;
+  for (let i = path11.length - 1; i > 0; i--)
+    if (pass.renamed.has(elementKey(path11.slice(0, i + 1)))) {
+      start = i;
+      break;
+    }
   let shape = null;
-  for (let i = 0; i < path11.length; i++) {
+  for (let i = start; i < path11.length; i++) {
     const renamed = pass.renamed.get(elementKey(path11.slice(0, i + 1)));
     if (renamed !== void 0)
       shape = renamed.parentNode === null ? null : renamed;
@@ -53351,6 +53665,33 @@ var REPLAY = {
     if (shape !== null && shape.parentNode !== null && shape.nodeName === "p:cxnSp")
       routeGlued(pass.slide, shape, await inheritedOf(pass));
   },
+  /*  elements grouped: existing ones (by key) and generated ones;
+      later steps find them, and the group, by their keys  */
+  group: async (pass, { group }) => {
+    const members2 = group.members.map((m) => typeof m === "string" ? shapeNamed(pass, m) : pass.placed?.get(m) ?? null);
+    if (members2.some((m) => m === null || m.parentNode === null))
+      throw missing(pass, `element of group '${group.name}'`);
+    const el = groupShapes(pass.slide, members2, group.name);
+    pass.renamed.set(group.key, el);
+    group.members.forEach((m, i) => {
+      if (typeof m === "string")
+        pass.renamed.set(m, members2[i]);
+    });
+  },
+  /*  a group ungrouped: its children take its place, found by their
+      keys later; the group's id leaves the slide  */
+  ungroup: async (pass, step) => {
+    const group = shapeNamed(pass, step.target);
+    if (group === null || group.nodeName !== "p:grpSp")
+      throw missing(pass, `group '${step.name}'`);
+    const children = step.children.map((key) => [key, shapeNamed(pass, key)]);
+    const id = idOfShape(group);
+    ungroupShape(group);
+    for (const [key, child] of children)
+      if (child !== null)
+        pass.renamed.set(key, child);
+    leave(pass, [id]);
+  },
   /*  an animation change: effects removed (their sounds may go) or
       appended to a sequence, each with its target's shape id as it is
       now -- the elements naming an id follow a shape renumbered later  */
@@ -53527,9 +53868,9 @@ var editSlide = async (pkg, work) => {
     ...pass.bands
   ];
   const { unused, forced: forced2, gone } = pass;
-  const animated = [...pass.cleared, ...gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid))];
+  const animated2 = [...pass.cleared, ...gone.size === 0 ? [] : dropAnimations(slide, (spid) => gone.has(spid))];
   const still = new Set(slide.documentElement === null ? [] : relRefs(slide.documentElement).map((ref) => ref.attr.value));
-  const animReleased = [...new Set(animated)].filter((id) => !still.has(id));
+  const animReleased = [...new Set(animated2)].filter((id) => !still.has(id));
   animReleased.forEach((id) => unused.add(id));
   let notesReplaced = 0;
   if (!pass.notesSet && (work.sharedNotes || pass.notesReplaces.length > 0)) {
@@ -59282,15 +59623,15 @@ var repairPackage = async (pkg, warnings, repaired) => {
 var readDeck = async (pkg, warnings) => {
   const pres = await pkg.xml("ppt/presentation.xml");
   const presRels = await pkg.rels("ppt/presentation.xml");
-  const targets = pkg.targets("ppt/presentation.xml", presRels);
+  const targets2 = pkg.targets("ppt/presentation.xml", presRels);
   const input2 = [];
   let dropped = false;
-  for (const s of slideList(pkg.zip, pres, targets))
+  for (const s of slideList(pkg.zip, pres, targets2))
     if (s.part !== null)
       input2.push({ el: s.el, id: s.id, part: s.part });
     else {
       s.el.parentNode?.removeChild(s.el);
-      for (const t of targets.filter((t2) => t2.kind === "slide" && t2.id === s.el.getAttribute("r:id")))
+      for (const t of targets2.filter((t2) => t2.kind === "slide" && t2.id === s.el.getAttribute("r:id")))
         t.el.parentNode?.removeChild(t.el);
       dropped = true;
       warnings.push(repairedWarning(
@@ -59298,7 +59639,7 @@ var readDeck = async (pkg, warnings) => {
         `the input deck listed slide id ${s.id} without a slide part; pptc removed it from the slide list`
       ));
     }
-  const notesMaster = targets.find((t) => t.kind === "notesMaster")?.target ?? null;
+  const notesMaster = targets2.find((t) => t.kind === "notesMaster")?.target ?? null;
   return { pres, presRels, input: input2, notesMaster, dropped };
 };
 var renumberSlideIds = (pkg, deck, warnings) => {
@@ -59503,8 +59844,11 @@ var expectations = (states) => states.map(({
   /*  the connectors routed anew, and those an el.set gives a frame  */
   connectors: [
     ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [r.id]),
-    ...entry.edits.flatMap((e) => e.id !== void 0 && e.set.frame !== void 0 ? [e.id] : [])
+    ...entry.edits.flatMap((e) => e.id !== void 0 && e.set.frame !== void 0 ? [e.id] : []),
+    ...entry.stepsOf("ungroup").flatMap((u) => u.connectors)
   ],
+  /*  the groups formed and ungrouped  */
+  ...entry.regrouped.length > 0 && { regroups: entry.steps.flatMap((s) => s.kind === "group" ? [{ kind: "group", name: s.group.name, ids: s.group.ids }] : s.kind === "ungroup" ? [{ kind: "ungroup", id: s.id, ids: s.ids }] : []) },
   /*  the animation changes: effects appended, effects removed by
       sequence and target (input shape ids)  */
   ...entry.anims.length > 0 && { timing: {

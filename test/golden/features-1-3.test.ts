@@ -37,7 +37,10 @@
 **  combination charts (a line on the secondary axis formatted by
 **  `axes.y2`, areas, stacked columns and lines on one axis) added and
 **  regrouped in place by el.set `data`, pinned by the groups and axes of
-**  each chart part and what `state` reads back.
+**  each chart part and what `state` reads back; el.group and el.ungroup
+**  on the crafted diagram (existing and new elements, a group's children
+**  one level down, a scaled group's transform baked), pinned by the
+**  groups' transforms, the frames `state` reads and the glue.
 */
 
 import { describe, expect, it } from "vitest"
@@ -494,6 +497,41 @@ describe("golden 1.3 features", () => {
             }
             prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), parts,
                 charts: state.slides[0]?.shapes.map((sh) => sh.chart ?? null), fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+    /*  phase 5c: group and ungroup  */
+    it("groups and ungroups on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-groups.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "DEFAULT", ref: "d" } ], craft: true },
+            /*  existing and new elements grouped, a group's children one
+                level down, the group of a connector's ends  */
+            { ops: [ { op: "el.add", slide: "0", elements: [ { type: "shape", name: "Neu", shape: "ellipse", frame: { x: 9, y: 4, w: 1, h: 1 },
+                text: "N" } ] },
+            { op: "el.group", slide: "0", els: [ "Box", "Kreis", "Neu" ], name: "Paar" },
+            { op: "el.group", slide: "0", els: [ [ "Gruppe", "Kind A" ], [ "Gruppe", "Kind B" ] ], name: "Zwei" } ] },
+            /*  the outer group ungrouped (its scale baked), a nested one  */
+            { ops: [ { op: "el.ungroup", slide: "0", el: "Gruppe" }, { op: "el.ungroup", slide: "0", el: "Paar" } ] },
+            { ops: [ { op: "el.ungroup", slide: "0", el: "Zwei" }, { op: "slide.copy", slide: "0" } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            if (step.craft === true)
+                await craftDiagram(deck, 0)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides)
+                slides.push({ xml: slideFacts(parseXml(await (zip.file(slide.part) as JSZip.JSZipObject).async("string"))),
+                    shapes: slide.shapes.filter((sh) => sh.type !== "placeholder").map((sh) => `${maskName(sh.name)}: ${JSON.stringify(sh.frame)} `
+                        + `${sh.rotation ?? 0}`), children: childFacts(slide.shapes) })
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
             .toMatchSnapshot()

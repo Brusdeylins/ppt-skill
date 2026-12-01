@@ -17,7 +17,7 @@ import { PptcError } from "../../infra/errors.js"
 import type { ElementAddress } from "../../schema/payloads.js"
 import { seedPlaceholderName, type ShapeInfo } from "../model.js"
 import { entryLayout, existingShapes } from "./fill-common.js"
-import { elementKey, keyPath, type PlanContext, type PlannedElement, type SlidePlanEntry } from "./registry.js"
+import { elementKey, keyPath, keyWithin, type PlanContext, type PlannedElement, type SlidePlanEntry } from "./registry.js"
 
 /**
  *  Match a shape name against an addressed element name. The engine appends
@@ -136,6 +136,25 @@ export const candidates = (entry: SlidePlanEntry, shapes: ShapeInfo[], address: 
 }
 
 /**
+ *  Fail for an address an el.group or el.ungroup of the document moved
+ *  to another level: an element it regrouped (or one in it), the new
+ *  group, a child that left its group.
+ *
+ *  @param entry - the plan entry
+ *  @param hit - the element the address found, null when none
+ *  @param address - the address
+ *  @throws PptcError E_SCHEMA when the address names what a regroup moved
+ */
+export const checkRegrouped = (entry: SlidePlanEntry, hit: Resolved | null, address: ElementAddress): void => {
+    const first = addressPath(address)[0] as string
+    const by = entry.regrouped.find((r) => hit === null ? r.names.some((n) => nameMatches(n, first))
+        : hit.kind === "planned" ? r.planned.includes(hit.element) : r.keys.some((k) => keyWithin(hit.found.key, k)))
+    if (by !== undefined)
+        throw new PptcError("E_SCHEMA", `'${addressText(address)}' was regrouped by op ${by.op} (el.group / el.ungroup) of this `
+            + "document -- address the regrouped elements in the next apply, by the names and paths 'state' then lists")
+}
+
+/**
  *  The one element an address finds: a top-level name finds an element
  *  planned earlier in the document first, then an existing one; a path
  *  finds an existing group's child.
@@ -148,6 +167,23 @@ export const candidates = (entry: SlidePlanEntry, shapes: ShapeInfo[], address: 
  *          E_ADDR_AMBIGUOUS when several elements do
  */
 export const resolveElement = (entry: SlidePlanEntry, shapes: ShapeInfo[], address: ElementAddress): Resolved => {
+    if (entry.regrouped.length === 0)
+        return resolveAddress(entry, shapes, address)
+    let hit: Resolved
+    try {
+        hit = resolveAddress(entry, shapes, address)
+    }
+    catch (err) {
+        if (err instanceof PptcError && err.code === "E_ADDR_NOTFOUND")
+            checkRegrouped(entry, null, address)
+        throw err
+    }
+    checkRegrouped(entry, hit, address)
+    return hit
+}
+
+/**  the one element an address finds (`resolveElement`), regroups aside  */
+const resolveAddress = (entry: SlidePlanEntry, shapes: ShapeInfo[], address: ElementAddress): Resolved => {
     const path = addressPath(address)
     const last = path[path.length - 1] as string
     if (path.length === 1) {

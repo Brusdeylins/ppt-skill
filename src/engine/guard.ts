@@ -93,6 +93,11 @@ export interface SlideExpect {
          keeps its XML (a comment may gain replies); absent: the slide's
          comment part does not change  */
     comments?: number
+    /**  the groups ops form (their name, the input shape ids of the
+         existing members) and ungroup (the group's id, the ids of what
+         lay in it): the members lie in one group of that name, an
+         ungrouped group is gone, every element of it stays  */
+    regroups?: ({ kind: "group", name: string, ids: number[] } | { kind: "ungroup", id: number, ids: number[] })[]
     /**  relationship ids of the source slide whose content a named repair
          removed (W_REPAIRED) -- left out of its fingerprint  */
     released?: string[]
@@ -319,6 +324,45 @@ const changedConnectors = (before: string, after: string, allowed: number[]): st
             changed.push(c.name)
     }
     return changed
+}
+
+/**
+ *  The regroups of a touched slide that did not come out as planned:
+ *  a formed group whose existing members do not lie in one group of its
+ *  name, an ungrouped group still there, an element of it gone.
+ *
+ *  @param after - the output slide's XML
+ *  @param regroups - the planned regroups
+ *  @returns the findings
+ */
+const unlikeRegroups = (after: string, regroups: NonNullable<SlideExpect["regroups"]>): string[] => {
+    let doc
+    try {
+        doc = parseXml(after)
+    }
+    catch {
+        return []
+    }
+    const byId = new Map<string, Element>()
+    for (const cNvPr of elements(doc, "p:cNvPr"))
+        if (!byId.has(cNvPr.getAttribute("id") ?? ""))
+            byId.set(cNvPr.getAttribute("id") ?? "", cNvPr.parentNode?.parentNode as Element)
+    const findings: string[] = []
+    for (const r of regroups) {
+        const shapes = r.ids.map((id) => byId.get(String(id)))
+        if (shapes.some((sh) => sh === undefined))
+            findings.push(`an element ${r.kind === "group" ? `of group '${r.name}'` : `of ungrouped group id ${r.id}`} would be missing`)
+        else if (r.kind === "group" && shapes.length > 0) {
+            const parents = new Set(shapes.map((sh) => sh?.parentNode))
+            const parent = [ ...parents ][0] as Element | undefined
+            if (parents.size !== 1 || parent?.nodeName !== "p:grpSp"
+                || firstElement(parent, "p:cNvPr")?.getAttribute("name") !== r.name)
+                findings.push(`the elements of group '${r.name}' would not lie in that group`)
+        }
+        else if (r.kind === "ungroup" && byId.get(String(r.id))?.nodeName === "p:grpSp")
+            findings.push(`the ungrouped group id ${r.id} would still be there`)
+    }
+    return findings
 }
 
 /**  one animation effect of a slide as the timing guard compares it: its
@@ -620,6 +664,8 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
         }
         const sourceXml = await canonText(before, exp.source) ?? ""
         const outXml = await canonText(after, outPart) ?? ""
+        for (const finding of unlikeRegroups(outXml, exp.regroups ?? []))
+            blocked.push(`slide ${exp.label}: ${finding}`)
         for (const name of changedConnectors(sourceXml, outXml, exp.connectors ?? []))
             blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`)
         for (const finding of exp.timingRepaired === true ? [] : changedTiming(sourceXml, outXml, exp.timing))
