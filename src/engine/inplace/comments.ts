@@ -1,0 +1,215 @@
+/*
+**  pptc -- Deterministic PowerPoint CLI for LLM Agents
+**  Copyright (c) 2026 Matthias Brusdeylins
+**  Licensed under MIT license <https://spdx.org/licenses/MIT>
+**
+**  engine/inplace/comments: comment.add in the package, after the slide
+**  list is written (a comment names its slide by sldId): the authors part
+**  (`ppt/authors.xml`, related from the presentation; an author is
+**  found by name, else added with a fresh GUID), the slide's modern
+**  comment part (related from the slide and named by the slide's
+**  extension list, with its content type), the comments and replies in
+**  op order -- as PowerPoint writes them: a GUID and creation time each,
+**  the slide moniker of the slide (its sldId and creation id, which a
+**  slide without one gets). A slide copy's comments name the copy.
+*/
+
+import { createHash, randomUUID } from "node:crypto"
+import type { Document, Element } from "@xmldom/xmldom"
+import type { PlannedComment, SlidePlanEntry } from "../../core/ops/registry.js"
+import { CT_AUTHORS, CT_COMMENTS, EXT_COMMENTS, NS_P188, NS_PC, REL_AUTHORS, REL_COMMENTS } from "../comments.js"
+import { relTarget } from "../parts.js"
+import { setBodyText } from "../text.js"
+import { NS_A, NS_P, NS_R, childrenOf, elements, parseXml } from "../xml.js"
+import type { Package } from "./package.js"
+
+/**  the namespace of PowerPoint 2010's slide extensions (`p14:creationId`)  */
+const NS_P14 = "http://schemas.microsoft.com/office/powerpoint/2010/main"
+
+/**  the URI of the slide extension holding its creation id  */
+const EXT_CREATION = "{BB962C8B-B14F-4D97-AF65-F5344CB8AC3E}"
+
+/**  an empty part of the modern comments namespace  */
+const emptyPart = (root: string): Document => parseXml("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
+    + `<p188:${root} xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p188="${NS_P188}"/>`)
+
+/**  a fresh GUID in braces, upper case (as PowerPoint writes them)  */
+const guid = (): string => `{${randomUUID().toUpperCase()}}`
+
+/**  the extension of a slide's extension list with a URI, created at the
+     end of the list (and the list after the slide's other children) when
+     missing  */
+const slideExt = (slide: Document, uri: string): Element => {
+    const root = slide.documentElement as Element
+    let list = childrenOf(root, [ "p:extLst" ])[0]
+    if (list === undefined) {
+        list = slide.createElementNS(NS_P, "p:extLst")
+        root.appendChild(list)
+    }
+    let ext = childrenOf(list, [ "p:ext" ]).find((e) => e.getAttribute("uri") === uri)
+    if (ext === undefined) {
+        ext = slide.createElementNS(NS_P, "p:ext")
+        ext.setAttribute("uri", uri)
+        list.appendChild(ext)
+    }
+    return ext
+}
+
+/**  the creation id of a slide (`p14:creationId`), given one derived from
+     its part and sldId when it has none  */
+const creationId = (slide: Document, part: string, sldId: number): string => {
+    const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? ""
+    if (/^\d+$/.test(found))
+        return found
+    const val = String(createHash("sha1").update(`${part}:${sldId}`).digest().readUInt32BE(0) || 1)
+    const ext = slideExt(slide, EXT_CREATION)
+    const id = slide.createElementNS(NS_P14, "p14:creationId")
+    id.setAttribute("val", val)
+    ext.appendChild(id)
+    return val
+}
+
+/**  a comment's or reply's body: its text, a paragraph per line  */
+const commentBody = (doc: Document, text: string, lang: string): Element => {
+    const txBody = doc.createElementNS(NS_P188, "p188:txBody")
+    txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"))
+    txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"))
+    setBodyText(txBody, text, false, lang)
+    return txBody
+}
+
+/**  the deck's authors part, created and related from the presentation
+     when it has none  */
+const authorsOf = async (pkg: Package): Promise<{ part: string, doc: Document }> => {
+    const presRels = await pkg.rels("ppt/presentation.xml")
+    const found = pkg.targets("ppt/presentation.xml", presRels).find((t) => t.el.getAttribute("Type") === REL_AUTHORS)?.target ?? null
+    if (found !== null && pkg.has(found))
+        return { part: found, doc: await pkg.xml(found) }
+    const part = pkg.has("ppt/authors.xml") ? pkg.alloc.part("ppt", "authors", ".xml") : "ppt/authors.xml"
+    pkg.addRel(presRels, REL_AUTHORS, relTarget("ppt/presentation.xml", part))
+    pkg.writeRels("ppt/presentation.xml", presRels)
+    await pkg.typeAs(part, CT_AUTHORS)
+    return { part, doc: emptyPart("authorLst") }
+}
+
+/**  the id of an author by name, added to the authors part when new  */
+const authorId = (authors: Document, comment: PlannedComment): string => {
+    const known = elements(authors, "p188:author").find((a) => a.getAttribute("name") === comment.author)
+    if (known !== undefined)
+        return known.getAttribute("id") ?? ""
+    const author = authors.createElementNS(NS_P188, "p188:author")
+    const id = guid()
+    author.setAttribute("id", id)
+    author.setAttribute("name", comment.author)
+    author.setAttribute("initials", comment.initials)
+    author.setAttribute("userId", comment.author)
+    author.setAttribute("providerId", "None")
+    authors.documentElement?.appendChild(author)
+    return id
+}
+
+/**  point the slide monikers of a comment part at a slide (its creation
+     id and sldId)  */
+const retargetMonikers = (doc: Document, cId: string, sldId: number): void => {
+    for (const mk of elements(doc, "pc:sldMk")) {
+        mk.setAttribute("cId", cId)
+        mk.setAttribute("sldId", String(sldId))
+    }
+}
+
+/**  the comments a slide copy carries name the copy, not its source  */
+const retarget = async (pkg: Package, part: string, sldId: number): Promise<void> => {
+    const rels = await pkg.rels(part)
+    const cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null
+    if (cmPart === null || !pkg.has(cmPart))
+        return
+    const slide = await pkg.xml(part)
+    const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null
+    const doc = await pkg.xml(cmPart)
+    if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId)))
+        return
+    retargetMonikers(doc, found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId), sldId)
+    if (found === null)
+        pkg.write(part, slide)
+    pkg.write(cmPart, doc)
+}
+
+/**
+ *  Put the planned comments of every output slide into the package,
+ *  after the slide list is written.
+ *
+ *  @param pkg - the deck package
+ *  @param slides - the output slides in order: plan entry and part
+ *  @param lang - the language of the comments' text
+ */
+export const writeComments = async (pkg: Package, slides: { entry: SlidePlanEntry, part: string }[], lang: string): Promise<void> => {
+    const copy = (s: { entry: SlidePlanEntry, part: string }): boolean => s.entry.source.kind === "self" && s.part !== s.entry.source.part
+    if (slides.every((s) => s.entry.comments.length === 0 && !copy(s)))
+        return
+    const sldIds = elements(await pkg.xml("ppt/presentation.xml"), "p:sldId").map((s) => Number(s.getAttribute("id") ?? "0"))
+
+    /*  a copy's comments name the copy  */
+    for (const [ i, s ] of slides.entries())
+        if (copy(s) && s.entry.comments.length === 0)
+            await retarget(pkg, s.part, sldIds[i] ?? 0)
+    if (slides.every((s) => s.entry.comments.length === 0))
+        return
+    const authors = await authorsOf(pkg)
+    const created = new Date().toISOString()
+    for (const [ i, { entry, part } ] of slides.entries()) {
+        if (entry.comments.length === 0)
+            continue
+        const slide = await pkg.xml(part)
+        const rels = await pkg.rels(part)
+        let cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null
+        let doc: Document
+        if (cmPart !== null && pkg.has(cmPart))
+            doc = await pkg.xml(cmPart)
+        else {
+            cmPart = pkg.alloc.part("ppt/comments", "modernComment", ".xml")
+            const rid = pkg.addRel(rels, REL_COMMENTS, relTarget(part, cmPart))
+            await pkg.typeAs(cmPart, CT_COMMENTS)
+            const rel = slide.createElementNS(NS_P188, "p188:commentRel")
+            rel.setAttributeNS(NS_R, "r:id", rid)
+            const ext = slideExt(slide, EXT_COMMENTS)
+            for (const old of childrenOf(ext))
+                ext.removeChild(old)
+            ext.appendChild(rel)
+            doc = emptyPart("cmLst")
+        }
+        const sldId = sldIds[i] ?? 0
+        const cId = creationId(slide, part, sldId)
+        retargetMonikers(doc, cId, sldId)
+        for (const comment of entry.comments) {
+            const own = comment.replyTo === null
+            const el = doc.createElementNS(NS_P188, own ? "p188:cm" : "p188:reply")
+            el.setAttribute("id", guid())
+            el.setAttribute("authorId", authorId(authors.doc, comment))
+            el.setAttribute("created", created)
+            if (own) {
+                const monikers = doc.createElementNS(NS_PC, "pc:sldMkLst")
+                monikers.appendChild(doc.createElementNS(NS_PC, "pc:docMk"))
+                const mk = doc.createElementNS(NS_PC, "pc:sldMk")
+                mk.setAttribute("cId", cId)
+                mk.setAttribute("sldId", String(sldId))
+                monikers.appendChild(mk)
+                el.appendChild(monikers)
+                el.appendChild(commentBody(doc, comment.text, lang))
+                doc.documentElement?.appendChild(el)
+                continue
+            }
+            el.appendChild(commentBody(doc, comment.text, lang))
+            const cm = childrenOf(doc.documentElement, [ "p188:cm" ])[comment.replyTo as number] as Element
+            let list = childrenOf(cm, [ "p188:replyLst" ])[0]
+            if (list === undefined) {
+                list = doc.createElementNS(NS_P188, "p188:replyLst")
+                cm.insertBefore(list, childrenOf(cm, [ "p188:txBody", "p188:extLst" ])[0] ?? null)
+            }
+            list.appendChild(el)
+        }
+        pkg.write(cmPart, doc)
+        pkg.write(part, slide)
+        pkg.writeRels(part, rels)
+    }
+    pkg.write(authors.part, authors.doc)
+}

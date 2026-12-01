@@ -361,7 +361,20 @@
   planned in the same document. The `rev` hashes the format of rich
   notes (decks without them keep their `rev`). `state` reads a run's
   `underline` too (a body with underlined runs lists its paragraphs).
-
+- **Review comments.** `comment.add {slide, author, initials?, text,
+  replyTo?}` adds a modern (threaded) PowerPoint comment, or a reply to
+  the slide's comment of that index: the authors part
+  (`ppt/authors.xml`, an author once by name), the slide's comment part
+  with its relationship, content type and the slide extension naming it,
+  a GUID, creation time and slide moniker per comment -- as PowerPoint
+  365 writes them (PowerPoint opens such a deck without repair and keeps
+  the comments when it saves). The author is required, never invented;
+  a slide with classic comments takes none. `state` lists `comments`
+  (modern and classic, with replies and status) on the text and full
+  level and counts them on the summary level; the `rev` hashes them. A
+  copied slide's comments name the copy. The content guard lets exactly
+  the planned comments come and keeps every other one; `verify` checks
+  authors, ids and the slide extension.
 ## 1.2.0
 
 - **PptxGenJS 4.0.1.** The `el.add` generator moves from 3.12.0 to 4.0.1,

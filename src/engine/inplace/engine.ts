@@ -33,6 +33,7 @@ import { Package } from "./package.js"
 import { repairPart } from "./repair.js"
 import { createSlide, dropLinksToRemoved, editSlide } from "./slides.js"
 import { generateElements } from "./transplant.js"
+import { writeComments } from "./comments.js"
 import { readPalette } from "../elements.js"
 import { ThemeResolver } from "../theme.js"
 import { mayMatch, replacePlain } from "../../core/text-replace.js"
@@ -465,6 +466,9 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             || e.set.removeRows !== undefined || e.set.removeCols !== undefined)
             || entry.fills.some((f) => f.text !== undefined && !f.append) || runImages,
         replaced: replacedImages,
+        /*  comments an op adds; a copy's comments name the copy  */
+        ...(entry.comments.length > 0 || (entry.source.kind === "self" && part !== entry.source.part))
+            && { comments: entry.comments.length },
         pictures,
         charts,
         /*  the connectors routed anew, and those an el.set gives a frame  */
@@ -690,6 +694,7 @@ const executePlan = async (outFile: string, plan: MutationPlan, archive: DeckArc
     if (strict && lint.length > 0)
         throw new PptcError("E_LINT", `${lint.length} lint finding(s) under --strict`, { warnings: lint })
     writeSlideList(pkg, deck, states, matched, removed, renumbered || deck.dropped)
+    await writeComments(pkg, states, await deckLang(pkg.zip, plan.customProps))
     await removeSlides(pkg, removed)
     await finishPackage(pkg.zip, parts, plan.props, plan.customProps, sectionsOut(plan, deck))
     const finalBytes = await pkg.zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" })

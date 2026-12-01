@@ -233,7 +233,8 @@ The deck read model and the **`rev` token** for optimistic locking.
   true` on every hidden slide ("Hide Slide"; preserved across `apply`),
   and the `transition` of a slide that has one, by its type (`"fade"`)
 - `--level text` (default) -- plus all placeholder texts and notes (a
-  group child's text with its `path`), each slide's `transition` in the
+  group child's text with its `path`), the review `comments` of each
+  slide (see [Review comments](#review-comments)), each slide's `transition` in the
   form the `transition` field takes it (see
   [Transitions and Morph](#transitions-and-morph)), and
   each slide's `section` (with the deck's `sections` in order) when the
@@ -595,6 +596,7 @@ Recommended agent loop:
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `anim.add` / `anim.set` / `anim.clear` | native PowerPoint animations: append one effect to a slide's main sequence or to the sequence a click on an element starts (`on: {click}`), a sequence's effects as one list (`mode`: `append` or `replace`), remove effects (all, of a sequence, of an element) -- see [Animations](#animations) |
+| `comment.add` | a review comment (PowerPoint's modern, threaded comments) or a reply on a slide: `author` (required -- the person the comment shows), `initials`, `text`, `replyTo` -- see [Review comments](#review-comments) |
 | `anim.explain` | an explainer animation in plain steps -- `show`, `hide`, `highlight`, `move` (by an offset, to a place, along a connector), `say` (speaker notes), `wait` --, one click per step, expanded into the effects `anim.set` writes (`mode`: `append` or `replace`) -- see [Explainer animations](#explainer-animations) |
 | `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
 | `meta.props` | document properties: core fields (title, author, subject, keywords, category, comments) and/or arbitrary `custom` name/value pairs stored in the `.pptx` (read back by `state` -- the deck's self-describing memory); only the named custom properties change (as text), every other one stays as it is, whatever its type |
@@ -893,6 +895,30 @@ moved slides join the section of the slide before them (the first section
 when they lead the deck). The ops compose in document order; `state`
 reports each slide's `section` (levels `text` and `full`) and the section
 names in deck order (`sections`).
+
+### Review comments
+
+`{ "op": "comment.add", "slide": "id:257", "author": "Erika Muster",
+"initials": "EM", "text": "Check the numbers.\nSecond line" }` adds a
+modern (threaded) comment as PowerPoint 365 writes it: the deck's authors
+part (`ppt/authors.xml`; an author once by name, a fresh GUID), the
+slide's comment part (related from the slide, named in its extension
+list), a GUID and the creation time per comment, the slide moniker (its
+sldId and creation id -- a slide without one gets one). `"replyTo": 0`
+makes it a reply to the slide's comment of that 0-based index, as `state`
+lists them (the comments added earlier in the document count on; a
+missing one fails with `E_ADDR_NOTFOUND`). The `author` is required --
+pptc never invents one; `initials` default to the first letters of the
+name. A slide with classic comments (PowerPoint 2019 and earlier) takes
+none (`E_SCHEMA`; PowerPoint converts them when it saves the deck).
+`state` lists a slide's `comments` on the text and full level (`author`,
+`initials`, `text`, `created`, `replies`, `resolved: true`, `legacy:
+true` for a classic comment) and counts them on the summary level. A
+copied slide keeps its comments, which then name the copy. The content
+guard lets exactly the planned comments and replies come and every other
+comment keep its XML; `verify` checks that every comment names an author
+of the authors part, its id once, and that the slide's extension list
+names its comment part.
 
 ### Animations
 

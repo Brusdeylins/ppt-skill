@@ -26,8 +26,9 @@ import { emuToInch, isFooterKind } from "../core/model.js"
 import { tableStyleName, type DeckTableStyle } from "../core/table-styles.js"
 import { slideAnimations } from "./anim-state.js"
 import { readTransition } from "./transition.js"
+import { commentAuthors, readComments } from "./comments.js"
 import type {
-    BandSlot, ChartInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
+    BandSlot, ChartInfo, CommentInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
     RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
 } from "../core/model.js"
 
@@ -937,6 +938,19 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
     const listed = slideList(archive.zip, pres, presTargets)
         .flatMap((s) => s.part === null ? [] : [ { id: s.id, part: s.part } ])
     const tableStyles = await readTableStyles(archive, presTargets)
+    /*  the authors of the review comments (modern and classic)  */
+    const authorsPart = presTargets.find((r) => r.kind === "authors")?.target ?? null
+    const classicPart = presTargets.find((r) => r.kind === "commentAuthors")?.target ?? null
+    const optXml = async (part: string | null): Promise<Document | null> => {
+        const text = part === null ? null : await archive.text(part)
+        try {
+            return text === null ? null : parseXml(text)
+        }
+        catch {
+            return null
+        }
+    }
+    const authors = commentAuthors(await optXml(authorsPart), await optXml(classicPart))
     const idOfPart = new Map(listed.map((s) => [ s.part, s.id ]))
     const sections = readSections(pres)
     const sectionOf = new Map<number, string>()
@@ -1134,9 +1148,17 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         /*  the animations, their targets by element address  */
         const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null)
         const transition = readTransition(doc)
+        /*  the review comments  */
+        const comments: CommentInfo[] = []
+        for (const rel of slideRels.filter((r) => r.kind === "comments" && r.target !== null)) {
+            const cm = await optXml(rel.target)
+            if (cm !== null)
+                comments.push(...readComments(cm, authors))
+        }
         slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, ...notesParagraphs !== undefined && { notesParagraphs },
             hidden, part, section: sectionOf.get(id) ?? null,
-            slots, ...animations !== null && { animations }, ...transition !== null && { transition } })
+            slots, ...animations !== null && { animations }, ...transition !== null && { transition },
+            ...comments.length > 0 && { comments } })
     }
 
     /*  custom document properties: the deck's self-describing memory  */
@@ -1162,7 +1184,9 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
             ...(sections.length > 0 ? [ JSON.stringify(sections) ] : []),
             /*  chart data lives in the chart parts: hash it too, or a data
                 edit would pass an --expect-rev check  */
-            ...(charts.length > 0 ? [ JSON.stringify(charts) ] : [])),
+            ...(charts.length > 0 ? [ JSON.stringify(charts) ] : []),
+            /*  the review comments live in their own parts too  */
+            ...(slides.some((s) => s.comments !== undefined) ? [ JSON.stringify(slides.map((s) => s.comments ?? null)) ] : [])),
         slideSize: info.slideSize,
         slides,
         sections,

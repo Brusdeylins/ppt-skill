@@ -207,7 +207,10 @@ Options:
   --level        summary: ids, indices, titles, layout indices, and
                    'hidden: true' on hidden slides ("Hide Slide"; reported
                    on every level, '[hidden]' under --plain)
-                 text (default): plus placeholder texts and notes, and
+                 text (default): plus placeholder texts and notes, the
+                   review comments (comments: author, initials, text,
+                   created, replies, resolved, legacy for a classic
+                   one; summary: their number), and
                    each slide's 'section' (with the deck's 'sections' in
                    order) when the deck has sections
                  full: plus every shape, back to front (the stacking
@@ -746,6 +749,16 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   section.rename { "op": "section.rename", "from": "Teil 2", "to": "Ergebnis" }
   section.rm   { "op": "section.rm", "name": "Teil 2" } -- the slides stay
                and join the previous section (the next one for the first)
+  comment.add  a review comment (PowerPoint's modern, threaded comments)
+               or a reply; the author is required -- ask the user, never
+               invent one:
+               { "op": "comment.add", "slide": SEL, "author": "Name",
+                 "initials": "NA",          // default: first letters
+                 "text": "Check this.\nSecond line",
+                 "replyTo": 0 }             // a reply to the slide's
+                                            // comment 0 ('state' lists
+                                            // them; classic comments on
+                                            // the slide: E_SCHEMA)
   anim.add     append ONE animation effect to a slide's sequence -- the
                main one, or the one a click on an element starts (a
                trigger: "on": { "click": "Button" }); effects play in op

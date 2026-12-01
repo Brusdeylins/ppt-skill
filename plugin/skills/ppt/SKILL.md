@@ -171,7 +171,7 @@ Ops (in one JSON document, applied atomically): `slide.add`, `slide.fill`,
 `el.rm`, `el.set`, `img.prompts`, `meta.props`, `text.replace`,
 `section.rename`, `section.rm`, `anim.add`, `anim.set`, `anim.clear`,
 `anim.explain` (see "Animations", "Transitions and Morph" and "Explainer
-animations" below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
+animations" below), `comment.add` (see "Review comments" below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
 `$ref` (doc-local), or `index:N` (escape hatch only). The fill payload of
 `slide.add`/`slide.fill` takes `placeholders` (a picture fill takes `fit`:
 `crop` -- the default --, `contain`, `stretch`), `notes`, `footer`,
@@ -600,6 +600,25 @@ Section" -- start the first section on slide 1 instead. `section.rename
 {from, to}` renames one, `section.rm {name}` removes one (its slides join
 the previous section). Names are unique; added, copied and moved slides
 join the section of the slide before them.
+
+Review comments: `state` (text level) lists a slide's `comments` --
+`author`, `initials`, `text`, `created`, `replies`, `resolved: true` for
+a resolved one, `legacy: true` for a classic comment (PowerPoint 2019 and
+earlier); the summary level counts them. When the user asks to work
+through the review, read them there first, make the changes they ask for
+with the usual ops, and report per comment what you did. `comment.add
+{slide, author, initials?, text, replyTo?}` adds a modern (threaded)
+comment -- `replyTo` is the 0-based index of the slide's comment as
+`state` lists it, the comments added earlier in the document counting
+on -- ONLY when the user asks for comments or replies. The author is the
+person the comment shows: ASK the user for the name (and initials, else
+the first letters of the name) -- never invent one, never take it from
+the deck, the OS or earlier comments without asking. Comments never show
+in the slide show, a PDF or a print. A slide with classic comments takes
+no new ones (E_SCHEMA: tell the user to open and save the deck in a
+current PowerPoint, which converts them). pptc does not resolve or delete
+comments -- the user does that in PowerPoint; a copied slide keeps its
+comments.
 
 Layout change: `slide.fill {slide, layout}` (index or exact name) changes
 an existing slide's layout -- ONLY when the user asks to change a

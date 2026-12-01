@@ -29,7 +29,9 @@
 **  columns written by el.add, el.set and slide.fill, date formats and a
 **  fixed date, rich speaker notes continued by anim.explain -- pinned by
 **  the XML of the text bodies and the date placeholder, the notes body
-**  and what `state` reads back.
+**  and what `state` reads back; review comments and replies on a new, a
+**  kept and a copied slide, pinned by the comment parts (GUIDs and
+**  times masked) and what `state` reads back.
 */
 
 import { describe, expect, it } from "vitest"
@@ -376,5 +378,41 @@ describe("golden 1.3 features", () => {
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
             .toMatchSnapshot()
+    }, 120000)
+
+    /*  phase 5b: review comments  */
+    it("comments on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-comments.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "CONTENT", ref: "a", placeholders: { title: { text: "Eins" } } },
+                { op: "comment.add", slide: "$a", author: "Erika Muster", text: "Zahlen prüfen." },
+                { op: "slide.add", layout: "CONTENT", placeholders: { title: { text: "Zwei" } } } ] },
+            { ops: [ { op: "comment.add", slide: "0", author: "Max Beispiel", initials: "MaB", text: "Geprüft.", replyTo: 0 },
+                { op: "comment.add", slide: "1", author: "Erika Muster", text: "Titel?\nZweite Zeile" },
+                { op: "slide.copy", slide: "0" },
+                { op: "comment.add", slide: "1", author: "Max Beispiel", text: "Kopie." } ] }
+        ]
+        const mask = (xml: string): string => xml.replace(/\{[0-9A-F-]{36}\}/g, "{GUID}").replace(/created="[^"]*"/g, "created=\"*\"")
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const parts: Record<string, string> = {}
+            for (const name of Object.keys(zip.files).filter((f) => /^ppt\/(comments\/|authors\.xml)/.test(f) && !f.endsWith("/")).sort())
+                parts[name] = mask(await (zip.file(name) as JSZip.JSZipObject).async("string"))
+            const slides: unknown[] = []
+            for (const slide of state.slides) {
+                const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
+                slides.push({ extLst: /<p:extLst>(?:(?!<p:extLst>).)*<\/p:extLst><\/p:sld>/s.exec(xml)?.[0] ?? null,
+                    comments: (slide.comments ?? []).map((c) => ({ ...c, created: "*", replies: c.replies?.map((r) => ({ ...r, created: "*" })) })) })
+            }
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), parts, slides, fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/"comments:[0-9a-f]{10}"/g, "\"comments:*\"")
+            .replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*"))).toMatchSnapshot()
     }, 120000)
 })

@@ -179,6 +179,18 @@ export const keyWithin = (key: string, of: string): boolean => key === of || key
 
 export type { BandType }
 
+/**  one review comment (or reply) comment.add puts on a slide  */
+export interface PlannedComment {
+    /**  the author's name and initials  */
+    author: string
+    initials: string
+    /**  the text, a line per paragraph  */
+    text: string
+    /**  the index of the slide's comment it replies to, null for a new
+         comment  */
+    replyTo: number | null
+}
+
 /**  the format of an updating date or the text of a fixed one
      (slide.fill `date`)  */
 export type DateSetting = { format: string } | { fixed: string }
@@ -380,6 +392,9 @@ export class SlidePlanEntry {
     /**  the transition an op sets (slide.add/slide.fill `transition`,
          slide.morph), null: the slide keeps its own  */
     transition: PlannedTransition | null = null
+    /**  the review comments and replies comment.add puts on the slide,
+         in op order  */
+    comments: PlannedComment[] = []
 
     /**
      *  Create a plan entry with an empty step list.
@@ -489,7 +504,7 @@ export class SlidePlanEntry {
     /**  whether the slide's content changes (a text.replace alone may
          find nothing: the engine checks)  */
     get changes(): boolean {
-        return this.transition !== null || this.steps.some((s) => s.kind !== "replace")
+        return this.transition !== null || this.comments.length > 0 || this.steps.some((s) => s.kind !== "replace")
     }
 
     /**
@@ -506,12 +521,13 @@ export class SlidePlanEntry {
         for (const element of this.elements)
             element.uid ??= randomUUID()
         const work = structuredClone({ steps: this.steps, relayout: this.relayout, replaced: this.replaced, renamed: this.renamed,
-            transition: this.transition })
+            transition: this.transition, comments: this.comments })
         copy.steps = work.steps
         copy.relayout = work.relayout
         copy.replaced = work.replaced
         copy.renamed = work.renamed
         copy.transition = work.transition
+        copy.comments = work.comments
         copy.section = this.section
         return copy
     }

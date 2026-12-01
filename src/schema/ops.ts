@@ -413,12 +413,29 @@ export const SlideMorphSchema = z.object({
     advance: TransitionAdvanceSchema.optional()
 }).strict()
 
+/**  Op: add a review comment to a slide (PowerPoint's modern, threaded
+     comments), or a reply to one of its comments. The author is the
+     person the comment shows -- never invented: ask the user.  */
+export const CommentAddSchema = z.object({
+    op: z.literal("comment.add"),
+    slide: SlideSelectorSchema,
+    /**  the comment's text (a line per paragraph)  */
+    text: TextStringSchema.min(1).refine((t) => t.trim() !== "", "a comment needs text"),
+    /**  the author's name as PowerPoint shows it  */
+    author: XmlStringSchema.min(1).max(255).refine((t) => t.trim() !== "", "a comment needs its author's name"),
+    /**  the author's initials (default: the first letters of the name)  */
+    initials: XmlStringSchema.min(1).max(16).optional(),
+    /**  reply to the slide's comment of this 0-based index, as `state`
+         lists the slide's comments  */
+    replyTo: z.number().int().min(0).optional()
+}).strict()
+
 /**  Any single op, discriminated by the `op` field.  */
 export const OpSchema = z.discriminatedUnion("op", [
     SlideAddSchema, SlideFillSchema, SlideRmSchema, SlideMoveSchema,
     SlideCopySchema, SlideMorphSchema, ElAddSchema, ElRmSchema, ElSetSchema,
     ImgPromptsSchema, MetaPropsSchema, TextReplaceSchema, SectionRenameSchema, SectionRmSchema,
-    AnimAddSchema, AnimSetSchema, AnimClearSchema, AnimExplainSchema
+    AnimAddSchema, AnimSetSchema, AnimClearSchema, AnimExplainSchema, CommentAddSchema
 ])
 
 /**  The ops document: optional revision lock plus the ordered op list.  */
@@ -443,11 +460,12 @@ export type AnimSetOp = z.infer<typeof AnimSetSchema>
 export type AnimClearOp = z.infer<typeof AnimClearSchema>
 export type AnimExplainOp = z.infer<typeof AnimExplainSchema>
 export type SlideMorphOp = z.infer<typeof SlideMorphSchema>
+export type CommentAddOp = z.infer<typeof CommentAddSchema>
 export type MorphChange = z.infer<typeof MorphChangeSchema>
 
 /**  All op names, used by `pptc schema` for enumeration.  */
 export const OP_NAMES = [
     "slide.add", "slide.fill", "slide.rm", "slide.move", "slide.copy", "slide.morph",
     "el.add", "el.rm", "el.set", "img.prompts", "meta.props", "text.replace",
-    "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear", "anim.explain"
+    "section.rename", "section.rm", "anim.add", "anim.set", "anim.clear", "anim.explain", "comment.add"
 ] as const

@@ -4,8 +4,9 @@
 **  Licensed under MIT license <https://spdx.org/licenses/MIT>
 **
 **  commands/state: the read plane for decks. One command, three zoom levels:
-**  summary (deck overview, the transition by type), text (all text
-**  content and the transitions), full (complete shape model with
+**  summary (deck overview, the transition by type, the number of
+**  comments), text (all text content, the review comments and the
+**  transitions), full (complete shape model with
 **  geometry, ids, the animations and the transitions). Always includes the
 **  rev token.
 */
@@ -37,11 +38,13 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
     }
     if (level === "summary")
         return { ...base, shapes: slide.shapes.length, hasNotes: slide.notes !== null,
-            ...slide.transition !== undefined && { transition: slide.transition.type } }
+            ...slide.transition !== undefined && { transition: slide.transition.type },
+            ...slide.comments !== undefined && { comments: slide.comments.length } }
     const transition = slide.transition !== undefined ? { transition: slide.transition } : {}
     const section = slide.section !== null ? { section: slide.section } : {}
     /*  rich notes: their paragraphs and runs next to the plain text  */
     const notes = slide.notesParagraphs !== undefined ? { notesParagraphs: slide.notesParagraphs } : {}
+    const comments = slide.comments !== undefined ? { comments: slide.comments } : {}
     if (level === "text")
         return {
             ...base,
@@ -57,9 +60,10 @@ const renderSlide = (slide: SlideInfo, level: Level): Record<string, unknown> =>
                 })),
             notes: slide.notes,
             ...notes,
+            ...comments,
             ...transition
         }
-    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...notes,
+    return { ...base, ...section, shapes: slide.shapes, notes: slide.notes, ...notes, ...comments,
         ...slide.animations !== undefined && { animations: slide.animations }, ...transition }
 }
 

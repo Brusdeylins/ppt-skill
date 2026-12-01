@@ -19626,7 +19626,10 @@ Options:
   --level        summary: ids, indices, titles, layout indices, and
                    'hidden: true' on hidden slides ("Hide Slide"; reported
                    on every level, '[hidden]' under --plain)
-                 text (default): plus placeholder texts and notes, and
+                 text (default): plus placeholder texts and notes, the
+                   review comments (comments: author, initials, text,
+                   created, replies, resolved, legacy for a classic
+                   one; summary: their number), and
                    each slide's 'section' (with the deck's 'sections' in
                    order) when the deck has sections
                  full: plus every shape, back to front (the stacking
@@ -20150,6 +20153,17 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
   section.rename { "op": "section.rename", "from": "Teil 2", "to": "Ergebnis" }
   section.rm   { "op": "section.rm", "name": "Teil 2" } -- the slides stay
                and join the previous section (the next one for the first)
+  comment.add  a review comment (PowerPoint's modern, threaded comments)
+               or a reply; the author is required -- ask the user, never
+               invent one:
+               { "op": "comment.add", "slide": SEL, "author": "Name",
+                 "initials": "NA",          // default: first letters
+                 "text": "Check this.
+Second line",
+                 "replyTo": 0 }             // a reply to the slide's
+                                            // comment 0 ('state' lists
+                                            // them; classic comments on
+                                            // the slide: E_SCHEMA)
   anim.add     append ONE animation effect to a slide's sequence -- the
                main one, or the one a click on an element starts (a
                trigger: "on": { "click": "Button" }); effects play in op
@@ -20374,6 +20388,9 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  the transition an op sets (slide.add/slide.fill `transition`,
        slide.morph), null: the slide keeps its own  */
   transition = null;
+  /**  the review comments and replies comment.add puts on the slide,
+       in op order  */
+  comments = [];
   /**  the steps of one kind, in list order  */
   stepsOf(kind) {
     return this.steps.filter((s) => s.kind === kind);
@@ -20444,7 +20461,7 @@ var SlidePlanEntry = class _SlidePlanEntry {
   /**  whether the slide's content changes (a text.replace alone may
        find nothing: the engine checks)  */
   get changes() {
-    return this.transition !== null || this.steps.some((s) => s.kind !== "replace");
+    return this.transition !== null || this.comments.length > 0 || this.steps.some((s) => s.kind !== "replace");
   }
   /**
    *  A copy of the entry for another output slide (slide.copy): the
@@ -20464,13 +20481,15 @@ var SlidePlanEntry = class _SlidePlanEntry {
       relayout: this.relayout,
       replaced: this.replaced,
       renamed: this.renamed,
-      transition: this.transition
+      transition: this.transition,
+      comments: this.comments
     });
     copy.steps = work.steps;
     copy.relayout = work.relayout;
     copy.replaced = work.replaced;
     copy.renamed = work.renamed;
     copy.transition = work.transition;
+    copy.comments = work.comments;
     copy.section = this.section;
     return copy;
   }
@@ -44520,6 +44539,30 @@ var useChangeHandlers = (handlers) => {
     CHANGE_HANDLERS.set(h.name, h);
 };
 
+// src/core/ops/comments.ts
+var initialsOf = (name) => name.trim().split(/\s+/).map((w) => [...w][0] ?? "").join("").slice(0, 3).toUpperCase();
+var commentAdd = {
+  name: "comment.add",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const part = entry.source.kind === "self" ? entry.source.part : null;
+    const existing = part === null ? [] : ctx.deck.slides.find((s) => s.part === part)?.comments ?? [];
+    if (existing.some((c) => c.legacy === true))
+      throw new PptcError("E_SCHEMA", "the slide carries classic comments (PowerPoint 2019 and earlier) -- pptc adds modern comments only: open and save the deck in a current PowerPoint, which converts them, then add the comment");
+    if (op.replyTo !== void 0) {
+      const count = existing.length + entry.comments.filter((c) => c.replyTo === null).length;
+      if (op.replyTo >= count)
+        throw new PptcError("E_ADDR_NOTFOUND", `the slide has ${count} comment(s) -- 'replyTo' is the 0-based index of one of them, as 'state' lists the slide's comments`, { comments: count });
+    }
+    entry.comments.push({
+      author: op.author.trim(),
+      initials: op.initials ?? initialsOf(op.author),
+      text: op.text,
+      replyTo: op.replyTo ?? null
+    });
+  }
+};
+
 // src/core/ops/planner.ts
 var HANDLERS = new Map(
   [
@@ -44540,7 +44583,8 @@ var HANDLERS = new Map(
     animAdd,
     animSet,
     animClear,
-    animExplain
+    animExplain,
+    commentAdd
   ].map((h) => [h.name, h])
 );
 useChangeHandlers([elAdd, elSet, elRm]);
@@ -44937,6 +44981,19 @@ var SlideMorphSchema = external_exports.object({
   /**  how the slide show leaves the copy (default: on click)  */
   advance: TransitionAdvanceSchema.optional()
 }).strict();
+var CommentAddSchema = external_exports.object({
+  op: external_exports.literal("comment.add"),
+  slide: SlideSelectorSchema,
+  /**  the comment's text (a line per paragraph)  */
+  text: TextStringSchema.min(1).refine((t) => t.trim() !== "", "a comment needs text"),
+  /**  the author's name as PowerPoint shows it  */
+  author: XmlStringSchema.min(1).max(255).refine((t) => t.trim() !== "", "a comment needs its author's name"),
+  /**  the author's initials (default: the first letters of the name)  */
+  initials: XmlStringSchema.min(1).max(16).optional(),
+  /**  reply to the slide's comment of this 0-based index, as `state`
+       lists the slide's comments  */
+  replyTo: external_exports.number().int().min(0).optional()
+}).strict();
 var OpSchema = external_exports.discriminatedUnion("op", [
   SlideAddSchema,
   SlideFillSchema,
@@ -44955,7 +45012,8 @@ var OpSchema = external_exports.discriminatedUnion("op", [
   AnimAddSchema,
   AnimSetSchema,
   AnimClearSchema,
-  AnimExplainSchema
+  AnimExplainSchema,
+  CommentAddSchema
 ]);
 var OpsDocumentSchema = external_exports.object({
   /**  optimistic lock: must equal the deck's current `rev` when given  */
@@ -44980,7 +45038,8 @@ var OP_NAMES = [
   "anim.add",
   "anim.set",
   "anim.clear",
-  "anim.explain"
+  "anim.explain",
+  "comment.add"
 ];
 
 // src/engine/reader.ts
@@ -46513,6 +46572,54 @@ var writeTransition = (slide, planned, live = () => true) => {
   root.insertBefore(node2, after?.nextSibling ?? null);
 };
 
+// src/engine/comments.ts
+var NS_P188 = "http://schemas.microsoft.com/office/powerpoint/2018/8/main";
+var NS_PC = "http://schemas.microsoft.com/office/powerpoint/2013/main/command";
+var REL_COMMENTS = "http://schemas.microsoft.com/office/2018/10/relationships/comments";
+var REL_AUTHORS = "http://schemas.microsoft.com/office/2018/10/relationships/authors";
+var CT_COMMENTS = "application/vnd.ms-powerpoint.comments+xml";
+var CT_AUTHORS = "application/vnd.ms-powerpoint.authors+xml";
+var EXT_COMMENTS = "{6950BFC3-D8DA-4A85-94F7-54DA5524770B}";
+var commentAuthors = (modern, classic) => {
+  const out = /* @__PURE__ */ new Map();
+  for (const a of modern === null ? [] : elements(modern, "p188:author"))
+    out.set(a.getAttribute("id") ?? "", { name: a.getAttribute("name") ?? "", initials: a.getAttribute("initials") ?? "" });
+  for (const a of classic === null ? [] : elements(classic, "p:cmAuthor"))
+    out.set(`#${a.getAttribute("id") ?? ""}`, { name: a.getAttribute("name") ?? "", initials: a.getAttribute("initials") ?? "" });
+  return out;
+};
+var entryOf = (authors, key, text, created) => {
+  const author = authors.get(key);
+  return {
+    author: author?.name ?? "",
+    ...author !== void 0 && author.initials !== "" && { initials: author.initials },
+    text,
+    ...created !== null && created !== "" && { created }
+  };
+};
+var readComments = (doc, authors) => {
+  const root = doc.documentElement;
+  if (root === null)
+    return [];
+  if (root.localName === "cmLst" && root.namespaceURI === NS_P188)
+    return childrenOf(root, ["p188:cm"]).map((cm) => {
+      const body = (el) => {
+        const txBody = childrenOf(el, ["p188:txBody"])[0];
+        return txBody === void 0 ? "" : drawingText(txBody);
+      };
+      const replies = childrenOf(childrenOf(cm, ["p188:replyLst"])[0] ?? null, ["p188:reply"]).map((r) => entryOf(authors, r.getAttribute("authorId") ?? "", body(r), r.getAttribute("created")));
+      return {
+        ...entryOf(authors, cm.getAttribute("authorId") ?? "", body(cm), cm.getAttribute("created")),
+        ...["resolved", "closed"].includes(cm.getAttribute("status") ?? "") && { resolved: true },
+        ...replies.length > 0 && { replies }
+      };
+    });
+  return elements(doc, "p:cm").map((cm) => ({
+    ...entryOf(authors, `#${cm.getAttribute("authorId") ?? ""}`, elements(cm, "p:text")[0]?.textContent ?? "", cm.getAttribute("dt")),
+    legacy: true
+  }));
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -47234,6 +47341,17 @@ var readDeckState = async (archive) => {
   const presTargets = relTargets("ppt/presentation.xml", presRels, archive.zip);
   const listed = slideList(archive.zip, pres, presTargets).flatMap((s) => s.part === null ? [] : [{ id: s.id, part: s.part }]);
   const tableStyles2 = await readTableStyles(archive, presTargets);
+  const authorsPart = presTargets.find((r) => r.kind === "authors")?.target ?? null;
+  const classicPart = presTargets.find((r) => r.kind === "commentAuthors")?.target ?? null;
+  const optXml = async (part) => {
+    const text = part === null ? null : await archive.text(part);
+    try {
+      return text === null ? null : parseXml(text);
+    } catch {
+      return null;
+    }
+  };
+  const authors = commentAuthors(await optXml(authorsPart), await optXml(classicPart));
   const idOfPart = new Map(listed.map((s) => [s.part, s.id]));
   const sections = readSections(pres);
   const sectionOf = /* @__PURE__ */ new Map();
@@ -47414,6 +47532,12 @@ var readDeckState = async (archive) => {
     const hidden = show === "0" || show === "false";
     const animations = slideAnimations(doc, (spid) => addresses.get(spid)?.el ?? null);
     const transition = readTransition(doc);
+    const comments = [];
+    for (const rel of slideRels.filter((r) => r.kind === "comments" && r.target !== null)) {
+      const cm = await optXml(rel.target);
+      if (cm !== null)
+        comments.push(...readComments(cm, authors));
+    }
     slides.push({
       id,
       index,
@@ -47428,7 +47552,8 @@ var readDeckState = async (archive) => {
       section: sectionOf.get(id) ?? null,
       slots,
       ...animations !== null && { animations },
-      ...transition !== null && { transition }
+      ...transition !== null && { transition },
+      ...comments.length > 0 && { comments }
     });
   }
   const customProps = {};
@@ -47450,7 +47575,8 @@ var readDeckState = async (archive) => {
       JSON.stringify(slides.map((s) => [s.id, s.notes])),
       ...slides.some((s) => s.notesParagraphs !== void 0) ? [JSON.stringify(slides.map((s) => s.notesParagraphs ?? null))] : [],
       ...sections.length > 0 ? [JSON.stringify(sections)] : [],
-      ...charts.length > 0 ? [JSON.stringify(charts)] : []
+      ...charts.length > 0 ? [JSON.stringify(charts)] : [],
+      ...slides.some((s) => s.comments !== void 0) ? [JSON.stringify(slides.map((s) => s.comments ?? null))] : []
     ),
     slideSize: info.slideSize,
     slides,
@@ -47770,6 +47896,42 @@ var parseEntry = (entry) => {
   const i = entry.indexOf("[");
   return { base: entry.slice(0, i), children: entry.slice(i + 1, -1).split(",").filter((c) => c !== "") };
 };
+var commentPrints = async (zip, slidePart) => {
+  const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS);
+  const xml = rel === void 0 || rel.target === null ? null : await canonText(zip, rel.target);
+  if (xml === null)
+    return null;
+  const out = /* @__PURE__ */ new Map();
+  let doc;
+  try {
+    doc = parseXml(xml);
+  } catch {
+    return out;
+  }
+  for (const monikers of elements(doc, "pc:sldMkLst"))
+    monikers.parentNode?.removeChild(monikers);
+  for (const cm of elements(doc, "p188:cm")) {
+    for (const reply of elements(cm, "p188:reply"))
+      out.set(`reply ${reply.getAttribute("id") ?? ""}`, serializeElement(reply));
+    const own2 = cm.cloneNode(true);
+    for (const list of childrenOf(own2, ["p188:replyLst"]))
+      own2.removeChild(list);
+    out.set(`comment ${cm.getAttribute("id") ?? ""}`, serializeElement(own2));
+  }
+  return out;
+};
+var changedComments = async (before, source, after, part, added) => {
+  const was = await commentPrints(before, source) ?? /* @__PURE__ */ new Map();
+  const now = await commentPrints(after, part) ?? /* @__PURE__ */ new Map();
+  const findings = [];
+  for (const [id, xml] of was)
+    if (now.get(id) !== xml)
+      findings.push(`the ${id.split(" ")[0] ?? ""} ${id.split(" ")[1] ?? ""} would change or go although no op touched it`);
+  const come = [...now.keys()].filter((id) => !was.has(id)).length;
+  if (come !== added)
+    findings.push(`${come} review comment(s) or replies would come, the ops add ${added}`);
+  return findings;
+};
 var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ new Set()) => {
   const blocked = [];
   const lost = [];
@@ -47796,6 +47958,12 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
       blocked.push(`slide ${exp.label}: the slide transition would change although no op set it`);
     for (const finding2 of await unshownPictures(after, outPart, outXml, exp.pictures ?? []))
       blocked.push(`slide ${exp.label}: ${finding2}`);
+    if (exp.comments !== void 0) {
+      for (const finding2 of await changedComments(before, exp.source, after, outPart, exp.comments))
+        blocked.push(`slide ${exp.label}: ${finding2}`);
+      was.assets = was.assets.filter((a) => !a.startsWith("comments:"));
+      now.assets = now.assets.filter((a) => !a.startsWith("comments:"));
+    }
     if (exp.assets === "any")
       continue;
     const image = (hash2) => `image:${hash2}[]`;
@@ -48041,9 +48209,9 @@ var NS_P14 = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 var sectionGuid = (name, used) => {
   for (let salt = 0; ; salt++) {
     const h = createHash3("sha1").update(`${name}\0${[...used].sort().join(",")}\0${salt}`).digest("hex").toUpperCase();
-    const guid3 = `{${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}}`;
-    if (!used.has(guid3))
-      return guid3;
+    const guid4 = `{${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}}`;
+    if (!used.has(guid4))
+      return guid4;
   }
 };
 var writeSections = async (zip, sections) => {
@@ -48454,6 +48622,32 @@ var transitionRules = (deck) => {
   }
   return findings;
 };
+var commentRules = (deck) => {
+  const findings = [];
+  const authorsPart = (deck.rels.get("ppt/presentation.xml") ?? []).find((r) => r.el.getAttribute("Type") === REL_AUTHORS)?.target ?? null;
+  const authorsDoc = authorsPart === null ? void 0 : deck.docs.get(authorsPart);
+  const authors = new Set((authorsDoc === void 0 ? [] : elements(authorsDoc, "p188:author")).map((a) => a.getAttribute("id") ?? ""));
+  for (const slide of slideNames(deck))
+    for (const rel of (deck.rels.get(slide) ?? []).filter((r) => r.el.getAttribute("Type") === REL_COMMENTS)) {
+      const doc = rel.target === null ? void 0 : deck.docs.get(rel.target);
+      if (doc === void 0 || rel.target === null)
+        continue;
+      const ids = /* @__PURE__ */ new Set();
+      for (const cm of [...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")]) {
+        const id = cm.getAttribute("id") ?? "";
+        if (ids.has(id))
+          findings.push(finding("comment-id", rel.target, `comment id ${id} is used twice`));
+        ids.add(id);
+        if (!authors.has(cm.getAttribute("authorId") ?? ""))
+          findings.push(finding("comment-author", rel.target, `comment ${id} names an author the deck's authors part lacks`));
+      }
+      const slideDoc = deck.docs.get(slide);
+      const named2 = (slideDoc === void 0 ? [] : elements(slideDoc, "p188:commentRel")).map((r) => r.getAttribute("r:id"));
+      if (!named2.includes(rel.id))
+        findings.push(finding("comment-rel", slide, `its comment part ${rel.target} is not named by the slide's extension list`));
+    }
+  return findings;
+};
 var findDefects = async (zip, before) => {
   if (zip.file("[Content_Types].xml") === null)
     return [finding("ct-missing", "[Content_Types].xml", "part missing (not a flat OPC package)")];
@@ -48467,7 +48661,8 @@ var findDefects = async (zip, before) => {
     ...notesRules(deck),
     ...orphanRules(deck),
     ...timingRules(deck),
-    ...transitionRules(deck)
+    ...transitionRules(deck),
+    ...commentRules(deck)
   );
   if (before !== void 0)
     for (const n of Object.keys(before.files).filter((f) => f.startsWith("ppt/media/") && !f.endsWith("/"))) {
@@ -58253,6 +58448,162 @@ var generateElements = async (entries, lang, palettes = /* @__PURE__ */ new Map(
   };
 };
 
+// src/engine/inplace/comments.ts
+import { createHash as createHash4, randomUUID as randomUUID3 } from "node:crypto";
+var NS_P142 = "http://schemas.microsoft.com/office/powerpoint/2010/main";
+var EXT_CREATION = "{BB962C8B-B14F-4D97-AF65-F5344CB8AC3E}";
+var emptyPart = (root) => parseXml(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<p188:${root} xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p188="${NS_P188}"/>`);
+var guid3 = () => `{${randomUUID3().toUpperCase()}}`;
+var slideExt = (slide, uri) => {
+  const root = slide.documentElement;
+  let list = childrenOf(root, ["p:extLst"])[0];
+  if (list === void 0) {
+    list = slide.createElementNS(NS_P, "p:extLst");
+    root.appendChild(list);
+  }
+  let ext = childrenOf(list, ["p:ext"]).find((e) => e.getAttribute("uri") === uri);
+  if (ext === void 0) {
+    ext = slide.createElementNS(NS_P, "p:ext");
+    ext.setAttribute("uri", uri);
+    list.appendChild(ext);
+  }
+  return ext;
+};
+var creationId = (slide, part, sldId) => {
+  const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? "";
+  if (/^\d+$/.test(found))
+    return found;
+  const val = String(createHash4("sha1").update(`${part}:${sldId}`).digest().readUInt32BE(0) || 1);
+  const ext = slideExt(slide, EXT_CREATION);
+  const id = slide.createElementNS(NS_P142, "p14:creationId");
+  id.setAttribute("val", val);
+  ext.appendChild(id);
+  return val;
+};
+var commentBody = (doc, text, lang) => {
+  const txBody = doc.createElementNS(NS_P188, "p188:txBody");
+  txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
+  txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
+  setBodyText(txBody, text, false, lang);
+  return txBody;
+};
+var authorsOf = async (pkg) => {
+  const presRels = await pkg.rels("ppt/presentation.xml");
+  const found = pkg.targets("ppt/presentation.xml", presRels).find((t) => t.el.getAttribute("Type") === REL_AUTHORS)?.target ?? null;
+  if (found !== null && pkg.has(found))
+    return { part: found, doc: await pkg.xml(found) };
+  const part = pkg.has("ppt/authors.xml") ? pkg.alloc.part("ppt", "authors", ".xml") : "ppt/authors.xml";
+  pkg.addRel(presRels, REL_AUTHORS, relTarget("ppt/presentation.xml", part));
+  pkg.writeRels("ppt/presentation.xml", presRels);
+  await pkg.typeAs(part, CT_AUTHORS);
+  return { part, doc: emptyPart("authorLst") };
+};
+var authorId = (authors, comment) => {
+  const known = elements(authors, "p188:author").find((a) => a.getAttribute("name") === comment.author);
+  if (known !== void 0)
+    return known.getAttribute("id") ?? "";
+  const author = authors.createElementNS(NS_P188, "p188:author");
+  const id = guid3();
+  author.setAttribute("id", id);
+  author.setAttribute("name", comment.author);
+  author.setAttribute("initials", comment.initials);
+  author.setAttribute("userId", comment.author);
+  author.setAttribute("providerId", "None");
+  authors.documentElement?.appendChild(author);
+  return id;
+};
+var retargetMonikers = (doc, cId, sldId) => {
+  for (const mk of elements(doc, "pc:sldMk")) {
+    mk.setAttribute("cId", cId);
+    mk.setAttribute("sldId", String(sldId));
+  }
+};
+var retarget = async (pkg, part, sldId) => {
+  const rels = await pkg.rels(part);
+  const cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null;
+  if (cmPart === null || !pkg.has(cmPart))
+    return;
+  const slide = await pkg.xml(part);
+  const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null;
+  const doc = await pkg.xml(cmPart);
+  if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId)))
+    return;
+  retargetMonikers(doc, found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId), sldId);
+  if (found === null)
+    pkg.write(part, slide);
+  pkg.write(cmPart, doc);
+};
+var writeComments = async (pkg, slides, lang) => {
+  const copy = (s) => s.entry.source.kind === "self" && s.part !== s.entry.source.part;
+  if (slides.every((s) => s.entry.comments.length === 0 && !copy(s)))
+    return;
+  const sldIds = elements(await pkg.xml("ppt/presentation.xml"), "p:sldId").map((s) => Number(s.getAttribute("id") ?? "0"));
+  for (const [i, s] of slides.entries())
+    if (copy(s) && s.entry.comments.length === 0)
+      await retarget(pkg, s.part, sldIds[i] ?? 0);
+  if (slides.every((s) => s.entry.comments.length === 0))
+    return;
+  const authors = await authorsOf(pkg);
+  const created = (/* @__PURE__ */ new Date()).toISOString();
+  for (const [i, { entry, part }] of slides.entries()) {
+    if (entry.comments.length === 0)
+      continue;
+    const slide = await pkg.xml(part);
+    const rels = await pkg.rels(part);
+    let cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null;
+    let doc;
+    if (cmPart !== null && pkg.has(cmPart))
+      doc = await pkg.xml(cmPart);
+    else {
+      cmPart = pkg.alloc.part("ppt/comments", "modernComment", ".xml");
+      const rid = pkg.addRel(rels, REL_COMMENTS, relTarget(part, cmPart));
+      await pkg.typeAs(cmPart, CT_COMMENTS);
+      const rel = slide.createElementNS(NS_P188, "p188:commentRel");
+      rel.setAttributeNS(NS_R, "r:id", rid);
+      const ext = slideExt(slide, EXT_COMMENTS);
+      for (const old of childrenOf(ext))
+        ext.removeChild(old);
+      ext.appendChild(rel);
+      doc = emptyPart("cmLst");
+    }
+    const sldId = sldIds[i] ?? 0;
+    const cId = creationId(slide, part, sldId);
+    retargetMonikers(doc, cId, sldId);
+    for (const comment of entry.comments) {
+      const own2 = comment.replyTo === null;
+      const el = doc.createElementNS(NS_P188, own2 ? "p188:cm" : "p188:reply");
+      el.setAttribute("id", guid3());
+      el.setAttribute("authorId", authorId(authors.doc, comment));
+      el.setAttribute("created", created);
+      if (own2) {
+        const monikers = doc.createElementNS(NS_PC, "pc:sldMkLst");
+        monikers.appendChild(doc.createElementNS(NS_PC, "pc:docMk"));
+        const mk = doc.createElementNS(NS_PC, "pc:sldMk");
+        mk.setAttribute("cId", cId);
+        mk.setAttribute("sldId", String(sldId));
+        monikers.appendChild(mk);
+        el.appendChild(monikers);
+        el.appendChild(commentBody(doc, comment.text, lang));
+        doc.documentElement?.appendChild(el);
+        continue;
+      }
+      el.appendChild(commentBody(doc, comment.text, lang));
+      const cm = childrenOf(doc.documentElement, ["p188:cm"])[comment.replyTo];
+      let list = childrenOf(cm, ["p188:replyLst"])[0];
+      if (list === void 0) {
+        list = doc.createElementNS(NS_P188, "p188:replyLst");
+        cm.insertBefore(list, childrenOf(cm, ["p188:txBody", "p188:extLst"])[0] ?? null);
+      }
+      list.appendChild(el);
+    }
+    pkg.write(cmPart, doc);
+    pkg.write(part, slide);
+    pkg.writeRels(part, rels);
+  }
+  pkg.write(authors.part, authors.doc);
+};
+
 // src/engine/inplace/engine.ts
 var isPackagePart = (part) => !/^ppt\/(slides|notesSlides)\//.test(part) && !ASSET_PART.test(part);
 var DECK_WIDE = { id: null, index: -1, title: null };
@@ -58551,6 +58902,8 @@ var expectations = (states) => states.map(({
       properties stay) nor with added rows (copies)  */
   textReplaced: entry.edits.some((e) => e.set.text !== void 0 || e.set.cells !== void 0 || e.set.removeRows !== void 0 || e.set.removeCols !== void 0) || entry.fills.some((f) => f.text !== void 0 && !f.append) || runImages,
   replaced: replacedImages,
+  /*  comments an op adds; a copy's comments name the copy  */
+  ...(entry.comments.length > 0 || entry.source.kind === "self" && part !== entry.source.part) && { comments: entry.comments.length },
   pictures,
   charts,
   /*  the connectors routed anew, and those an el.set gives a frame  */
@@ -58750,6 +59103,7 @@ var executePlan = async (outFile, plan, archive, strict) => {
   if (strict && lint.length > 0)
     throw new PptcError("E_LINT", `${lint.length} lint finding(s) under --strict`, { warnings: lint });
   writeSlideList(pkg, deck, states, matched, removed, renumbered || deck.dropped);
+  await writeComments(pkg, states, await deckLang(pkg.zip, plan.customProps));
   await removeSlides(pkg, removed);
   await finishPackage(pkg.zip, parts, plan.props, plan.customProps, sectionsOut(plan, deck));
   const finalBytes = await pkg.zip.generateAsync({ type: "nodebuffer", compression: "DEFLATE" });
@@ -59073,11 +59427,13 @@ var renderSlide = (slide, level) => {
       ...base,
       shapes: slide.shapes.length,
       hasNotes: slide.notes !== null,
-      ...slide.transition !== void 0 && { transition: slide.transition.type }
+      ...slide.transition !== void 0 && { transition: slide.transition.type },
+      ...slide.comments !== void 0 && { comments: slide.comments.length }
     };
   const transition = slide.transition !== void 0 ? { transition: slide.transition } : {};
   const section = slide.section !== null ? { section: slide.section } : {};
   const notes = slide.notesParagraphs !== void 0 ? { notesParagraphs: slide.notesParagraphs } : {};
+  const comments = slide.comments !== void 0 ? { comments: slide.comments } : {};
   if (level === "text")
     return {
       ...base,
@@ -59091,6 +59447,7 @@ var renderSlide = (slide, level) => {
       })),
       notes: slide.notes,
       ...notes,
+      ...comments,
       ...transition
     };
   return {
@@ -59099,6 +59456,7 @@ var renderSlide = (slide, level) => {
     shapes: slide.shapes,
     notes: slide.notes,
     ...notes,
+    ...comments,
     ...slide.animations !== void 0 && { animations: slide.animations },
     ...transition
   };

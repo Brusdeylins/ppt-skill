@@ -21,6 +21,7 @@ import { ASSET_PART, bytesOf, findPart, partText, relTargets, relsOwner, slideLi
 import { childrenOf, decodeXml, elements, parseXml } from "./xml.js"
 import { isEffectPar, timingOf } from "./timing.js"
 import { NS_MC, isTransitionContent } from "./transition.js"
+import { REL_AUTHORS, REL_COMMENTS } from "./comments.js"
 
 /**  the element children of an element, by name  */
 const childNames = (el: Element): string[] => {
@@ -262,6 +263,36 @@ const transitionRules = (deck: Deck): Finding[] => {
     return findings
 }
 
+/**  modern review comments hang together: every comment and reply names
+     an author of the deck's authors part, its id once, and a slide's
+     comment part is the one its extension list names  */
+const commentRules = (deck: Deck): Finding[] => {
+    const findings: Finding[] = []
+    const authorsPart = (deck.rels.get("ppt/presentation.xml") ?? []).find((r) => r.el.getAttribute("Type") === REL_AUTHORS)?.target ?? null
+    const authorsDoc = authorsPart === null ? undefined : deck.docs.get(authorsPart)
+    const authors = new Set((authorsDoc === undefined ? [] : elements(authorsDoc, "p188:author")).map((a) => a.getAttribute("id") ?? ""))
+    for (const slide of slideNames(deck))
+        for (const rel of (deck.rels.get(slide) ?? []).filter((r) => r.el.getAttribute("Type") === REL_COMMENTS)) {
+            const doc = rel.target === null ? undefined : deck.docs.get(rel.target)
+            if (doc === undefined || rel.target === null)
+                continue
+            const ids = new Set<string>()
+            for (const cm of [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ]) {
+                const id = cm.getAttribute("id") ?? ""
+                if (ids.has(id))
+                    findings.push(finding("comment-id", rel.target, `comment id ${id} is used twice`))
+                ids.add(id)
+                if (!authors.has(cm.getAttribute("authorId") ?? ""))
+                    findings.push(finding("comment-author", rel.target, `comment ${id} names an author the deck's authors part lacks`))
+            }
+            const slideDoc = deck.docs.get(slide)
+            const named = (slideDoc === undefined ? [] : elements(slideDoc, "p188:commentRel")).map((r) => r.getAttribute("r:id"))
+            if (!named.includes(rel.id))
+                findings.push(finding("comment-rel", slide, `its comment part ${rel.target} is not named by the slide's extension list`))
+        }
+    return findings
+}
+
 /**
  *  The repair triggers of an opened archive, structured.
  *
@@ -277,7 +308,8 @@ export const findDefects = async (zip: JSZip, before?: JSZip): Promise<Finding[]
     const findings: Finding[] = []
     const deck = await parseDeck(zip, findings)
     findings.push(...partRules(deck), ...contentTypeRules(deck), ...slideListRules(deck),
-        ...await appRules(deck), ...notesRules(deck), ...orphanRules(deck), ...timingRules(deck), ...transitionRules(deck))
+        ...await appRules(deck), ...notesRules(deck), ...orphanRules(deck), ...timingRules(deck), ...transitionRules(deck),
+        ...commentRules(deck))
 
     /*  with the pre-apply archive: a media file kept under its name must keep
         its bytes, or another slide silently shows the new image  */

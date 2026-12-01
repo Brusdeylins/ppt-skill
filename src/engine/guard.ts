@@ -21,6 +21,7 @@ import { createHash } from "node:crypto"
 import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
 import { NS_R, childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
 import { isEffectPar, sequences, timingOf } from "./timing.js"
+import { REL_COMMENTS } from "./comments.js"
 import { transitionNode } from "./transition.js"
 
 /**  what the plan allows to change on one output slide  */
@@ -81,6 +82,11 @@ export interface SlideExpect {
          `p:transition` or the `mc:AlternateContent` holding it -- keeps
          its XML  */
     transition?: boolean
+    /**  the review comments and replies comment.add adds to the slide:
+         exactly that many come, every comment and reply the slide had
+         keeps its XML (a comment may gain replies); absent: the slide's
+         comment part does not change  */
+    comments?: number
     /**  relationship ids of the source slide whose content a named repair
          removed (W_REPAIRED) -- left out of its fingerprint  */
     released?: string[]
@@ -464,6 +470,62 @@ const parseEntry = (entry: string): { base: string, children: string[] } => {
     return { base: entry.slice(0, i), children: entry.slice(i + 1, -1).split(",").filter((c) => c !== "") }
 }
 
+/**  the modern review comments of a slide by id: a comment's XML
+     without its replies and slide monikers, a reply's XML; null without
+     a comment part  */
+const commentPrints = async (zip: JSZip, slidePart: string): Promise<Map<string, string> | null> => {
+    const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS)
+    const xml = rel === undefined || rel.target === null ? null : await canonText(zip, rel.target)
+    if (xml === null)
+        return null
+    const out = new Map<string, string>()
+    let doc
+    try {
+        doc = parseXml(xml)
+    }
+    catch {
+        return out
+    }
+    /*  the slide monikers name the slide (a copy's its own)  */
+    for (const monikers of elements(doc, "pc:sldMkLst"))
+        monikers.parentNode?.removeChild(monikers)
+    for (const cm of elements(doc, "p188:cm")) {
+        for (const reply of elements(cm, "p188:reply"))
+            out.set(`reply ${reply.getAttribute("id") ?? ""}`, serializeElement(reply))
+        const own = cm.cloneNode(true) as Element
+        for (const list of childrenOf(own, [ "p188:replyLst" ]))
+            own.removeChild(list)
+        out.set(`comment ${cm.getAttribute("id") ?? ""}`, serializeElement(own))
+    }
+    return out
+}
+
+/**
+ *  The review comments of a touched slide that changed other than the
+ *  plan says: every comment and reply of the source keeps its XML (a
+ *  comment may gain replies), exactly the planned number of comments and
+ *  replies comes.
+ *
+ *  @param before - the input deck
+ *  @param source - the source slide part
+ *  @param after - the output deck
+ *  @param part - the output slide part
+ *  @param added - the comments and replies the plan adds
+ *  @returns the findings
+ */
+const changedComments = async (before: JSZip, source: string, after: JSZip, part: string, added: number): Promise<string[]> => {
+    const was = await commentPrints(before, source) ?? new Map<string, string>()
+    const now = await commentPrints(after, part) ?? new Map<string, string>()
+    const findings: string[] = []
+    for (const [ id, xml ] of was)
+        if (now.get(id) !== xml)
+            findings.push(`the ${id.split(" ")[0] ?? ""} ${id.split(" ")[1] ?? ""} would change or go although no op touched it`)
+    const come = [ ...now.keys() ].filter((id) => !was.has(id)).length
+    if (come !== added)
+        findings.push(`${come} review comment(s) or replies would come, the ops add ${added}`)
+    return findings
+}
+
 /**  outcome of the content comparison: `blocked` findings mean another
      slide's content would appear (an overwrite or swap); `lost` items are
      content that would vanish. Both fail the apply.  */
@@ -511,6 +573,14 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
             blocked.push(`slide ${exp.label}: the slide transition would change although no op set it`)
         for (const finding of await unshownPictures(after, outPart, outXml, exp.pictures ?? []))
             blocked.push(`slide ${exp.label}: ${finding}`)
+
+        /*  comments an op adds: checked one by one, not by the part's hash  */
+        if (exp.comments !== undefined) {
+            for (const finding of await changedComments(before, exp.source, after, outPart, exp.comments))
+                blocked.push(`slide ${exp.label}: ${finding}`)
+            was.assets = was.assets.filter((a) => !a.startsWith("comments:"))
+            now.assets = now.assets.filter((a) => !a.startsWith("comments:"))
+        }
         if (exp.assets === "any")
             continue
 

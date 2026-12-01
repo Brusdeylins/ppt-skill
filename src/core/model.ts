@@ -424,6 +424,31 @@ export interface SlideInfo {
     animations?: SlideAnimations
     /**  the slide's transition, absent when it has none  */
     transition?: TransitionInfo
+    /**  the slide's review comments in their order (comment.add `replyTo`
+         counts in it), absent when it has none  */
+    comments?: CommentInfo[]
+}
+
+/**  One review comment of a slide (read model), in the vocabulary of
+     comment.add: its author, text and replies; `created` as the file
+     stores it; `resolved` when marked done; `legacy` for a classic
+     comment (PowerPoint 2019 and earlier: no replies, no status).  */
+export interface CommentInfo {
+    author: string
+    initials?: string
+    text: string
+    created?: string
+    resolved?: true
+    legacy?: true
+    replies?: CommentReplyInfo[]
+}
+
+/**  One reply to a review comment (read model).  */
+export interface CommentReplyInfo {
+    author: string
+    initials?: string
+    text: string
+    created?: string
 }
 
 /**  A slide's transition (read model), in the form slide.fill
