@@ -453,6 +453,13 @@
   one type is written byte for byte as before. Checked in PowerPoint:
   the combinations and the in-place moves (also on PowerPoint's own
   save of them) open without repair and draw both axes.
+- **A copy is a slide of its own.** `slide.copy` (and the copy
+  `slide.morph` makes) gives the copy a fresh `p14:creationId` --
+  derived from the copy's part, slide id and its source's id, so the same
+  input gives the same id, and unique in the deck -- in place of its
+  source's: PowerPoint tells slides apart by it (comment monikers, Morph,
+  Reuse Slides). The comments a copy carries name the copy's id. A copy
+  of a slide without one stays without one.
 - **Chart workbooks without a stray table.** PptxGenJS writes every
   chart's embedded workbook with a table part the sheet never lists, its
   range with a stray apostrophe (`A1:B3'`). pptc drops that table part

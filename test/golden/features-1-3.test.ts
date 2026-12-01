@@ -46,7 +46,8 @@
 **  placeholder, el.add image, el.set focus), pinned by the `p:bg` and
 **  crop XML and what `state` reads back. Updated once in 1.3 for
 **  Decision D: chart package hashes only (the chart workbooks lost the
-**  table part no sheet lists).
+**  table part no sheet lists); the comments entry once for the copy's
+**  own creation id (its value in the copy's extension list and monikers).
 */
 
 import { describe, expect, it } from "vitest"

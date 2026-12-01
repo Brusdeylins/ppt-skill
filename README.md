@@ -990,7 +990,9 @@ modern (threaded) comment as PowerPoint 365 writes it: the deck's authors
 part (`ppt/authors.xml`; an author once by name, a fresh GUID), the
 slide's comment part (related from the slide, named in its extension
 list), a GUID and the creation time per comment, the slide moniker (its
-sldId and creation id -- a slide without one gets one). `"replyTo": 0`
+sldId and creation id -- a slide without one gets one; a `slide.copy` or
+`slide.morph` copy gets a creation id of its own, its comments name the
+copy). `"replyTo": 0`
 makes it a reply to the slide's comment of that 0-based index, as `state`
 lists them (the comments added earlier in the document count on; a
 missing one fails with `E_ADDR_NOTFOUND`). The `author` is required --

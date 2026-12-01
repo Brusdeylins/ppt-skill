@@ -7,7 +7,8 @@
 **  comments (the authors part related from the presentation, a comment
 **  part per slide with its content type, named by the slide's extension
 **  list; an author once by name; replies in a comment's reply list) on
-**  kept, new and copied slides; `state` reads modern and classic comments
+**  kept, new and copied slides (a copy with a creation id of its own);
+**  `state` reads modern and classic comments
 **  back; a reply to a missing comment, a slide with classic comments and
 **  a missing author fail at plan time; the content guard and verify
 **  catch a comment that changed or appeared unasked.
@@ -121,6 +122,46 @@ describe("comment.add", () => {
         await apply(deck, [ { op: "slide.add", layout: "DEFAULT" }, { op: "comment.add", slide: "0", author: "A B", text: "x" } ])
         await rewrite(deck, "ppt/authors.xml", (xml) => xml.replace(/<p188:author [^>]*\/>/, ""))
         expect((await verifyFile(deck)).join(" ")).toMatch(/names an author/)
+    })
+
+    it("gives every slide copy a creation id of its own, its comments naming it", async () => {
+        const deck = await freshDeck("comments-copy-ids.pptx")
+        await apply(deck, [ { op: "slide.add", layout: "DEFAULT", ref: "a" }, { op: "slide.add", layout: "DEFAULT" },
+            { op: "comment.add", slide: "$a", author: "A B", text: "eins" }, { op: "comment.add", slide: "1", author: "A B", text: "zwei" } ])
+        await apply(deck, [ { op: "slide.copy", slide: "0" }, { op: "slide.copy", slide: "0", ref: "k" },
+            { op: "comment.add", slide: "$k", author: "C D", text: "drei" },
+            { op: "slide.morph", from: "1", changes: [] } ])
+        const state = await stateOf(deck)
+        const zip = await partsOf(deck)
+        const text = async (part: string): Promise<string> => await (zip.file(part) as JSZip.JSZipObject).async("string")
+        const ids: string[] = []
+        for (const slide of state.slides) {
+            const xml = await text(slide.part)
+            const id = /<p14:creationId [^>]*val="(\d+)"/.exec(xml)?.[1] ?? ""
+            ids.push(id)
+            const rels = await text(slide.part.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels"))
+            const cm = /Target="\.\.\/comments\/([^"]+)"/.exec(rels)?.[1] ?? ""
+            const monikers = [ ...(await text(`ppt/comments/${cm}`)).matchAll(/<pc:sldMk cId="(\d+)" sldId="(\d+)"\/>/g) ]
+            expect(monikers.length).toBeGreaterThan(0)
+            for (const m of monikers)
+                expect([ m[1], m[2] ]).toEqual([ id, String(slide.id) ])
+        }
+        expect(ids.every((id) => /^\d+$/.test(id))).toBe(true)
+        expect(new Set(ids).size).toBe(state.slides.length)
+        expect(await verifyFile(deck)).toEqual([])
+
+        /*  the same input, the same ids  */
+        const again = await freshDeck("comments-copy-ids-2.pptx")
+        await apply(again, [ { op: "slide.add", layout: "DEFAULT", ref: "a" }, { op: "slide.add", layout: "DEFAULT" },
+            { op: "comment.add", slide: "$a", author: "A B", text: "eins" }, { op: "comment.add", slide: "1", author: "A B", text: "zwei" } ])
+        await apply(again, [ { op: "slide.copy", slide: "0" }, { op: "slide.copy", slide: "0", ref: "k" },
+            { op: "comment.add", slide: "$k", author: "C D", text: "drei" },
+            { op: "slide.morph", from: "1", changes: [] } ])
+        const zip2 = await partsOf(again)
+        const ids2: string[] = []
+        for (const slide of (await stateOf(again)).slides)
+            ids2.push(/<p14:creationId [^>]*val="(\d+)"/.exec(await (zip2.file(slide.part) as JSZip.JSZipObject).async("string"))?.[1] ?? "")
+        expect(ids2).toEqual(ids)
     })
 
     it("the content guard lets exactly the planned comments come and keeps the others", async () => {

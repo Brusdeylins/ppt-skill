@@ -11,7 +11,8 @@
 **  extension list, with its content type), the comments and replies in
 **  op order -- as PowerPoint writes them: a GUID and creation time each,
 **  the slide moniker of the slide (its sldId and creation id, which a
-**  slide without one gets). A slide copy's comments name the copy.
+**  slide without one gets). A slide copy gets a creation id of its own,
+**  its comments name the copy.
 */
 
 import { createHash, randomUUID } from "node:crypto"
@@ -117,6 +118,33 @@ const retargetMonikers = (doc: Document, cId: string, sldId: number): void => {
     }
 }
 
+/**
+ *  Give a slide copy a creation id of its own: PowerPoint identifies a
+ *  slide by it (comment monikers, Morph, "Reuse Slides"), a copy sharing
+ *  its source's is two slides in one. The new id is derived from the
+ *  copy's part and sldId and its source's id -- the same input, the same
+ *  id -- and differs from every other slide's (`taken`, which it joins). A
+ *  copy of a slide without one stays without one.
+ *
+ *  @param pkg - the deck package
+ *  @param part - the copy's slide part
+ *  @param sldId - the copy's slide id
+ *  @param taken - the creation ids of the deck's slides
+ */
+const renewCreationId = async (pkg: Package, part: string, sldId: number, taken: Set<string>): Promise<void> => {
+    const slide = await pkg.xml(part)
+    const id = elements(slide, "p14:creationId")[0]
+    const old = id?.getAttribute("val") ?? ""
+    if (id === undefined || !/^\d+$/.test(old))
+        return
+    let val = createHash("sha1").update(`copy:${part}:${sldId}:${old}`).digest().readUInt32BE(0)
+    while (val === 0 || taken.has(String(val)))
+        val = (val + 1) % 0x100000000
+    id.setAttribute("val", String(val))
+    taken.add(String(val))
+    pkg.write(part, slide)
+}
+
 /**  the comments a slide copy carries name the copy, not its source  */
 const retarget = async (pkg: Package, part: string, sldId: number): Promise<void> => {
     const rels = await pkg.rels(part)
@@ -125,10 +153,11 @@ const retarget = async (pkg: Package, part: string, sldId: number): Promise<void
         return
     const slide = await pkg.xml(part)
     const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null
+    const cId = found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId)
     const doc = await pkg.xml(cmPart)
-    if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId)))
+    if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId) && mk.getAttribute("cId") === cId))
         return
-    retargetMonikers(doc, found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId), sldId)
+    retargetMonikers(doc, cId, sldId)
     if (found === null)
         pkg.write(part, slide)
     pkg.write(cmPart, doc)
@@ -148,7 +177,16 @@ export const writeComments = async (pkg: Package, slides: { entry: SlidePlanEntr
         return
     const sldIds = elements(await pkg.xml("ppt/presentation.xml"), "p:sldId").map((s) => Number(s.getAttribute("id") ?? "0"))
 
-    /*  a copy's comments name the copy  */
+    /*  a copy gets a creation id of its own, its comments name the copy  */
+    if (slides.some(copy)) {
+        const taken = new Set<string>()
+        for (const s of slides.filter((t) => !copy(t)))
+            for (const id of elements(await pkg.xml(s.part), "p14:creationId"))
+                taken.add(id.getAttribute("val") ?? "")
+        for (const [ i, s ] of slides.entries())
+            if (copy(s))
+                await renewCreationId(pkg, s.part, sldIds[i] ?? 0, taken)
+    }
     for (const [ i, s ] of slides.entries())
         if (copy(s) && s.entry.comments.length === 0)
             await retarget(pkg, s.part, sldIds[i] ?? 0)

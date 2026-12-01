@@ -59780,6 +59780,19 @@ var retargetMonikers = (doc, cId, sldId) => {
     mk.setAttribute("sldId", String(sldId));
   }
 };
+var renewCreationId = async (pkg, part, sldId, taken) => {
+  const slide = await pkg.xml(part);
+  const id = elements(slide, "p14:creationId")[0];
+  const old = id?.getAttribute("val") ?? "";
+  if (id === void 0 || !/^\d+$/.test(old))
+    return;
+  let val = createHash4("sha1").update(`copy:${part}:${sldId}:${old}`).digest().readUInt32BE(0);
+  while (val === 0 || taken.has(String(val)))
+    val = (val + 1) % 4294967296;
+  id.setAttribute("val", String(val));
+  taken.add(String(val));
+  pkg.write(part, slide);
+};
 var retarget = async (pkg, part, sldId) => {
   const rels = await pkg.rels(part);
   const cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null;
@@ -59787,10 +59800,11 @@ var retarget = async (pkg, part, sldId) => {
     return;
   const slide = await pkg.xml(part);
   const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null;
+  const cId = found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId);
   const doc = await pkg.xml(cmPart);
-  if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId)))
+  if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId) && mk.getAttribute("cId") === cId))
     return;
-  retargetMonikers(doc, found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId), sldId);
+  retargetMonikers(doc, cId, sldId);
   if (found === null)
     pkg.write(part, slide);
   pkg.write(cmPart, doc);
@@ -59800,6 +59814,15 @@ var writeComments = async (pkg, slides, lang) => {
   if (slides.every((s) => s.entry.comments.length === 0 && !copy(s)))
     return;
   const sldIds = elements(await pkg.xml("ppt/presentation.xml"), "p:sldId").map((s) => Number(s.getAttribute("id") ?? "0"));
+  if (slides.some(copy)) {
+    const taken = /* @__PURE__ */ new Set();
+    for (const s of slides.filter((t) => !copy(t)))
+      for (const id of elements(await pkg.xml(s.part), "p14:creationId"))
+        taken.add(id.getAttribute("val") ?? "");
+    for (const [i, s] of slides.entries())
+      if (copy(s))
+        await renewCreationId(pkg, s.part, sldIds[i] ?? 0, taken);
+  }
   for (const [i, s] of slides.entries())
     if (copy(s) && s.entry.comments.length === 0)
       await retarget(pkg, s.part, sldIds[i] ?? 0);
