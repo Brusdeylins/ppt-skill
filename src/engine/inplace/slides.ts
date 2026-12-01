@@ -28,7 +28,7 @@ import { notesOwner, shapeIdsOf } from "../defects.js"
 import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.js"
 import { fitImage, imageSize, type Box, type ImageFit, type ImageSize } from "../image-size.js"
 import { slideFromLayout } from "../seed.js"
-import { digestBytes } from "../guard.js"
+import { digestBytes, type PictureShown } from "../guard.js"
 import { HLINK_ATTR, placeholderListStyle, setBodyText, setShapeText, type ListStyle } from "../text.js"
 import { NS_A, NS_P, NS_R, childrenOf, colorElement, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
 import type { Package } from "./package.js"
@@ -598,6 +598,7 @@ export interface SlideWork {
      charts whose data el.set rewrote  */
 export interface SlideEdited extends Repair {
     swaps: ImageSwap[]
+    pictures: PictureShown[]
     charts: ChartDataDone[]
     adopted: ImageSwap[]
     replaced: { op: number, count: number }[]
@@ -626,6 +627,9 @@ interface Pass {
     /**  images el.set replaced, charts whose data it rewrote  */
     swaps: ImageSwap[]
     charts: ChartDataDone[]
+    /**  the image each picture an el.set gave a new one shows last, by
+         content hash  */
+    shown: Map<Element, string>
     /**  images the layout changes brought in, relationship ids of the
          placeholders they removed; null without a layout change  */
     relaid: { images: string[], refs: Set<string> } | null
@@ -833,8 +837,11 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             refitGroups(group)
         if (edit.set.rename !== undefined)
             pass.renamed.set(edit.name, shape)
-        if (swap !== null)
+        if (swap !== null) {
             pass.swaps.push(swap)
+            if (swap.to !== null)
+                pass.shown.set(shape, swap.to)
+        }
         if (edit.set.data !== undefined)
             pass.charts.push(await setChartData(pass.pkg, pass.part, pass.rels, shape, edit.set.data))
     },
@@ -963,6 +970,15 @@ const slideSizeOf = async (pkg: Package): Promise<{ w: number, h: number }> => {
 /**  the shape id of a shape  */
 const idOfShape = (shape: Element): string => firstElement(shape, "p:cNvPr")?.getAttribute("id") ?? ""
 
+/**  whether a shape still lies on the slide (neither it nor a group
+     holding it was removed)  */
+const onSlide = (slide: Document, shape: Element): boolean => {
+    let node: Element | Document | null = shape
+    while (node !== null && node !== slide)
+        node = node.parentNode as Element | Document | null
+    return node === slide
+}
+
 /**  the effects of one planned animation step on its shape: one, or one
      per paragraph with text (`each`: the first at the step's start, the
      others on click)  */
@@ -1034,7 +1050,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     const pass: Pass = {
         pkg, work, part, slide, rels, unused: new Set(), forced: new Set(), gone: new Set(),
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
-        swaps: [], charts: [], relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
+        swaps: [], charts: [], shown: new Map(), relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
         notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
         cleared: [], offsets: new Map()
     }
@@ -1090,6 +1106,10 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
             node.setAttribute("spid", idOfShape(shape))
     if (dropped.length > 0)
         repaired.actions.unshift(`dropped relationships ${dropped.join(",")}`)
+    /*  the pictures that got a new image and are still on the slide,
+        by their ids as the repairs left them (content guard)  */
+    const pictures = [ ...pass.shown ].filter(([ shape ]) => onSlide(slide, shape))
+        .map(([ shape, image ]) => ({ id: idOfShape(shape), image }))
     pkg.write(part, slide)
     pkg.writeRels(part, rels)
 
@@ -1111,6 +1131,6 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
             adopted.push({ from, to: null })
         to.forEach((hash, i) => adopted.push({ from: i === 0 ? from : [], to: hash }))
     }
-    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], swaps: pass.swaps, charts: pass.charts,
-        adopted, replaced: pass.replaced, runImages: pass.runImages, notesReplaced }
+    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], swaps: pass.swaps, pictures,
+        charts: pass.charts, adopted, replaced: pass.replaced, runImages: pass.runImages, notesReplaced }
 }

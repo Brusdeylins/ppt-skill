@@ -128,14 +128,15 @@ const collectElementSizes = (spec: ElementSpec): number[] => {
 
 /**
  *  The frame an existing shape has after the frame edits planned for it so
- *  far (el.set), null when neither the shape nor an edit gives one.
+ *  far (el.set), flat ones (a line's) included; null when neither the shape
+ *  nor an edit gives one.
  *
  *  @param entry - the plan entry
  *  @param name - the full shape name
  *  @param frame - the shape's frame before the apply
- *  @returns the planned frame (rotated: its axis-aligned box)
+ *  @returns the planned frame as the edits set it
  */
-export const plannedFrame = (entry: SlidePlanEntry, name: string, frame: Frame | null): Frame | null => {
+export const plannedExtent = (entry: SlidePlanEntry, name: string, frame: Frame | null): (Frame & { rotation?: number }) | null => {
     let f: { x: number, y: number, w: number, h: number, rotation?: number } | null = frame
     for (const edit of entry.edits)
         if (edit.name === name && edit.set.frame !== undefined) {
@@ -144,6 +145,21 @@ export const plannedFrame = (entry: SlidePlanEntry, name: string, frame: Frame |
             f = { x: patch.x ?? base.x, y: patch.y ?? base.y, w: patch.w ?? base.w, h: patch.h ?? base.h,
                 ...(patch.rotation ?? base.rotation) !== undefined && { rotation: patch.rotation ?? base.rotation } }
         }
+    return f
+}
+
+/**
+ *  The frame an existing shape has after the frame edits planned for it so
+ *  far (el.set), null when neither the shape nor an edit gives one or it
+ *  is flat.
+ *
+ *  @param entry - the plan entry
+ *  @param name - the full shape name
+ *  @param frame - the shape's frame before the apply
+ *  @returns the planned frame (rotated: its axis-aligned box)
+ */
+export const plannedFrame = (entry: SlidePlanEntry, name: string, frame: Frame | null): Frame | null => {
+    const f = plannedExtent(entry, name, frame)
     return f === null || f.w === 0 || f.h === 0 ? null : f.rotation === undefined ? f : rotatedBox(f)
 }
 

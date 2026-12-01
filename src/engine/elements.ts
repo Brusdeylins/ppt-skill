@@ -21,7 +21,7 @@ import { layoutTable } from "../core/table-grid.js"
 import { SCHEME_COLORS, isSchemeColor, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
     type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
 import { fitImage, imageSize, type ImageSize } from "./image-size.js"
-import { BASELINE, paragraphRun, setClickLink } from "./text.js"
+import { BASELINE, runsOf, setClickLink } from "./text.js"
 import { ThemeResolver } from "./theme.js"
 import { NS_A, elements, firstElement } from "./xml.js"
 
@@ -284,7 +284,7 @@ const genTextRuns = (text: RichText, lang: string, colors: GenColors): unknown =
     const paragraphs: Paragraph[] = typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text
     const out: Record<string, unknown>[] = []
     for (const p of paragraphs) {
-        const runs = p.runs ?? [ paragraphRun(p) ]
+        const runs = runsOf(p)
         runs.forEach((r, i) => {
             const options = {
                 lang: r.lang ?? p.lang ?? lang,

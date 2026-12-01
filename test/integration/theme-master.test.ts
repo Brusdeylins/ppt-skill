@@ -8,7 +8,8 @@
 **  reports the colors of the slide master's theme (as PowerPoint renders
 **  them), `tx1`/`bg1` go through the master's color map and a slide's
 **  color map override, and the template info and the generator's palette
-**  take the same theme.
+**  take the same theme. A theme color variant (lighter, darker: lumMod,
+**  lumOff) reads as the color it shows.
 */
 
 import { beforeAll, describe, expect, it } from "vitest"
@@ -85,5 +86,15 @@ describe("theme colors through the slide master", () => {
             "<a:overrideClrMapping bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\""
             + " accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>") })
         expect(await fills()).toEqual({ A4: "00B050", A5: "0070C0", T1: "000000", B1: "FFFFFF" })
+    })
+
+    it("read a theme color variant as the color it shows (lighter, darker)", async () => {
+        /*  PowerPoint's variants of the Office 2007 accent1 4F81BD:
+            darker 25% 376092, lighter 40% 95B3D7, lighter 80% DCE6F2  */
+        await edit({ "ppt/theme/theme2.xml": (xml) => slot(xml, "accent4", "4F81BD"), [slidePart]: (xml) => xml
+            .replace("<a:schemeClr val=\"accent4\"/>", "<a:schemeClr val=\"accent4\"><a:lumMod val=\"75000\"/></a:schemeClr>")
+            .replace("<a:schemeClr val=\"accent5\"/>", "<a:srgbClr val=\"4F81BD\"><a:lumMod val=\"60000\"/><a:lumOff val=\"40000\"/></a:srgbClr>")
+            .replace("<a:schemeClr val=\"bg1\"/>", "<a:schemeClr val=\"accent4\"><a:lumMod val=\"20000\"/><a:lumOff val=\"80000\"/></a:schemeClr>") })
+        expect(await fills()).toMatchObject({ A4: "376092", A5: "95B3D7", B1: "DCE6F2" })
     })
 })

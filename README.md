@@ -240,7 +240,9 @@ The deck read model and the **`rev` token** for optimistic locking.
   deck has sections
 - `--level full` -- plus every shape, listed back to front (the stacking
   order), with geometry and styling: type,
-  name, `frame`, text, table cells + column widths (`colWidths`), merged
+  name, `frame`, text, table cells + column widths (`colWidths`) + row
+  heights (`rowHeights`; `0` is an automatic row PowerPoint fits to its
+  text -- its frame does not grow with the rows an `el.set` adds), merged
   cells (`merges`: row, col, rowspan, colspan; covered cells read as `""`),
   vertical cell text (`cellTextDirections`), a header row
   (`headerRow: true`), the table `style` (name of a built-in or deck
@@ -262,13 +264,19 @@ The deck read model and the **`rev` token** for optimistic locking.
   --, as its part caches them; `multiLevel: true` for multi-level
   categories), and -- for a body with explicit run formatting or
   links -- its `paragraphs`/`runs` (per-run font, size, bold, italic,
-  strike, superscript/subscript, color, highlight, hyperlink; per
+  strike, superscript/subscript, color, highlight, hyperlink, and `lang`
+  where a run's language differs from the shape's `lang`; per
   paragraph bullet and spacing -- round-tripping into
   `slide.fill`) -- enough to recreate or edit a styled table, diagram or
   code block without touching the raw XML; and the slide's `animations`
   (`main`, `triggers: [{ click, steps }]`) in the form `anim.set` takes
   them (see [Animations](#animations)) and its `transition`. Colors read as RRGGBB, theme
-  colors resolved against the deck's theme
+  colors resolved against the slide's master theme and color map, a
+  theme color variant (PowerPoint's lighter/darker: `lumMod`/`lumOff`,
+  `tint`, `shade`) as the color it shows. A date placeholder reads the
+  text its date field last showed (often an old date): PowerPoint shows
+  the current date in the layout's format when the deck opens; for a
+  fixed date set the text (`el.set` `text` replaces the field)
   `--level full` also lists the deck's table styles (`tableStyles`:
   `default` -- the style PowerPoint gives new tables -- and the styles
   the deck `defined` in `ppt/tableStyles.xml`)
@@ -492,8 +500,10 @@ Anatomy:
   indent), `spaceBefore`/`spaceAfter` (pt) and `lineSpacing`
   (a multiple, `1.5`); a run takes `bold`, `italic`, `underline`, `strike`,
   `superscript`, `subscript`, `size`, `font`, `color`, `highlight`,
-  `hyperlink` (see *Links*) and `lang` (paragraph-level character fields
-  apply to a paragraph without runs). `font` takes a typeface name or a
+  `hyperlink` (see *Links*) and `lang` (character fields given on a
+  paragraph apply to its runs that do not set them -- `{ "size": 28,
+  "runs": [...] }` sizes every run without a size of its own -- and to a
+  paragraph without runs). `font` takes a typeface name or a
   theme font: `+mj-lt` (the theme's heading font), `+mn-lt` (its body
   font) -- the text then follows the template's fonts. The same vocabulary works in
   `slide.fill`, `el.set` and `el.add`. A `\v` in a text is a line break
@@ -706,9 +716,10 @@ or body style); one with vertical text (rotated by 90 or 270 degrees in
 the layout) swaps its width and height, a `\v` line break counts as a
 line, and a paragraph with an explicit `size` takes lines of that size.
 
-The guide lint (`W_OFF_GUIDE`) runs on decks whose slide master carries
+The guide lint (`W_OFF_GUIDE`) runs on decks whose slide masters carry
 drawing guides (`p15:sldGuideLst`; `tpl inspect` reports them with the
-guide-aligned `contentArea`). An `el.add` element, or an element `el.set`
+guide-aligned `contentArea`; a deck with several masters takes the guides
+of all of them, in the order of its master list). An `el.add` element, or an element `el.set`
 gives a new frame (or a table whose rows or columns it changes), warns
 when an edge lies outside the content area or near but not on a
 content-area edge (more than 0.02" and less than 0.25" away); the message
@@ -716,7 +727,9 @@ names the edge and the position to snap it to. The guides inside the
 content area divide it: columns sit around them with gutters (equal gaps,
 the outer edges on the content-area edges), so they are no snap targets,
 and an edge is never snapped onto the guide its opposite edge lies on (a
-narrow element). An element completely inside a band between two
+narrow element) -- nor are both edges of a narrow element sent to the
+same line: then the edge leaving the content area, else the nearer one,
+says where it goes. An element completely inside a band between two
 adjacent horizontal guides above or below the content area (a source
 line, a note, a kicker) may lie there; its left and right edges are
 checked as usual. Exempt are elements at the back (`zOrder: "back"`: panels and images
@@ -736,7 +749,7 @@ and needs at least one field; each is checked against the element's type
 | Field | Elements | Effect |
 |---|---|---|
 | `text` | placeholder, textbox, shape | new rich text in the first paragraph's and run's format (alignment, bullets, font, size, color, language): a paragraph or run that sets fields of its own changes only those |
-| `frame` | every element (rotation: not table/chart) | `{x, y, w, h, rotation}` -- the given keys move, resize or rotate it, the others stay (`w` or `h` 0 only on a line or connector: a horizontal or vertical one); a placeholder that inherits its frame gets the layout's frame written into the slide; a group keeps its children's coordinates (they scale with it); a group's child takes its frame on the slide (as `state` reports it) -- converted into its group's coordinates, the group fitted to its children again as PowerPoint does; not inside a rotated or mirrored group (`E_SCHEMA`); a table's columns and rows scale to the new size; the connectors glued to the element are routed anew; a glued connector takes none (`E_SCHEMA`) |
+| `frame` | every element (rotation: not table/chart) | `{x, y, w, h, rotation}` -- the given keys move, resize or rotate it, the others stay (`w` or `h` 0 only on a line or connector: a horizontal or vertical one -- not both, a line keeps a length: `E_SCHEMA`); a placeholder that inherits its frame gets the layout's frame written into the slide; a group keeps its children's coordinates (they scale with it); a group's child takes its frame on the slide (as `state` reports it) -- converted into its group's coordinates, the group fitted to its children again as PowerPoint does; not inside a rotated or mirrored group (`E_SCHEMA`); a table's columns and rows scale to the new size (with `addRows`/`addCols`/`removeRows`/`removeCols` in the same op: after them -- the table takes the size given, its new rows and columns scaled with it); the connectors glued to the element are routed anew; a glued connector takes none (`E_SCHEMA`) |
 | `fill` | placeholder, textbox, shape | solid fill; keeps the element's transparency and its text color -- give `fontColor` with a fill the text must contrast with |
 | `transparency` | placeholder, textbox, shape | transparency of the solid fill in percent (`0` opaque - `100` invisible): of the new `fill`, else of the element's own (one without a solid fill of its own needs `fill`: `E_SCHEMA`) |
 | `border`, `borderPt` | placeholder, textbox, shape, picture, connector | outline color and width in pt |
@@ -746,7 +759,7 @@ and needs at least one field; each is checked against the element's type
 | `hyperlink` | placeholder, textbox, shape, picture | click target of the whole element: a URL or a slide link (`slide:SEL`); `""` removes it |
 | `image` | picture, filled picture placeholder | another image in place: the frame and animations stay, the image is cropped centered to fit the frame (like a picture placeholder fill; an image of unknown size stretches) -- a picture fitted with `contain` (a negative crop inset) gets the new image contained; an SVG shows through PowerPoint's SVG extension |
 | `cells` | table | `[{row, col, text, fill, transparency, color, bold, align}]` -- 0-based grid position, header row 0; at least one field besides the position; the text keeps the cell's format, a `fill` replaces the cell's and its text takes `dk1`/`lt1` by contrast unless `color` is given; a cell covered by a merge fails |
-| `addRows` | table | `{at?, rows}` -- rows inserted at `at` (default: appended) in the format of the neighbouring body row (the row above; at 1, below the header row 0, the first body row; the first row at 0 -- not above a header row: `E_SCHEMA`); one value per column |
+| `addRows` | table | `{at?, rows}` -- rows inserted at `at` (default: appended) in the format of the neighbouring body row (the row above; at 1, below the header row 0, the first body row; the first row at 0 -- not above a header row: `E_SCHEMA`); one value per column; the frame grows (checked like a moved element; past the slide's edge: `W_OFF_SLIDE` -- an automatic row counts as at least 0.3" high, also the rows earlier applies added) |
 | `removeRows` | table | `[indices]` -- rows taken out; a row of a vertical merge fails; removing row 0 of a table with a header row leaves it without one |
 | `addCols` | table | `{at?, cols}` or `{at?, count}` -- columns inserted at `at` (default: appended): `cols` one array per new column with one value per row, header row first, `count` empty columns; each takes the format of its left neighbour (the first column at 0) and its width, the frame widens (checked like a moved element; past the slide's edge: `W_OFF_SLIDE`); not inside a horizontal merge |
 | `removeCols` | table | `[indices]` -- columns taken out, the frame narrows by their width; a column of a horizontal merge fails, a table keeps one column |
@@ -768,7 +781,10 @@ reads it): the chart caches no point there, the workbook cell is empty --
 never fill a gap with 0. Shared strings no cell uses any more go; a
 series without a name whose name lives in the workbook's header row is
 named `Series N` there and in the chart (the workbook's table names its
-columns by the header cells). A series beyond the old ones is a copy of the last
+columns by the header cells). A date
+axis (dates as category serial numbers) is not checked against a
+PowerPoint-made chart: give its categories as `state` reads them
+(numbers keep the axis' number format). A series beyond the old ones is a copy of the last
 one (its format; the next colour: the next theme accent, pptc's next
 default colour, else PowerPoint's automatic one), trailing series go with
 their labels and trendlines; per-point formats and labels of points that

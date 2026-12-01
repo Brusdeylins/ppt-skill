@@ -19,7 +19,7 @@ import JSZip from "jszip"
 import type { Element } from "@xmldom/xmldom"
 import { createHash } from "node:crypto"
 import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
-import { childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
+import { NS_R, childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
 import { isEffectPar, sequences, timingOf } from "./timing.js"
 import { transitionNode } from "./transition.js"
 
@@ -47,6 +47,11 @@ export interface SlideExpect {
          (`to`, content hash) must come, the old ones (`from`) may go --
          `to` null: a removed footer-band placeholder's images may go  */
     replaced?: { from: string[], to: string | null }[]
+    /**  the pictures an op gave a new image (el.set image), by their shape
+         id on the output slide: each must show that image (content hash)
+         -- the multiset of `replaced` alone passes an exchange of two
+         images that never happened  */
+    pictures?: PictureShown[]
     /**  relationship ids of the charts whose data an op rewrote (el.set
          `data`; a copy keeps its source's ids): the chart part and its
          embedded workbook may change, its other parts (style, colors,
@@ -84,6 +89,13 @@ export interface SlideExpect {
          count by kind, and the relationships their repair released
          (`released`) leave their children  */
     repaired?: { before: string[], after: string[], released: string[] }
+}
+
+/**  a picture that shows an image an op put in: its shape id and the
+     image's content hash  */
+export interface PictureShown {
+    id: string
+    image: string
 }
 
 /**  a part's text in canonical form (parsed and re-serialized), so that
@@ -409,6 +421,25 @@ export const changedTransition = (before: string, after: string): boolean => {
     return was !== null && now !== null && was !== now
 }
 
+/**  the pictures of an output slide that do not show the image an op put
+     in -- missing, or showing another image  */
+const unshownPictures = async (zip: JSZip, part: string, xml: string, pictures: PictureShown[]): Promise<string[]> => {
+    if (pictures.length === 0)
+        return []
+    const doc = parseXml(xml)
+    const rels = await readRels(zip, part)
+    const findings: string[] = []
+    for (const { id, image } of pictures) {
+        const pic = elements(doc, "p:pic").find((p) => firstElement(p, "p:cNvPr")?.getAttribute("id") === id) ?? null
+        const embed = (pic === null ? null : firstElement(pic, "a:blip"))?.getAttributeNS(NS_R, "embed") ?? ""
+        const target = rels.find((r) => r.id === embed)?.target ?? null
+        const shown = target === null ? null : await digest(zip, target)
+        if (shown !== image)
+            findings.push(`the picture (id ${id}) ${pic === null ? "is missing" : "does not show the image an op put in"} (${image})`)
+    }
+    return findings
+}
+
 /**  slide part paths in presentation order  */
 const slideParts = async (zip: JSZip): Promise<string[]> => {
     const pres = await canonText(zip, "ppt/presentation.xml")
@@ -478,6 +509,8 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
             blocked.push(`slide ${exp.label}: ${finding}`)
         if (exp.transition !== true && changedTransition(sourceXml, outXml))
             blocked.push(`slide ${exp.label}: the slide transition would change although no op set it`)
+        for (const finding of await unshownPictures(after, outPart, outXml, exp.pictures ?? []))
+            blocked.push(`slide ${exp.label}: ${finding}`)
         if (exp.assets === "any")
             continue
 

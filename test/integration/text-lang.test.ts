@@ -109,6 +109,17 @@ describe("text language", () => {
         expect(shapes.find((sh) => sh.name.startsWith("TabFr-"))?.lang).toBe("fr-FR")
     })
 
+    it("reads a run's language other than the element's back per run, as a run lang to write again", async () => {
+        const shapes = (await readDeckState(await DeckArchive.open(DE))).slides[0]?.shapes ?? []
+        const runs = (name: string): unknown => shapes.find((sh) => sh.name === name || sh.name.startsWith(`${name}-`))?.paragraphs
+            ?.map((p) => p.runs)
+        expect(runs("PptcPh-1")).toEqual([ [ { text: "Punkt" } ], [ { text: "point", lang: "en-GB" } ],
+            [ { text: "eins", lang: "it-IT" }, { text: "deux", lang: "fr-FR" } ] ])
+        expect(runs("Mixed")).toEqual([ [ { text: "doos" }, { text: "box", lang: "en-US" } ] ])
+        /*  uniform text stays flat  */
+        expect(runs("Box")).toBeUndefined()
+    })
+
     it("takes the deck's default text language without pptcDeckLang", async () => {
         const deck = path.join(TMP, "lang-default.pptx")
         writeFileSync(deck, await buildEmptyDeck(TEMPLATE))

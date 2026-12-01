@@ -22,7 +22,7 @@ import type { MutationPlan, SlidePlanEntry } from "../../core/ops/registry.js"
 import type { LintWarning } from "../../core/lint.js"
 import { atomicWrite } from "../../infra/fs.js"
 import { notesOwner, partDefects, type Finding, type PartView } from "../defects.js"
-import { byteGuard, digestBytes, verifyContent, type SlideExpect } from "../guard.js"
+import { byteGuard, digestBytes, verifyContent, type PictureShown, type SlideExpect } from "../guard.js"
 import { deckLang } from "../lang.js"
 import { finishPackage, type SectionOut } from "../post.js"
 import { ASSET_PART, REL, RELS, findPart, layoutOrder, relTarget, readRels, relIs, relsOwner, relsPartOf, slideList } from "../parts.js"
@@ -106,6 +106,8 @@ interface SlideState {
     /**  images the slide pass put in place of others or adopted from the
          layout (content guard)  */
     replacedImages: { from: string[], to: string | null }[]
+    /**  the pictures that got a new image (content guard)  */
+    pictures: PictureShown[]
     /**  relationship ids of the charts whose data el.set rewrote  */
     charts: string[]
     /**  replacements of each text.replace op in its existing content  */
@@ -368,7 +370,7 @@ const classifySlides = async (pkg: Package, plan: MutationPlan, parts: string[],
             sourceRepairs = (await closure(pkg, entry.source.part)).slice(1)
                 .filter((v) => partDefects(v, exists).length > 0).map((v) => v.part)
         states.push({ entry, part, closure: views, touched, sharedNotes, repairs, sourceRepairs, defects, released: [], partReleased: [],
-            replacedImages: [], charts: [], replaced: [], runImages: false, notesReplaced: 0 })
+            replacedImages: [], pictures: [], charts: [], replaced: [], runImages: false, notesReplaced: 0 })
     }
     return states
 }
@@ -438,13 +440,14 @@ const removeSlides = async (pkg: Package, removed: Set<string>): Promise<void> =
 
 /**  what the content guard allows to change on each output slide  */
 const expectations = (states: SlideState[]): SlideExpect[] =>
-    states.map(({ entry, part, touched, defects, released, repairs, sourceRepairs, partReleased, replacedImages, charts, runImages,
-        notesReplaced }, i) => ({
+    states.map(({ entry, part, touched, defects, released, repairs, sourceRepairs, partReleased, replacedImages, pictures, charts,
+        runImages }, i) => ({
         source: entry.source.kind === "self" && touched ? entry.source.part : null,
         label: `#${i} '${entry.title ?? ""}'`,
         /*  notes change when an op sets them or a text.replace replaced
-            in them (counted by the slide pass)  */
-        notes: entry.notes !== null || notesReplaced > 0,
+            in them (counted by the slide pass) -- of the slide listed
+            here or a second time  */
+        notes: states.some((s) => s.part === part && (s.entry.notes !== null || s.notesReplaced > 0)),
         assets: entry.removeNames.length > 0 || entry.background !== null || entry.fills.some((f) => f.image !== undefined)
             ? "any" : entry.elements.length > 0 ? "grow" : "same",
         grow: {
@@ -462,6 +465,7 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             || e.set.removeRows !== undefined || e.set.removeCols !== undefined)
             || entry.fills.some((f) => f.text !== undefined && !f.append) || runImages,
         replaced: replacedImages,
+        pictures,
         charts,
         /*  the connectors routed anew, and those an el.set gives a frame  */
         connectors: [ ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [ r.id ]),
@@ -493,7 +497,7 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
 const untouchedParts = (pkg: Package, states: SlideState[]): Map<string, JSZip.JSZipObject | null> => {
     const written = new Set(states.filter((s) => s.touched).flatMap((s) => [ s.part, ...s.repairs ]))
     const untouched = new Map<string, JSZip.JSZipObject | null>()
-    for (const s of states.filter((s) => !s.touched))
+    for (const s of states.filter((s) => !s.touched && !written.has(s.part)))
         for (const { part } of s.closure)
             for (const p of [ part, findPart(pkg.zip, relsPartOf(part)) ].filter((n): n is string => n !== null))
                 if (!written.has(p) && !written.has(relsOwner(p)))
@@ -534,6 +538,7 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
         })
         actions.push(...own.actions)
         s.replacedImages = [ ...own.swaps, ...own.adopted ]
+        s.pictures = own.pictures
         s.charts = own.charts.map((c) => c.relId)
         for (const chart of own.charts)
             if (chart.warning !== null)

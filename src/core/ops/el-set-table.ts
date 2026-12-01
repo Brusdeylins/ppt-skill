@@ -33,11 +33,17 @@ export interface TableModel {
     /**  whether row 0 is the table's header row  */
     header: boolean
     /**  the column widths and (estimated: the frame's height shared
-         evenly) row heights in inches, as the engine sizes them -- the
-         frame follows their sums  */
+         evenly, an automatic row at least AUTO_ROW) row heights in
+         inches, as the engine sizes them -- the frame follows their sums  */
     widths: number[]
     heights: number[]
 }
+
+/**  the height an automatic row (`h` 0) is taken to have at least: a
+     line of small text with the cell margins. Its frame does not grow
+     with it (PowerPoint fits it when it opens the deck), so the rows a
+     table gained over several applies count only by this estimate  */
+const AUTO_ROW = 0.3
 
 /**  scale sizes to a total, as the engine scales a table to its frame  */
 const scaleTo = (sizes: number[], total: number): number[] => {
@@ -96,9 +102,11 @@ const columnsToAdd = (add: NonNullable<ElementPatch["addCols"]>, cols: number, r
 /**
  *  Apply the table fields of one el.set to the model of a table, in the
  *  engine's order -- rows and columns removed, then added, the style
- *  options, the cells (E_SCHEMA when an address is out of range, a row of
- *  a vertical or a column of a horizontal merge is removed, a row or
- *  column is inserted into one, or a cell covered by a merge is set).
+ *  options, the cells, a new frame size last (it scales the rows and
+ *  columns, the new ones included) -- E_SCHEMA when an address is out of
+ *  range, a row of a vertical or a column of a horizontal merge is
+ *  removed, a row or column is inserted into one, or a cell covered by a
+ *  merge is set.
  *
  *  @param model - the table model (changed in place)
  *  @param set - the el.set fields
@@ -108,11 +116,6 @@ export const applyTableEdit = (model: TableModel, set: ElementPatch, name: strin
     const fail = (message: string): never => {
         throw new PptcError("E_SCHEMA", `table '${name}': ${message}`)
     }
-    /*  a new frame scales the rows and columns first  */
-    if (set.frame?.w !== undefined)
-        model.widths = scaleTo(model.widths, set.frame.w)
-    if (set.frame?.h !== undefined)
-        model.heights = scaleTo(model.heights, set.frame.h)
     if (set.removeRows !== undefined) {
         const rows = [ ...new Set(set.removeRows) ].sort((a, b) => b - a)
         for (const row of rows) {
@@ -180,6 +183,12 @@ export const applyTableEdit = (model: TableModel, set: ElementPatch, name: strin
         if (cell.text !== undefined && origin !== null && origin !== undefined && colOrigin !== null && colOrigin !== undefined)
             model.overwritten.add(`${origin},${colOrigin}`)
     }
+    /*  a new frame size scales the rows and columns, those the op added
+        or kept: the table takes the size the op gives  */
+    if (set.frame?.w !== undefined)
+        model.widths = scaleTo(model.widths, set.frame.w)
+    if (set.frame?.h !== undefined)
+        model.heights = scaleTo(model.heights, set.frame.h)
 }
 
 /**
@@ -201,7 +210,11 @@ export const tableModel = (shape: ShapeInfo, edits: PlannedEdit[]): TableModel =
         overwritten: new Set(),
         header: shape.headerRow === true,
         widths: [ ...shape.colWidths ?? new Array<number>(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols)) ],
-        heights: new Array<number>(rows.length).fill((shape.frame?.h ?? 0) / Math.max(1, rows.length))
+        heights: rows.map((_, i) => {
+            const even = (shape.frame?.h ?? 0) / Math.max(1, rows.length)
+            const own = shape.rowHeights?.[i]
+            return own === 0 ? Math.max(even, AUTO_ROW) : even
+        })
     }
     for (const edit of edits)
         if (edit.name === shape.name)

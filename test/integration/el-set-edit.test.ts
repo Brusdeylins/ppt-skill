@@ -248,6 +248,16 @@ describe("el.set frames of lines", () => {
         expect(await frame("V")).toEqual({ x: 7, y: 2, w: 0, h: 3 })
         await apply(lines, [ { op: "el.set", slide: "0", name: "H", frame: { x: 1, y: 5, w: 3, h: 0 } } ])
         expect(await frame("H")).toEqual({ x: 1, y: 5, w: 3, h: 0 })
+
+        /*  flat in both directions it would be a point: rejected, also
+            through an earlier edit of the same document  */
+        expect(await failure(lines, [ { op: "el.set", slide: "0", name: "H", frame: { w: 0 } } ])).toBe("E_SCHEMA")
+        expect(await failure(lines, [ { op: "el.set", slide: "0", name: "V", frame: { x: 6, y: 1, w: 0, h: 0 } } ])).toBe("E_SCHEMA")
+        expect(await failure(lines, [ { op: "el.set", slide: "0", name: "V", frame: { w: 2 } },
+            { op: "el.set", slide: "0", name: "V", frame: { h: 0 } },
+            { op: "el.set", slide: "0", name: "V", frame: { w: 0 } } ])).toBe("E_SCHEMA")
+        await apply(lines, [ { op: "el.set", slide: "0", name: "V", frame: { w: 2, h: 0 } } ])
+        expect(await frame("V")).toEqual({ x: 7, y: 2, w: 2, h: 0 })
     })
 
     it("rejects a zero width or height on other elements", async () => {

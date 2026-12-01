@@ -227,6 +227,12 @@ export const paragraphRun = (p: Paragraph): Run => ({
     ...(p.highlight !== undefined && { highlight: p.highlight })
 })
 
+/**  the runs of a paragraph: its own, each taking the character fields
+     of the paragraph it does not set itself, else one run of the
+     paragraph's text  */
+export const runsOf = (p: Paragraph): Run[] =>
+    p.runs?.map((r) => ({ ...paragraphRun(p), ...r })) ?? [ paragraphRun(p) ]
+
 /**  what the list style a placeholder inherits gives one paragraph
      level: a bullet (character, picture or number) and a hanging indent  */
 export interface StyleLevel {
@@ -375,7 +381,7 @@ const buildParagraph = (doc: Document, p: Paragraph, lang: string, kept: KeptFor
             applyBullet(doc, pPr, p.bullet, style)
         el.appendChild(pPr)
     }
-    const runs: Run[] = p.runs ?? [ paragraphRun(p) ]
+    const runs = runsOf(p)
     for (const run of runs)
         for (const node of kept === null ? buildRun(doc, run, p.lang ?? lang) : buildRun(doc, run, lang, kept, p.lang))
             el.appendChild(node)

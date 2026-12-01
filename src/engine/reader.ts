@@ -18,7 +18,7 @@ import { estimateCapacity } from "../core/describe/capacity.js"
 import { regionWithin, coverageFraction } from "../core/describe/position.js"
 import { childOf, elements, firstElement, drawingText, parseXml } from "./xml.js"
 import { normalizeRelTargets, optText, relMap, relTargets, relsPartOf, slideList } from "./parts.js"
-import { ThemeResolver, schemeColors } from "./theme.js"
+import { ThemeResolver, modifiedColor, schemeColors } from "./theme.js"
 import { readChart } from "./chart.js"
 import { childChain, shapeChildren, slideBoxOf, xfrmOf } from "./xfrm.js"
 import { routeOf, sideOfSite, type Chain } from "../core/geometry.js"
@@ -345,14 +345,20 @@ const readLayouts = async (archive: DeckArchive): Promise<Layout[]> => {
     return layouts
 }
 
-/**  read PowerPoint p15 drawing guides from the master: `pos` is in 1/8 pt
-     (inch = pos/576); orient="horz" is a horizontal line at a Y coordinate,
+/**  read PowerPoint p15 drawing guides from the masters, in the order of
+     the presentation's master list -- a deck with several masters lints
+     against the guides of all of them: `pos` is in 1/8 pt (inch =
+     pos/576); orient="horz" is a horizontal line at a Y coordinate,
      otherwise a vertical line at an X coordinate  */
 const readGuides = async (archive: DeckArchive): Promise<{ horizontal: number[], vertical: number[] }> => {
     const guides = { horizontal: [] as number[], vertical: [] as number[] }
-    try {
-        const master = await archive.xml("ppt/slideMasters/slideMaster1.xml")
-        for (const g of elements(master, "p15:guide")) {
+    const pres = await archive.xml("ppt/presentation.xml")
+    const rels = relTargets("ppt/presentation.xml", await archive.xml("ppt/_rels/presentation.xml.rels"))
+    for (const id of elements(pres, "p:sldMasterId")) {
+        const part = rels.find((r) => r.id === (id.getAttribute("r:id") ?? ""))?.target ?? null
+        if (part === null || await archive.text(part) === null)
+            continue
+        for (const g of elements(await archive.xml(part), "p15:guide")) {
             const pos = Number(g.getAttribute("pos"))
             if (!Number.isFinite(pos))
                 continue
@@ -361,9 +367,6 @@ const readGuides = async (archive: DeckArchive): Promise<{ horizontal: number[],
             else
                 guides.vertical.push(pos / 576)
         }
-    }
-    catch {
-        /*  no master or no guides -- leave the lists empty  */
     }
     const uniqSort = (xs: number[]): number[] =>
         Array.from(new Set(xs.map((v) => Math.round(v * 100) / 100))).sort((a, b) => a - b)
@@ -615,15 +618,18 @@ const lineEnds = (node: Element): Pick<ShapeInfo, "startArrow" | "endArrow"> => 
 
 /**  resolve a DrawingML color container (a:solidFill, a:ln, ...) to an RRGGBB
      hex; `a:schemeClr` references are resolved against the slide's theme
-     colors (`ThemeResolver.palette`)  */
+     colors (`ThemeResolver.palette`), a theme color variant's modifiers
+     (lighter, darker) applied  */
 const colorOf = (el: Element | null, colors: Record<string, string>): string | undefined => {
     if (el === null)
         return undefined
-    const srgb = firstElement(el, "a:srgbClr")?.getAttribute("val")
-    if (srgb !== null && srgb !== undefined)
-        return srgb.toUpperCase()
-    const scheme = firstElement(el, "a:schemeClr")?.getAttribute("val")
-    return scheme === null || scheme === undefined ? undefined : colors[scheme]
+    const srgb = firstElement(el, "a:srgbClr")
+    const val = srgb?.getAttribute("val")
+    if (srgb !== null && val !== null && val !== undefined)
+        return modifiedColor(val, srgb)
+    const scheme = firstElement(el, "a:schemeClr")
+    const base = colors[scheme?.getAttribute("val") ?? ""]
+    return scheme === null || base === undefined ? undefined : modifiedColor(base, scheme)
 }
 
 /**  autoshape style of a `p:sp` (preset, fill, border, first-run font),
@@ -759,7 +765,7 @@ const runStyle = (r: Element, colors: Record<string, string>, linkOf: LinkOf): R
 
 /**  the runs of a paragraph; a line break (`a:br`) reads as a vertical
      tab at the end of the run before it (the start of the first run)  */
-const paragraphRuns = (p: Element, colors: Record<string, string>, linkOf: LinkOf): RunInfo[] => {
+const paragraphRuns = (p: Element, colors: Record<string, string>, linkOf: LinkOf, lang?: string): RunInfo[] => {
     const runs: RunInfo[] = []
     let pending = ""
     const walk = (el: Element): void => {
@@ -769,6 +775,10 @@ const paragraphRuns = (p: Element, colors: Record<string, string>, linkOf: LinkO
             else if (n.nodeName === "a:r") {
                 const run = runStyle(n as Element, colors, linkOf)
                 run.text = pending + run.text
+                /*  a language other than the element's (its first run's)  */
+                const own = childOf(n as Element, ["a:rPr"])?.getAttribute("lang") ?? ""
+                if (own !== "" && lang !== undefined && own !== lang)
+                    run.lang = own
                 pending = ""
                 runs.push(run)
             }
@@ -798,18 +808,19 @@ const spacingOf = (pPr: Element, tag: string, unit: "a:spcPts" | "a:spcPct"): nu
 }
 
 /**  Break a text body into paragraphs and runs, but only when it carries
-     explicit run formatting (a per-run font, bold or italic) -- e.g. a
-     monospace code block or an emphasized word. Returns undefined for plain
+     explicit run formatting (a per-run font, bold or italic, a language
+     other than the element's) -- e.g. a monospace code block, an emphasized
+     word or an English term in German text. Returns undefined for plain
      uniform text, where the flat `text` already says everything and the
      extra structure would only be noise.  */
-const richParagraphs = (txBody: Element, colors: Record<string, string>, linkOf: LinkOf): ParaInfo[] | undefined => {
+const richParagraphs = (txBody: Element, colors: Record<string, string>, linkOf: LinkOf, lang?: string): ParaInfo[] | undefined => {
     const paras: ParaInfo[] = []
     let formatted = false
     for (const p of elements(txBody, "a:p")) {
-        const runs = paragraphRuns(p, colors, linkOf)
+        const runs = paragraphRuns(p, colors, linkOf, lang)
         if (runs.some((rn) => rn.font !== undefined || rn.bold === true || rn.italic === true
             || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== undefined
-            || rn.hyperlink !== undefined))
+            || rn.hyperlink !== undefined || rn.lang !== undefined))
             formatted = true
         const para: ParaInfo = { runs }
         const pPr = firstElement(p, "a:pPr")
@@ -967,7 +978,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                     shape.lang = lang
             }
             if (txBody !== null) {
-                const paras = richParagraphs(txBody, colors, linkOf)
+                const paras = richParagraphs(txBody, colors, linkOf, shape.lang)
                 if (paras !== undefined)
                     shape.paragraphs = paras
             }
@@ -983,6 +994,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 if (grid !== null)
                     shape.colWidths = elements(grid, "a:gridCol")
                         .map((c) => emuToInch(Number(c.getAttribute("w"))))
+                shape.rowHeights = elements(node, "a:tr").map((tr) => emuToInch(Number(tr.getAttribute("h") ?? "0") || 0))
                 Object.assign(shape, tableLayout(node, colors, tableStyles.styles))
             }
             if (shape.type === "chart") {

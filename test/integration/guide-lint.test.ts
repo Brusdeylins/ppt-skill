@@ -26,13 +26,17 @@ const IMAGE = path.join(TMP, "guide-image.png")
 let guided: string
 let plain: string
 
+/**  a drawing guide as PowerPoint writes it (with its colour: without
+     one PowerPoint repairs the deck)  */
+const guide = (id: number, pos: number, horz = false): string =>
+    `<p15:guide id="${id}"${horz ? " orient=\"horz\"" : ""} pos="${pos}"><p15:clr><a:srgbClr val="FBAE40"/></p15:clr></p15:guide>`
+
 /*  guides in 1/8 pt (inch * 576): vertical 0.75" / 4.75" / 9.25",
     horizontal 1.75" / 6.75" -- the content area (the CONTENT body
     0.5/1.75/9 x 4.95) snaps to 0.75/1.75 - 9.25/6.75  */
 const GUIDES = "<p:extLst><p:ext uri=\"{27BBF7A9-308A-43DC-89C8-2F10F3537804}\">"
     + "<p15:sldGuideLst xmlns:p15=\"http://schemas.microsoft.com/office/powerpoint/2012/main\">"
-    + "<p15:guide id=\"1\" pos=\"432\"/><p15:guide id=\"2\" pos=\"2736\"/><p15:guide id=\"3\" pos=\"5328\"/>"
-    + "<p15:guide id=\"4\" orient=\"horz\" pos=\"1008\"/><p15:guide id=\"5\" orient=\"horz\" pos=\"3888\"/>"
+    + guide(1, 432) + guide(2, 2736) + guide(3, 5328) + guide(4, 1008, true) + guide(5, 3888, true)
     + "</p15:sldGuideLst></p:ext></p:extLst>"
 
 /**  a deck from the fixture with the guides above in its master  */
@@ -74,6 +78,21 @@ describe("W_OFF_GUIDE", () => {
         expect(info.contentArea).toEqual({ x: 0.75, y: 1.75, w: 8.5, h: 5 })
     })
 
+    it("reads the guides of a master by the presentation's master list, whatever its part name", async () => {
+        const renamed = await guidedDeck("guide-lint-renamed.pptx")
+        const zip = await JSZip.loadAsync(readFileSync(renamed))
+        for (const name of Object.keys(zip.files).filter((f) => /slideMaster1\.xml(\.rels)?$/.test(f))) {
+            zip.file(name.replace("slideMaster1.xml", "slideMaster7.xml"), await (zip.file(name) as JSZip.JSZipObject).async("nodebuffer"))
+            zip.remove(name)
+        }
+        for (const name of Object.keys(zip.files).filter((f) => /\.rels$|^\[Content_Types\]\.xml$/.test(f)))
+            zip.file(name, (await (zip.file(name) as JSZip.JSZipObject).async("string")).replaceAll("slideMaster1.xml", "slideMaster7.xml"))
+        writeFileSync(renamed, await zip.generateAsync({ type: "nodebuffer" }))
+        const info = await readTemplateInfo(await DeckArchive.open(renamed))
+        expect(info.guides).toEqual({ horizontal: [ 1.75, 6.75 ], vertical: [ 0.75, 4.75, 9.25 ] })
+        expect(await addOnNewSlide(renamed, [ box(0.9, 1.75, 3.85, 1) ])).toHaveLength(1)
+    })
+
     it("warns for an edge near but not on a guide, naming the guide to snap to", async () => {
         const warnings = await addOnNewSlide(guided, [ box(0.9, 1.75, 3.85, 1) ])
         expect(warnings).toHaveLength(1)
@@ -101,18 +120,31 @@ describe("W_OFF_GUIDE", () => {
         expect(await addOnNewSlide(guided, [ box(9.05, 3, 0.2, 1, { name: "Bracket" }) ])).toEqual([])
     })
 
+    it("never advises a narrow element to snap both edges of an axis onto one line", async () => {
+        /*  around the content area's left edge 0.75": the edge leaving
+            the content area says where the element goes, else the nearer  */
+        const outside = await addOnNewSlide(guided, [ box(0.6, 3, 0.3, 1, { name: "Tick" }) ])
+        expect(outside.map((w) => w.edges)).toEqual([ [ { edge: "left", at: 0.6, snapTo: 0.75, outside: true } ] ])
+        const near = await addOnNewSlide(guided, [ box(0.8, 3, 0.1, 1, { name: "Tick" }) ])
+        expect(near.map((w) => w.edges)).toEqual([ [ { edge: "left", at: 0.8, snapTo: 0.75, outside: false } ] ])
+        const nearer = await addOnNewSlide(guided, [ box(0.85, 3, 0.1, 1, { name: "Tick" }) ])
+        expect(nearer.map((w) => w.edges)).toEqual([ [ { edge: "left", at: 0.85, snapTo: 0.75, outside: false } ] ])
+    })
+
     it("allows an element inside a guide band outside the content area", async () => {
         const banded = await freshDeck("guide-lint-band.pptx")
         const zip = await JSZip.loadAsync(readFileSync(banded))
         const xml = await (zip.file(MASTER) as JSZip.JSZipObject).async("string")
         /*  an extra horizontal guide at 7.0": a band 6.75"-7.0" below the content area  */
         zip.file(MASTER, xml.replace("</p:sldMaster>", GUIDES.replace("</p15:sldGuideLst>",
-            "<p15:guide id=\"6\" orient=\"horz\" pos=\"4032\"/></p15:sldGuideLst>") + "</p:sldMaster>"))
+            `${guide(6, 4032, true)}</p15:sldGuideLst>`) + "</p:sldMaster>"))
         writeFileSync(banded, await zip.generateAsync({ type: "nodebuffer" }))
         expect(await addOnNewSlide(banded, [ box(0.75, 6.8, 4, 0.2, { name: "Note" }) ])).toEqual([])
-        /*  crossing the band's lower guide leaves it  */
+        /*  crossing the band's lower guide leaves it: the bottom edge says
+            where it goes (the top's near miss of the same guide would
+            squeeze it to nothing)  */
         const warnings = await addOnNewSlide(banded, [ box(0.75, 6.8, 4, 0.4, { name: "Tall" }) ])
-        expect(warnings.map((w) => w.edges?.map((e) => [ e.edge, e.outside ]))).toEqual([ [ [ "top", false ], [ "bottom", true ] ] ])
+        expect(warnings.map((w) => w.edges?.map((e) => [ e.edge, e.outside, e.snapTo ]))).toEqual([ [ [ "bottom", true, 6.75 ] ] ])
     })
 
     it("does not warn for edges clearly away from every guide", async () => {

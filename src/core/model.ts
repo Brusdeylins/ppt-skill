@@ -126,6 +126,10 @@ export interface RunInfo {
     /**  click target when the run is a link: the URL, or `slide:id:N` for
          a jump to another slide of the deck  */
     hyperlink?: string
+    /**  text language when the run sets one other than the element's
+         (`lang` of the shape: its first run's), e.g. an English term in
+         German text; pass as a run `lang`  */
+    lang?: string
 }
 
 /**  One paragraph of a text body (read model), its runs in order. Mirrors a
@@ -184,6 +188,9 @@ export interface ShapeInfo {
     /**  column widths in inches for a table shape; pass back as el.add
          `colWidths`  */
     colWidths?: number[]
+    /**  row heights in inches for a table shape, as the table sets them;
+         0 is an automatic row (PowerPoint fits it to its text)  */
+    rowHeights?: number[]
     /**  merged cells of a table shape (0-based grid row/col of the cell's
          top-left corner, header row 0) with their spans; the covered cells
          read as "" in `table`. Mirrors el.add cell `colspan`/`rowspan`.  */

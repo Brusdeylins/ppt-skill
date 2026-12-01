@@ -202,6 +202,17 @@ export const lintGuides = (
                 edges.push({ edge, at: round(at), snapTo: round(near), outside: false })
         }
     }
+    /*  a narrow element: the two edges of an axis never snap onto one
+        line (it would vanish) -- an edge leaving the content area says
+        where the element goes, else the nearer edge  */
+    for (const [ a, b ] of [ [ "left", "right" ], [ "top", "bottom" ] ]) {
+        const first = edges.find((e) => e.edge === a)
+        const second = edges.find((e) => e.edge === b)
+        if (first === undefined || second === undefined || first.snapTo !== second.snapTo)
+            continue
+        const off = (e: GuideEdge): number => (e.outside ? -1 : Math.abs(e.at - e.snapTo))
+        edges.splice(edges.indexOf(off(second) < off(first) ? first : second), 1)
+    }
     if (edges.length === 0)
         return null
     return {
@@ -296,10 +307,10 @@ export const richTextToPlain = (text: RichText): string[] => {
 
 /**
  *  Collect every explicitly set font size (pt) that rich text will RENDER --
- *  per-run `size`, plus paragraph-level `size` only when the paragraph has no
- *  runs (the writer folds paragraph props into a synthetic run only then; a
- *  paragraph-level size next to `runs` is discarded and must not lint). A
- *  plain string sets none (inherits template sizes) and yields an empty list.
+ *  per-run `size`, else the paragraph's `size` (the writer gives a run the
+ *  paragraph's character fields it does not set itself, a paragraph
+ *  without runs one run of them). A plain string sets none (inherits
+ *  template sizes) and yields an empty list.
  *
  *  @param text - plain string or paragraph list
  *  @returns the effective explicit sizes in pt, in document order (may be empty)
@@ -315,8 +326,8 @@ export const richTextSizes = (text: RichText): number[] => {
         }
         else
             for (const r of p.runs)
-                if (r.size !== undefined)
-                    sizes.push(r.size)
+                if ((r.size ?? p.size) !== undefined)
+                    sizes.push(r.size ?? p.size as number)
     }
     return sizes
 }
@@ -344,7 +355,7 @@ export const lintPlaceholderText = (
     const base = capacity.fontSizePt
     const plain = richTextToPlain(text)
     const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p) =>
-        p.runs === undefined || p.runs.length === 0 ? p.size ?? base : Math.max(...p.runs.map((r) => r.size ?? base)))
+        p.runs === undefined || p.runs.length === 0 ? p.size ?? base : Math.max(...p.runs.map((r) => r.size ?? p.size ?? base)))
     const used = Math.ceil(plain.reduce((sum, para, i) => {
         const scale = (sizes[i] ?? base) / base
         const lines = para.split("\v")

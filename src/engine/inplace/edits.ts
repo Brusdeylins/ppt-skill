@@ -642,8 +642,10 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
         for (const rPr of runProps(shape))
             setSolidFill(rPr, set.fontColor, RUN_FILL_FOLLOWERS)
 
-    /*  the frame first: a new image is cut to fit the final frame  */
-    if (set.frame !== undefined)
+    /*  the frame first: a new image is cut to fit the final frame -- a
+        table's last: it scales the rows and columns the op added too  */
+    const table = [ set.addRows, set.removeRows, set.addCols, set.removeCols ].some((f) => f !== undefined)
+    if (set.frame !== undefined && !table)
         setFrame(shape, set.frame)
     const swap = set.image === undefined ? null : await replaceImage(pkg, slidePart, rels, shape, set.image)
     if (set.fill !== undefined || set.transparency !== undefined) {
@@ -681,6 +683,8 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
         setClickLink(shape, set.hyperlink)
     if ([ set.cells, set.addRows, set.removeRows, set.addCols, set.removeCols, set.style, set.banding ].some((f) => f !== undefined))
         editTable(shape, set, lang, palette)
+    if (set.frame !== undefined && table)
+        setFrame(shape, set.frame)
     return swap
 }
 

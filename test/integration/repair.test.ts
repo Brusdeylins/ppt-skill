@@ -653,6 +653,20 @@ describe("repairs keep what they may not remove", () => {
         expect((await readDeckState(await DeckArchive.open(deck))).slides.map((s) => s.title)).toEqual([ "A2", "B", "C", "A2" ])
     })
 
+    it("replaces text in the notes of a slide listed twice, through either listing", async () => {
+        const deck = await craftDeck("listed-twice-notes", async (zip, [ a ]) => {
+            await addRel(zip, "ppt/presentation.xml", "rIdTwice", "slide", `slides/${path.posix.basename(a as string)}`)
+            zip.file("ppt/presentation.xml", (await text(zip, "ppt/presentation.xml"))
+                .replace("</p:sldIdLst>", "<p:sldId id=\"900\" r:id=\"rIdTwice\"/></p:sldIdLst>"))
+        })
+        await apply(deck, [ { op: "text.replace", find: "notes", replace: "Notiz", notes: true } ])
+        expect(await notesOf(deck)).toEqual([ "Notiz A", "Notiz B", "Notiz C", "Notiz A" ])
+        await apply(deck, [ { op: "text.replace", slide: "index:0", find: "Notiz A", replace: "Erste", notes: true } ])
+        expect(await notesOf(deck)).toEqual([ "Erste", "Notiz B", "Notiz C", "Erste" ])
+        await apply(deck, [ { op: "text.replace", slide: "index:3", find: "Erste", replace: "Zweite", notes: true } ])
+        expect(await notesOf(deck)).toEqual([ "Zweite", "Notiz B", "Notiz C", "Zweite" ])
+    })
+
     it("drops a slide id pointing at an external relationship", async () => {
         const deck = await craftDeck("sldid-external", async (zip) => {
             zip.file("ppt/_rels/presentation.xml.rels", (await text(zip, "ppt/_rels/presentation.xml.rels")).replace("</Relationships>",

@@ -210,7 +210,8 @@ Options:
                  full: plus every shape, back to front (the stacking
                    order), with geometry AND styling --
                    type, name, frame, text, table cells + column widths
-                   (colWidths) + merged cells (merges) + vertical cell
+                   (colWidths) + row heights (rowHeights; 0: an
+                   automatic row) + merged cells (merges) + vertical cell
                    text (cellTextDirections) + header row (headerRow)
                    + table style (style: name, else GUID), the style
                    options that are on (banding) and the cells with a
@@ -232,7 +233,8 @@ Options:
                    values -- x/y/size on scatter/bubble), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
-                   strike, super-/subscript, color, highlight, hyperlink;
+                   strike, super-/subscript, color, highlight, hyperlink,
+                   lang where it differs from the shape's;
                    per paragraph bullet, spacing), which pass straight
                    back into slide.fill; the slide's animations
                    (animations: main, triggers [{ click, steps }]) as
@@ -240,7 +242,10 @@ Options:
                    transition (also on the text level; summary: its
                    type) as the transition field takes it ('pptc help
                    transitions'). Colors read as
-                   RRGGBB, theme colors resolved. This is the COMPLETE
+                   RRGGBB, theme colors resolved (color map, lighter/
+                   darker variants applied); a date placeholder reads
+                   its field's last text (PowerPoint shows the current
+                   date; a fixed date: el.set text). This is the COMPLETE
                    structure: enough
                    to recreate or edit a styled table, diagram or code
                    block, so there is never a need to unzip the .pptx and
@@ -630,7 +635,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    a paragraph or run sets),
                  "frame": { "x", "y", "w", "h", "rotation" } (given keys
                    change; not rotation on table/chart; "w"/"h" 0 only
-                   on a line/connector; a group child's frame is on the
+                   on a line/connector, not both; with rows/columns
+                   added or removed a table takes the given size after
+                   them; a group child's frame is on the
                    slide -- not in a rotated or mirrored group --, its
                    group fits its children again; not on a glued
                    connector: it follows its ends -- the connectors
@@ -786,7 +793,8 @@ shows one, elsewhere a bullet character with hanging indent),
 "spaceBefore"/"spaceAfter" (pt),
 "lineSpacing" (1.5) }, runs { "text", "bold", "italic", "underline",
 "strike", "superscript", "subscript", "size", "font", "color",
-"highlight", "hyperlink", "lang" }; "font" also takes the theme fonts
+"highlight", "hyperlink", "lang" }; character fields on a paragraph
+apply to its runs that do not set them; "font" also takes the theme fonts
 "+mj-lt" (heading) and "+mn-lt" (body).
 Links: "hyperlink" takes a URL or a slide link "slide:SEL" -- slide:$ref,
 slide:id:256, slide:title:Agenda, slide:index:2 -- resolved after the

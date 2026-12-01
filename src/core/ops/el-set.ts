@@ -23,7 +23,7 @@ import type { DeckTableStyle } from "../table-styles.js"
 import type { Frame, ShapeInfo } from "../model.js"
 import { lintElementOverlap, lintFontSize, lintSlideBounds, richTextSizes, richTextToPlain } from "../lint.js"
 import { bandTag, entryLayout, resolveEntry } from "./fill-common.js"
-import { PROMPT_BOX_PREFIX, blank, coveringOverlaps, lintPlacement, overlapObstacles, plainPanel, plannedAtBack, plannedFrame,
+import { PROMPT_BOX_PREFIX, blank, coveringOverlaps, lintPlacement, overlapObstacles, plainPanel, plannedAtBack, plannedExtent, plannedFrame,
     rotatedBox, specFrame, tableStyleId, textless } from "./elements.js"
 import { addressPath, checkRename, editableShapes, resolveElement } from "./address.js"
 import { planReroutes } from "./connectors.js"
@@ -173,6 +173,10 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
         case "table":
             if ([ set.cells, set.addRows, set.removeRows, set.addCols, set.removeCols, set.style, set.banding ].some((f) => f !== undefined))
                 patchTable(spec, set, name, styles)
+            /*  the width the op gives holds: the columns, those it added
+                too, are scaled to it  */
+            if (set.frame?.w !== undefined)
+                spec.frame.w = set.frame.w
             break
         case "chart":
             if (set.data !== undefined)
@@ -306,7 +310,13 @@ export const elSet: OpHandler<ElSetOp> = {
         if (set.frame !== undefined) {
             set.frame = completeFrame(ctx, entry, target, label, set.frame)
             const before = plannedFrame(entry, key, target.frame)
-            const f = { ...before, ...Object.fromEntries(Object.entries(set.frame).filter(([ , v ]) => v !== undefined)) }
+            const given = Object.fromEntries(Object.entries(set.frame).filter(([ , v ]) => v !== undefined))
+            const f = { ...before, ...given }
+            /*  a line keeps a length: flat in one direction at most  */
+            const extent = type === "connector" ? { ...plannedExtent(entry, key, target.frame), ...given } : null
+            if (extent !== null && extent.w === 0 && extent.h === 0)
+                throw new PptcError("E_SCHEMA", `element '${label}' is a line -- its frame would have no length `
+                    + "('w' and 'h' both 0); give it a width or a height")
             const frame = rotatedBox(f as Frame & { rotation?: number })
             if (!prompt && frame !== null && set.zOrder !== "back" && !resized) {
                 const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self), slideAddr)

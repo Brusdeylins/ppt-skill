@@ -245,3 +245,73 @@ export class ThemeResolver {
         return out
     }
 }
+
+/**  an RRGGBB color as HSL (0..1 each)  */
+const toHsl = ([ r, g, b ]: number[]): [ number, number, number ] => {
+    const max = Math.max(r as number, g as number, b as number)
+    const min = Math.min(r as number, g as number, b as number)
+    const l = (max + min) / 2
+    const d = max - min
+    if (d === 0)
+        return [ 0, 0, l ]
+    const s = d / (1 - Math.abs(2 * l - 1))
+    const h = max === r ? ((g as number) - (b as number)) / d + ((g as number) < (b as number) ? 6 : 0)
+        : max === g ? ((b as number) - (r as number)) / d + 2 : ((r as number) - (g as number)) / d + 4
+    return [ h / 6, s, l ]
+}
+
+/**  HSL (0..1 each) as RGB (0..1 each)  */
+const fromHsl = ([ h, s, l ]: [ number, number, number ]): number[] => {
+    const c = (1 - Math.abs(2 * l - 1)) * s
+    const at = (n: number): number => {
+        const k = (n + h * 12) % 12
+        return l - c / 2 * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    }
+    return [ at(0), at(8), at(4) ]
+}
+
+/**  a channel between sRGB and linear RGB (scRGB, where tint and shade
+     apply)  */
+const toLinear = (c: number): number => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+const toSrgb = (c: number): number => c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055
+
+/**
+ *  The color a DrawingML color element shows: its RRGGBB with the color
+ *  modifiers PowerPoint writes for theme color variants applied in order
+ *  -- `lumMod`/`lumOff` (lighter/darker), `tint`, `shade`; other
+ *  modifiers (alpha among them) leave it as it is.
+ *
+ *  @param hex - the base color RRGGBB
+ *  @param color - the color element (`a:schemeClr`, `a:srgbClr`, ...)
+ *  @returns the modified color RRGGBB, upper case
+ */
+export const modifiedColor = (hex: string, color: Element): string => {
+    let rgb = [ 0, 2, 4 ].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    if (rgb.some((c) => !Number.isFinite(c)))
+        return hex.toUpperCase()
+    for (let n = color.firstChild; n !== null; n = n.nextSibling) {
+        if (n.nodeType !== 1)
+            continue
+        const val = Number((n as Element).getAttribute("val")) / 100000
+        if (!Number.isFinite(val))
+            continue
+        const hsl = toHsl(rgb)
+        switch (n.nodeName) {
+            case "a:lumMod":
+                rgb = fromHsl([ hsl[0], hsl[1], Math.min(1, Math.max(0, hsl[2] * val)) ])
+                break
+            case "a:lumOff":
+                rgb = fromHsl([ hsl[0], hsl[1], Math.min(1, Math.max(0, hsl[2] + val)) ])
+                break
+            case "a:tint":
+                rgb = rgb.map((c) => toSrgb(1 - (1 - toLinear(c)) * val))
+                break
+            case "a:shade":
+                rgb = rgb.map((c) => toSrgb(toLinear(c) * val))
+                break
+            default:
+                break
+        }
+    }
+    return rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, "0")).join("").toUpperCase()
+}

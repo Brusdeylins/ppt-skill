@@ -10,13 +10,15 @@
 **  brings one, a bullet or number over a kept paragraph without a hanging
 **  indent gets the list style's or its own; replaced text drops the old
 **  shrink-on-overflow scale;
-**  cloned slide-number and date fields take the deck language.
+**  cloned slide-number and date fields take the deck language; a
+**  paragraph's character fields go on its runs that do not set them
+**  (and size the overflow estimate).
 */
 
 import { describe, expect, it } from "vitest"
 import type { Element } from "@xmldom/xmldom"
 import { elements, firstElement } from "../../src/engine/xml.js"
-import { apply, craftSlide, freshDeck, shapeNamed, slideDoc } from "../util/elements.js"
+import { apply, applyResult, craftSlide, freshDeck, shapeNamed, slideDoc } from "../util/elements.js"
 
 /**  the fill colors of the runs of a shape: the color value, "-" without  */
 const runFills = (shape: Element): string[] =>
@@ -81,6 +83,23 @@ describe("el.set text merges onto the kept format", () => {
         expect(rPrs.every((r) => elements(r, "a:solidFill").length === 1)).toBe(true)
         expect(elements(box, "a:p").map((p) => [ firstElement(p, "a:pPr")?.getAttribute("algn"), firstElement(p, "a:pPr")?.getAttribute("lvl") ?? null ]))
             .toEqual([ [ "ctr", null ], [ "r", null ], [ "ctr", "1" ] ])
+    })
+})
+
+describe("character fields of a paragraph with runs", () => {
+    it("go on every run that does not set them itself, and count for the overflow estimate", async () => {
+        const deck = await freshDeck("format-paragraph-runs.pptx")
+        const long = "eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn"
+        const res = await applyResult(deck, [ { op: "slide.add", layout: "CONTENT", placeholders: { title: { text: "Titel" },
+            body: { text: [ 1, 2 ].map(() => ({ size: 40, bold: true, runs: [ { text: long }, { text: " klein", size: 20, bold: false } ] })) } } },
+        { op: "el.add", slide: "0", elements: [ { type: "textbox", name: "Box", frame: { x: 10, y: 1, w: 3, h: 1 },
+            text: [ { color: "C0504D", runs: [ { text: "rot" }, { text: " blau", color: "0000FF" } ] } ] } ] } ])
+        const doc = await slideDoc(deck, 0)
+        const body = elements(doc, "p:sp").find((sp) => firstElement(sp, "p:ph")?.getAttribute("idx") === "1") as Element
+        expect(elements(body, "a:rPr").slice(0, 2).map((r) => [ r.getAttribute("sz"), r.getAttribute("b") ]))
+            .toEqual([ [ "4000", "1" ], [ "2000", "0" ] ])
+        expect(runFills(shapeNamed(doc, "Box"))).toEqual([ "C0504D", "0000FF" ])
+        expect(res.warnings.map((w) => w.code)).toContain("W_TEXT_OVERFLOW")
     })
 })
 

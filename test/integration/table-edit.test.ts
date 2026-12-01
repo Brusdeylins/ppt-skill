@@ -180,4 +180,37 @@ describe("el.set table rows and columns: the resized frame is placed", () => {
         expect(await apply(file, [ { op: "el.set", slide: "0", name: "Wide", removeCols: [ 3, 4 ] } ])).toEqual([])
         expect(await apply(file, [ { op: "el.set", slide: "0", name: "Wide", addRows: { rows: [ [ "g", "h", "i" ] ] } } ])).toEqual([])
     })
+
+    it("gives a table the width an op sets together with added columns, existing and planned", async () => {
+        const file = await freshDeck("table-edit-width.pptx")
+        const add = { op: "el.add", slide: "0", elements: [ { type: "table", name: "P", frame: { x: 0.5, y: 4, w: 6 }, colWidths: [ 1, 5 ],
+            data: { headers: [ "A", "B" ], rows: [ [ "1", "2" ] ] } } ] }
+        await apply(file, [ { op: "slide.add", layout: "DEFAULT" }, { ...add, elements: [ { type: "table", name: "E",
+            frame: { x: 0.5, y: 2, w: 6 }, data: { headers: [ "A", "B" ], rows: [ [ "1", "2" ] ] } } ] } ])
+        await apply(file, [ { op: "el.set", slide: "0", name: "E", frame: { w: 4 }, addCols: { count: 1 } }, add,
+            { op: "el.set", slide: "0", name: "P", frame: { w: 4 }, addCols: { count: 1 } } ])
+        const shapes = (await stateOf(file)).slides[0]?.shapes ?? []
+        const sized = (name: string): unknown => {
+            const sh = shapes.find((s) => s.name.startsWith(`${name}-`))
+            return [ sh?.frame?.w, sh?.colWidths ]
+        }
+        expect(sized("E")).toEqual([ 4, [ 1.33, 1.33, 1.33 ] ])
+        expect(sized("P")).toEqual([ 4, [ 0.36, 1.82, 1.82 ] ])
+    })
+
+    it("counts the rows an automatic-height table gained over several applies (its frame does not grow)", async () => {
+        const file = await freshDeck("table-edit-auto.pptx")
+        await apply(file, [ { op: "slide.add", layout: "DEFAULT" }, { op: "el.add", slide: "0", elements: [
+            { type: "table", name: "Auto", frame: { x: 0.5, y: 4, w: 6 }, data: { headers: [ "A" ], rows: [ [ "1" ], [ "2" ] ] } } ] } ])
+        const shape = (await stateOf(file)).slides[0]?.shapes.find((sh) => sh.name.startsWith("Auto-"))
+        expect(shape?.rowHeights).toEqual([ 0, 0, 0 ])
+        const rows = [ [ "x" ], [ "y" ], [ "z" ], [ "w" ] ]
+        const codes = []
+        for (let i = 0; i < 3; i++)
+            codes.push((await apply(file, [ { op: "el.set", slide: "0", name: "Auto", addRows: { rows } } ]) as { code: string }[])
+                .map((w) => w.code).includes("W_OFF_SLIDE"))
+        /*  7, 11, 15 rows of at least 0.3" from 4": the last passes the slide's bottom  */
+        expect(codes).toEqual([ false, false, true ])
+        expect((await stateOf(file)).slides[0]?.shapes.find((sh) => sh.name.startsWith("Auto-"))?.frame?.h).toBe(1)
+    })
 })

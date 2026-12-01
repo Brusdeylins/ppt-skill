@@ -19629,7 +19629,8 @@ Options:
                  full: plus every shape, back to front (the stacking
                    order), with geometry AND styling --
                    type, name, frame, text, table cells + column widths
-                   (colWidths) + merged cells (merges) + vertical cell
+                   (colWidths) + row heights (rowHeights; 0: an
+                   automatic row) + merged cells (merges) + vertical cell
                    text (cellTextDirections) + header row (headerRow)
                    + table style (style: name, else GUID), the style
                    options that are on (banding) and the cells with a
@@ -19651,7 +19652,8 @@ Options:
                    values -- x/y/size on scatter/bubble), and -- for a body
                    with explicit run formatting or links -- its
                    paragraphs/runs (per-run font, size, bold, italic,
-                   strike, super-/subscript, color, highlight, hyperlink;
+                   strike, super-/subscript, color, highlight, hyperlink,
+                   lang where it differs from the shape's;
                    per paragraph bullet, spacing), which pass straight
                    back into slide.fill; the slide's animations
                    (animations: main, triggers [{ click, steps }]) as
@@ -19659,7 +19661,10 @@ Options:
                    transition (also on the text level; summary: its
                    type) as the transition field takes it ('pptc help
                    transitions'). Colors read as
-                   RRGGBB, theme colors resolved. This is the COMPLETE
+                   RRGGBB, theme colors resolved (color map, lighter/
+                   darker variants applied); a date placeholder reads
+                   its field's last text (PowerPoint shows the current
+                   date; a fixed date: el.set text). This is the COMPLETE
                    structure: enough
                    to recreate or edit a styled table, diagram or code
                    block, so there is never a need to unzip the .pptx and
@@ -20034,7 +20039,9 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    a paragraph or run sets),
                  "frame": { "x", "y", "w", "h", "rotation" } (given keys
                    change; not rotation on table/chart; "w"/"h" 0 only
-                   on a line/connector; a group child's frame is on the
+                   on a line/connector, not both; with rows/columns
+                   added or removed a table takes the given size after
+                   them; a group child's frame is on the
                    slide -- not in a rotated or mirrored group --, its
                    group fits its children again; not on a glued
                    connector: it follows its ends -- the connectors
@@ -20190,7 +20197,8 @@ shows one, elsewhere a bullet character with hanging indent),
 "spaceBefore"/"spaceAfter" (pt),
 "lineSpacing" (1.5) }, runs { "text", "bold", "italic", "underline",
 "strike", "superscript", "subscript", "size", "font", "color",
-"highlight", "hyperlink", "lang" }; "font" also takes the theme fonts
+"highlight", "hyperlink", "lang" }; character fields on a paragraph
+apply to its runs that do not set them; "font" also takes the theme fonts
 "+mj-lt" (heading) and "+mn-lt" (body).
 Links: "hyperlink" takes a URL or a slide link "slide:SEL" -- slide:$ref,
 slide:id:256, slide:title:Agenda, slide:index:2 -- resolved after the
@@ -20697,6 +20705,14 @@ var lintGuides = (name, frame, grid, slide) => {
         edges.push({ edge, at: round(at), snapTo: round(near), outside: false });
     }
   }
+  for (const [a, b] of [["left", "right"], ["top", "bottom"]]) {
+    const first = edges.find((e) => e.edge === a);
+    const second = edges.find((e) => e.edge === b);
+    if (first === void 0 || second === void 0 || first.snapTo !== second.snapTo)
+      continue;
+    const off = (e) => e.outside ? -1 : Math.abs(e.at - e.snapTo);
+    edges.splice(edges.indexOf(off(second) < off(first) ? first : second), 1);
+  }
   if (edges.length === 0)
     return null;
   return {
@@ -20755,8 +20771,8 @@ var richTextSizes = (text) => {
         sizes.push(p2.size);
     } else
       for (const r of p2.runs)
-        if (r.size !== void 0)
-          sizes.push(r.size);
+        if ((r.size ?? p2.size) !== void 0)
+          sizes.push(r.size ?? p2.size);
   }
   return sizes;
 };
@@ -20766,7 +20782,7 @@ var lintPlaceholderText = (text, ph, slide) => {
   const capacity = ph.capacity;
   const base = capacity.fontSizePt;
   const plain = richTextToPlain(text);
-  const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p2) => p2.runs === void 0 || p2.runs.length === 0 ? p2.size ?? base : Math.max(...p2.runs.map((r) => r.size ?? base)));
+  const sizes = typeof text === "string" ? plain.map(() => base) : text.map((p2) => p2.runs === void 0 || p2.runs.length === 0 ? p2.size ?? base : Math.max(...p2.runs.map((r) => r.size ?? p2.size ?? base)));
   const used = Math.ceil(plain.reduce((sum, para, i) => {
     const scale = (sizes[i] ?? base) / base;
     const lines = para.split("\v");
@@ -22208,7 +22224,7 @@ var collectElementSizes = (spec) => {
       return [];
   }
 };
-var plannedFrame = (entry, name, frame) => {
+var plannedExtent = (entry, name, frame) => {
   let f = frame;
   for (const edit of entry.edits)
     if (edit.name === name && edit.set.frame !== void 0) {
@@ -22222,6 +22238,10 @@ var plannedFrame = (entry, name, frame) => {
         ...(patch.rotation ?? base.rotation) !== void 0 && { rotation: patch.rotation ?? base.rotation }
       };
     }
+  return f;
+};
+var plannedFrame = (entry, name, frame) => {
+  const f = plannedExtent(entry, name, frame);
   return f === null || f.w === 0 || f.h === 0 ? null : f.rotation === void 0 ? f : rotatedBox(f);
 };
 var plannedAtBack = (entry, target) => entry.zOrder.findLast((z2) => z2.target === target)?.zOrder === "back";
@@ -22799,6 +22819,7 @@ var slideCopy = {
 };
 
 // src/core/ops/el-set-table.ts
+var AUTO_ROW = 0.3;
 var scaleTo = (sizes, total) => {
   const sum = sizes.reduce((a, b) => a + b, 0);
   return sum > 0 ? sizes.map((v) => v * total / sum) : sizes;
@@ -22836,10 +22857,6 @@ var applyTableEdit = (model, set2, name) => {
   const fail = (message) => {
     throw new PptcError("E_SCHEMA", `table '${name}': ${message}`);
   };
-  if (set2.frame?.w !== void 0)
-    model.widths = scaleTo(model.widths, set2.frame.w);
-  if (set2.frame?.h !== void 0)
-    model.heights = scaleTo(model.heights, set2.frame.h);
   if (set2.removeRows !== void 0) {
     const rows = [...new Set(set2.removeRows)].sort((a, b) => b - a);
     for (const row of rows) {
@@ -22904,6 +22921,10 @@ var applyTableEdit = (model, set2, name) => {
     if (cell.text !== void 0 && origin !== null && origin !== void 0 && colOrigin !== null && colOrigin !== void 0)
       model.overwritten.add(`${origin},${colOrigin}`);
   }
+  if (set2.frame?.w !== void 0)
+    model.widths = scaleTo(model.widths, set2.frame.w);
+  if (set2.frame?.h !== void 0)
+    model.heights = scaleTo(model.heights, set2.frame.h);
 };
 var tableModel = (shape, edits) => {
   const rows = shape.table ?? [];
@@ -22916,7 +22937,11 @@ var tableModel = (shape, edits) => {
     overwritten: /* @__PURE__ */ new Set(),
     header: shape.headerRow === true,
     widths: [...shape.colWidths ?? new Array(cols).fill((shape.frame?.w ?? 0) / Math.max(1, cols))],
-    heights: new Array(rows.length).fill((shape.frame?.h ?? 0) / Math.max(1, rows.length))
+    heights: rows.map((_, i) => {
+      const even = (shape.frame?.h ?? 0) / Math.max(1, rows.length);
+      const own2 = shape.rowHeights?.[i];
+      return own2 === 0 ? Math.max(even, AUTO_ROW) : even;
+    })
   };
   for (const edit of edits)
     if (edit.name === shape.name)
@@ -43620,6 +43645,8 @@ var patchSpec = (spec, set2, name, styles) => {
     case "table":
       if ([set2.cells, set2.addRows, set2.removeRows, set2.addCols, set2.removeCols, set2.style, set2.banding].some((f) => f !== void 0))
         patchTable(spec, set2, name, styles);
+      if (set2.frame?.w !== void 0)
+        spec.frame.w = set2.frame.w;
       break;
     case "chart":
       if (set2.data !== void 0)
@@ -43711,7 +43738,11 @@ var elSet = {
     if (set2.frame !== void 0) {
       set2.frame = completeFrame(ctx, entry, target, label, set2.frame);
       const before = plannedFrame(entry, key, target.frame);
-      const f = { ...before, ...Object.fromEntries(Object.entries(set2.frame).filter(([, v]) => v !== void 0)) };
+      const given = Object.fromEntries(Object.entries(set2.frame).filter(([, v]) => v !== void 0));
+      const f = { ...before, ...given };
+      const extent = type === "connector" ? { ...plannedExtent(entry, key, target.frame), ...given } : null;
+      if (extent !== null && extent.w === 0 && extent.h === 0)
+        throw new PptcError("E_SCHEMA", `element '${label}' is a line -- its frame would have no length ('w' and 'h' both 0); give it a width or a height`);
       const frame = rotatedBox(f);
       if (!prompt && frame !== null && set2.zOrder !== "back" && !resized) {
         const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2), slideAddr);
@@ -45514,6 +45545,57 @@ var ThemeResolver = class {
     return out;
   }
 };
+var toHsl = ([r, g, b]) => {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0)
+    return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+};
+var fromHsl = ([h, s, l]) => {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const at = (n) => {
+    const k = (n + h * 12) % 12;
+    return l - c / 2 * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return [at(0), at(8), at(4)];
+};
+var toLinear = (c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+var toSrgb = (c) => c <= 31308e-7 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+var modifiedColor = (hex3, color) => {
+  let rgb = [0, 2, 4].map((i) => parseInt(hex3.slice(i, i + 2), 16) / 255);
+  if (rgb.some((c) => !Number.isFinite(c)))
+    return hex3.toUpperCase();
+  for (let n = color.firstChild; n !== null; n = n.nextSibling) {
+    if (n.nodeType !== 1)
+      continue;
+    const val = Number(n.getAttribute("val")) / 1e5;
+    if (!Number.isFinite(val))
+      continue;
+    const hsl = toHsl(rgb);
+    switch (n.nodeName) {
+      case "a:lumMod":
+        rgb = fromHsl([hsl[0], hsl[1], Math.min(1, Math.max(0, hsl[2] * val))]);
+        break;
+      case "a:lumOff":
+        rgb = fromHsl([hsl[0], hsl[1], Math.min(1, Math.max(0, hsl[2] + val))]);
+        break;
+      case "a:tint":
+        rgb = rgb.map((c) => toSrgb(1 - (1 - toLinear(c)) * val));
+        break;
+      case "a:shade":
+        rgb = rgb.map((c) => toSrgb(toLinear(c) * val));
+        break;
+      default:
+        break;
+    }
+  }
+  return rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
+};
 
 // src/engine/chart.ts
 var GROUPS = {
@@ -46602,9 +46684,13 @@ var readLayouts = async (archive) => {
 };
 var readGuides = async (archive) => {
   const guides = { horizontal: [], vertical: [] };
-  try {
-    const master = await archive.xml("ppt/slideMasters/slideMaster1.xml");
-    for (const g of elements(master, "p15:guide")) {
+  const pres = await archive.xml("ppt/presentation.xml");
+  const rels = relTargets("ppt/presentation.xml", await archive.xml("ppt/_rels/presentation.xml.rels"));
+  for (const id of elements(pres, "p:sldMasterId")) {
+    const part = rels.find((r) => r.id === (id.getAttribute("r:id") ?? ""))?.target ?? null;
+    if (part === null || await archive.text(part) === null)
+      continue;
+    for (const g of elements(await archive.xml(part), "p15:guide")) {
       const pos = Number(g.getAttribute("pos"));
       if (!Number.isFinite(pos))
         continue;
@@ -46613,7 +46699,6 @@ var readGuides = async (archive) => {
       else
         guides.vertical.push(pos / 576);
     }
-  } catch {
   }
   const uniqSort = (xs) => Array.from(new Set(xs.map((v) => Math.round(v * 100) / 100))).sort((a, b) => a - b);
   return { horizontal: uniqSort(guides.horizontal), vertical: uniqSort(guides.vertical) };
@@ -46805,11 +46890,13 @@ var lineEnds = (node2) => {
 var colorOf = (el, colors) => {
   if (el === null)
     return void 0;
-  const srgb = firstElement(el, "a:srgbClr")?.getAttribute("val");
-  if (srgb !== null && srgb !== void 0)
-    return srgb.toUpperCase();
-  const scheme = firstElement(el, "a:schemeClr")?.getAttribute("val");
-  return scheme === null || scheme === void 0 ? void 0 : colors[scheme];
+  const srgb = firstElement(el, "a:srgbClr");
+  const val = srgb?.getAttribute("val");
+  if (srgb !== null && val !== null && val !== void 0)
+    return modifiedColor(val, srgb);
+  const scheme = firstElement(el, "a:schemeClr");
+  const base = colors[scheme?.getAttribute("val") ?? ""];
+  return scheme === null || base === void 0 ? void 0 : modifiedColor(base, scheme);
 };
 var shapeStyle = (sp, colors) => {
   const out = {};
@@ -46915,7 +47002,7 @@ var runStyle = (r, colors, linkOf) => {
     out.highlight = highlight;
   return out;
 };
-var paragraphRuns = (p2, colors, linkOf) => {
+var paragraphRuns = (p2, colors, linkOf, lang) => {
   const runs = [];
   let pending = "";
   const walk = (el) => {
@@ -46925,6 +47012,9 @@ var paragraphRuns = (p2, colors, linkOf) => {
       else if (n.nodeName === "a:r") {
         const run = runStyle(n, colors, linkOf);
         run.text = pending + run.text;
+        const own2 = childOf(n, ["a:rPr"])?.getAttribute("lang") ?? "";
+        if (own2 !== "" && lang !== void 0 && own2 !== lang)
+          run.lang = own2;
         pending = "";
         runs.push(run);
       } else if (n.nodeName === "a:br") {
@@ -46947,12 +47037,12 @@ var spacingOf = (pPr, tag2, unit2) => {
     return void 0;
   return unit2 === "a:spcPts" ? Number(val) / 100 : Number(val) / 1e5;
 };
-var richParagraphs = (txBody, colors, linkOf) => {
+var richParagraphs = (txBody, colors, linkOf, lang) => {
   const paras = [];
   let formatted = false;
   for (const p2 of elements(txBody, "a:p")) {
-    const runs = paragraphRuns(p2, colors, linkOf);
-    if (runs.some((rn) => rn.font !== void 0 || rn.bold === true || rn.italic === true || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== void 0 || rn.hyperlink !== void 0))
+    const runs = paragraphRuns(p2, colors, linkOf, lang);
+    if (runs.some((rn) => rn.font !== void 0 || rn.bold === true || rn.italic === true || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== void 0 || rn.hyperlink !== void 0 || rn.lang !== void 0))
       formatted = true;
     const para = { runs };
     const pPr = firstElement(p2, "a:pPr");
@@ -47086,7 +47176,7 @@ var readDeckState = async (archive) => {
           shape.lang = lang;
       }
       if (txBody !== null) {
-        const paras = richParagraphs(txBody, colors, linkOf);
+        const paras = richParagraphs(txBody, colors, linkOf, shape.lang);
         if (paras !== void 0)
           shape.paragraphs = paras;
       }
@@ -47101,6 +47191,7 @@ var readDeckState = async (archive) => {
         const grid = firstElement(node2, "a:tblGrid");
         if (grid !== null)
           shape.colWidths = elements(grid, "a:gridCol").map((c) => emuToInch(Number(c.getAttribute("w"))));
+        shape.rowHeights = elements(node2, "a:tr").map((tr) => emuToInch(Number(tr.getAttribute("h") ?? "0") || 0));
         Object.assign(shape, tableLayout(node2, colors, tableStyles2.styles));
       }
       if (shape.type === "chart") {
@@ -47481,6 +47572,22 @@ var changedTransition = (before, after) => {
   const now = transitionPrint(after);
   return was !== null && now !== null && was !== now;
 };
+var unshownPictures = async (zip, part, xml, pictures) => {
+  if (pictures.length === 0)
+    return [];
+  const doc = parseXml(xml);
+  const rels = await readRels(zip, part);
+  const findings = [];
+  for (const { id, image } of pictures) {
+    const pic = elements(doc, "p:pic").find((p2) => firstElement(p2, "p:cNvPr")?.getAttribute("id") === id) ?? null;
+    const embed = (pic === null ? null : firstElement(pic, "a:blip"))?.getAttributeNS(NS_R, "embed") ?? "";
+    const target = rels.find((r) => r.id === embed)?.target ?? null;
+    const shown = target === null ? null : await digest(zip, target);
+    if (shown !== image)
+      findings.push(`the picture (id ${id}) ${pic === null ? "is missing" : "does not show the image an op put in"} (${image})`);
+  }
+  return findings;
+};
 var slideParts = async (zip) => {
   const pres = await canonText(zip, "ppt/presentation.xml");
   return pres === null ? [] : slideList(zip, parseXml(pres), await readRels(zip, "ppt/presentation.xml")).map((s) => s.part ?? "");
@@ -47522,6 +47629,8 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
       blocked.push(`slide ${exp.label}: ${finding2}`);
     if (exp.transition !== true && changedTransition(sourceXml, outXml))
       blocked.push(`slide ${exp.label}: the slide transition would change although no op set it`);
+    for (const finding2 of await unshownPictures(after, outPart, outXml, exp.pictures ?? []))
+      blocked.push(`slide ${exp.label}: ${finding2}`);
     if (exp.assets === "any")
       continue;
     const image = (hash2) => `image:${hash2}[]`;
@@ -49130,6 +49239,7 @@ var paragraphRun = (p2) => ({
   ...p2.color !== void 0 && { color: p2.color },
   ...p2.highlight !== void 0 && { highlight: p2.highlight }
 });
+var runsOf = (p2) => p2.runs?.map((r) => ({ ...paragraphRun(p2), ...r })) ?? [paragraphRun(p2)];
 var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
 var ownListStyle = (shape) => {
   const txBody = shape === null ? null : childrenOf(shape, ["p:txBody"])[0] ?? null;
@@ -49226,7 +49336,7 @@ var buildParagraph = (doc, p2, lang, kept, styleAt) => {
       applyBullet(doc, pPr, p2.bullet, style);
     el.appendChild(pPr);
   }
-  const runs = p2.runs ?? [paragraphRun(p2)];
+  const runs = runsOf(p2);
   for (const run of runs)
     for (const node2 of kept === null ? buildRun(doc, run, p2.lang ?? lang) : buildRun(doc, run, lang, kept, p2.lang))
       el.appendChild(node2);
@@ -49477,7 +49587,7 @@ var genTextRuns = (text, lang, colors) => {
   const paragraphs2 = typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
   const out = [];
   for (const p2 of paragraphs2) {
-    const runs = p2.runs ?? [paragraphRun(p2)];
+    const runs = runsOf(p2);
     runs.forEach((r, i) => {
       const options = {
         lang: r.lang ?? p2.lang ?? lang,
@@ -50313,7 +50423,8 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
   if (set2.fontColor !== void 0)
     for (const rPr of runProps(shape))
       setSolidFill(rPr, set2.fontColor, RUN_FILL_FOLLOWERS);
-  if (set2.frame !== void 0)
+  const table = [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
+  if (set2.frame !== void 0 && !table)
     setFrame(shape, set2.frame);
   const swap = set2.image === void 0 ? null : await replaceImage(pkg, slidePart, rels, shape, set2.image);
   if (set2.fill !== void 0 || set2.transparency !== void 0) {
@@ -50356,6 +50467,8 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
     setClickLink(shape, set2.hyperlink);
   if ([set2.cells, set2.addRows, set2.removeRows, set2.addCols, set2.removeCols, set2.style, set2.banding].some((f) => f !== void 0))
     editTable(shape, set2, lang, palette);
+  if (set2.frame !== void 0 && table)
+    setFrame(shape, set2.frame);
   return swap;
 };
 var replaceExisting = (slide, replace) => {
@@ -52050,8 +52163,11 @@ var REPLAY = {
       refitGroups(group);
     if (edit.set.rename !== void 0)
       pass.renamed.set(edit.name, shape);
-    if (swap !== null)
+    if (swap !== null) {
       pass.swaps.push(swap);
+      if (swap.to !== null)
+        pass.shown.set(shape, swap.to);
+    }
     if (edit.set.data !== void 0)
       pass.charts.push(await setChartData(pass.pkg, pass.part, pass.rels, shape, edit.set.data));
   },
@@ -52173,6 +52289,12 @@ var slideSizeOf = async (pkg) => {
   return { w: Number(size?.getAttribute("cx") ?? "12192000"), h: Number(size?.getAttribute("cy") ?? "6858000") };
 };
 var idOfShape = (shape) => firstElement(shape, "p:cNvPr")?.getAttribute("id") ?? "";
+var onSlide = (slide, shape) => {
+  let node2 = shape;
+  while (node2 !== null && node2 !== slide)
+    node2 = node2.parentNode;
+  return node2 === slide;
+};
 var effectSpecs = (pass, step, shape, spid) => {
   const ref = findEffect(step.type, step.effect, step.dir === "" ? void 0 : step.dir);
   if (typeof ref === "string")
@@ -52237,6 +52359,7 @@ var editSlide = async (pkg, work) => {
     images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
     swaps: [],
     charts: [],
+    shown: /* @__PURE__ */ new Map(),
     relaid: null,
     bands: [],
     copies: /* @__PURE__ */ new Map(),
@@ -52290,6 +52413,7 @@ var editSlide = async (pkg, work) => {
       node2.setAttribute("spid", idOfShape(shape));
   if (dropped.length > 0)
     repaired.actions.unshift(`dropped relationships ${dropped.join(",")}`);
+  const pictures = [...pass.shown].filter(([shape]) => onSlide(slide, shape)).map(([shape, image]) => ({ id: idOfShape(shape), image }));
   pkg.write(part, slide);
   pkg.writeRels(part, rels);
   const digestOf = async (image) => {
@@ -52312,6 +52436,7 @@ var editSlide = async (pkg, work) => {
     ...repaired,
     released: [.../* @__PURE__ */ new Set([...repaired.released, ...animReleased])],
     swaps: pass.swaps,
+    pictures,
     charts: pass.charts,
     adopted,
     replaced: pass.replaced,
@@ -57961,6 +58086,7 @@ var classifySlides = async (pkg, plan, parts, removed) => {
       released: [],
       partReleased: [],
       replacedImages: [],
+      pictures: [],
       charts: [],
       replaced: [],
       runImages: false,
@@ -58030,15 +58156,16 @@ var expectations = (states) => states.map(({
   sourceRepairs,
   partReleased,
   replacedImages,
+  pictures,
   charts,
-  runImages,
-  notesReplaced
+  runImages
 }, i) => ({
   source: entry.source.kind === "self" && touched ? entry.source.part : null,
   label: `#${i} '${entry.title ?? ""}'`,
   /*  notes change when an op sets them or a text.replace replaced
-      in them (counted by the slide pass)  */
-  notes: entry.notes !== null || notesReplaced > 0,
+      in them (counted by the slide pass) -- of the slide listed
+      here or a second time  */
+  notes: states.some((s) => s.part === part && (s.entry.notes !== null || s.notesReplaced > 0)),
   assets: entry.removeNames.length > 0 || entry.background !== null || entry.fills.some((f) => f.image !== void 0) ? "any" : entry.elements.length > 0 ? "grow" : "same",
   grow: {
     images: entry.elements.flatMap((e) => e.spec.type === "image" ? [digestBytes(readFileSync8(e.spec.path))] : []),
@@ -58052,6 +58179,7 @@ var expectations = (states) => states.map(({
       properties stay) nor with added rows (copies)  */
   textReplaced: entry.edits.some((e) => e.set.text !== void 0 || e.set.cells !== void 0 || e.set.removeRows !== void 0 || e.set.removeCols !== void 0) || entry.fills.some((f) => f.text !== void 0 && !f.append) || runImages,
   replaced: replacedImages,
+  pictures,
   charts,
   /*  the connectors routed anew, and those an el.set gives a frame  */
   connectors: [
@@ -58080,7 +58208,7 @@ var expectations = (states) => states.map(({
 var untouchedParts = (pkg, states) => {
   const written = new Set(states.filter((s) => s.touched).flatMap((s) => [s.part, ...s.repairs]));
   const untouched = /* @__PURE__ */ new Map();
-  for (const s of states.filter((s2) => !s2.touched))
+  for (const s of states.filter((s2) => !s2.touched && !written.has(s2.part)))
     for (const { part } of s.closure)
       for (const p2 of [part, findPart(pkg.zip, relsPartOf(part))].filter((n) => n !== null))
         if (!written.has(p2) && !written.has(relsOwner(p2)))
@@ -58121,6 +58249,7 @@ var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
     });
     actions.push(...own2.actions);
     s.replacedImages = [...own2.swaps, ...own2.adopted];
+    s.pictures = own2.pictures;
     s.charts = own2.charts.map((c) => c.relId);
     for (const chart of own2.charts)
       if (chart.warning !== null)

@@ -8,7 +8,9 @@
 **  moved from one picture to another passes in either op order, two
 **  pictures exchanging their images pass, and a swap the engine did not
 **  carry out fails the apply although the slide's other text changed
-**  (which lets an image go otherwise).
+**  (which lets an image go otherwise). Each picture must show the image
+**  its op put in: an exchange that did not happen at all passes the
+**  multiset, not the per-picture check.
 */
 
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -20,9 +22,9 @@ import { digestBytes } from "../../src/engine/guard.js"
 import { NS_R, firstElement } from "../../src/engine/xml.js"
 import { TMP, apply, failure, freshDeck, png, stateOf } from "../util/elements.js"
 
-/*  sabotage: the swap of the picture of this name is undone after the
-    edit, which still reports it -- as an engine bug would  */
-const sabotage = vi.hoisted(() => ({ name: null as string | null }))
+/*  sabotage: the swaps of the pictures of these names are undone after
+    the edit, which still reports them -- as an engine bug would  */
+const sabotage = vi.hoisted(() => ({ names: [] as string[] }))
 vi.mock("../../src/engine/inplace/edits.js", async (importOriginal) => {
     const mod = await importOriginal<typeof import("../../src/engine/inplace/edits.js")>()
     return {
@@ -33,7 +35,7 @@ vi.mock("../../src/engine/inplace/edits.js", async (importOriginal) => {
             const before = blip?.getAttributeNS(NS_R, "embed") ?? null
             const swap = await mod.applyEdit(...args)
             const name = firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""
-            if (sabotage.name !== null && name.startsWith(`${sabotage.name}-`) && blip !== null && before !== null)
+            if (sabotage.names.some((n) => name.startsWith(`${n}-`)) && blip !== null && before !== null)
                 blip.setAttributeNS(NS_R, "r:embed", before)
             return swap
         }
@@ -56,7 +58,7 @@ const shown = async (): Promise<Record<string, string>> => {
 const hash = (file: string): string => digestBytes(readFileSync(file))
 
 beforeEach(async () => {
-    sabotage.name = null
+    sabotage.names = []
     for (const [ i, file ] of [ ONE, TWO, THREE ].entries())
         writeFileSync(file, Buffer.concat([ png(40, 40), Buffer.from(`image-move-${i}`) ]))
     deck = await freshDeck("image-move.pptx")
@@ -86,10 +88,24 @@ describe("image swaps as a multiset", () => {
     })
 
     it("fails an exchange the engine carried out only half", async () => {
-        sabotage.name = "Links"
+        sabotage.names = [ "Links" ]
         expect(await failure(deck, [ { op: "el.set", slide: "0", name: "Text", text: "neu" },
             { op: "el.set", slide: "0", name: "Links", image: TWO },
             { op: "el.set", slide: "0", name: "Rechts", image: ONE } ])).toBe("E_INTEGRITY")
         expect(await shown()).toEqual({ Links: hash(ONE), Rechts: hash(TWO) })
+    })
+
+    it("fails an exchange the engine did not carry out at all", async () => {
+        sabotage.names = [ "Links", "Rechts" ]
+        expect(await failure(deck, [ { op: "el.set", slide: "0", name: "Links", image: TWO },
+            { op: "el.set", slide: "0", name: "Rechts", image: ONE } ])).toBe("E_INTEGRITY")
+        expect(await shown()).toEqual({ Links: hash(ONE), Rechts: hash(TWO) })
+    })
+
+    it("fails a picture that shows another image than the one its last op put in", async () => {
+        sabotage.names = [ "Rechts" ]
+        expect(await failure(deck, [ { op: "el.set", slide: "0", name: "Links", image: THREE },
+            { op: "el.set", slide: "0", name: "Rechts", image: ONE },
+            { op: "el.set", slide: "0", name: "Links", image: TWO } ])).toBe("E_INTEGRITY")
     })
 })

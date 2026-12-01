@@ -76,7 +76,9 @@ Execution Rules
   W_ELEMENT_OVERLAP -> reposition the element, W_FONT_TOO_SMALL -> enlarge
   the font (sizes come from the template, see content-rules.md),
   W_OFF_GUIDE -> snap the named edge to the position it gives,
-  W_OFF_SLIDE (rows or columns pushed a table past the slide's edge) ->
+  W_OFF_SLIDE (rows or columns pushed a table past the slide's edge; an
+  automatic row counts as at least 0.3" -- the real table may be taller,
+  so look at the rendered slide when rows grew over several edits) ->
   narrow its columns (el.set frame w), remove rows/columns or split the
   table, W_CONNECTOR_UNGLUED (an el.rm removed an element connectors are
   glued to; they stay, unglued at that end) -> remove those connectors or
@@ -171,7 +173,11 @@ animations" below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
 `crop` -- the default --, `contain`, `stretch`), `notes`, `footer`,
 `slideNumber` and `date` (`true` shows the layout's slide-number / date
 field with its layout content -- on a layout without that placeholder
-the slide keeps its own, if any --, `false` removes it), `background`,
+the slide keeps its own, if any --, `false` removes it; the date field
+shows the CURRENT date when the deck opens, in the layout's format --
+`state` reads the date it last showed, which may be old: never "correct"
+it. Only when the user wants a fixed date, set it with `el.set` `text`
+on the date placeholder; that replaces the field), `background`,
 `hidden`, `section` and `transition` (see "Transitions and Morph");
 `slide.fill` also `layout` (layout change, see below).
 
@@ -181,7 +187,11 @@ take `level`, `alignment`, `bullet` (`true`, `"number"`, `false`),
 true` is the placeholder's own bullet where its level shows one,
 elsewhere (subtitle, caption, textbox, shape, cell) a bullet character; runs
 take `bold`, `italic`, `underline`, `strike`, `superscript`, `subscript`,
-`size`, `font`, `color`, `highlight`, `hyperlink`, `lang`. `font` also
+`size`, `font`, `color`, `highlight`, `hyperlink`, `lang` -- the same
+fields on a paragraph apply to its runs that do not set them (`{size: 28,
+runs: [...]}` sizes them all; the overflow estimate counts it). `state`
+reads a run's `lang` back where it differs from the shape's -- pass it
+back unchanged when you rewrite the text. `font` also
 takes the theme fonts `+mj-lt` (heading font) and `+mn-lt` (body font) --
 prefer them over a typeface name, so the text follows the template. `\n` starts a
 paragraph, `\v` is a line break inside one (`state` reads it back as
@@ -307,7 +317,9 @@ style        table: table style (the cells' own fills, borders, colours
 banding      table: {firstRow, lastRow, firstCol, lastCol, bandRow,
              bandCol} -- the given flags change
              (table order: removeRows, removeCols, addRows, addCols,
-             style, banding, cells)
+             style, banding, cells; a frame w/h given in the same op
+             last: the table keeps that size, the new columns/rows
+             scaled into it)
 data         chart: {categories, series: [{name, values}]} -- scatter/bubble
              {series: [{name, x, y, size}]}, one x for all; without
              categories the chart keeps its own; null = an empty point
@@ -372,7 +384,9 @@ a value is missing (a new quarter for only one of three series, an
 unclear unit), ask the user (Asking the User procedure) -- never invent,
 interpolate or zero-fill numbers. A point `state` reads as `null` is an
 empty point (a gap): pass it back as `null`, never as 0. Leave out `categories` to keep them
-(values only). What stays: chart type, colours, labels, number formats,
+(values only). Give every series a `name` (keep the one `state` reads): a
+series without one is named `Series N` in the chart, its legend and the
+workbook -- ask the user for a name when the data brings none. What stays: chart type, colours, labels, number formats,
 axes, legend, title; a new series copies the last one's format with the
 next colour, removed series go at the end; the embedded workbook follows,
 so *Edit Data* in PowerPoint shows the same numbers. Wrong shapes fail

@@ -259,6 +259,49 @@
   `childrenNS`); the plain-panel predicate of the overlap lint is one
   function (`plainPanel`); el.set's table and chart planning have modules
   of their own (`core/ops/el-set-table.ts`, `el-set-chart.ts`).
+- **Fix: a line set to no length.** `el.set` `frame` with `w` and `h`
+  both 0 on a line or connector (also through earlier edits of the same
+  document) wrote a point; it fails with `E_SCHEMA` -- a line stays flat
+  in one direction at most.
+- **Fix: notes of a slide listed twice.** A `text.replace` with
+  `notes: true` on a deck whose slide list names a slide twice (an input
+  defect pptc keeps) failed with a false `E_INTEGRITY` -- the guard
+  expected the other listing's notes unchanged.
+- **Image guard per picture.** The content guard checks every picture an
+  `el.set` `image` gave a new image: it must show that image (by content
+  hash, after the slide's repairs). Before, only the slide's images as a
+  multiset were checked, which an exchange of two images that did not
+  happen at all passed.
+- **state reads a run's language.** A run whose `lang` differs from the
+  shape's (an English term in German text) reads it back in `paragraphs`,
+  so the run passes back into a write with its language.
+- **Paragraph fields apply to its runs.** The character fields of a
+  paragraph with `runs` (`size`, `bold`, `color`, `font`, ...) went
+  unwritten; they now apply to each run that does not set them itself
+  (as `lang` did), and the overflow estimate counts a paragraph's `size`.
+- **Fix: a table's width with added columns.** `el.set` `frame` `w` (or
+  `h`) together with `addCols`/`addRows`/`removeCols`/`removeRows` in one
+  op widened the table past the given size (the new columns came after
+  the scaling); the size now applies last, the new columns scaled into
+  it -- on an existing and on a planned table.
+- **Tables that grew over several applies.** `state` reads a table's
+  `rowHeights` (`0`: an automatic row PowerPoint fits to its text); the
+  placement lints of a resized table count an automatic row as at least
+  0.3" -- its frame does not grow with the rows added, so a table grown
+  by several applies never warned with `W_OFF_SLIDE`.
+- **Guides of every master.** The guide lint and the content area read
+  the drawing guides of every slide master in the presentation's master
+  list, not of `slideMaster1.xml` only.
+- **Fix: contradictory snap advice.** `W_OFF_GUIDE` no longer sends both
+  edges of a narrow element onto one line; the edge leaving the content
+  area (else the nearer one) says where it goes.
+- **Theme color variants.** `state` reads a theme color with PowerPoint's
+  lighter/darker modifiers (`lumMod`/`lumOff`, `tint`, `shade`) as the
+  color it shows, not as the plain slot's.
+- **Docs.** The date placeholder shows the current date when the deck
+  opens -- `state` reads the date its field last showed; a fixed date is
+  an `el.set` `text`. An unnamed chart series becomes `Series N`. Date
+  axes are not checked against a PowerPoint-made chart.
 
 ## 1.2.0
 
