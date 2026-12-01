@@ -709,7 +709,11 @@ then one shape up/down) and -- except connectors -- a
   format like `"0%"`); `x` is the category axis (titles only), the x value
   axis on scatter/bubble; pie/doughnut have no axes. `stacked: "percent"`
   stacks bar/column/area series (`area` and `areaStacked`) to 100%, `smooth` smooths line charts,
-  `holeSize` (10-90) sizes a doughnut's hole. Unsupported combinations fail
+  `holeSize` (10-90) sizes a doughnut's hole. `colors` (theme slots or
+  RRGGBB) colour the series -- a pie's or doughnut's slices -- in order,
+  their markers too, and repeat from the first when there are more series
+  or slices than colours (the default is a cycle of six); the same
+  payload always writes the same chart. Unsupported combinations fail
   with `E_SCHEMA`.
   **Combination charts**: a series of a `column`, `columnStacked`, `line`,
   `lineMarkers`, `area` or `areaStacked` chart may take its own `type`

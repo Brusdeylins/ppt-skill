@@ -404,6 +404,29 @@ const genTableRows = (el: Extract<ElementSpec, { type: "table" }>, lang: string,
 /**  default series color cycle when the payload specifies none  */
 export const DEFAULT_COLORS = ["4F81BD", "C0504D", "9BBB59", "8064A2", "4BACC6", "F79646"]
 
+/**
+ *  The colours PptxGenJS gets for a chart: the payload's (else the default
+ *  cycle) repeated until they cover every series and category. PptxGenJS
+ *  cycles them for the series' fills and lines, but gives a marker (line,
+ *  radar, scatter) or a pie or doughnut slice beyond the list a random
+ *  one (`Math.random`); the repeated list gives it the colour of the same
+ *  cycle -- the series' or slice's place in it, deterministically. A list
+ *  as long as needed is passed as it is (the output does not change).
+ *
+ *  @param data - the chart payload
+ *  @param colors - the color tokens of the apply
+ *  @returns the colours, a whole number of cycles
+ */
+export const chartColorCycle = (data: ChartData, colors: GenColors): string[] => {
+    const cycle = (data.colors ?? DEFAULT_COLORS).map((c) => colors.gen(c))
+    const need = Math.max(data.series.length, data.categories?.length ?? 0,
+        ...data.series.map((s) => Math.max(s.values?.length ?? 0, s.y?.length ?? 0)))
+    const out = [ ...cycle ]
+    while (cycle.length > 0 && out.length < need)
+        out.push(...cycle)
+    return out
+}
+
 /**  OOXML data-label positions of the pptc names  */
 const LABEL_POS: Record<string, string> = {
     center: "ctr", insideEnd: "inEnd", insideBase: "inBase", outsideEnd: "outEnd",
@@ -742,7 +765,7 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
                 }))
             slide.addChart(type, data, {
                 ...frame, ...extra,
-                chartColors: (el.data.colors ?? DEFAULT_COLORS).map((c) => colors.gen(c)),
+                chartColors: chartColorCycle(el.data, colors),
                 ...chartOptions(el.data),
                 ...(el.data.title !== undefined && { showTitle: true, title: el.data.title }),
                 ...(el.data.fontSize !== undefined && { catAxisLabelFontSize: el.data.fontSize, valAxisLabelFontSize: el.data.fontSize })

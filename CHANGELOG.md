@@ -460,6 +460,16 @@
   source's: PowerPoint tells slides apart by it (comment monikers, Morph,
   Reuse Slides). The comments a copy carries name the copy's id. A copy
   of a slide without one stays without one.
+- **Deterministic chart colours.** PptxGenJS gave a marker (line,
+  radar, scatter) beyond its colour list -- a seventh series of the
+  default six colours -- and a pie or doughnut slice beyond it a random
+  colour. pptc now passes the colour cycle (the payload's `colors`, else
+  the default) repeated to cover every series and category: a marker
+  takes its series' colour, a slice the colour of its place in the
+  cycle, and the same input writes the same chart, byte for byte. A test
+  fails when the generator calls `Math.random` for any chart type or
+  gains a call site of it. Charts within the colour list are written as
+  before.
 - **Chart workbooks without a stray table.** PptxGenJS writes every
   chart's embedded workbook with a table part the sheet never lists, its
   range with a stray apostrophe (`A1:B3'`). pptc drops that table part

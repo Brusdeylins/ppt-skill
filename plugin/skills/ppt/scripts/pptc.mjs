@@ -51217,6 +51217,18 @@ var genTableRows = (el, lang, colors) => {
   }));
 };
 var DEFAULT_COLORS = ["4F81BD", "C0504D", "9BBB59", "8064A2", "4BACC6", "F79646"];
+var chartColorCycle = (data, colors) => {
+  const cycle = (data.colors ?? DEFAULT_COLORS).map((c) => colors.gen(c));
+  const need = Math.max(
+    data.series.length,
+    data.categories?.length ?? 0,
+    ...data.series.map((s) => Math.max(s.values?.length ?? 0, s.y?.length ?? 0))
+  );
+  const out = [...cycle];
+  while (cycle.length > 0 && out.length < need)
+    out.push(...cycle);
+  return out;
+};
 var LABEL_POS = {
   center: "ctr",
   insideEnd: "inEnd",
@@ -51473,7 +51485,7 @@ var addElement = (slide, gen, el, lang, colors) => {
       slide.addChart(type, data, {
         ...frame,
         ...extra,
-        chartColors: (el.data.colors ?? DEFAULT_COLORS).map((c) => colors.gen(c)),
+        chartColors: chartColorCycle(el.data, colors),
         ...chartOptions(el.data),
         ...el.data.title !== void 0 && { showTitle: true, title: el.data.title },
         ...el.data.fontSize !== void 0 && { catAxisLabelFontSize: el.data.fontSize, valAxisLabelFontSize: el.data.fontSize }

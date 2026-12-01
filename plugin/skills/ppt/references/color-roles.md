@@ -28,6 +28,9 @@ Usage rules
     backgrounds) give the slot NAME instead (`"accent1"`, `"bg1"`): pptc
     writes it as a theme reference, so the element follows the template.
     Hex codes belong into image prompts, which cannot reference a theme.
+    A chart's `colors` colour its series (a pie's slices) in order and
+    repeat when there are more series than colours -- give as many
+    slots as series that must stay apart.
 -   In ops, text colors are `tx1`/`tx2` and fills and backgrounds
     `bg1`/`bg2`: they follow the master's color map, so text stays
     readable on dark templates too (`tx1` is light where the master maps
