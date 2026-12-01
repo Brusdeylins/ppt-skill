@@ -18,26 +18,30 @@
 **      oracle needs (with/after previous, duration, delay, repeat, rewind,
 **      auto-reverse, by paragraph, chart by series/category), saved in
 **      batches to demo/render/anim-gen/gen-NN.pptx with a manifest
-**      gen-NN.json (slide -> what was asked).
+**      gen-NN.json (slide -> what was asked). PowerPoint saves each batch
+**      directly into demo/render/ (the folder its sandbox writes
+**      reliably); the script moves it into demo/render/anim-gen/.
 **
 **  demo/ is gitignored and the only folder the sandboxed PowerPoint can
 **  write; the raw decks stay there. `scripts/dev/anim-extract.mjs` turns
 **  them into the committed catalogue and oracle fixtures.
 **
-**  -   `reopen`: every saved batch opened again (a repair dialog would
-**      time out), its slides counted, closed without saving
+**  -   `reopen`: every saved batch (or the one given) opened again from a
+**      copy in demo/render/ (a repair dialog would time out), its slides
+**      counted, closed without saving, the copy removed
 **      (demo/render/anim-gen/reopen.json).
 **
-**  Usage: node scripts/dev/anim-gen.mjs probe|gen [first-batch]|reopen
+**  Usage: node scripts/dev/anim-gen.mjs probe|gen [first-batch]|reopen [batch]
 */
 
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { spawnSync } from "node:child_process"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
-const outDir = path.join(root, "demo", "render", "anim-gen")
+const renderDir = path.join(root, "demo", "render")
+const outDir = path.join(renderDir, "anim-gen")
 const sdef = "/Applications/Microsoft PowerPoint.app/Contents/Resources/PowerPoint.sdef"
 
 if (process.platform !== "darwin") {
@@ -213,6 +217,21 @@ const jobs = () => {
     out.push({ effect: fade, para: true, plain: true, seq: [ { trigger: "with previous" } ] })
     out.push({ effect: fade, plain: true, seq: [ { trigger: "on page click" }, { trigger: "on page click", exit: true },
         { trigger: "with previous" } ] })
+
+    /*  1.3 phase 5: Grow/Shrink sizes (its scale behaviour: PowerPoint
+        refuses `amount` on it) and an "after previous" effect following
+        an effect that runs longer than its template (a duration, a
+        repeat, an auto-reverse)  */
+    const grow = "animation type grow shrink"
+    out.push({ effect: grow, seq: [ { trigger: "on page click", scale: 200 } ] })
+    out.push({ effect: grow, seq: [ { trigger: "on page click", scale: 50 } ] })
+    out.push({ effect: grow, seq: [ { trigger: "on page click", scale: 400, duration: 1 } ] })
+    out.push({ effect: grow, seq: [ { trigger: "on page click", scale: 200, repeat: 2 }, { trigger: "after previous", effect: fade } ] })
+    out.push({ effect: spin, seq: [ { trigger: "on page click", repeat: 3 }, { trigger: "after previous", effect: fade } ] })
+    out.push({ effect: fly, dir: "left", seq: [ { trigger: "on page click", duration: 2.5 },
+        { trigger: "after previous", effect: fade, duration: 1 }, { trigger: "after previous", effect: spin } ] })
+    out.push({ effect: spin, seq: [ { trigger: "on page click", duration: 2, autoReverse: true },
+        { trigger: "after previous", effect: fade } ] })
     return out
 }
 
@@ -224,15 +243,19 @@ const jobScript = (job, n) => {
     const seq = job.seq ?? [ { trigger: "on page click", exit: job.exit } ]
     seq.forEach((step) => {
         const level = job.para ? " level text by first level" : ""
+        const effect = step.effect ?? job.effect
         lines.push("try",
-            `set fx to add effect (main sequence of timeline of s) for shp fx ${fxLit(job.effect)}${level} trigger ${step.trigger}`,
-            ...job.dir === null || job.dir === undefined ? [] : [ `set direction of effect parameters of fx to ${dirLit(job.dir)}` ],
+            `set fx to add effect (main sequence of timeline of s) for shp fx ${fxLit(effect)}${level} trigger ${step.trigger}`,
+            ...job.dir === null || job.dir === undefined || step.effect !== undefined ? []
+                : [ `set direction of effect parameters of fx to ${dirLit(job.dir)}` ],
             ...step.exit || job.exit ? [ "set exit animation of fx to true" ] : [],
             ...step.duration === undefined ? [] : [ `set duration of timing of fx to ${step.duration}` ],
             ...step.repeat === undefined ? [] : [ `set repeat count of timing of fx to ${step.repeat === -1 ? 2147483647 : step.repeat}` ],
             ...step.rewind ? [ "set rewind of timing of fx to true" ] : [],
             ...step.autoReverse ? [ "set autoreverse of timing of fx to true" ] : [],
             ...step.amount === undefined ? [] : [ `set amount of effect parameters of fx to ${step.amount}` ],
+            ...step.scale === undefined ? [] : [ `set by x of scale effect of animation behavior 1 of fx to ${step.scale}`,
+                `set by y of scale effect of animation behavior 1 of fx to ${step.scale}` ],
             "set acc to acc & tab & \"ok\"",
             "on error e", "set acc to acc & tab & \"!\" & e", "end try")
     })
@@ -247,18 +270,20 @@ const gen = (first) => {
     for (let b = first; b * size < all.length; b++) {
         const batch = all.slice(b * size, (b + 1) * size)
         const file = path.join(outDir, `gen-${String(b).padStart(2, "0")}.pptx`)
+        const saved = path.join(renderDir, path.basename(file))
         const lines = [ PREAMBLE, "tell application \"Microsoft PowerPoint\"", "with timeout of 600 seconds",
             "set p to make new presentation", "set acc to \"\"" ]
         batch.forEach((job, i) => lines.push(...jobScript(job, i + 1)))
-        lines.push(`save p in (POSIX file ${str(file)})`, `close presentation ${str(path.basename(file))} saving no`, "return acc",
+        lines.push(`save p in (POSIX file ${str(saved)})`, `close presentation ${str(path.basename(file))} saving no`, "return acc",
             "end timeout", "end tell")
         const before = openPresentations()
         const out = osa(lines.join("\n"), 700)
         closeOwn(before)
-        if (out === null) {
+        if (out === null || !existsSync(saved)) {
             console.error(`batch ${b} failed; stopped`)
             process.exit(1)
         }
+        renameSync(saved, file)
         const status = out.split("\n").filter((l) => l !== "").map((l) => l.split("\t").slice(1))
         writeFileSync(file.replace(/\.pptx$/, ".json"), JSON.stringify(batch.map((job, i) => ({ ...job, status: status[i] ?? [] })),
             null, 2) + "\n")
@@ -269,14 +294,20 @@ const gen = (first) => {
 /*  reopen: every saved batch opened again in PowerPoint (a deck it
     would repair hangs on the dialog and times out), its slides counted,
     closed without saving; the result lands in reopen.json  */
-const reopen = () => {
-    const result = {}
+const reopen = (only) => {
+    const known = path.join(outDir, "reopen.json")
+    const result = only === undefined || !existsSync(known) ? {} : JSON.parse(readFileSync(known, "utf8"))
     for (const file of readdirSync(outDir).filter((f) => /^gen-\d+\.pptx$/.test(f)).sort()) {
+        if (only !== undefined && file !== `gen-${String(only).padStart(2, "0")}.pptx`)
+            continue
+        const copy = path.join(renderDir, file)
+        copyFileSync(path.join(outDir, file), copy)
         const before = openPresentations()
         const out = osa([ "tell application \"Microsoft PowerPoint\"", "with timeout of 120 seconds",
-            `open (POSIX file ${str(path.join(outDir, file))})`, `set n to count of slides of presentation ${str(file)}`,
+            `open (POSIX file ${str(copy)})`, `set n to count of slides of presentation ${str(file)}`,
             `close presentation ${str(file)} saving no`, "return n", "end timeout", "end tell" ].join("\n"), 150)
         closeOwn(before)
+        rmSync(copy)
         result[file] = out === null ? null : Number(out)
         console.log(`${file}: ${out === null ? "FAILED" : `${out} slides`}`)
     }
@@ -290,8 +321,8 @@ if (mode === "probe")
 else if (mode === "gen")
     gen(Number(process.argv[3] ?? "0"))
 else if (mode === "reopen")
-    reopen()
+    reopen(process.argv[3] === undefined ? undefined : Number(process.argv[3]))
 else {
-    console.error("usage: node scripts/dev/anim-gen.mjs probe|gen [first-batch]|reopen")
+    console.error("usage: node scripts/dev/anim-gen.mjs probe|gen [first-batch]|reopen [batch]")
     process.exit(1)
 }

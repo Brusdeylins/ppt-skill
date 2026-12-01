@@ -196,7 +196,7 @@ export const executeOps = async (
 
     /*  execute and report the final identities  */
     const outFile = opts.outFile ?? deckFile
-    const session = await runSession(outFile, plan, archive)
+    const session = await runSession(outFile, plan, archive, opts.strict)
     const finalState = await readDeckState(await DeckArchive.open(outFile))
     const slides: Record<string, { id: number, index: number }> = {}
     for (const [ref, index] of Object.entries(session.refIndexes)) {

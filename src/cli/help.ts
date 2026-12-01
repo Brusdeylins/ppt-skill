@@ -101,7 +101,8 @@ a step at once. Elements address by name (or a group child's path).
 element (or paragraph) whose first show/hide is a show starts hidden,
 all others stay as they are. "highlight": "style" "color" (default)
 gives the element's fill "color" (default accent2) until the next step
-brings its own fill back -- it needs a solid fill --, "pulse" pulses it
+brings its own fill back (as the slide gives it: a theme colour stays
+the slot, with its variant) -- it needs a solid fill --, "pulse" pulses it
 once. "move": "to" { "dx", "dy" } (inches) or { "x", "y" } (the
 top-left corner), from where its earlier moves left it; "along" a
 straight or elbow connector, from its start ("reverse": from its end)
@@ -176,11 +177,13 @@ never pairs with one without; charts cross-fade. Beyond that pptc
 reports its view of PowerPoint's undocumented matching: the same full
 name and type (a copy keeps its names) -- a shape whose text changes
 only as a "!!" pair, else it fades out and in --, else the same type
-and text or picture. result.morph (also on --dry-run): per Morph slide the "pairs"
+and text or picture (observed, not documented: "!!" when a pair
+matters). result.morph (also on --dry-run): per Morph slide the "pairs"
 (match "!!"|"name"|"content"), "fadeOut", "fadeIn". W_MORPH_UNMATCHED:
 an element meant to morph has no partner -- name both "!!name" with
 el.set rename (pptc never renames on its own; an el.add name with "!!"
-is written as given).
+is written as given). The copy of a hidden slide stays hidden:
+W_MORPH_HIDDEN (its Morph never plays; slide.fill hidden: false).
 
 Restraint: one consistent, subtle transition for a deck (or none);
 Morph for a change of state, timeline animations for build-up.
@@ -331,7 +334,12 @@ Options:
                     it, not the text; keep the end picture complete:
                     move it off the text or let the text enter
                     instead; or an anim.explain move ends over text:
-                    the slide show's end picture hides it),
+                    the slide show's end picture hides it -- a move
+                    along a connector is checked by the apply, not on
+                    --dry-run; under --strict it fails unwritten),
+                    W_MORPH_HIDDEN (a Morph slide is hidden -- a
+                    slide.morph copy of a hidden slide stays hidden:
+                    its Morph never plays),
                     W_MORPH_UNMATCHED (on a Morph slide an
                     element meant to morph has no partner on the slide
                     before it -- a "!!" name without its twin or twice,

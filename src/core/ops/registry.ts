@@ -110,6 +110,11 @@ export interface PlannedAnimStep {
     /**  a move of anim.explain (a motion path, `path` null): the engine
          draws its path from the slide as it lies when the step replays  */
     motion?: PlannedMotion
+    /**  a highlight's way back on an existing element (anim.explain): the
+         engine writes the element's own fill colour as the slide gives it
+         when the step replays (a theme colour with its modifiers);
+         `color` is its resolved RRGGBB  */
+    ownFill?: true
 }
 
 /**  a move of an explainer step, its path drawn by the engine from where

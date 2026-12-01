@@ -483,7 +483,9 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
                 return seq === undefined || target === undefined ? [] : [ { seq, target } ]
             })
         } },
-        timingRepaired: defects.some((d) => d.part === part && [ "refs", "anim-target", "shape-ids" ].includes(d.rule)),
+        /*  the animations a repair of a dead or missing reference (an
+            effect's sound), a dead target or duplicate shape ids changed  */
+        timingRepaired: defects.some((d) => d.part === part && [ "refs", "rels-dead", "anim-target", "shape-ids" ].includes(d.rule)),
         /*  the transition an op sets, or one a repair of a dead or
             missing relationship (a sound) may have changed  */
         transition: entry.transition !== null || defects.some((d) => d.part === part && [ "refs", "rels-dead", "rels-dup" ].includes(d.rule)),
@@ -544,6 +546,10 @@ const editSlides = async (pkg: Package, plan: MutationPlan, deck: Deck, states: 
             if (chart.warning !== null)
                 warnings.push({ code: "W_CHART_WORKBOOK", slide: { id: s.entry.virtualId > 0 ? s.entry.virtualId : null, index: i,
                     title: s.entry.title }, message: chart.warning })
+        for (const { element, covers } of own.endsOverText)
+            warnings.push({ code: "W_ANIM_STATIC", slide: { id: s.entry.virtualId > 0 ? s.entry.virtualId : null, index: i, title: s.entry.title },
+                element, covers: covers[0] as string, message: `'${element}' ends its moves over the text of '${covers.join("', '")}': `
+                    + "the end picture of the slide show hides it -- let the move end beside the text" })
         s.replaced = own.replaced
         s.runImages = own.runImages
         s.notesReplaced = own.notesReplaced
@@ -657,7 +663,7 @@ const newDefects = async (after: JSZip, before: JSZip, warnings: LintWarning[]):
 
 /**  the passes of an apply: package repairs, slide structure, edits,
      slide list, package-wide steps, self-checks, write  */
-const executePlan = async (outFile: string, plan: MutationPlan, archive: DeckArchive): Promise<SessionResult> => {
+const executePlan = async (outFile: string, plan: MutationPlan, archive: DeckArchive, strict: boolean): Promise<SessionResult> => {
     await preflight(plan, archive)
 
     /*  the package as on disk: untouched parts keep their exact bytes  */
@@ -677,6 +683,12 @@ const executePlan = async (outFile: string, plan: MutationPlan, archive: DeckArc
     replaceSkipped(states, warnings)
     const untouched = untouchedParts(pkg, states)
     await editSlides(pkg, plan, deck, states, removed, warnings)
+
+    /*  the lint findings only the engine makes (where a move along a
+        connector ends) fail under --strict as the planner's do  */
+    const lint = warnings.filter((w) => w.code === "W_ANIM_STATIC")
+    if (strict && lint.length > 0)
+        throw new PptcError("E_LINT", `${lint.length} lint finding(s) under --strict`, { warnings: lint })
     writeSlideList(pkg, deck, states, matched, removed, renumbered || deck.dropped)
     await removeSlides(pkg, removed)
     await finishPackage(pkg.zip, parts, plan.props, plan.customProps, sectionsOut(plan, deck))
@@ -712,14 +724,16 @@ const executePlan = async (outFile: string, plan: MutationPlan, archive: DeckArc
  *  @param outFile - the file to write atomically (may be the deck itself)
  *  @param plan - the finished mutation plan
  *  @param archive - the open input deck the plan was made for
+ *  @param strict - whether the engine's lint findings fail the apply
+ *                  (--strict)
  *  @returns session facts for the result envelope
  *  @throws PptcError E_INTEGRITY when a self-check fails, E_TEMPLATE when
  *          the deck lacks what the plan needs, E_ENGINE on unexpected
  *          failures (target untouched in every case)
  */
-export const runSession = async (outFile: string, plan: MutationPlan, archive: DeckArchive): Promise<SessionResult> => {
+export const runSession = async (outFile: string, plan: MutationPlan, archive: DeckArchive, strict = false): Promise<SessionResult> => {
     try {
-        return await withStdoutShield(() => executePlan(outFile, plan, archive))
+        return await withStdoutShield(() => executePlan(outFile, plan, archive, strict))
     }
     catch (err) {
         throw toPptcError(err)

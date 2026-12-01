@@ -341,7 +341,13 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   animations -- shows the element, not the text; keep the end picture
   complete: move it off the text, or let the text enter instead; or an
   `anim.explain` move ends over text: the slide show's end picture hides
-  it) and
+  it -- a move along a connector is checked when the apply runs, on the
+  routed connector, not under `--dry-run`; under `--strict` it fails the
+  apply before anything is written) and
+  `W_MORPH_HIDDEN` (a slide the document gives a Morph transition is
+  hidden -- e.g. the copy `slide.morph` makes of a hidden slide, which
+  stays hidden like its source: the slide show skips it, its Morph never
+  plays; show it with `slide.fill` `hidden: false` when it should) and
   `W_MORPH_UNMATCHED` (on a slide the document gives a Morph transition,
   an element meant to morph has no partner on the slide before it: a
   `!!` name without its twin, a `!!` name twice, or an element whose name
@@ -967,7 +973,10 @@ content area and guides); the op only says what happens per click.
 - **`highlight`**: `{ "el", "style": "color" }` (default) gives the
   element's fill a colour (`color`, default `accent2`) until the next
   step brings its own fill back (two `changeFillColor` effects; the
-  element needs a solid fill), `"style": "pulse"` pulses it once
+  element needs a solid fill; the way back writes the fill as the slide
+  gives it -- a theme colour stays the theme slot, with its lighter or
+  darker variant; `state` reads such a variant's way back without a
+  `color`, as pptc's colours carry no modifiers), `"style": "pulse"` pulses it once
   (`flashBulb`, PowerPoint's Pulse).
 - **`move`**: `{ "el", "to": { "dx", "dy" } }` (inches) or
   `{ "el", "to": { "x", "y" } }` (its top-left corner; an axis left out
@@ -995,7 +1004,8 @@ content area and guides); the op only says what happens per click.
   highlight without a fill, a move along no connector or a curved one,
   a step that animates nothing fail with `E_SCHEMA`. `W_ANIM_STATIC`
   warns when a hidden element covers text or a move (by offsets or to
-  places) ends over text.
+  places) ends over text; where moves along a connector end the apply
+  checks (the engine routes the connector: not under `--dry-run`).
 - **Read back.** `state --level full` reads the expansion as the normal
   flat list of `anim.set` steps; `el.rm`, `slide.copy` and `slide.morph`
   treat its effects as any others.
@@ -1041,7 +1051,8 @@ and `slide.fill`, and the sugar op `slide.morph` for PowerPoint's Morph.
   or `slide.morph` addresses the slide; a copy keeps its source's.
 - **Morph.** `{type: "morph", by}` or **`slide.morph`** `{from, ref?,
   changes, by?, duration?, advance?}`: the copy of `from` goes right
-  after it, its animations dropped; `changes` -- `el.add`, `el.set`,
+  after it, its animations dropped (the copy of a hidden slide stays
+  hidden, as `slide.copy` keeps it: `W_MORPH_HIDDEN`); `changes` -- `el.add`, `el.set`,
   `el.rm` payloads without `slide`, addressed as everywhere (group paths
   included) -- apply to the copy in order; `ref` names it for later ops.
   PowerPoint morphs the elements the two slides share from the old

@@ -341,6 +341,19 @@ describe("slide.morph", () => {
         expect(drei?.fadeIn).toEqual([ "PptcPh-0" ])
     })
 
+    it("keeps the copy of a hidden slide hidden and warns that its Morph never plays (W_MORPH_HIDDEN)", async () => {
+        const result = await applyResult(deck, [ { op: "slide.fill", slide: "title:Eins", hidden: true },
+            { op: "slide.morph", from: "title:Eins", ref: "m", changes: [ { op: "el.set", name: "A", frame: { x: 8 } } ] } ])
+        expect((await stateOf(deck)).slides.map((s) => s.hidden ?? false)).toEqual([ true, true, false, false ])
+        expect(codes(result.warnings, "W_MORPH_HIDDEN").map((w) => w.message))
+            .toEqual([ expect.stringMatching(/is hidden: the slide show skips it, its Morph never plays/) ])
+        /*  shown again, it plays: no warning  */
+        const shown = await applyResult(deck, [ { op: "slide.fill", slide: "index:1", hidden: false } ])
+        expect(codes(shown.warnings, "W_MORPH_HIDDEN")).toEqual([])
+        await expect(executeOps(deck, { ops: [ { op: "slide.add", layout: "CONTENT", hidden: true, transition: { type: "morph" } } ] } as never,
+            { ...OPTS, strict: true })).rejects.toMatchObject({ code: "E_LINT" })
+    })
+
     it("fails at plan time with the change's position", async () => {
         try {
             await executeOps(deck, { ops: [ { op: "slide.morph", from: "title:Eins", changes: [ { op: "el.set", name: "A", fill: "accent1" },

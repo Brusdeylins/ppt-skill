@@ -65,6 +65,10 @@ export interface EffectSpec {
     /**  the build entry as read (`bldP` / `bldGraphic` XML), null: from
          the template and the target (writer)  */
     build: string | null
+    /**  the target colour as a colour element to copy (writer: an
+         element's own fill, a theme colour with its modifiers), in place
+         of `color`  */
+    colorEl?: Element
 }
 
 /**  an effect as read from a slide: its spec when the catalogue knows its
@@ -354,7 +358,8 @@ const behaviours = (doc: Document, spec: EffectSpec): Element[] => {
             if (to !== null) {
                 while (to.firstChild !== null)
                     to.removeChild(to.firstChild)
-                to.appendChild(colorElement(holder.ownerDocument as Document, spec.color))
+                to.appendChild(spec.colorEl !== undefined ? (holder.ownerDocument as Document).importNode(spec.colorEl, true)
+                    : colorElement(holder.ownerDocument as Document, spec.color))
             }
         }
     const amount = spec.amount === null ? null : amountOf(holder)

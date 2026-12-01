@@ -51,6 +51,9 @@ interface Expanded {
     action: "show" | "hide" | "highlight" | "move" | "reset"
     step: AnimStep
     motion?: MotionPath
+    /**  a reset of an existing element: to its own fill as the slide
+         gives it  */
+    ownFill?: true
 }
 
 /**  one show or hide of a step after planning: its element, the
@@ -156,7 +159,7 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp): Pla
             for (const h of held)
                 if (!highlighted.some((n) => same(n.el.el, h.el.el)))
                     effects.push({ action: "reset", step: { target: h.address, type: "emphasis", effect: "changeFillColor", color: h.fill,
-                        duration: colorDuration } })
+                        duration: colorDuration }, ...typeof h.el.el === "string" && { ownFill: true as const } })
             held = highlighted
 
             /*  one click group (or one automatic advance), the effects
@@ -168,6 +171,8 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp): Pla
                 const done = planStep(ctx, entry, one, null)
                 if (fx.motion !== undefined)
                     done.motion = { ...fx.motion, first: false }
+                if (fx.ownFill === true)
+                    done.ownFill = true
                 planned.push(done)
                 if (fx.action === "show" || fx.action === "hide") {
                     const part = done.part
@@ -383,7 +388,7 @@ const explainNotes = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp
  *  W_ANIM_STATIC of a move: an element whose moves (by offsets and to
  *  places, from a frame the plan knows) end over text -- the end picture
  *  of the slide show hides that text. Moves along a connector end where
- *  the engine routes it: not checked.
+ *  the engine routes it: the engine checks them when the apply runs.
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry

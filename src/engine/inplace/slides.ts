@@ -39,7 +39,9 @@ import { applyRelayout } from "./relayout.js"
 import { setChartData, type ChartDataDone } from "./chart-data.js"
 import { childFramePatch, dropGlue, glueConnector, inheritedXfrm, makeConnector, refitGroups, routeGlued, type GlueEnd,
     type Inherited } from "./connectors.js"
-import { shapeChildren } from "../xfrm.js"
+import { chainOf, shapeChildren, slideBoxOf, xfrmOf } from "../xfrm.js"
+import { slideFrame } from "../../core/geometry.js"
+import { PROMPT_BOX_PREFIX } from "../../core/ops/elements.js"
 import { motionPath, type Offsets } from "./motion.js"
 
 /**  is the shape the placeholder with the given idx  */
@@ -597,6 +599,9 @@ export interface SlideWork {
      how many replacements it made in the slide's existing notes, and the
      charts whose data el.set rewrote  */
 export interface SlideEdited extends Repair {
+    /**  the elements whose moves along connectors end over text (the
+         element's address, the texts it covers): W_ANIM_STATIC  */
+    endsOverText: { element: string, covers: string[] }[]
     swaps: ImageSwap[]
     pictures: PictureShown[]
     charts: ChartDataDone[]
@@ -662,6 +667,9 @@ interface Pass {
     cleared: string[]
     /**  where the moves of anim.explain left the elements so far  */
     offsets: Offsets
+    /**  the elements a move took along a connector, with the move's
+         address of them  */
+    along: Map<Element, string>
 }
 
 /**  the error of an addressed shape the slide lacks  */
@@ -952,6 +960,8 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             const path = motion === undefined ? step.path : motionPath(motion, shape,
                 motion.kind === "along" ? shapeOf(motion.connector, `connector '${motion.label}'`) : null, await slideSizeOf(pass.pkg),
                 pass.offsets, step.label)
+            if (motion?.kind === "along")
+                pass.along.set(shape, step.label)
             /*  one step at a time: each written id belongs to its step's
                 shape, or to the trigger (a new sequence's condition)  */
             for (const node of appendEffects(pass.slide, seq, effectSpecs(pass, { ...step, path }, shape, spid)
@@ -960,6 +970,54 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         }
     }
 }
+
+/**  the least area (square inches) an element must cover of a text to
+     hide it, as the overlap lint counts  */
+const COVERED_AREA = 0.05 * 914400 * 914400
+
+/**  the texts an element covers where its moves end (its offset from its
+     place, EMU): the shapes with text below it in the stacking order (its
+     top-level element's), by their frame on the slide -- prompt boxes
+     and empty placeholders aside  */
+const coveredAtEnd = (shape: Element, offset: { x: number, y: number }, inherited: Inherited): string[] => {
+    const box = slideBoxOf(shape)
+    if (box === null)
+        return []
+    const end = { x: box.x + offset.x, y: box.y + offset.y, w: box.w, h: box.h }
+    let top = shape
+    while (top.parentNode !== null && (top.parentNode as Element).nodeName === "p:grpSp")
+        top = top.parentNode as Element
+    const tree = top.parentNode as Element | null
+    if (tree === null)
+        return []
+    const below = shapeChildren(tree)
+    const covered: string[] = []
+    const visit = (el: Element): void => {
+        if (el.nodeName === "p:grpSp") {
+            shapeChildren(el).forEach(visit)
+            return
+        }
+        const name = firstElement(el, "p:cNvPr")?.getAttribute("name") ?? ""
+        const text = elements(el, "a:t").map((t) => t.textContent ?? "").join("").trim()
+        if (el.nodeName !== "p:sp" || text === "" || name.startsWith(PROMPT_BOX_PREFIX))
+            return
+        const xf = xfrmOf(el) ?? inherited(el)
+        if (xf === null)
+            return
+        const b = slideFrame(chainOf(el), xf)
+        const w = Math.min(end.x + end.w, b.x + b.w) - Math.max(end.x, b.x)
+        const h = Math.min(end.y + end.h, b.y + b.h) - Math.max(end.y, b.y)
+        if (w > 0 && h > 0 && w * h > COVERED_AREA)
+            covered.push(name)
+    }
+    below.slice(0, below.indexOf(top)).forEach(visit)
+    return covered
+}
+
+/**  the colour of a shape's own solid fill as the slide writes it (a
+     theme colour with its modifiers), null without one  */
+const ownFillColor = (shape: Element): Element | null =>
+    childrenOf(childrenOf(childrenOf(shape, [ "p:spPr" ])[0] ?? null, [ "a:solidFill" ])[0] ?? null)[0] ?? null
 
 /**  the slide size of a deck (EMU)  */
 const slideSizeOf = async (pkg: Package): Promise<{ w: number, h: number }> => {
@@ -992,6 +1050,10 @@ const effectSpecs = (pass: Pass, step: PlannedAnimStep, shape: Element, spid: st
         repeat: step.repeat === null ? null : step.repeat === "indefinite" ? "indefinite" : String(Math.round(step.repeat * 1000)),
         autoRev: step.autoReverse, rewind: step.rewind, color: step.color, amount: step.amount, path: step.path, grpId: null, build: null
     }
+    /*  a highlight's way back: the element's own fill as the slide gives it  */
+    const own = step.ownFill === true ? ownFillColor(shape) : null
+    if (own !== null)
+        base.colorEl = own
     const part = step.part
     if (part === null)
         return [ base ]
@@ -1052,7 +1114,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
         swaps: [], charts: [], shown: new Map(), relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
         notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
-        cleared: [], offsets: new Map()
+        cleared: [], offsets: new Map(), along: new Map()
     }
     for (const step of entry.steps)
         await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)
@@ -1092,6 +1154,15 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
     /*  generated elements, hyperlinks, visibility, links, repairs  */
     for (const shape of pass.placed?.values() ?? [])
         enter(slide, shape)
+
+    /*  the moves along connectors: where the element ends, by the routed
+        geometry the planner does not know  */
+    const endsOverText: SlideEdited["endsOverText"] = []
+    for (const [ shape, element ] of pass.along) {
+        const covers = onSlide(slide, shape) ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : []
+        if (covers.length > 0)
+            endsOverText.push({ element, covers })
+    }
     wireHyperlinks(pkg, part, slide, rels, work.links)
     setSlideVisibility(slide, entry.hidden)
     if (entry.transition !== null)
@@ -1131,6 +1202,6 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
             adopted.push({ from, to: null })
         to.forEach((hash, i) => adopted.push({ from: i === 0 ? from : [], to: hash }))
     }
-    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], swaps: pass.swaps, pictures,
+    return { ...repaired, released: [ ...new Set([ ...repaired.released, ...animReleased ]) ], endsOverText, swaps: pass.swaps, pictures,
         charts: pass.charts, adopted, replaced: pass.replaced, runImages: pass.runImages, notesReplaced }
 }

@@ -81,7 +81,11 @@ colours, the token at its start. It must tell the story on its own:
 
 `W_ANIM_STATIC` warns when a hidden element lies over text (the static
 picture shows it, not the text) or a move ends over text (the slide
-show's end picture hides it) -- move the element off the text.
+show's end picture hides it) -- move the element off the text. A move
+`along` a connector is checked when the apply runs (the connector as
+routed), not under `--dry-run`; with `--strict` that apply fails and
+writes nothing -- let the token end beside the text (a last `to` move,
+or a connector ending at a box's edge outside its text).
 
 The op
 ------
@@ -107,8 +111,9 @@ The op
   element (or paragraph) whose first show/hide is a `show` starts hidden;
   all others are static.
 - **`highlight`**: `{el}` gives its fill a colour (default `accent2`,
-  `color` for another) until the next step brings its own fill back --
-  the element needs a solid `fill`; `{el, style: "pulse"}` pulses it once
+  `color` for another) until the next step brings its own fill back (as
+  the slide gives it: a theme colour stays the theme slot, with its
+  lighter/darker variant) -- the element needs a solid `fill`; `{el, style: "pulse"}` pulses it once
   (no fill needed). One element or a list.
 - **`move`**: `{el, to: {dx, dy}}` (inches) or `{el, to: {x, y}}` (its
   top-left corner) from where its earlier moves left it; `{el, along:
@@ -154,7 +159,9 @@ Errors
   moves along (remove the move first).
 - `W_ANIM_STATIC` -- see above. `W_MORPH_UNMATCHED` (with `slide.morph`)
   -- an element meant to morph has no partner on the slide before: it
-  fades instead; give both the same `!!name` (`el.set rename`). Tell the
+  fades instead; give both the same `!!name` (`el.set rename`).
+  `W_MORPH_HIDDEN` -- the Morph slide is hidden (a `slide.morph` copy of
+  a hidden slide stays hidden): ask the user whether to show it. Tell the
   user what the warning means for the slide show, in plain words.
 
 Example 1 -- a request through a three-tier architecture

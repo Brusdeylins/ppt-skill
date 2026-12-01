@@ -86,8 +86,12 @@ Execution Rules
   unclear, W_ANIM_STATIC (an element an exit effect hides lies over text:
   the static picture -- print, PDF -- shows it, not the text; or an
   explainer's move ends over text: the slide show's end picture hides
-  it) -> move it off the text, or let the text enter instead of the
-  cover leaving,
+  it -- a move along a connector is checked only by the real apply, not
+  by `--dry-run`, and under `--strict` that apply fails unwritten) ->
+  move it off the text, or let the text enter instead of the cover
+  leaving, W_MORPH_HIDDEN (a Morph slide is hidden, e.g. the slide.morph
+  copy of a hidden slide: its Morph never plays) -> ask the user whether
+  the slides should show,
   W_MORPH_UNMATCHED (on a Morph slide an element meant to morph has no
   partner on the slide before it: it fades instead) -> give both elements
   the same `!!name` with `el.set rename` (pptc never renames on its own),
@@ -486,7 +490,13 @@ same `!!name` (`el.set rename` on the source before `slide.morph`, or
 `el.add` name `!!...` -- written as given). `result.morph` (also on `--dry-run`) lists per Morph
 slide `pairs`, `fadeOut`, `fadeIn` -- check it says what you intend;
 W_MORPH_UNMATCHED marks an element meant to morph without a partner.
-Charts cross-fade, they do not morph. Each slide of a series must read
+Pairing without `!!` (same name, same text) is pptc's reading of what
+PowerPoint was SEEN doing -- Microsoft documents only `!!`: when a pair
+matters (the token, the box that moves), give it a `!!name`.
+A slide.morph copy of a HIDDEN slide stays hidden (W_MORPH_HIDDEN: the
+show skips it, the Morph never plays) -- ask the user whether both
+slides should be shown, then `slide.fill` `hidden: false`; never unhide
+on your own. Charts cross-fade, they do not morph. Each slide of a series must read
 on its own (print, PDF show only the states). Report to the user what
 the audience sees ("slide 4 -> 5: the boxes move into a row, the hint
 fades out").

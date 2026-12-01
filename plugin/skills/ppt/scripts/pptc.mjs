@@ -19527,7 +19527,8 @@ a step at once. Elements address by name (or a group child's path).
 element (or paragraph) whose first show/hide is a show starts hidden,
 all others stay as they are. "highlight": "style" "color" (default)
 gives the element's fill "color" (default accent2) until the next step
-brings its own fill back -- it needs a solid fill --, "pulse" pulses it
+brings its own fill back (as the slide gives it: a theme colour stays
+the slot, with its variant) -- it needs a solid fill --, "pulse" pulses it
 once. "move": "to" { "dx", "dy" } (inches) or { "x", "y" } (the
 top-left corner), from where its earlier moves left it; "along" a
 straight or elbow connector, from its start ("reverse": from its end)
@@ -19598,11 +19599,13 @@ never pairs with one without; charts cross-fade. Beyond that pptc
 reports its view of PowerPoint's undocumented matching: the same full
 name and type (a copy keeps its names) -- a shape whose text changes
 only as a "!!" pair, else it fades out and in --, else the same type
-and text or picture. result.morph (also on --dry-run): per Morph slide the "pairs"
+and text or picture (observed, not documented: "!!" when a pair
+matters). result.morph (also on --dry-run): per Morph slide the "pairs"
 (match "!!"|"name"|"content"), "fadeOut", "fadeIn". W_MORPH_UNMATCHED:
 an element meant to morph has no partner -- name both "!!name" with
 el.set rename (pptc never renames on its own; an el.add name with "!!"
-is written as given).
+is written as given). The copy of a hidden slide stays hidden:
+W_MORPH_HIDDEN (its Morph never plays; slide.fill hidden: false).
 
 Restraint: one consistent, subtle transition for a deck (or none);
 Morph for a change of state, timeline animations for build-up.
@@ -19747,7 +19750,12 @@ Options:
                     it, not the text; keep the end picture complete:
                     move it off the text or let the text enter
                     instead; or an anim.explain move ends over text:
-                    the slide show's end picture hides it),
+                    the slide show's end picture hides it -- a move
+                    along a connector is checked by the apply, not on
+                    --dry-run; under --strict it fails unwritten),
+                    W_MORPH_HIDDEN (a Morph slide is hidden -- a
+                    slide.morph copy of a hidden slide stays hidden:
+                    its Morph never plays),
                     W_MORPH_UNMATCHED (on a Morph slide an
                     element meant to morph has no partner on the slide
                     before it -- a "!!" name without its twin or twice,
@@ -44063,7 +44071,7 @@ var expand = (ctx, entry, op) => {
             effect: "changeFillColor",
             color: h.fill,
             duration: colorDuration
-          } });
+          }, ...typeof h.el.el === "string" && { ownFill: true } });
       held = highlighted;
       const visible = [];
       effects.forEach((fx, n) => {
@@ -44075,6 +44083,8 @@ var expand = (ctx, entry, op) => {
         const done = planStep(ctx, entry, one, null);
         if (fx.motion !== void 0)
           done.motion = { ...fx.motion, first: false };
+        if (fx.ownFill === true)
+          done.ownFill = true;
         planned.push(done);
         if (fx.action === "show" || fx.action === "hide") {
           const part = done.part;
@@ -44360,9 +44370,11 @@ var planMorphs = (ctx) => {
       fadeOut: out.map((a) => a.name),
       fadeIn: fadeIn.map((b) => b.name)
     });
+    const slide = slideAddrOf(ctx, entry);
+    if (entry.hidden)
+      ctx.plan.warnings.push({ code: "W_MORPH_HIDDEN", slide, message: `slide ${index} has the Morph transition but is hidden: the slide show skips it, its Morph never plays (a slide.morph copy of a hidden slide stays hidden) -- show it (slide.fill hidden: false) when the Morph is meant to play` });
     if (prev === void 0)
       return;
-    const slide = slideAddrOf(ctx, entry);
     const warn = (element, message) => {
       ctx.plan.warnings.push({ code: "W_MORPH_UNMATCHED", slide, element, message });
     };
@@ -45963,7 +45975,7 @@ var behaviours = (doc, spec) => {
       if (to !== null) {
         while (to.firstChild !== null)
           to.removeChild(to.firstChild);
-        to.appendChild(colorElement(holder.ownerDocument, spec.color));
+        to.appendChild(spec.colorEl !== void 0 ? holder.ownerDocument.importNode(spec.colorEl, true) : colorElement(holder.ownerDocument, spec.color));
       }
     }
   const amount = spec.amount === null ? null : amountOf(holder);
@@ -52279,11 +52291,49 @@ var REPLAY = {
         pass.offsets,
         step.label
       );
+      if (motion?.kind === "along")
+        pass.along.set(shape, step.label);
       for (const node2 of appendEffects(pass.slide, seq, effectSpecs(pass, { ...step, path: path11 }, shape, spid).map((spec) => ({ spec, group: 1 }))))
         pass.animRefs.push({ node: node2, shape: trigger !== null && node2.parentNode?.parentNode?.nodeName === "p:cond" ? trigger : shape });
     }
   }
 };
+var COVERED_AREA = 0.05 * 914400 * 914400;
+var coveredAtEnd = (shape, offset, inherited) => {
+  const box = slideBoxOf(shape);
+  if (box === null)
+    return [];
+  const end = { x: box.x + offset.x, y: box.y + offset.y, w: box.w, h: box.h };
+  let top = shape;
+  while (top.parentNode !== null && top.parentNode.nodeName === "p:grpSp")
+    top = top.parentNode;
+  const tree = top.parentNode;
+  if (tree === null)
+    return [];
+  const below = shapeChildren(tree);
+  const covered2 = [];
+  const visit2 = (el) => {
+    if (el.nodeName === "p:grpSp") {
+      shapeChildren(el).forEach(visit2);
+      return;
+    }
+    const name = firstElement(el, "p:cNvPr")?.getAttribute("name") ?? "";
+    const text = elements(el, "a:t").map((t) => t.textContent ?? "").join("").trim();
+    if (el.nodeName !== "p:sp" || text === "" || name.startsWith(PROMPT_BOX_PREFIX))
+      return;
+    const xf = xfrmOf(el) ?? inherited(el);
+    if (xf === null)
+      return;
+    const b = slideFrame(chainOf(el), xf);
+    const w = Math.min(end.x + end.w, b.x + b.w) - Math.max(end.x, b.x);
+    const h = Math.min(end.y + end.h, b.y + b.h) - Math.max(end.y, b.y);
+    if (w > 0 && h > 0 && w * h > COVERED_AREA)
+      covered2.push(name);
+  };
+  below.slice(0, below.indexOf(top)).forEach(visit2);
+  return covered2;
+};
+var ownFillColor = (shape) => childrenOf(childrenOf(childrenOf(shape, ["p:spPr"])[0] ?? null, ["a:solidFill"])[0] ?? null)[0] ?? null;
 var slideSizeOf = async (pkg) => {
   const size = firstElement(await pkg.xml("ppt/presentation.xml"), "p:sldSz");
   return { w: Number(size?.getAttribute("cx") ?? "12192000"), h: Number(size?.getAttribute("cy") ?? "6858000") };
@@ -52314,6 +52364,9 @@ var effectSpecs = (pass, step, shape, spid) => {
     grpId: null,
     build: null
   };
+  const own2 = step.ownFill === true ? ownFillColor(shape) : null;
+  if (own2 !== null)
+    base.colorEl = own2;
   const part = step.part;
   if (part === null)
     return [base];
@@ -52372,7 +52425,8 @@ var editSlide = async (pkg, work) => {
     renamed: /* @__PURE__ */ new Map(),
     animRefs: [],
     cleared: [],
-    offsets: /* @__PURE__ */ new Map()
+    offsets: /* @__PURE__ */ new Map(),
+    along: /* @__PURE__ */ new Map()
   };
   for (const step of entry.steps)
     await REPLAY[step.kind](pass, step);
@@ -52401,6 +52455,12 @@ var editSlide = async (pkg, work) => {
   }
   for (const shape of pass.placed?.values() ?? [])
     enter(slide, shape);
+  const endsOverText = [];
+  for (const [shape, element] of pass.along) {
+    const covers = onSlide(slide, shape) ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : [];
+    if (covers.length > 0)
+      endsOverText.push({ element, covers });
+  }
   wireHyperlinks(pkg, part, slide, rels, work.links);
   setSlideVisibility(slide, entry.hidden);
   if (entry.transition !== null)
@@ -52435,6 +52495,7 @@ var editSlide = async (pkg, work) => {
   return {
     ...repaired,
     released: [.../* @__PURE__ */ new Set([...repaired.released, ...animReleased])],
+    endsOverText,
     swaps: pass.swaps,
     pictures,
     charts: pass.charts,
@@ -58198,7 +58259,9 @@ var expectations = (states) => states.map(({
       return seq === void 0 || target === void 0 ? [] : [{ seq, target }];
     })
   } },
-  timingRepaired: defects.some((d) => d.part === part && ["refs", "anim-target", "shape-ids"].includes(d.rule)),
+  /*  the animations a repair of a dead or missing reference (an
+      effect's sound), a dead target or duplicate shape ids changed  */
+  timingRepaired: defects.some((d) => d.part === part && ["refs", "rels-dead", "anim-target", "shape-ids"].includes(d.rule)),
   /*  the transition an op sets, or one a repair of a dead or
       missing relationship (a sound) may have changed  */
   transition: entry.transition !== null || defects.some((d) => d.part === part && ["refs", "rels-dead", "rels-dup"].includes(d.rule)),
@@ -58258,6 +58321,14 @@ var editSlides = async (pkg, plan, deck, states, removed, warnings) => {
           index: i,
           title: s.entry.title
         }, message: chart.warning });
+    for (const { element, covers } of own2.endsOverText)
+      warnings.push({
+        code: "W_ANIM_STATIC",
+        slide: { id: s.entry.virtualId > 0 ? s.entry.virtualId : null, index: i, title: s.entry.title },
+        element,
+        covers: covers[0],
+        message: `'${element}' ends its moves over the text of '${covers.join("', '")}': the end picture of the slide show hides it -- let the move end beside the text`
+      });
     s.replaced = own2.replaced;
     s.runImages = own2.runImages;
     s.notesReplaced = own2.notesReplaced;
@@ -58348,7 +58419,7 @@ var newDefects = async (after, before, warnings) => {
     });
   return added.map((f) => f.text);
 };
-var executePlan = async (outFile, plan, archive) => {
+var executePlan = async (outFile, plan, archive, strict) => {
   await preflight(plan, archive);
   const inputIds = elements(await archive.xml("ppt/presentation.xml"), "p:sldId").map((s) => Number(s.getAttribute("id")));
   const pkg = await Package.open(archive.bytes, inputIds);
@@ -58364,6 +58435,9 @@ var executePlan = async (outFile, plan, archive) => {
   replaceSkipped(states, warnings);
   const untouched = untouchedParts(pkg, states);
   await editSlides(pkg, plan, deck, states, removed, warnings);
+  const lint = warnings.filter((w) => w.code === "W_ANIM_STATIC");
+  if (strict && lint.length > 0)
+    throw new PptcError("E_LINT", `${lint.length} lint finding(s) under --strict`, { warnings: lint });
   writeSlideList(pkg, deck, states, matched, removed, renumbered || deck.dropped);
   await removeSlides(pkg, removed);
   await finishPackage(pkg.zip, parts, plan.props, plan.customProps, sectionsOut(plan, deck));
@@ -58390,9 +58464,9 @@ var executePlan = async (outFile, plan, archive) => {
   const replaced = states.flatMap((s, index) => s.replaced.map((r) => ({ index, ...r })));
   return { slideCount: plan.entries.length, refIndexes, warnings, replaced };
 };
-var runSession = async (outFile, plan, archive) => {
+var runSession = async (outFile, plan, archive, strict = false) => {
   try {
-    return await withStdoutShield(() => executePlan(outFile, plan, archive));
+    return await withStdoutShield(() => executePlan(outFile, plan, archive, strict));
   } catch (err) {
     throw toPptcError(err);
   }
@@ -58538,7 +58612,7 @@ var executeOps = async (deckFile, rawDoc, opts) => {
     };
   }
   const outFile = opts.outFile ?? deckFile;
-  const session = await runSession(outFile, plan, archive);
+  const session = await runSession(outFile, plan, archive, opts.strict);
   const finalState = await readDeckState(await DeckArchive.open(outFile));
   const slides = {};
   for (const [ref, index] of Object.entries(session.refIndexes)) {

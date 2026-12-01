@@ -16,7 +16,9 @@
 **  only with the same text: one whose text changes fades out and in, as
 **  the video check of PowerPoint's slide show showed --, else the same
 **  type and the same text or picture. W_MORPH_UNMATCHED flags an element
-**  that looks meant to morph but has no partner.
+**  that looks meant to morph but has no partner, W_MORPH_HIDDEN a Morph
+**  slide the slide show skips (hidden -- the copy slide.morph makes of a
+**  hidden slide stays hidden, as slide.copy keeps it).
 */
 
 import { PptcError } from "../../infra/errors.js"
@@ -197,9 +199,15 @@ export const planMorphs = (ctx: PlanContext): MorphReport[] => {
         reports.push({ index, id: entry.virtualId > 0 ? entry.virtualId : null, by: transition.dir,
             pairs: pairs.map(([ a, b, match ]) => ({ from: a.name, to: b.name, match, ...a.kind === "chart" && { crossfade: true as const } })),
             fadeOut: out.map((a) => a.name), fadeIn: fadeIn.map((b) => b.name) })
+        const slide = slideAddrOf(ctx, entry)
+
+        /*  a hidden slide never shows: its Morph never plays  */
+        if (entry.hidden)
+            ctx.plan.warnings.push({ code: "W_MORPH_HIDDEN", slide, message: `slide ${index} has the Morph transition but is hidden: `
+                + "the slide show skips it, its Morph never plays (a slide.morph copy of a hidden slide stays hidden) -- show it "
+                + "(slide.fill hidden: false) when the Morph is meant to play" })
         if (prev === undefined)
             return
-        const slide = slideAddrOf(ctx, entry)
         const warn = (element: string, message: string): void => {
             ctx.plan.warnings.push({ code: "W_MORPH_UNMATCHED", slide, element, message } satisfies LintWarning)
         }

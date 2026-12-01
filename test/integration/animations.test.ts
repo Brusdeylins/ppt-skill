@@ -199,6 +199,27 @@ describe("verify and repair of animations naming a missing shape", () => {
         expect(elements(after, "p:audio")).toHaveLength(0)
         expect(effectOf(after, pic)).not.toBeNull()
     })
+
+    it("removes only the sound of an effect whose sound file is missing (a dead relationship)", async () => {
+        const pic = idOf(await slideDoc(deck, 0), "Bild")
+        const part = (await stateOf(deck)).slides[0]?.part as string
+        const zip = await JSZip.loadAsync(readFileSync(deck))
+        const rels = `ppt/slides/_rels/${path.posix.basename(part)}.rels`
+        zip.file(rels, (await zip.file(rels)?.async("string") ?? "").replace("</Relationships>",
+            "<Relationship Id=\"rIdDeadSnd\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio\" "
+            + "Target=\"../media/gone.wav\"/></Relationships>"))
+        const audio = "<p:audio><p:cMediaNode vol=\"80000\"><p:cTn id=\"30\" fill=\"hold\" display=\"0\"><p:stCondLst><p:cond delay=\"0\"/></p:stCondLst></p:cTn>"
+            + "<p:tgtEl><p:sndTgt r:embed=\"rIdDeadSnd\" name=\"gone.wav\"/></p:tgtEl></p:cMediaNode></p:audio>"
+        zip.file(part, (await zip.file(part)?.async("string") ?? "").replace("</p:animEffect>", `</p:animEffect>${audio}`))
+        writeFileSync(deck, await zip.generateAsync({ type: "nodebuffer" }))
+        expect((await verifyFile(deck)).join(" ")).toContain("gone.wav")
+        const warnings = await apply(deck, [ { op: "slide.add", layout: "CONTENT" } ])
+        expect(repaired(warnings).join(" ")).toContain("removed an animation")
+        const after = await slideDoc(deck, 0)
+        expect(elements(after, "p:audio")).toHaveLength(0)
+        expect(effectOf(after, pic)).not.toBeNull()
+        expect(await (await JSZip.loadAsync(readFileSync(deck))).file(rels)?.async("string")).not.toContain("rIdDeadSnd")
+    })
 })
 
 describe("edits keep the animations", () => {

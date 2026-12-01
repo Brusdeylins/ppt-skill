@@ -26,7 +26,7 @@
   groups delayed by the end of the previous one, the first group
   starting with the slide, interactive sequences, build entries per
   build group incl. paragraph and chart builds, durations scaled as
-  PowerPoint scales them). Oracle: every one of the 306 timings
+  PowerPoint scales them). Oracle: every one of the 313 timings
   PowerPoint wrote, read into the flat list and written back by pptc,
   equals PowerPoint's byte for byte (one differs by 1 ms where
   PowerPoint rounds a floating-point half).
@@ -298,10 +298,37 @@
 - **Theme color variants.** `state` reads a theme color with PowerPoint's
   lighter/darker modifiers (`lumMod`/`lumOff`, `tint`, `shade`) as the
   color it shows, not as the plain slot's.
+- **Oracle: Grow/Shrink sizes and long effects.** The PowerPoint
+  generator sets Grow/Shrink's size through its scale behaviour
+  (PowerPoint refuses `amount` on it) -- 50 %, 200 %, 400 % -- and
+  writes "after previous" effects following ones that run longer than
+  their template (a duration, a repeat, an auto-reverse); pptc writes all
+  of them back byte for byte. The generator saves its batches directly
+  into `demo/render/` and moves them.
+- **Highlights return to the theme colour.** An `anim.explain` colour
+  highlight on an existing element brings back its own fill as the slide
+  gives it -- a theme slot stays the slot, a lighter or darker variant
+  keeps its modifiers -- not the resolved RRGGBB.
+- **Moves along connectors checked.** Where an `anim.explain` move along
+  a connector ends is known only once the engine routes it: the apply
+  now warns with `W_ANIM_STATIC` when the element ends over text (the
+  connector as routed, the element's other moves after it), and under
+  `--strict` fails before writing (`E_LINT`). `--dry-run` cannot check
+  it.
+- **W_MORPH_HIDDEN.** The copy `slide.morph` makes of a hidden slide
+  stays hidden (as `slide.copy` keeps it); a slide the document gives a
+  Morph transition that is hidden warns -- the slide show skips it, its
+  Morph never plays.
+- **Fix: animation sounds of a missing file.** An effect's sound whose
+  relationship points at a missing file is repaired as one whose
+  relationship is missing (`W_REPAIRED`); the timing guard failed the
+  apply.
 - **Docs.** The date placeholder shows the current date when the deck
   opens -- `state` reads the date its field last showed; a fixed date is
   an `el.set` `text`. An unnamed chart series becomes `Series N`. Date
-  axes are not checked against a PowerPoint-made chart.
+  axes are not checked against a PowerPoint-made chart. Morph's pairing
+  without `!!` is what PowerPoint was seen doing, not documented: the
+  skill gives a pair that matters a `!!name`.
 
 ## 1.2.0
 

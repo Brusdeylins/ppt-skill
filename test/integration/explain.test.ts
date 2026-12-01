@@ -17,13 +17,14 @@
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
+import { readFileSync } from "node:fs"
 import type { Document, Element } from "@xmldom/xmldom"
 import { executeOps } from "../../src/commands/apply.js"
 import { PptcError } from "../../src/infra/errors.js"
 import { verifyFile } from "../../src/engine/verify.js"
 import { elements, firstElement, serializeElement } from "../../src/engine/xml.js"
 import type { AnimStepInfo, SlideAnimations } from "../../src/core/model.js"
-import { OPTS, apply, freshDeck, shapeNamed, slideDoc, stateOf } from "../util/elements.js"
+import { OPTS, apply, craftSlide, freshDeck, shapeNamed, slideDoc, stateOf } from "../util/elements.js"
 
 let deck: string
 
@@ -117,11 +118,11 @@ describe("anim.explain", () => {
         ])
         /*  a waited step: every effect 1.5 s after the previous step; the
             highlight colour (accent2) and its way back (the client's own
-            fill as read: accent1 resolved)  */
+            fill as the slide gives it: accent1)  */
         expect(anims.main.slice(5, 9).map((s) => s.delay)).toEqual([ 1.5, 1.5, 1.5, 1.5 ])
         expect(anims.main[3]).toMatchObject({ duration: 0.5 })
         expect(anims.main[3]?.color).toBeUndefined()
-        expect(anims.main[8]).toMatchObject({ color: "4F81BD", duration: 0.5 })
+        expect(anims.main[8]).toMatchObject({ color: "accent1", duration: 0.5 })
         expect(anims.main[0]).toMatchObject({ duration: 0.5 })
         expect(anims.main[4]).toMatchObject({ duration: 1 })
         expect(await notesOf(0)).toBe("Einleitung.\n[1] Der Server kommt.\n[3] Weiter zur DB.")
@@ -255,7 +256,7 @@ describe("anim.explain", () => {
         const main = (await animsOf(0)).main
         expect(main.map((s) => [ s.effect, s.dir ?? "", s.duration ?? 0, s.color ?? "" ])).toEqual([
             [ "wipe", "left", 1, "" ], [ "changeFillColor", "", 0.25, "C00000" ], [ "zoom", "in", 0.5, "" ], [ "lineRight", "", 2, "" ],
-            [ "changeFillColor", "", 0.25, "4F81BD" ]
+            [ "changeFillColor", "", 0.25, "accent1" ]
         ])
     })
 
@@ -270,6 +271,47 @@ describe("anim.explain", () => {
         /*  the token lies below the text: the text stays on top  */
         expect(codes(warnings, "W_ANIM_STATIC").map((w) => w.message)).toEqual([
             expect.stringContaining("'Deckel' leaves"), expect.stringMatching(/'Marke' ends its moves over the text of 'Text-/) ])
+    })
+
+    it("returns a highlighted element to its own fill as the slide gives it: a theme colour with its modifiers", async () => {
+        /*  the client darker 25% (a theme colour variant), the server in
+            a hex colour  */
+        expect(serializeElement(firstElement(shapeNamed(await slideDoc(deck, 0), "Client"), "a:solidFill") as Element))
+            .toContain("<a:schemeClr val=\"accent1\"")
+        await craftSlide(deck, 0, (xml) => {
+            const plain = "<a:schemeClr val=\"accent1\"/>"
+            const at = xml.indexOf(plain, xml.indexOf("name=\"Client-"))
+            return `${xml.slice(0, at)}<a:schemeClr val="accent1"><a:lumMod val="75000"/></a:schemeClr>${xml.slice(at + plain.length)}`
+        })
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { highlight: [ { el: "Client" }, { el: "Server" } ] }, { show: [ "Token" ] } ] } ])
+        const resets = elements(await slideDoc(deck, 0), "p:animClr").slice(2)
+            .map((clr) => serializeElement(firstElement(clr, "p:to") as Element).replace(/ xmlns:\w+="[^"]*"/g, ""))
+        expect(resets).toEqual([ "<p:to><a:schemeClr val=\"accent1\"><a:lumMod val=\"75000\"/></a:schemeClr></p:to>",
+            "<p:to><a:srgbClr val=\"4F81BD\"/></p:to>" ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("warns when a move along a connector ends over text, at apply time (W_ANIM_STATIC, --strict fails)", async () => {
+        const marker = { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "ellipse", name: "Marke", frame: { x: 12, y: 1, w: 0.4, h: 0.4 },
+            fill: "accent2" } ] }
+        const steps = [ { move: { el: "Marke", along: "Req" } }, { move: { el: "Marke", along: "Query" } } ]
+        await apply(deck, [ marker ])
+        const before = readFileSync(deck)
+        /*  on --dry-run the engine does not run: no finding yet  */
+        const explain = { op: "anim.explain", slide: "0", mode: "replace", steps }
+        expect(codes((await executeOps(deck, { ops: [ explain ] } as never, { ...OPTS, dryRun: true })).warnings, "W_ANIM_STATIC")).toEqual([])
+        await expect(executeOps(deck, { ops: [ explain ] } as never, { ...OPTS, strict: true })).rejects.toMatchObject({ code: "E_LINT" })
+        expect(readFileSync(deck).equals(before)).toBe(true)
+        /*  along Req it ends on the server's left side, along Query on
+            the top of the DB  */
+        expect(codes(await apply(deck, [ { ...explain, steps: steps.slice(0, 1) } ]), "W_ANIM_STATIC").map((w) => w.message))
+            .toEqual([ expect.stringMatching(/'Marke-[^']*' ends its moves over the text of 'Server-/) ])
+        expect(codes(await apply(deck, [ explain ]), "W_ANIM_STATIC").map((w) => w.message))
+            .toEqual([ expect.stringMatching(/'Marke-[^']*' ends its moves over the text of 'DB-/) ])
+        /*  one ending beside the text: none  */
+        expect(codes(await apply(deck, [ { ...explain, steps: [ ...steps, { move: { el: "Marke", to: { dx: 2 } } } ] } ]), "W_ANIM_STATIC"))
+            .toEqual([])
     })
 
     it("keeps the explainer consistent through el.rm, slide.copy and slide.morph", async () => {

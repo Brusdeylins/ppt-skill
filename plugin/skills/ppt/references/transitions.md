@@ -97,6 +97,9 @@ paths included) and gives the copy the Morph transition (`by` default
 `object`, `duration` default 1 s). `ref` names the copy for later ops
 (e.g. a new title, notes). `by: "word"` / `"char"` morphs the words /
 characters of matching text (a sentence re-ordered, a word swapped).
+The copy of a HIDDEN slide stays hidden (as `slide.copy` keeps it):
+`W_MORPH_HIDDEN` -- the slide show skips it and the Morph never plays;
+ask the user, then `slide.fill` `hidden: false` on the slides to show.
 
 Pairing -- which elements morph:
 

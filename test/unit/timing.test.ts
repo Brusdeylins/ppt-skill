@@ -79,6 +79,17 @@ describe("timing oracle (PowerPoint's own XML)", () => {
         expect(unknown).toEqual([])
     })
 
+    it("holds Grow/Shrink sizes and 'after previous' effects following longer ones (1.3 phase 5)", () => {
+        const specs = (prefix: string): { amount: number | null }[] => {
+            const o = oracle.find((x) => x.name.startsWith(prefix))
+            expect(o, prefix).toBeDefined()
+            return readTiming(slideWith((o as { timing: string }).timing)).main.map((e) => ({ amount: e.spec?.amount ?? null }))
+        }
+        expect([ 8, 9, 10 ].map((n) => specs(`gen-05.pptx#${n} grow shrink`)[0]?.amount)).toEqual([ 200, 50, 400 ])
+        for (const n of [ 11, 12, 13, 14 ])
+            expect(specs(`gen-05.pptx#${n} `).length).toBeGreaterThan(1)
+    })
+
     it("writes every timing back byte for byte", () => {
         const differ: string[] = []
         for (const o of oracle) {
