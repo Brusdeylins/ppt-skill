@@ -33,7 +33,11 @@
 **  kept and a copied slide, pinned by the comment parts (GUIDs and
 **  times masked) and what `state` reads back; text.replace in a crafted
 **  SmartArt graphic (data and drawing alike, on a copy, after a removal),
-**  pinned by both parts and the nodes `state` reads back.
+**  pinned by both parts and the nodes `state` reads back. Phase 5c:
+**  combination charts (a line on the secondary axis formatted by
+**  `axes.y2`, areas, stacked columns and lines on one axis) added and
+**  regrouped in place by el.set `data`, pinned by the groups and axes of
+**  each chart part and what `state` reads back.
 */
 
 import { describe, expect, it } from "vitest"
@@ -445,6 +449,51 @@ describe("golden 1.3 features", () => {
             prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), replacements: result.result.replacements ?? null, parts,
                 nodes: state.slides.map((sl) => sl.shapes.find((sh) => sh.smartArt !== undefined)?.smartArt ?? null),
                 fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+    /*  phase 5c: combination charts  */
+    it("combines chart types and axes on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-charts.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const columns = { type: "column", categories: [ "Q1", "Q2", "Q3" ], series: [ { name: "Umsatz", values: [ 10, 20, 30 ] },
+            { name: "Marge", values: [ 0.1, 0.15, 0.2 ] } ] }
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "DEFAULT", ref: "c" }, { op: "el.add", slide: "$c", elements: [
+                { type: "chart", name: "Kombi", frame: { x: 0.5, y: 0.5, w: 6, h: 3.5 }, data: { ...columns, labels: { position: "center" },
+                    series: [ columns.series[0], { ...columns.series[1], type: "line", axis: "secondary" } ],
+                    axes: { y: { title: "EUR" }, y2: { title: "Marge", min: 0, max: 0.5, format: "0%" } } } },
+                { type: "chart", name: "Mix", frame: { x: 6.7, y: 0.5, w: 6, h: 3.5 }, data: { type: "line", categories: [ "a", "b" ],
+                    series: [ { name: "L", values: [ 1, 2 ] }, { name: "S", values: [ 2, 1 ], type: "columnStacked" },
+                        { name: "F", values: [ 3, 3 ], type: "area" } ] } },
+                { type: "chart", name: "Saeulen", frame: { x: 0.5, y: 4.2, w: 6, h: 3 }, data: columns } ] } ] },
+            /*  in place: a series to a line on the secondary axis, another
+                back to columns  */
+            { ops: [ { op: "el.set", slide: "0", name: "Saeulen", data: { series: [ columns.series[0],
+                { ...columns.series[1], type: "line", axis: "secondary" } ] } },
+            { op: "el.set", slide: "0", name: "Kombi", data: { series: [ columns.series[0], { ...columns.series[1], type: "column",
+                axis: "primary" } ] } } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const parts: Record<string, string[]> = {}
+            for (const name of Object.keys(zip.files).filter((f) => /^ppt\/charts\/chart\d+\.xml$/.test(f)).sort()) {
+                const plot = elements(parseXml(await (zip.file(name) as JSZip.JSZipObject).async("string")), "c:plotArea")[0] as Element
+                parts[name] = [ ...elements(plot, "c:ser").map((ser) => `ser ${(ser.parentNode as Element).nodeName} `
+                    + `${firstElement(ser, "c:v")?.textContent ?? ""}: ${[ ...(ser.parentNode as Element).childNodes ]
+                        .filter((c) => c.nodeName === "c:axId").map((c) => (c as Element).getAttribute("val")).join(",")}`),
+                ...[ "c:valAx", "c:catAx" ].flatMap((tag) => elements(plot, tag).map((ax) => `${tag} ${[ "c:axId", "c:delete", "c:axPos",
+                    "c:crossAx", "c:crosses" ].map((t) => firstElement(ax, t)?.getAttribute("val") ?? "-").join(" ")} `
+                    + `${firstElement(ax, "c:numFmt")?.getAttribute("formatCode") ?? "-"} ${elements(ax, "a:t").map((t) => t.textContent).join("")}`)) ]
+            }
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), parts,
+                charts: state.slides[0]?.shapes.map((sh) => sh.chart ?? null), fingerprint: await fingerprint(deck) })
         }
         expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
             .toMatchSnapshot()

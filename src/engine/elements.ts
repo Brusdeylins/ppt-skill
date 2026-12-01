@@ -18,9 +18,11 @@ import type { Document, Element } from "@xmldom/xmldom"
 import type JSZip from "jszip"
 import { inchToEmu } from "../core/model.js"
 import { layoutTable } from "../core/table-grid.js"
-import { SCHEME_COLORS, isSchemeColor, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
+import { SCHEME_COLORS, isSchemeColor, seriesTypeOf, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
     type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
 import { fitImage, imageSize, type ImageSize } from "./image-size.js"
+import { seriesOf } from "./chart.js"
+import { placeSeries, seriesOnSecondary, type SeriesKind } from "./chart-groups.js"
 import { BASELINE, finishText, runsOf, setClickLink, setColumns } from "./text.js"
 import { ThemeResolver } from "./theme.js"
 import { NS_A, elements, firstElement } from "./xml.js"
@@ -457,16 +459,19 @@ const chartOptions = (c: ChartData): Record<string, unknown> => {
  *  format onto the x value axis of a scatter or bubble chart as well; the
  *  x axis gets its own (`General` unless `axes.x.format` is given). An
  *  area chart gets its grouping, which PptxGenJS 4.0.1 writes for
- *  `stacked` only (percent-stacked areas would draw as standard ones).
+ *  `stacked` only (percent-stacked areas would draw as standard ones). A
+ *  combination chart is generated as a chart of its type: the series of
+ *  another type or on the secondary axis then move into their groups
+ *  (`chart-groups.ts`), the secondary axis takes `axes.y2`.
  *
  *  @param doc - the chart part DOM (changed in place)
  *  @param chart - the chart payload
  *  @returns true when the part changed
  */
 export const finishChart = (doc: Document, chart: ChartData): boolean => {
+    let changed = false
     if (chart.type === "area" || chart.type === "areaStacked") {
         const grouping = chart.stacked === "percent" ? "percentStacked" : chart.type === "areaStacked" ? "stacked" : null
-        let changed = false
         for (const area of grouping === null ? [] : elements(doc, "c:areaChart")) {
             let el = firstElement(area, "c:grouping")
             if (el === null) {
@@ -479,10 +484,26 @@ export const finishChart = (doc: Document, chart: ChartData): boolean => {
                 changed = true
             }
         }
-        return changed
     }
+    /*  a combination: the series of another type or on the secondary
+        axis move into their groups  */
+    if (chart.series.some((s) => s.type !== undefined || s.axis !== undefined))
+        changed = placeSeries(doc, seriesOf(doc), chart.series.map((s) => ({
+            type: (s.type ?? seriesTypeOf(chart.type)) as SeriesKind,
+            axis: s.axis ?? "primary"
+        })), { smooth: chart.smooth, y2: chart.axes?.y2 }) || changed
+    /*  the labels of the secondary axis' series in its format (else their
+        own): the chart's label format of PptxGenJS (#,##0) suits the
+        primary axis' numbers only  */
+    if (chart.labels !== undefined && chart.labels.format === undefined)
+        for (const ser of seriesOf(doc).filter(seriesOnSecondary))
+            for (const numFmt of [ ...elements(ser, "c:dLbls"), ...elements(ser.parentNode as Element, "c:dLbls")
+                .filter((d) => d.parentNode === ser.parentNode) ].flatMap((d) => elements(d, "c:numFmt"))) {
+                numFmt.setAttribute("formatCode", chart.axes?.y2?.format ?? "General")
+                numFmt.setAttribute("sourceLinked", "0")
+            }
     if (chart.type !== "scatter" && chart.type !== "bubble")
-        return false
+        return changed
     /*  PptxGenJS writes the x axis first  */
     const numFmt = elements(doc, "c:valAx").map((ax) => firstElement(ax, "c:numFmt"))[0] ?? null
     if (numFmt === null)

@@ -12,6 +12,7 @@
 import type { Document, Element } from "@xmldom/xmldom"
 import type { ChartInfo, ChartSeriesInfo } from "../core/model.js"
 import { childOf, childrenOf, firstElement } from "./xml.js"
+import { seriesOnSecondary } from "./chart-groups.js"
 
 /**  the chart group elements of a plot area with their el.add type name
      (null: named by the bar direction and grouping)  */
@@ -135,8 +136,10 @@ export const readChart = (doc: Document): ChartInfo | null => {
     const groups = chartGroups(doc)
     if (groups.length === 0)
         return null
-    const type = [ ...new Set(groups.map(groupType)) ].join("+")
+    /*  the chart's type is its first series' (a combination names the
+        others' own)  */
     const series = seriesOf(doc)
+    const type = groupType(series[0]?.parentNode as Element | undefined ?? groups[0] as Element)
     const out = { type } as ChartInfo
     const first = series.find((ser) => !isXyGroup(ser.parentNode as Element))
     if (first !== undefined) {
@@ -163,6 +166,11 @@ export const readChart = (doc: Document): ChartInfo | null => {
             if (values !== undefined)
                 info.values = values
         }
+        const own = groupType(ser.parentNode as Element)
+        if (own !== type)
+            info.type = own
+        if (seriesOnSecondary(ser))
+            info.axis = "secondary"
         out.series.push(info)
     }
     return out

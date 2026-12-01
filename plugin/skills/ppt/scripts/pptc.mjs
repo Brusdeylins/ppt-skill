@@ -19655,7 +19655,8 @@ Options:
                    the text language (lang), a
                    picture's media file name (image), a chart's data
                    (chart: type, categories, series with name and
-                   values -- x/y/size on scatter/bubble), a SmartArt
+                   values -- x/y/size on scatter/bubble; a combination's
+                   series their own type and axis: secondary), a SmartArt
                    graphic's layout and nodes (smartArt: layout, nodes
                    with text and level; also on the text level), and -- for a body
                    with explicit run formatting or links -- its
@@ -20004,8 +20005,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                chart: "data": { "type", "categories", "series", "title",
                  "colors", "legend": true|top|bottom|left|right,
                  "labels": { "value", "percent", "format", "position" },
-                 "axes": { "x": { "title", "min", "max", "format" }, "y" },
-                 "stacked": "percent", "smooth", "holeSize" }
+                 "axes": { "x": { "title", "min", "max", "format" }, "y",
+                   "y2" (the secondary axis) },
+                 "stacked": "percent", "smooth", "holeSize" }; combination:
+                 a series of a column/line/area chart takes "type":
+                 column|columnStacked|line|area|areaStacked and "axis":
+                 primary|secondary (one group per type and axis, the
+                 secondary axis on the right; >= 1 series primary)
                image: "path", "fit": stretch|crop|contain (contain: the
                  frame stays, the whole image fits inside it), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
@@ -20105,8 +20111,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    series is "Series N"); caches, formulas and the embedded
                    workbook follow, type/format/colours/labels stay; a new
                    series copies the last one (next colour), trailing
-                   ones go; read the data first ('state --level full'),
-                   wrong shapes: E_SCHEMA,
+                   ones go; a series' "type"/"axis" moves it into the
+                   group of that type and axis (combination charts; a
+                   series without them stays); read the data first
+                   ('state --level full'), wrong shapes: E_SCHEMA,
                  "zOrder": front|back|forward|backward (any element; in
                    op order, after the document's new elements; a group
                    child within its group),
@@ -24564,7 +24572,7 @@ function defineLazyInternal(inst, key, compute) {
     }
   });
 }
-function installLazyProp(inst, key, make2, enumerable) {
+function installLazyProp(inst, key, make3, enumerable) {
   const proto = claim(inst, key);
   if (!proto)
     return;
@@ -24573,7 +24581,7 @@ function installLazyProp(inst, key, make2, enumerable) {
     get() {
       const desc = { configurable: true, writable: true, enumerable, value: void 0 };
       Object.defineProperty(this, key, desc);
-      desc.value = make2(this);
+      desc.value = make3(this);
       Object.defineProperty(this, key, desc);
       return desc.value;
     },
@@ -24755,12 +24763,12 @@ var $ZodError = $constructor("$ZodError", initializer);
 var $ZodRealError = $constructor("$ZodError", initializer, void 0, {
   Parent: Error
 });
-function node(obj, key, make2) {
+function node(obj, key, make3) {
   if (!Object.prototype.hasOwnProperty.call(obj, key)) {
     if (key === "__proto__") {
-      Object.defineProperty(obj, key, { value: make2(), writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(obj, key, { value: make3(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj[key] = make2();
+      obj[key] = make3();
     }
   }
   return obj[key];
@@ -40341,12 +40349,12 @@ __export(checks_exports2, {
 
 // node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
-function _lazyMethod(proto, key, make2) {
+function _lazyMethod(proto, key, make3) {
   Object.defineProperty(proto, key, {
     configurable: true,
     enumerable: false,
     get() {
-      const value = make2(this);
+      const value = make3(this);
       Object.defineProperty(this, key, { value, configurable: true, writable: true });
       return value;
     },
@@ -43069,6 +43077,9 @@ var ChartTypeSchema = external_exports.enum([
   "scatter",
   "bubble"
 ]);
+var SeriesTypeSchema = external_exports.enum(["column", "columnStacked", "line", "area", "areaStacked"]);
+var COMBINABLE = ["column", "columnStacked", "line", "lineMarkers", "area", "areaStacked"];
+var SeriesAxisSchema = external_exports.enum(["primary", "secondary"]);
 var LabelPositionSchema = external_exports.enum([
   "center",
   "insideEnd",
@@ -43102,6 +43113,7 @@ var labelFamily = (type, stacked2) => {
     return "line";
   return type === "pie" ? "pie" : null;
 };
+var seriesTypeOf = (type) => type === "lineMarkers" ? "line" : type;
 var ChartSchema = external_exports.object({
   type: ChartTypeSchema,
   categories: external_exports.array(external_exports.union([XmlStringSchema, external_exports.number()])).optional(),
@@ -43110,7 +43122,12 @@ var ChartSchema = external_exports.object({
     values: external_exports.array(external_exports.number()).optional(),
     x: external_exports.array(external_exports.number()).optional(),
     y: external_exports.array(external_exports.number()).optional(),
-    size: external_exports.array(external_exports.number()).optional()
+    size: external_exports.array(external_exports.number()).optional(),
+    /**  the series as columns, a line or an area (default: the
+         chart's type)  */
+    type: SeriesTypeSchema.optional(),
+    /**  the value axis it is plotted against (default `primary`)  */
+    axis: SeriesAxisSchema.optional()
   }).strict()).min(1),
   title: XmlStringSchema.optional(),
   colors: external_exports.array(ColorSchema).optional(),
@@ -43125,8 +43142,9 @@ var ChartSchema = external_exports.object({
     format: XmlStringSchema.min(1).optional(),
     position: LabelPositionSchema.optional()
   }).strict().optional(),
-  /**  x = category axis (the x value axis of scatter/bubble), y = value axis  */
-  axes: external_exports.object({ x: AxisSchema.optional(), y: AxisSchema.optional() }).strict().optional(),
+  /**  x = category axis (the x value axis of scatter/bubble), y = value
+       axis, y2 = the secondary value axis of a combination chart  */
+  axes: external_exports.object({ x: AxisSchema.optional(), y: AxisSchema.optional(), y2: AxisSchema.optional() }).strict().optional(),
   /**  bar/column/area: stack the series to 100%  */
   stacked: external_exports.literal("percent").optional(),
   /**  line: smoothed lines  */
@@ -43148,17 +43166,32 @@ var ChartSchema = external_exports.object({
       issue2(["axes", key], "'min' must be below 'max'");
   if (c.labels?.percent === true && c.type !== "pie" && c.type !== "doughnut")
     issue2(["labels", "percent"], "percent labels need a pie or doughnut chart");
+  const combined = c.series.some((s) => s.type !== void 0 && s.type !== seriesTypeOf(c.type) || s.axis === "secondary");
+  c.series.forEach((s, i) => {
+    for (const field of ["type", "axis"])
+      if (s[field] !== void 0 && !COMBINABLE.includes(c.type))
+        issue2(["series", i, field], `a series '${field}' needs a ${COMBINABLE.join(", ")} chart (a ${c.type} chart combines with no other type)`);
+  });
+  if (c.series.every((s) => s.axis === "secondary"))
+    issue2(["series"], "at least one series stays on the primary axis");
+  if (c.axes?.y2 !== void 0 && !c.series.some((s) => s.axis === "secondary"))
+    issue2(["axes", "y2"], "a secondary axis (y2) needs a series with axis 'secondary'");
   const position = c.labels?.position;
-  if (position !== void 0) {
-    const family2 = labelFamily(c.type, c.stacked !== void 0);
+  const kinds = [.../* @__PURE__ */ new Set([c.type, ...c.series.flatMap((s) => s.type === void 0 ? [] : [s.type])])];
+  for (const kind of position === void 0 ? [] : kinds) {
+    const family2 = labelFamily(kind, c.stacked !== void 0);
     const allowed = family2 === null ? [] : LABEL_POSITIONS[family2] ?? [];
-    if (!allowed.includes(position))
-      issue2(["labels", "position"], allowed.length === 0 ? `a ${c.type} chart takes no label position` : `a ${c.stacked !== void 0 ? "percent-stacked " : ""}${c.type} chart takes the label positions ${allowed.join(", ")}`);
+    if (!allowed.includes(position)) {
+      issue2(["labels", "position"], allowed.length === 0 ? `a ${kind} ${kind === c.type ? "chart" : "series"} takes no label position` : `a ${c.stacked !== void 0 ? "percent-stacked " : ""}${kind} ${kind === c.type ? "chart" : "series"} takes the label positions ${allowed.join(", ")}`);
+      break;
+    }
   }
   if (c.stacked !== void 0 && !["bar", "barStacked", "column", "columnStacked", "area", "areaStacked"].includes(c.type))
     issue2(["stacked"], "percent stacking needs a bar, column or area chart");
-  if (c.smooth !== void 0 && !["line", "lineMarkers"].includes(c.type))
-    issue2(["smooth"], "smoothing needs a line chart");
+  else if (c.stacked !== void 0 && combined)
+    issue2(["stacked"], "percent stacking needs one series type on one axis -- not a combination");
+  if (c.smooth !== void 0 && !["line", "lineMarkers"].includes(c.type) && !c.series.some((s) => s.type === "line"))
+    issue2(["smooth"], "smoothing needs a line chart (or a line series)");
   if (xy)
     c.series.forEach((s, i) => {
       if (s.x === void 0 || s.y === void 0 || s.x.length !== s.y.length)
@@ -43178,7 +43211,12 @@ var ChartDataPatchSchema = external_exports.object({
     values: external_exports.array(external_exports.number().nullable()).min(1).optional(),
     x: external_exports.array(external_exports.number().nullable()).min(1).optional(),
     y: external_exports.array(external_exports.number().nullable()).min(1).optional(),
-    size: external_exports.array(external_exports.number().nullable()).min(1).optional()
+    size: external_exports.array(external_exports.number().nullable()).min(1).optional(),
+    /**  the series as columns, a line or an area; default: as it
+         is (a new series: as the one before it)  */
+    type: SeriesTypeSchema.optional(),
+    /**  the value axis it is plotted against; default: as it is  */
+    axis: SeriesAxisSchema.optional()
   }).strict()).min(1)
 }).strict().superRefine((d, ctx) => {
   const issue2 = (path11, message) => {
@@ -43192,6 +43230,8 @@ var ChartDataPatchSchema = external_exports.object({
       issue2(["series", i], "a series gives 'values' (category chart) or 'x' and 'y' (scatter, bubble)");
     else if (xy && s.values !== void 0)
       issue2(["series", i, "values"], "a series gives either 'values' or 'x' and 'y', not both");
+    else if (xy && (s.type !== void 0 || s.axis !== void 0))
+      issue2(["series", i], "a scatter or bubble series takes no 'type' or 'axis'");
     else if (xy && (s.x === void 0 || s.y === void 0 || s.x.length !== s.y.length))
       issue2(["series", i], "a scatter or bubble series needs 'x' and 'y' of the same length");
     else if (xy && JSON.stringify(s.x) !== JSON.stringify(d.series[0]?.x))
@@ -43561,10 +43601,18 @@ var checkChartData = (name, chart, data) => {
   const fail = (message) => {
     throw new PptcError("E_SCHEMA", `chart '${name}' ${message}`);
   };
-  const kinds = chart.type.split("+");
+  const kinds = chart.kinds;
   const xy = kinds.filter((k) => k === "scatter" || k === "bubble");
   if (xy.length > 0 && xy.length < kinds.length)
-    fail(`combines ${chart.type} -- its data cannot be set, rebuild it (el.rm + el.add)`);
+    fail(`combines ${kinds.join(" and ")} -- its data cannot be set, rebuild it (el.rm + el.add)`);
+  if (data.series.some((s) => s.type !== void 0 || s.axis !== void 0)) {
+    const other = kinds.filter((k) => !SeriesTypeSchema.options.includes(k));
+    if (other.length > 0)
+      fail(`is a ${other.join(" and ")} chart -- a series 'type' or 'axis' applies to charts of ${SeriesTypeSchema.options.join(", ")} series only`);
+    const axes = data.series.map((s, i) => s.axis ?? chart.placements[Math.min(i, chart.placements.length - 1)]?.axis ?? "primary");
+    if (axes.every((a) => a === "secondary"))
+      fail("would have no series on the primary axis -- keep at least one series there");
+  }
   if (chart.series === 0)
     fail("has no series to take the format from -- rebuild it (el.rm + el.add)");
   const bubble = kinds.includes("bubble");
@@ -43593,33 +43641,49 @@ var chartFacts = (shape, edits) => {
   const chart = shape.chart;
   if (chart === void 0)
     return null;
+  const placements = chart.series.map((s) => ({ type: s.type ?? chart.type, axis: s.axis ?? "primary" }));
   const facts = {
     type: chart.type,
+    kinds: [...new Set(placements.map((p2) => p2.type))],
     categories: chart.categories?.length ?? null,
     multiLevel: chart.multiLevel === true,
-    series: chart.series.length
+    series: chart.series.length,
+    placements
   };
+  if (facts.kinds.length === 0)
+    facts.kinds = [chart.type];
   for (const edit of edits)
     if (edit.name === shape.name && edit.set.data !== void 0) {
       facts.categories = edit.set.data.categories?.length ?? facts.categories;
       facts.series = edit.set.data.series.length;
+      facts.placements = edit.set.data.series.map((s, i) => {
+        const was = facts.placements[Math.min(i, facts.placements.length - 1)] ?? { type: chart.type, axis: "primary" };
+        return { type: s.type ?? was.type, axis: s.axis ?? was.axis };
+      });
+      facts.kinds = [...new Set(facts.placements.map((p2) => p2.type))];
     }
   return facts;
 };
 var patchChart = (spec, data, name) => {
+  const old = spec.data.series;
+  const placements = old.map((s) => ({ type: s.type ?? seriesTypeOf(spec.data.type), axis: s.axis ?? "primary" }));
   checkChartData(name, {
     type: spec.data.type,
+    kinds: [...new Set(placements.map((p2) => p2.type))],
     categories: spec.data.categories?.length ?? null,
     multiLevel: false,
-    series: spec.data.series.length
+    series: old.length,
+    placements
   }, data);
   if (data.series.some((s) => [s.values, s.x, s.y, s.size].some((v) => v?.includes(null) === true)))
     throw new PptcError("E_SCHEMA", `chart '${name}' is added in this document -- give its points as numbers (an empty point, null, applies to an existing chart)`);
-  const parsed = ChartSchema.safeParse({
-    ...spec.data,
-    ...data.categories !== void 0 && { categories: data.categories },
-    series: data.series
+  const series = data.series.map((s, i) => {
+    const was = old[Math.min(i, old.length - 1)];
+    const type = s.type ?? was?.type;
+    const axis = s.axis ?? was?.axis;
+    return { ...s, ...type !== void 0 && { type }, ...axis !== void 0 && { axis } };
   });
+  const parsed = ChartSchema.safeParse({ ...spec.data, ...data.categories !== void 0 && { categories: data.categories }, series });
   if (!parsed.success) {
     const issue2 = parsed.error.issues[0];
     throw new PptcError("E_SCHEMA", `chart '${name}': ${issue2?.path.join(".") ?? ""} ${issue2?.message ?? "invalid data"}`.trim());
@@ -45767,8 +45831,382 @@ var modifiedColor = (hex3, color) => {
   return rgb.map((c) => Math.round(Math.min(1, Math.max(0, c)) * 255).toString(16).padStart(2, "0")).join("").toUpperCase();
 };
 
+// src/engine/chart-groups.ts
+var NS_C = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+var NS_A2 = "http://schemas.openxmlformats.org/drawingml/2006/main";
+var GROUP_OF = {
+  column: { tag: "c:barChart", grouping: "clustered" },
+  columnStacked: { tag: "c:barChart", grouping: "stacked" },
+  line: { tag: "c:lineChart", grouping: "standard" },
+  area: { tag: "c:areaChart", grouping: "standard" },
+  areaStacked: { tag: "c:areaChart", grouping: "stacked" }
+};
+var RANK = { "c:areaChart": 0, "c:barChart": 1, "c:lineChart": 2 };
+var AXES = ["c:valAx", "c:catAx", "c:dateAx", "c:serAx"];
+var GROUPS = [
+  "c:barChart",
+  "c:bar3DChart",
+  "c:lineChart",
+  "c:line3DChart",
+  "c:pieChart",
+  "c:pie3DChart",
+  "c:ofPieChart",
+  "c:doughnutChart",
+  "c:areaChart",
+  "c:area3DChart",
+  "c:radarChart",
+  "c:scatterChart",
+  "c:bubbleChart",
+  "c:stockChart",
+  "c:surfaceChart",
+  "c:surface3DChart"
+];
+var SERIES_ORDER = {
+  "c:barChart": [
+    "c:idx",
+    "c:order",
+    "c:tx",
+    "c:spPr",
+    "c:invertIfNegative",
+    "c:pictureOptions",
+    "c:dPt",
+    "c:dLbls",
+    "c:trendline",
+    "c:errBars",
+    "c:cat",
+    "c:val",
+    "c:shape",
+    "c:extLst"
+  ],
+  "c:lineChart": [
+    "c:idx",
+    "c:order",
+    "c:tx",
+    "c:spPr",
+    "c:marker",
+    "c:dPt",
+    "c:dLbls",
+    "c:trendline",
+    "c:errBars",
+    "c:cat",
+    "c:val",
+    "c:smooth",
+    "c:extLst"
+  ],
+  "c:areaChart": [
+    "c:idx",
+    "c:order",
+    "c:tx",
+    "c:spPr",
+    "c:pictureOptions",
+    "c:dPt",
+    "c:dLbls",
+    "c:trendline",
+    "c:errBars",
+    "c:cat",
+    "c:val",
+    "c:extLst"
+  ]
+};
+var KEPT = ["c:idx", "c:order", "c:tx", "c:dLbls", "c:trendline", "c:errBars", "c:cat", "c:val", "c:extLst"];
+var LABEL_POSITIONS2 = {
+  clustered: ["ctr", "inEnd", "inBase", "outEnd"],
+  stacked: ["ctr", "inEnd", "inBase"],
+  "c:lineChart": ["ctr", "l", "r", "t", "b"],
+  "c:areaChart": []
+};
+var make = (doc, name, val) => {
+  const el = doc.createElementNS(name.startsWith("a:") ? NS_A2 : NS_C, name);
+  if (val !== void 0)
+    el.setAttribute("val", val);
+  return el;
+};
+var valOf = (parent, name) => childOf(parent, [name])?.getAttribute("val") ?? null;
+var plotAreaOf = (doc) => firstElement(doc, "c:plotArea");
+var groupsOf = (plotArea) => childrenOf(plotArea, GROUPS);
+var primaryValAxis = (plotArea) => valOf(childOf(plotArea, ["c:valAx"]), "c:axId");
+var axIdsOf = (group) => childrenOf(group, ["c:axId"]).map((a) => a.getAttribute("val") ?? "");
+var onSecondary = (group, primary) => primary !== null && !axIdsOf(group).includes(primary);
+var kindOfGroup = (group) => {
+  const grouping = valOf(group, "c:grouping");
+  if (group.nodeName === "c:barChart")
+    return valOf(group, "c:barDir") === "bar" ? null : grouping === "stacked" ? "columnStacked" : "column";
+  if (group.nodeName === "c:lineChart")
+    return "line";
+  if (group.nodeName === "c:areaChart")
+    return grouping === "stacked" ? "areaStacked" : "area";
+  return null;
+};
+var seriesOnSecondary = (ser) => {
+  const group = ser.parentNode;
+  const plotArea = group?.parentNode;
+  return group !== null && onSecondary(group, primaryValAxis(plotArea ?? null));
+};
+var seriesColor = (ser) => {
+  const spPr = childOf(ser, ["c:spPr"]);
+  const fill = childOf(childOf(spPr, ["a:solidFill"]), ["a:srgbClr", "a:schemeClr", "a:sysClr", "a:prstClr"]);
+  const line = childOf(childOf(childOf(spPr, ["a:ln"]), ["a:solidFill"]), ["a:srgbClr", "a:schemeClr", "a:sysClr", "a:prstClr"]);
+  return ser.parentNode?.nodeName === "c:lineChart" ? line ?? fill : fill ?? line;
+};
+var solidFill = (doc, color) => {
+  const fill = make(doc, "a:solidFill");
+  fill.appendChild(color.cloneNode(true));
+  return fill;
+};
+var lineOf = (doc, color, width) => {
+  const ln = make(doc, "a:ln");
+  ln.setAttribute("w", width);
+  ln.setAttribute("cap", "flat");
+  if (color !== null)
+    ln.appendChild(solidFill(doc, color));
+  ln.appendChild(make(doc, "a:prstDash", "solid"));
+  ln.appendChild(make(doc, "a:round"));
+  return ln;
+};
+var sanitizeLabels = (scope, tag2, grouping) => {
+  const allowed = LABEL_POSITIONS2[tag2 === "c:barChart" ? grouping : tag2] ?? [];
+  for (const pos of elements(scope, "c:dLblPos"))
+    if (!allowed.includes(pos.getAttribute("val") ?? ""))
+      pos.parentNode?.removeChild(pos);
+};
+var convertSeries = (doc, ser, tag2, grouping, smooth) => {
+  const color = seriesColor(ser);
+  const out = make(doc, "c:ser");
+  const parts = /* @__PURE__ */ new Map();
+  for (const child of childrenOf(ser).filter((c) => KEPT.includes(c.nodeName)))
+    parts.set(child.nodeName, [...parts.get(child.nodeName) ?? [], child]);
+  if (tag2 !== "c:areaChart" && (parts.get("c:errBars")?.length ?? 0) > 1)
+    parts.set("c:errBars", (parts.get("c:errBars") ?? []).slice(0, 1));
+  const spPr = make(doc, "c:spPr");
+  if (tag2 === "c:lineChart")
+    spPr.appendChild(lineOf(doc, color, "25400"));
+  else if (color !== null)
+    spPr.appendChild(solidFill(doc, color));
+  parts.set("c:spPr", [spPr]);
+  if (tag2 === "c:barChart")
+    parts.set("c:invertIfNegative", [make(doc, "c:invertIfNegative", "0")]);
+  if (tag2 === "c:lineChart") {
+    const marker = make(doc, "c:marker");
+    marker.appendChild(make(doc, "c:symbol", "circle"));
+    marker.appendChild(make(doc, "c:size", "6"));
+    const markerPr = make(doc, "c:spPr");
+    if (color !== null)
+      markerPr.appendChild(solidFill(doc, color));
+    markerPr.appendChild(lineOf(doc, color, "9525"));
+    marker.appendChild(markerPr);
+    parts.set("c:marker", [marker]);
+    parts.set("c:smooth", [make(doc, "c:smooth", smooth ? "1" : "0")]);
+  }
+  for (const name of SERIES_ORDER[tag2] ?? [])
+    for (const child of parts.get(name) ?? [])
+      out.appendChild(child);
+  sanitizeLabels(out, tag2, grouping);
+  return out;
+};
+var AFTER_SERIES = [
+  "c:dLbls",
+  "c:gapWidth",
+  "c:overlap",
+  "c:serLines",
+  "c:dropLines",
+  "c:hiLowLines",
+  "c:upDownBars",
+  "c:marker",
+  "c:smooth",
+  "c:axId",
+  "c:extLst"
+];
+var insertSeries = (group, ser) => {
+  const order = Number(valOf(ser, "c:order") ?? "0");
+  const before = childrenOf(group, ["c:ser"]).find((s) => Number(valOf(s, "c:order") ?? "0") > order) ?? childrenOf(group).find((c) => AFTER_SERIES.includes(c.nodeName)) ?? null;
+  group.insertBefore(ser, before);
+};
+var newGroup = (doc, kind, axes, labels) => {
+  const { tag: tag2, grouping } = GROUP_OF[kind];
+  const group = make(doc, tag2);
+  if (tag2 === "c:barChart")
+    group.appendChild(make(doc, "c:barDir", "col"));
+  group.appendChild(make(doc, "c:grouping", grouping));
+  group.appendChild(make(doc, "c:varyColors", "0"));
+  if (labels !== null) {
+    const copy = labels.cloneNode(true);
+    sanitizeLabels(copy, tag2, grouping);
+    group.appendChild(copy);
+  }
+  if (tag2 === "c:barChart") {
+    group.appendChild(make(doc, "c:gapWidth", "150"));
+    if (grouping === "stacked")
+      group.appendChild(make(doc, "c:overlap", "100"));
+  }
+  if (tag2 === "c:lineChart")
+    group.appendChild(make(doc, "c:marker", "1"));
+  for (const id of axes)
+    group.appendChild(make(doc, "c:axId", id));
+  return group;
+};
+var axisTitle = (doc, text) => {
+  const title = make(doc, "c:title");
+  const tx = make(doc, "c:tx");
+  const rich = make(doc, "c:rich");
+  const bodyPr = make(doc, "a:bodyPr");
+  bodyPr.setAttribute("rot", "-5400000");
+  bodyPr.setAttribute("vert", "horz");
+  rich.appendChild(bodyPr);
+  rich.appendChild(make(doc, "a:lstStyle"));
+  const p2 = make(doc, "a:p");
+  const pPr = make(doc, "a:pPr");
+  pPr.appendChild(make(doc, "a:defRPr"));
+  p2.appendChild(pPr);
+  const r = make(doc, "a:r");
+  const t = make(doc, "a:t");
+  t.appendChild(doc.createTextNode(text));
+  r.appendChild(t);
+  p2.appendChild(r);
+  rich.appendChild(p2);
+  tx.appendChild(rich);
+  title.appendChild(tx);
+  title.appendChild(make(doc, "c:overlay", "0"));
+  return title;
+};
+var setAxisChild = (axis, child, before) => {
+  const old = childOf(axis, [child.nodeName]);
+  if (old !== null) {
+    axis.replaceChild(child, old);
+    return;
+  }
+  axis.insertBefore(child, childrenOf(axis).find((c) => before.includes(c.nodeName)) ?? null);
+};
+var AFTER_TITLE = [
+  "c:numFmt",
+  "c:majorTickMark",
+  "c:minorTickMark",
+  "c:tickLblPos",
+  "c:spPr",
+  "c:txPr",
+  "c:crossAx",
+  "c:crosses",
+  "c:crossesAt",
+  "c:crossBetween",
+  "c:majorUnit",
+  "c:minorUnit",
+  "c:dispUnits",
+  "c:extLst"
+];
+var formatValAxis = (doc, axis, options) => {
+  const scaling = childOf(axis, ["c:scaling"]);
+  for (const old2 of childrenOf(scaling, ["c:max", "c:min"]))
+    scaling?.removeChild(old2);
+  const ext = childOf(scaling, ["c:extLst"]);
+  if (options.max !== void 0)
+    scaling?.insertBefore(make(doc, "c:max", String(options.max)), ext);
+  if (options.min !== void 0)
+    scaling?.insertBefore(make(doc, "c:min", String(options.min)), ext);
+  const numFmt = make(doc, "c:numFmt");
+  numFmt.setAttribute("formatCode", options.format ?? "General");
+  numFmt.setAttribute("sourceLinked", options.format !== void 0 ? "0" : "1");
+  setAxisChild(axis, numFmt, AFTER_TITLE.slice(1));
+  const old = childOf(axis, ["c:title"]);
+  if (old !== null)
+    axis.removeChild(old);
+  if (options.title !== void 0)
+    setAxisChild(axis, axisTitle(doc, options.title), AFTER_TITLE);
+};
+var secondaryAxes = (doc, plotArea, primary) => {
+  for (const group of groupsOf(plotArea))
+    if (onSecondary(group, primary) && axIdsOf(group).length >= 2)
+      return [axIdsOf(group)[0], axIdsOf(group)[1]];
+  const axes = childrenOf(plotArea, AXES);
+  const valAx = axes.find((a) => a.nodeName === "c:valAx" && valOf(a, "c:axId") === primary) ?? null;
+  const catAx = axes.find((a) => a.nodeName !== "c:valAx" && valOf(a, "c:crossAx") === primary) ?? axes.find((a) => a.nodeName === "c:catAx") ?? null;
+  const top = Math.max(0, ...elements(plotArea, "c:axId").map((a) => Number(a.getAttribute("val") ?? "0")).filter(Number.isFinite));
+  const valId = String(top + 1);
+  const catId = String(top + 2);
+  const val = valAx === null ? make(doc, "c:valAx") : valAx.cloneNode(true);
+  const cat = catAx === null ? make(doc, "c:catAx") : catAx.cloneNode(true);
+  for (const [axis, id, cross, pos] of [[val, valId, catId, "r"], [cat, catId, valId, "b"]]) {
+    childOf(axis, ["c:axId"])?.setAttribute("val", id);
+    childOf(axis, ["c:crossAx"])?.setAttribute("val", cross);
+    childOf(axis, ["c:axPos"])?.setAttribute("val", pos);
+    for (const drop of childrenOf(axis, ["c:majorGridlines", "c:minorGridlines", "c:title"]))
+      axis.removeChild(drop);
+  }
+  for (const [axis, hidden] of [[cat, "1"], [val, "0"]]) {
+    const del = childOf(axis, ["c:delete"]);
+    if (del !== null)
+      del.setAttribute("val", hidden);
+    else
+      axis.insertBefore(make(doc, "c:delete", hidden), childOf(axis, ["c:axPos"]));
+  }
+  formatValAxis(doc, val, {});
+  const crosses = make(doc, "c:crosses", "max");
+  const old = childOf(val, ["c:crosses", "c:crossesAt"]);
+  if (old !== null)
+    val.replaceChild(crosses, old);
+  const last = axes.at(-1) ?? null;
+  plotArea.insertBefore(val, last?.nextSibling ?? null);
+  plotArea.insertBefore(cat, val.nextSibling);
+  return [catId, valId];
+};
+var placementOf = (ser) => {
+  const group = ser.parentNode;
+  const kind = group === null ? null : kindOfGroup(group);
+  return kind === null ? null : { type: kind, axis: seriesOnSecondary(ser) ? "secondary" : "primary" };
+};
+var placeSeries = (doc, series, placements, options = {}) => {
+  const plotArea = plotAreaOf(doc);
+  const primary = primaryValAxis(plotArea);
+  if (plotArea === null || primary === null)
+    return false;
+  const primaryAxes = () => {
+    const catAx = childrenOf(plotArea, AXES).find((a) => a.nodeName !== "c:valAx" && valOf(a, "c:crossAx") === primary);
+    return [valOf(catAx ?? null, "c:axId") ?? "", primary];
+  };
+  let changed = false;
+  series.forEach((ser, i) => {
+    const want = placements[i] ?? null;
+    const now = placementOf(ser);
+    if (want === null || now === null || now.type === want.type && now.axis === want.axis)
+      return;
+    const from = ser.parentNode;
+    const { tag: tag2, grouping } = GROUP_OF[want.type];
+    let group = groupsOf(plotArea).find((g) => kindOfGroup(g) === want.type && onSecondary(g, primary) === (want.axis === "secondary"));
+    if (group === void 0) {
+      const axes = want.axis === "secondary" ? secondaryAxes(doc, plotArea, primary) : primaryAxes();
+      group = newGroup(doc, want.type, axes, childOf(from, ["c:dLbls"]));
+      const groups = groupsOf(plotArea);
+      const after = groups.find((g) => (RANK[g.nodeName] ?? 1) > (RANK[tag2] ?? 1)) ?? groups.at(-1)?.nextSibling ?? null;
+      plotArea.insertBefore(group, after);
+    }
+    const moved = from.nodeName === tag2 ? ser : convertSeries(doc, ser, tag2, grouping, options.smooth === true);
+    if (moved === ser)
+      sanitizeLabels(ser, tag2, grouping);
+    from.removeChild(ser);
+    insertSeries(group, moved);
+    series[i] = moved;
+    changed = true;
+  });
+  if (!changed && options.y2 === void 0)
+    return false;
+  for (const group of groupsOf(plotArea))
+    if (childrenOf(group, ["c:ser"]).length === 0 && groupsOf(plotArea).length > 1)
+      plotArea.removeChild(group);
+  const used = new Set(groupsOf(plotArea).flatMap(axIdsOf));
+  for (const axis of childrenOf(plotArea, AXES))
+    if (!used.has(valOf(axis, "c:axId") ?? ""))
+      plotArea.removeChild(axis);
+  const y2 = options.y2;
+  const secondary = groupsOf(plotArea).find((g) => onSecondary(g, primary));
+  if (y2 !== void 0 && secondary !== void 0) {
+    const id = axIdsOf(secondary).find((a) => childrenOf(plotArea, ["c:valAx"]).some((v) => valOf(v, "c:axId") === a));
+    const axis = childrenOf(plotArea, ["c:valAx"]).find((v) => valOf(v, "c:axId") === id);
+    if (axis !== void 0)
+      formatValAxis(doc, axis, y2);
+  }
+  return true;
+};
+
 // src/engine/chart.ts
-var GROUPS = {
+var GROUPS2 = {
   "c:barChart": null,
   "c:bar3DChart": null,
   "c:lineChart": "line",
@@ -45786,15 +46224,15 @@ var GROUPS = {
   "c:surfaceChart": "surface",
   "c:surface3DChart": "surface"
 };
-var valOf = (parent, name) => {
+var valOf2 = (parent, name) => {
   const v = Number(childOf(parent, [name])?.getAttribute("val") ?? "");
   return Number.isInteger(v) ? v : -1;
 };
-var chartGroups = (doc) => childrenOf(firstElement(doc, "c:plotArea"), Object.keys(GROUPS));
+var chartGroups = (doc) => childrenOf(firstElement(doc, "c:plotArea"), Object.keys(GROUPS2));
 var isXyGroup = (group) => group.nodeName === "c:scatterChart" || group.nodeName === "c:bubbleChart";
-var seriesOf = (doc) => chartGroups(doc).flatMap((g) => childrenOf(g, ["c:ser"])).map((ser, i) => ({ ser, i, order: valOf(ser, "c:order") })).sort((a, b) => a.order - b.order || a.i - b.i).map((s) => s.ser);
+var seriesOf = (doc) => chartGroups(doc).flatMap((g) => childrenOf(g, ["c:ser"])).map((ser, i) => ({ ser, i, order: valOf2(ser, "c:order") })).sort((a, b) => a.order - b.order || a.i - b.i).map((s) => s.ser);
 var groupType = (group) => {
-  const name = GROUPS[group.nodeName];
+  const name = GROUPS2[group.nodeName];
   if (name === "area")
     return childOf(group, ["c:grouping"])?.getAttribute("val") === "stacked" ? "areaStacked" : "area";
   if (name !== null && name !== void 0)
@@ -45842,8 +46280,8 @@ var readChart = (doc) => {
   const groups = chartGroups(doc);
   if (groups.length === 0)
     return null;
-  const type = [...new Set(groups.map(groupType))].join("+");
   const series = seriesOf(doc);
+  const type = groupType(series[0]?.parentNode ?? groups[0]);
   const out = { type };
   const first = series.find((ser) => !isXyGroup(ser.parentNode));
   if (first !== void 0) {
@@ -45869,6 +46307,11 @@ var readChart = (doc) => {
       if (values !== void 0)
         info.values = values;
     }
+    const own2 = groupType(ser.parentNode);
+    if (own2 !== type)
+      info.type = own2;
+    if (seriesOnSecondary(ser))
+      info.axis = "secondary";
     out.series.push(info);
   }
   return out;
@@ -50329,9 +50772,9 @@ var chartOptions = (c) => {
   return out;
 };
 var finishChart = (doc, chart) => {
+  let changed = false;
   if (chart.type === "area" || chart.type === "areaStacked") {
     const grouping = chart.stacked === "percent" ? "percentStacked" : chart.type === "areaStacked" ? "stacked" : null;
-    let changed = false;
     for (const area of grouping === null ? [] : elements(doc, "c:areaChart")) {
       let el = firstElement(area, "c:grouping");
       if (el === null) {
@@ -50343,10 +50786,20 @@ var finishChart = (doc, chart) => {
         changed = true;
       }
     }
-    return changed;
   }
+  if (chart.series.some((s) => s.type !== void 0 || s.axis !== void 0))
+    changed = placeSeries(doc, seriesOf(doc), chart.series.map((s) => ({
+      type: s.type ?? seriesTypeOf(chart.type),
+      axis: s.axis ?? "primary"
+    })), { smooth: chart.smooth, y2: chart.axes?.y2 }) || changed;
+  if (chart.labels !== void 0 && chart.labels.format === void 0)
+    for (const ser of seriesOf(doc).filter(seriesOnSecondary))
+      for (const numFmt2 of [...elements(ser, "c:dLbls"), ...elements(ser.parentNode, "c:dLbls").filter((d) => d.parentNode === ser.parentNode)].flatMap((d) => elements(d, "c:numFmt"))) {
+        numFmt2.setAttribute("formatCode", chart.axes?.y2?.format ?? "General");
+        numFmt2.setAttribute("sourceLinked", "0");
+      }
   if (chart.type !== "scatter" && chart.type !== "bubble")
-    return false;
+    return changed;
   const numFmt = elements(doc, "c:valAx").map((ax) => firstElement(ax, "c:numFmt"))[0] ?? null;
   if (numFmt === null)
     return false;
@@ -51588,7 +52041,7 @@ var editWorkbook = async (bytes, edit) => {
 };
 
 // src/engine/inplace/chart-data.ts
-var NS_C = "http://schemas.openxmlformats.org/drawingml/2006/chart";
+var NS_C2 = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 var SOURCES = ["c:strRef", "c:numRef", "c:multiLvlStrRef", "c:strLit", "c:numLit"];
 var FOLLOWERS = {
   "c:cat": ["c:val", "c:smooth", "c:shape", "c:extLst"],
@@ -51660,7 +52113,7 @@ var analyze = (series, keepCat) => {
   const data = refs.filter((r) => r.role !== "c:tx" && !isCat(r));
   const long = data.find((r) => r.range.c1 !== r.range.c2 || r.range.r1 !== r.range.r2)?.range;
   const byRows = long !== void 0 && long.r1 === long.r2;
-  const lineOf = (r) => byRows ? r.r1 === r.r2 ? r.r1 : null : r.c1 === r.c2 ? r.c1 : null;
+  const lineOf2 = (r) => byRows ? r.r1 === r.r2 ? r.r1 : null : r.c1 === r.c2 ? r.c1 : null;
   const fromOf = (r) => byRows ? r.c1 : r.r1;
   const toOf = (r) => byRows ? r.c2 : r.r2;
   const old = /* @__PURE__ */ new Set();
@@ -51679,7 +52132,7 @@ var analyze = (series, keepCat) => {
       first = fromOf(range2);
       continue;
     }
-    const line = lineOf(range2);
+    const line = lineOf2(range2);
     if (line === null)
       return null;
     if (role === "c:tx") {
@@ -51722,8 +52175,8 @@ var analyze = (series, keepCat) => {
     before: { c1: Math.min(a.col, b.col), r1: Math.min(a.row, b.row), c2: Math.max(a.col, b.col), r2: Math.max(a.row, b.row) }
   };
 };
-var make = (doc, name, val) => {
-  const el = doc.createElementNS(NS_C, name);
+var make2 = (doc, name, val) => {
+  const el = doc.createElementNS(NS_C2, name);
   if (val !== void 0)
     el.setAttribute("val", val);
   return el;
@@ -51732,13 +52185,13 @@ var setPoints = (doc, data, values) => {
   for (const old of childrenOf(data, ["c:ptCount", "c:pt"]))
     data.removeChild(old);
   const anchor2 = childOf(data, ["c:extLst"]);
-  data.insertBefore(make(doc, "c:ptCount", String(values.length)), anchor2);
+  data.insertBefore(make2(doc, "c:ptCount", String(values.length)), anchor2);
   values.forEach((value, i) => {
     if (value === null)
       return;
-    const pt = make(doc, "c:pt");
+    const pt = make2(doc, "c:pt");
     pt.setAttribute("idx", String(i));
-    const v = make(doc, "c:v");
+    const v = make2(doc, "c:v");
     v.textContent = String(value);
     pt.appendChild(v);
     data.insertBefore(pt, anchor2);
@@ -51750,7 +52203,7 @@ var writeSource = (doc, source, values, text, formula) => {
   const kind = f === null ? text ? "c:strLit" : "c:numLit" : text ? old?.nodeName === "c:multiLvlStrRef" ? "c:multiLvlStrRef" : "c:strRef" : "c:numRef";
   let ref = old;
   if (old === null || old.nodeName !== kind) {
-    ref = make(doc, kind);
+    ref = make2(doc, kind);
     if (old !== null) {
       const format = childOf(childOf(old, ["c:numCache"]) ?? old, ["c:formatCode"]);
       if (format !== null && !text)
@@ -51764,23 +52217,23 @@ var writeSource = (doc, source, values, text, formula) => {
   ref = ref;
   if (kind.endsWith("Lit")) {
     if (kind === "c:numLit" && childOf(ref, ["c:formatCode"]) === null)
-      ref.insertBefore(make(doc, "c:formatCode"), ref.firstChild).textContent = "General";
+      ref.insertBefore(make2(doc, "c:formatCode"), ref.firstChild).textContent = "General";
     setPoints(doc, ref, values);
     return;
   }
   let fEl = childOf(ref, ["c:f"]);
   if (fEl === null) {
-    fEl = make(doc, "c:f");
+    fEl = make2(doc, "c:f");
     ref.insertBefore(fEl, ref.firstChild);
   }
   fEl.textContent = f;
   const cacheName = kind === "c:numRef" ? "c:numCache" : kind === "c:strRef" ? "c:strCache" : "c:multiLvlStrCache";
   let cache = childOf(ref, [cacheName]);
   if (cache === null) {
-    cache = make(doc, cacheName);
+    cache = make2(doc, cacheName);
     const format = childOf(ref, ["c:formatCode"]);
     if (cacheName === "c:numCache") {
-      const code = format ?? make(doc, "c:formatCode");
+      const code = format ?? make2(doc, "c:formatCode");
       if (format === null)
         code.textContent = "General";
       cache.appendChild(code);
@@ -51794,17 +52247,17 @@ var writeSource = (doc, source, values, text, formula) => {
       throw new PptcError("E_SCHEMA", "a chart with multi-level categories keeps them -- leave out 'categories'");
     for (const ptCount of childrenOf(cache, ["c:ptCount"]))
       cache.removeChild(ptCount);
-    cache.insertBefore(make(doc, "c:ptCount", String(values.length)), cache.firstChild);
-    const level = levels[0] ?? cache.appendChild(make(doc, "c:lvl"));
+    cache.insertBefore(make2(doc, "c:ptCount", String(values.length)), cache.firstChild);
+    const level = levels[0] ?? cache.appendChild(make2(doc, "c:lvl"));
     for (const pt of childrenOf(level, ["c:pt"]))
       level.removeChild(pt);
     const anchor2 = childOf(level, ["c:extLst"]);
     values.forEach((value, i) => {
       if (value === null)
         return;
-      const pt = make(doc, "c:pt");
+      const pt = make2(doc, "c:pt");
       pt.setAttribute("idx", String(i));
-      pt.appendChild(make(doc, "c:v")).textContent = String(value);
+      pt.appendChild(make2(doc, "c:v")).textContent = String(value);
       level.insertBefore(pt, anchor2);
     });
     return;
@@ -51814,7 +52267,7 @@ var writeSource = (doc, source, values, text, formula) => {
 var writeName = (doc, ser, name, formula) => {
   let tx = childOf(ser, ["c:tx"]);
   if (tx === null) {
-    tx = make(doc, "c:tx");
+    tx = make2(doc, "c:tx");
     ser.insertBefore(tx, childOf(ser, ["c:order"])?.nextSibling ?? null);
   }
   const ref = childOf(tx, ["c:strRef"]);
@@ -51823,7 +52276,7 @@ var writeName = (doc, ser, name, formula) => {
     if (f === null || old.nodeName === "c:v")
       tx.removeChild(old);
   if (f === null) {
-    tx.appendChild(make(doc, "c:v")).textContent = name;
+    tx.appendChild(make2(doc, "c:v")).textContent = name;
     return;
   }
   writeSource(doc, tx, [name], true, f);
@@ -51832,7 +52285,7 @@ var sourceOf = (doc, ser, role) => {
   const found = childOf(ser, [role]);
   if (found !== null)
     return found;
-  const el = make(doc, role);
+  const el = make2(doc, role);
   ser.insertBefore(el, childOf(ser, FOLLOWERS[role]));
   return el;
 };
@@ -51882,7 +52335,7 @@ var cloneSeries = (doc, last, idx, order) => {
   return clone2;
 };
 var dropPoints = (ser, count) => {
-  const beyond = (el) => valOf(el, "c:idx") >= count;
+  const beyond = (el) => valOf2(el, "c:idx") >= count;
   for (const dPt of childrenOf(ser, ["c:dPt"]).filter(beyond))
     ser.removeChild(dPt);
   const labels = childOf(ser, ["c:dLbls"]);
@@ -51916,13 +52369,13 @@ var setChartData = async (pkg, slidePart, rels, shape, data) => {
       if (used.length === 1 && used[0] !== void 0)
         shared.set(role, used[0]);
     }
-  const idxs = elements(doc, "c:ser").map((s) => valOf(s, "c:idx"));
-  const orders = elements(doc, "c:ser").map((s) => valOf(s, "c:order"));
+  const idxs = elements(doc, "c:ser").map((s) => valOf2(s, "c:idx"));
+  const orders = elements(doc, "c:ser").map((s) => valOf2(s, "c:order"));
   for (let i = kept.length; i < data.series.length; i++) {
     const from = all2.at(-1);
     const clone2 = cloneSeries(doc, from, Math.max(-1, ...idxs) + 1, Math.max(-1, ...orders) + 1);
-    idxs.push(valOf(clone2, "c:idx"));
-    orders.push(valOf(clone2, "c:order"));
+    idxs.push(valOf2(clone2, "c:idx"));
+    orders.push(valOf2(clone2, "c:order"));
     all2.push(clone2);
     const model = layout?.lines.get(from);
     if (layout !== null && model !== void 0) {
@@ -51986,9 +52439,15 @@ var setChartData = async (pkg, slidePart, rels, shape, data) => {
     }
     dropPoints(ser, count);
   });
+  if (data.series.some((s) => s.type !== void 0 || s.axis !== void 0))
+    placeSeries(doc, all2, all2.map((ser, i) => {
+      const s = data.series[i];
+      const now = placementOf(ser);
+      return now === null || s === void 0 || s.type === void 0 && s.axis === void 0 ? null : { type: s.type ?? now.type, axis: s.axis ?? now.axis };
+    }));
   const varied = all2.length === 1 && VARIED.includes(all2[0]?.parentNode?.nodeName ?? "");
   for (const entry of elements(doc, "c:legendEntry"))
-    if (valOf(entry, "c:idx") >= (varied ? count : all2.length))
+    if (valOf2(entry, "c:idx") >= (varied ? count : all2.length))
       entry.parentNode?.removeChild(entry);
   pkg.write(part, doc);
   const external = firstElement(doc, "c:externalData");
@@ -55732,20 +56191,20 @@ function makeChartType(chartType2, data, opts, valAxisId, catAxisId, isMultiType
         strXml += '      <c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>' + encodeXmlEntities(obj.name) + "</c:v></c:pt></c:strCache>";
         strXml += "    </c:strRef>";
         strXml += "  </c:tx>";
-        const seriesColor = opts.chartColors ? opts.chartColors[colorIndex % opts.chartColors.length] : null;
+        const seriesColor2 = opts.chartColors ? opts.chartColors[colorIndex % opts.chartColors.length] : null;
         strXml += "  <c:spPr>";
-        if (seriesColor === "transparent") {
+        if (seriesColor2 === "transparent") {
           strXml += "<a:noFill/>";
         } else if (opts.chartColorsOpacity) {
-          strXml += "<a:solidFill>" + createColorElement(seriesColor, `<a:alpha val="${Math.round(opts.chartColorsOpacity * 1e3)}"/>`) + "</a:solidFill>";
+          strXml += "<a:solidFill>" + createColorElement(seriesColor2, `<a:alpha val="${Math.round(opts.chartColorsOpacity * 1e3)}"/>`) + "</a:solidFill>";
         } else {
-          strXml += "<a:solidFill>" + createColorElement(seriesColor) + "</a:solidFill>";
+          strXml += "<a:solidFill>" + createColorElement(seriesColor2) + "</a:solidFill>";
         }
         if (chartType2 === CHART_TYPE.LINE || chartType2 === CHART_TYPE.RADAR) {
           if (opts.lineSize === 0) {
             strXml += "<a:ln><a:noFill/></a:ln>";
           } else {
-            strXml += `<a:ln w="${valToPts(opts.lineSize)}" cap="${createLineCap(opts.lineCap)}"><a:solidFill>${createColorElement(seriesColor)}</a:solidFill>`;
+            strXml += `<a:ln w="${valToPts(opts.lineSize)}" cap="${createLineCap(opts.lineCap)}"><a:solidFill>${createColorElement(seriesColor2)}</a:solidFill>`;
             strXml += '<a:prstDash val="' + (opts.lineDash || "solid") + '"/><a:round/></a:ln>';
           }
         } else if (opts.dataBorder) {
@@ -55758,7 +56217,7 @@ function makeChartType(chartType2, data, opts, valAxisId, catAxisId, isMultiType
           strXml += "<c:dLbls>";
           strXml += `<c:numFmt formatCode="${encodeXmlEntities(opts.dataLabelFormatCode) || "General"}" sourceLinked="0"/>`;
           if (opts.dataLabelBkgrdColors)
-            strXml += `<c:spPr><a:solidFill>${createColorElement(seriesColor)}</a:solidFill></c:spPr>`;
+            strXml += `<c:spPr><a:solidFill>${createColorElement(seriesColor2)}</a:solidFill></c:spPr>`;
           strXml += "<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr>";
           strXml += `<a:defRPr b="${opts.dataLabelFontBold ? 1 : 0}" i="${opts.dataLabelFontItalic ? 1 : 0}" strike="noStrike" sz="${Math.round((opts.dataLabelFontSize || DEF_FONT_SIZE) * 100)}" u="none">`;
           strXml += `<a:solidFill>${createColorElement(opts.dataLabelColor || DEF_FONT_COLOR)}</a:solidFill>`;
@@ -55779,7 +56238,7 @@ function makeChartType(chartType2, data, opts, valAxisId, catAxisId, isMultiType
             strXml += `<c:size val="${opts.lineDataSymbolSize}"/>`;
           strXml += "  <c:spPr>";
           strXml += `    <a:solidFill>${createColorElement(opts.chartColors[obj._dataIndex + 1 > opts.chartColors.length ? Math.floor(Math.random() * opts.chartColors.length) : obj._dataIndex])}</a:solidFill>`;
-          strXml += `    <a:ln w="${opts.lineDataSymbolLineSize}" cap="flat"><a:solidFill>${createColorElement(opts.lineDataSymbolLineColor || seriesColor)}</a:solidFill><a:prstDash val="solid"/><a:round/></a:ln>`;
+          strXml += `    <a:ln w="${opts.lineDataSymbolLineSize}" cap="flat"><a:solidFill>${createColorElement(opts.lineDataSymbolLineColor || seriesColor2)}</a:solidFill><a:prstDash val="solid"/><a:round/></a:ln>`;
           strXml += "    <a:effectLst/>";
           strXml += "  </c:spPr>";
           strXml += "</c:marker>";

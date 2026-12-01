@@ -283,7 +283,9 @@ chart     frame, data {type, categories, series, title, colors, fontSize,
           legend true|top|bottom|left|right, labels {value, percent,
           format, position}, axes {x, y: {title, min, max, format}},
           stacked "percent", smooth (line), holeSize (doughnut)};
-          scatter/bubble series share the same x
+          scatter/bubble series share the same x; combination (see
+          "Combination charts"): a series' type column|columnStacked|
+          line|area|areaStacked and axis primary|secondary, axes.y2
 image     frame, path, fit stretch|crop|contain, hyperlink
 connector from, to: a point [x, y] OR glued {el: name | [group, child],
           side: top|right|bottom|left|auto (default)}; route straight
@@ -362,7 +364,7 @@ banding      table: {firstRow, lastRow, firstCol, lastCol, bandRow,
              style, banding, cells; a frame w/h given in the same op
              last: the table keeps that size, the new columns/rows
              scaled into it)
-data         chart: {categories, series: [{name, values}]} -- scatter/bubble
+data         chart: {categories, series: [{name, values, type?, axis?}]} -- scatter/bubble
              {series: [{name, x, y, size}]}, one x for all; without
              categories the chart keeps its own; null = an empty point
              (see "Chart data" below)
@@ -435,6 +437,28 @@ so *Edit Data* in PowerPoint shows the same numbers. Wrong shapes fail
 with E_SCHEMA (values per series vs. categories, x/y vs. values, new
 categories on a multi-level chart -- give values only). Report the change
 as old -> new values per series.
+
+**Combination charts.** Two measures of different kinds on one category
+axis -- revenue (EUR) and margin (%), units and price, a total and a
+rate -- belong in ONE chart: the main measure as columns, the other as a
+`line` on the secondary axis (`"type": "line", "axis": "secondary"` on
+that series; `axes.y2` gives that axis its `title`, range and `format`,
+e.g. `"0%"`). Use it only when the plan or the user names both measures
+and they share the categories; two measures of the same unit stay on
+one axis (a line series alone, no secondary axis), several unrelated
+measures are several charts. A second axis makes a chart harder to
+read: label both axes (`axes.y.title`, `axes.y2.title`) in
+<deck-lang/>. Columns, lines and areas combine (`column`,
+`columnStacked`, `line`, `area`, `areaStacked`); a horizontal bar, pie,
+doughnut, radar, scatter or bubble chart does not. To change an
+existing chart ("show the margin as a line", "put X on its own axis"):
+read its `chart` with `state --level full` -- each series lists its
+`type` when it is not the chart's and `axis: "secondary"` -- and pass
+the data back with `el.set` `data`, the moved series with its new
+`type`/`axis` (series without them stay where they are); colours,
+labels and data stay. E_SCHEMA names what does not combine (every
+series on the secondary axis, percent stacking, a label position a
+series type does not take): fix that field.
 
 **Tables.** Let the template style the table, do not hand-colour it.
 Read the deck's table styles first: `state <deck> --level full` ->

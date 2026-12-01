@@ -387,6 +387,29 @@
   SmartArt parts change and keeps every drawing shape on its node's
   text. Checked on a SmartArt PowerPoint laid out: PowerPoint opens the
   result without repair and shows the new text.
+- **Combination charts.** A series of a `column`, `columnStacked`,
+  `line`, `lineMarkers`, `area` or `areaStacked` chart takes its own
+  `type` (`column`, `columnStacked`, `line`, `area`, `areaStacked`) and
+  `axis: "secondary"`; `axes.y2` (`title`, `min`, `max`, `format`)
+  formats the secondary value axis, whose series' data labels take its
+  format. Written as PowerPoint writes a combination: one chart group per
+  type and axis (areas behind columns behind lines), the secondary value
+  axis on the right crossing at the maximum, a hidden secondary category
+  axis; series keep their plot order, index and colour (a line drawn as
+  pptc's lines are). `el.set` `data` moves a series of an existing chart
+  -- pptc's or PowerPoint's -- to another type or axis in place and
+  back: a series given `type`/`axis` moves, one without stays, the
+  secondary axes come and go with their series; data, labels, colours
+  and the workbook stay. `state` reads each series' `type` (when not the
+  chart's) and `axis: "secondary"`; a chart's `type` is its first
+  series' -- a combination no longer reads as `column+line`. Plan-time
+  `E_SCHEMA`: every series on the secondary axis, a series type on a
+  chart that combines with none (horizontal bar, pie, doughnut, radar,
+  scatter, bubble), `axes.y2` without a secondary series, percent
+  stacking or a label position a series type does not take. A chart of
+  one type is written byte for byte as before. Checked in PowerPoint:
+  the combinations and the in-place moves (also on PowerPoint's own
+  save of them) open without repair and draw both axes.
 
 ## 1.2.0
 

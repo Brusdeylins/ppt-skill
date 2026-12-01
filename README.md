@@ -691,6 +691,19 @@ then one shape up/down) and -- except connectors -- a
   stacks bar/column/area series (`area` and `areaStacked`) to 100%, `smooth` smooths line charts,
   `holeSize` (10-90) sizes a doughnut's hole. Unsupported combinations fail
   with `E_SCHEMA`.
+  **Combination charts**: a series of a `column`, `columnStacked`, `line`,
+  `lineMarkers`, `area` or `areaStacked` chart may take its own `type`
+  (`column`, `columnStacked`, `line`, `area`, `areaStacked`) and
+  `axis: "secondary"` -- e.g. revenue as columns and the margin as a line
+  on a percent axis of its own. PowerPoint's layout: one chart group per
+  type and axis (areas behind columns behind lines), the secondary value
+  axis on the right with a hidden category axis of its own; `axes.y2`
+  (`title`, `min`, `max`, `format`) formats it, and the data labels of
+  its series take its `format` (unless `labels.format` is given). At
+  least one series stays on the primary axis; `stacked: "percent"`,
+  `axes.y2` without a secondary series and label positions a series type
+  does not take fail with `E_SCHEMA`. A line series is drawn as pptc's
+  line charts are (2 pt, circle markers).
 - **`image`**: `path`, `fit` (`stretch` -- the default --, `crop`:
   centered cover, `contain`: the frame stays and the whole image fits
   inside it, centered, the rest of the frame empty),
@@ -798,7 +811,7 @@ and needs at least one field; each is checked against the element's type
 | `removeCols` | table | `[indices]` -- columns taken out, the frame narrows by their width; a column of a horizontal merge fails, a table keeps one column |
 | `style` | table | the table style (as on `el.add`): the cells' own fills (a picture fill stays), borders, text colours and bold go, so the style shows |
 | `banding` | table | `{firstRow, lastRow, firstCol, lastCol, bandRow, bandCol}` -- the given style options change, the others stay; `firstRow: false` lets `addRows` insert at 0 |
-| `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; `null` is an empty point; see below |
+| `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values, type, axis}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; `null` is an empty point; a series' `type`/`axis` moves it (combination charts); see below |
 | `zOrder` | every element | stacking order: `front`/`back` to the top/bottom of the slide's shapes, `forward`/`backward` one shape up/down; the moves follow the op order, after the elements the document adds are placed; a group's child moves within its group |
 | `rename` | every element | a new name (`cNvPr@name`, as PowerPoint's selection pane shows it): later ops of the document and later applies address it by the new name (a renamed element of the same document gets exactly that name, without a generated suffix); a name another element is addressed by -- on the slide, or in the element's group -- fails with `E_ADDR_AMBIGUOUS`; glue goes by shape id and stays. pptc never renames an element on its own |
 
@@ -826,7 +839,14 @@ per series unequal to the categories (or, without `categories`, to the
 chart's), `x`/`y` on a category chart or `values` on a scatter/bubble
 chart, bubbles without `size`, new `categories` on a chart with
 multi-level categories (leave them out: values only), a combination of
-scatter/bubble and other types. A workbook pptc cannot rewrite (linked
+scatter/bubble and other types. A series given `type` (`column`,
+`columnStacked`, `line`, `area`, `areaStacked`) or `axis`
+(`primary`/`secondary`) moves in place into the group of that type and
+axis -- its index, order, name, data, labels and colour stay, the
+secondary axes come with the first series on them and go with the last
+(a series without them stays where it is, a new one joins the one before
+it); a chart of columns, lines and areas only (a horizontal bar, pie,
+scatter, ... chart: `E_SCHEMA`), at least one series on the primary axis. A workbook pptc cannot rewrite (linked
 from another file, unreadable, data not in one table) stays as it is with
 `W_CHART_WORKBOOK`. A chart planned earlier in the same document gets
 its `data` replaced (checked as an `el.add` chart: numbers only). Read the current data

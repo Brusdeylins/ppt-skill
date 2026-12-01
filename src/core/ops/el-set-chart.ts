@@ -9,18 +9,21 @@
 */
 
 import { PptcError } from "../../infra/errors.js"
-import { ChartSchema, type ChartDataPatch, type ElementSpec } from "../../schema/payloads.js"
+import { ChartSchema, SeriesTypeSchema, seriesTypeOf, type ChartDataPatch, type ElementSpec, type SeriesAxis } from "../../schema/payloads.js"
 import type { ChartInfo, ShapeInfo } from "../model.js"
 import type { PlannedEdit } from "./registry.js"
 
-/**  what el.set `data` is checked against: the chart's type, its category
-     count (null: none), whether its categories have several levels and
-     how many series it has  */
+/**  what el.set `data` is checked against: the chart's type and the
+     types it combines, its category count (null: none), whether its
+     categories have several levels and how many series it has, where
+     each is plotted (type, axis)  */
 interface ChartFacts {
     type: string
+    kinds: string[]
     categories: number | null
     multiLevel: boolean
     series: number
+    placements: { type: string, axis: SeriesAxis }[]
 }
 
 /**
@@ -37,10 +40,20 @@ export const checkChartData = (name: string, chart: ChartFacts, data: ChartDataP
     const fail = (message: string): never => {
         throw new PptcError("E_SCHEMA", `chart '${name}' ${message}`)
     }
-    const kinds = chart.type.split("+")
+    const kinds = chart.kinds
     const xy = kinds.filter((k) => k === "scatter" || k === "bubble")
     if (xy.length > 0 && xy.length < kinds.length)
-        fail(`combines ${chart.type} -- its data cannot be set, rebuild it (el.rm + el.add)`)
+        fail(`combines ${kinds.join(" and ")} -- its data cannot be set, rebuild it (el.rm + el.add)`)
+    /*  a series moves to another type or axis: columns, lines and areas  */
+    if (data.series.some((s) => s.type !== undefined || s.axis !== undefined)) {
+        const other = kinds.filter((k) => !(SeriesTypeSchema.options as string[]).includes(k))
+        if (other.length > 0)
+            fail(`is a ${other.join(" and ")} chart -- a series 'type' or 'axis' applies to charts of ${SeriesTypeSchema.options.join(", ")} `
+                + "series only")
+        const axes = data.series.map((s, i) => s.axis ?? chart.placements[Math.min(i, chart.placements.length - 1)]?.axis ?? "primary")
+        if (axes.every((a) => a === "secondary"))
+            fail("would have no series on the primary axis -- keep at least one series there")
+    }
     if (chart.series === 0)
         fail("has no series to take the format from -- rebuild it (el.rm + el.add)")
     const bubble = kinds.includes("bubble")
@@ -73,12 +86,21 @@ export const chartFacts = (shape: ShapeInfo, edits: PlannedEdit[]): ChartFacts |
     const chart: ChartInfo | undefined = shape.chart
     if (chart === undefined)
         return null
-    const facts: ChartFacts = { type: chart.type, categories: chart.categories?.length ?? null,
-        multiLevel: chart.multiLevel === true, series: chart.series.length }
+    const placements = chart.series.map((s) => ({ type: s.type ?? chart.type, axis: s.axis ?? "primary" as SeriesAxis }))
+    const facts: ChartFacts = { type: chart.type, kinds: [ ...new Set(placements.map((p) => p.type)) ],
+        categories: chart.categories?.length ?? null, multiLevel: chart.multiLevel === true, series: chart.series.length, placements }
+    if (facts.kinds.length === 0)
+        facts.kinds = [ chart.type ]
     for (const edit of edits)
         if (edit.name === shape.name && edit.set.data !== undefined) {
             facts.categories = edit.set.data.categories?.length ?? facts.categories
             facts.series = edit.set.data.series.length
+            /*  a new series is plotted as the one before it  */
+            facts.placements = edit.set.data.series.map((s, i) => {
+                const was = facts.placements[Math.min(i, facts.placements.length - 1)] ?? { type: chart.type, axis: "primary" as SeriesAxis }
+                return { type: s.type ?? was.type, axis: s.axis ?? was.axis }
+            })
+            facts.kinds = [ ...new Set(facts.placements.map((p) => p.type)) ]
         }
     return facts
 }
@@ -86,13 +108,22 @@ export const chartFacts = (shape: ShapeInfo, edits: PlannedEdit[]): ChartFacts |
 /**  patch the data of a planned chart: new categories (else its own) and
      series, checked as an el.add chart is  */
 export const patchChart = (spec: Extract<ElementSpec, { type: "chart" }>, data: ChartDataPatch, name: string): void => {
-    checkChartData(name, { type: spec.data.type, categories: spec.data.categories?.length ?? null, multiLevel: false,
-        series: spec.data.series.length }, data)
+    const old = spec.data.series
+    const placements = old.map((s) => ({ type: s.type ?? seriesTypeOf(spec.data.type), axis: s.axis ?? "primary" as SeriesAxis }))
+    checkChartData(name, { type: spec.data.type, kinds: [ ...new Set(placements.map((p) => p.type)) ],
+        categories: spec.data.categories?.length ?? null, multiLevel: false, series: old.length, placements }, data)
     if (data.series.some((s) => [ s.values, s.x, s.y, s.size ].some((v) => v?.includes(null) === true)))
         throw new PptcError("E_SCHEMA", `chart '${name}' is added in this document -- give its points as numbers `
             + "(an empty point, null, applies to an existing chart)")
-    const parsed = ChartSchema.safeParse({ ...spec.data, ...(data.categories !== undefined && { categories: data.categories }),
-        series: data.series })
+    /*  a series keeps its type and axis unless given (a new one: those
+        of the one before it)  */
+    const series = data.series.map((s, i) => {
+        const was = old[Math.min(i, old.length - 1)]
+        const type = s.type ?? was?.type
+        const axis = s.axis ?? was?.axis
+        return { ...s, ...type !== undefined && { type }, ...axis !== undefined && { axis } }
+    })
+    const parsed = ChartSchema.safeParse({ ...spec.data, ...(data.categories !== undefined && { categories: data.categories }), series })
     if (!parsed.success) {
         const issue = parsed.error.issues[0]
         throw new PptcError("E_SCHEMA", `chart '${name}': ${issue?.path.join(".") ?? ""} ${issue?.message ?? "invalid data"}`.trim())

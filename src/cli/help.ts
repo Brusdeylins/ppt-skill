@@ -236,7 +236,8 @@ Options:
                    the text language (lang), a
                    picture's media file name (image), a chart's data
                    (chart: type, categories, series with name and
-                   values -- x/y/size on scatter/bubble), a SmartArt
+                   values -- x/y/size on scatter/bubble; a combination's
+                   series their own type and axis: secondary), a SmartArt
                    graphic's layout and nodes (smartArt: layout, nodes
                    with text and level; also on the text level), and -- for a body
                    with explicit run formatting or links -- its
@@ -600,8 +601,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                chart: "data": { "type", "categories", "series", "title",
                  "colors", "legend": true|top|bottom|left|right,
                  "labels": { "value", "percent", "format", "position" },
-                 "axes": { "x": { "title", "min", "max", "format" }, "y" },
-                 "stacked": "percent", "smooth", "holeSize" }
+                 "axes": { "x": { "title", "min", "max", "format" }, "y",
+                   "y2" (the secondary axis) },
+                 "stacked": "percent", "smooth", "holeSize" }; combination:
+                 a series of a column/line/area chart takes "type":
+                 column|columnStacked|line|area|areaStacked and "axis":
+                 primary|secondary (one group per type and axis, the
+                 secondary axis on the right; >= 1 series primary)
                image: "path", "fit": stretch|crop|contain (contain: the
                  frame stays, the whole image fits inside it), "hyperlink"
                textbox/shape/image: "hyperlink" -- the click target of the
@@ -701,8 +707,10 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    series is "Series N"); caches, formulas and the embedded
                    workbook follow, type/format/colours/labels stay; a new
                    series copies the last one (next colour), trailing
-                   ones go; read the data first ('state --level full'),
-                   wrong shapes: E_SCHEMA,
+                   ones go; a series' "type"/"axis" moves it into the
+                   group of that type and axis (combination charts; a
+                   series without them stays); read the data first
+                   ('state --level full'), wrong shapes: E_SCHEMA,
                  "zOrder": front|back|forward|backward (any element; in
                    op order, after the document's new elements; a group
                    child within its group),

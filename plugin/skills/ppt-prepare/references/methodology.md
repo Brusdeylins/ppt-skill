@@ -218,6 +218,10 @@ Work slide by slide, the message kept visible as the yardstick.
     column, line, pie, doughnut, area, ...): trends over time, comparisons
     of magnitudes, parts of a whole. Use a real chart -- NOT a hand-drawn
     SVG -- whenever the point is the NUMBERS; it stays accurate and editable.
+    Two measures of different units over the same categories (revenue
+    and margin %, volume and price) are ONE combination chart: name both
+    measures and which one is the line on its own (secondary) axis in
+    the plan; same-unit measures stay on one axis.
   - **code block** -- verbatim code, or a file/folder tree, in the
     template's code font (from the template sidecar -- a monospace
     family member), set as rich text. Use it instead of an SVG whenever the content is

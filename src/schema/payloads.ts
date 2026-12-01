@@ -313,6 +313,19 @@ export const ChartTypeSchema = z.enum([
     "pie", "doughnut", "area", "areaStacked", "radar", "scatter", "bubble"
 ])
 
+/**  The types a series of a combination chart takes (el.add and el.set
+     `data` series `type`): columns, lines and areas share the category
+     axis, so a column chart may show a series as a line and the reverse.  */
+export const SeriesTypeSchema = z.enum([ "column", "columnStacked", "line", "area", "areaStacked" ])
+
+/**  The chart types a combination starts from: their series may take
+     another series type or the secondary value axis.  */
+export const COMBINABLE = [ "column", "columnStacked", "line", "lineMarkers", "area", "areaStacked" ] as const
+
+/**  The value axis a series is plotted against: the primary one (left,
+     the default) or the secondary one (right, its own scale).  */
+export const SeriesAxisSchema = z.enum([ "primary", "secondary" ])
+
 /**  Where data labels sit; which positions a chart type allows is checked
      against the type (PowerPoint rejects the others).  */
 export const LabelPositionSchema = z.enum([
@@ -347,7 +360,13 @@ const labelFamily = (type: string, stacked: boolean): string | null => {
     return type === "pie" ? "pie" : null
 }
 
-/**  Chart payload: type, categories and one or more data series.  */
+/**  the series type a chart type plots its own series as  */
+export const seriesTypeOf = (type: string): string => type === "lineMarkers" ? "line" : type
+
+/**  Chart payload: type, categories and one or more data series; a
+     series of a column, line or area chart may take another series type
+     (`type`) and the secondary value axis (`axis`) -- a combination
+     chart.  */
 export const ChartSchema = z.object({
     type: ChartTypeSchema,
     categories: z.array(z.union([XmlStringSchema, z.number()])).optional(),
@@ -356,7 +375,12 @@ export const ChartSchema = z.object({
         values: z.array(z.number()).optional(),
         x: z.array(z.number()).optional(),
         y: z.array(z.number()).optional(),
-        size: z.array(z.number()).optional()
+        size: z.array(z.number()).optional(),
+        /**  the series as columns, a line or an area (default: the
+             chart's type)  */
+        type: SeriesTypeSchema.optional(),
+        /**  the value axis it is plotted against (default `primary`)  */
+        axis: SeriesAxisSchema.optional()
     }).strict()).min(1),
     title: XmlStringSchema.optional(),
     colors: z.array(ColorSchema).optional(),
@@ -371,8 +395,9 @@ export const ChartSchema = z.object({
         format: XmlStringSchema.min(1).optional(),
         position: LabelPositionSchema.optional()
     }).strict().optional(),
-    /**  x = category axis (the x value axis of scatter/bubble), y = value axis  */
-    axes: z.object({ x: AxisSchema.optional(), y: AxisSchema.optional() }).strict().optional(),
+    /**  x = category axis (the x value axis of scatter/bubble), y = value
+         axis, y2 = the secondary value axis of a combination chart  */
+    axes: z.object({ x: AxisSchema.optional(), y: AxisSchema.optional(), y2: AxisSchema.optional() }).strict().optional(),
     /**  bar/column/area: stack the series to 100%  */
     stacked: z.literal("percent").optional(),
     /**  line: smoothed lines  */
@@ -394,19 +419,37 @@ export const ChartSchema = z.object({
             issue([ "axes", key ], "'min' must be below 'max'")
     if (c.labels?.percent === true && c.type !== "pie" && c.type !== "doughnut")
         issue([ "labels", "percent" ], "percent labels need a pie or doughnut chart")
+    /*  a combination: series of another type or on the secondary axis  */
+    const combined = c.series.some((s) => (s.type !== undefined && s.type !== seriesTypeOf(c.type)) || s.axis === "secondary")
+    c.series.forEach((s, i) => {
+        for (const field of [ "type", "axis" ] as const)
+            if (s[field] !== undefined && !(COMBINABLE as readonly string[]).includes(c.type))
+                issue([ "series", i, field ], `a series '${field}' needs a ${COMBINABLE.join(", ")} chart (a ${c.type} chart `
+                    + "combines with no other type)")
+    })
+    if (c.series.every((s) => s.axis === "secondary"))
+        issue([ "series" ], "at least one series stays on the primary axis")
+    if (c.axes?.y2 !== undefined && !c.series.some((s) => s.axis === "secondary"))
+        issue([ "axes", "y2" ], "a secondary axis (y2) needs a series with axis 'secondary'")
     const position = c.labels?.position
-    if (position !== undefined) {
-        const family = labelFamily(c.type, c.stacked !== undefined)
+    const kinds = [ ...new Set([ c.type, ...c.series.flatMap((s) => s.type === undefined ? [] : [ s.type ]) ]) ]
+    for (const kind of position === undefined ? [] : kinds) {
+        const family = labelFamily(kind, c.stacked !== undefined)
         const allowed = family === null ? [] : LABEL_POSITIONS[family] ?? []
-        if (!allowed.includes(position))
+        if (!allowed.includes(position as string)) {
             issue([ "labels", "position" ], allowed.length === 0
-                ? `a ${c.type} chart takes no label position`
-                : `a ${c.stacked !== undefined ? "percent-stacked " : ""}${c.type} chart takes the label positions ${allowed.join(", ")}`)
+                ? `a ${kind} ${kind === c.type ? "chart" : "series"} takes no label position`
+                : `a ${c.stacked !== undefined ? "percent-stacked " : ""}${kind} ${kind === c.type ? "chart" : "series"} takes the `
+                    + `label positions ${allowed.join(", ")}`)
+            break
+        }
     }
     if (c.stacked !== undefined && !["bar", "barStacked", "column", "columnStacked", "area", "areaStacked"].includes(c.type))
         issue([ "stacked" ], "percent stacking needs a bar, column or area chart")
-    if (c.smooth !== undefined && !["line", "lineMarkers"].includes(c.type))
-        issue([ "smooth" ], "smoothing needs a line chart")
+    else if (c.stacked !== undefined && combined)
+        issue([ "stacked" ], "percent stacking needs one series type on one axis -- not a combination")
+    if (c.smooth !== undefined && !["line", "lineMarkers"].includes(c.type) && !c.series.some((s) => s.type === "line"))
+        issue([ "smooth" ], "smoothing needs a line chart (or a line series)")
     /*  scatter and bubble series share one x column (PptxGenJS)  */
     if (xy)
         c.series.forEach((s, i) => {
@@ -434,7 +477,12 @@ export const ChartDataPatchSchema = z.object({
         values: z.array(z.number().nullable()).min(1).optional(),
         x: z.array(z.number().nullable()).min(1).optional(),
         y: z.array(z.number().nullable()).min(1).optional(),
-        size: z.array(z.number().nullable()).min(1).optional()
+        size: z.array(z.number().nullable()).min(1).optional(),
+        /**  the series as columns, a line or an area; default: as it
+             is (a new series: as the one before it)  */
+        type: SeriesTypeSchema.optional(),
+        /**  the value axis it is plotted against; default: as it is  */
+        axis: SeriesAxisSchema.optional()
     }).strict()).min(1)
 }).strict().superRefine((d, ctx) => {
     const issue = (path: (string | number)[], message: string): void => {
@@ -448,6 +496,8 @@ export const ChartDataPatchSchema = z.object({
             issue([ "series", i ], "a series gives 'values' (category chart) or 'x' and 'y' (scatter, bubble)")
         else if (xy && s.values !== undefined)
             issue([ "series", i, "values" ], "a series gives either 'values' or 'x' and 'y', not both")
+        else if (xy && (s.type !== undefined || s.axis !== undefined))
+            issue([ "series", i ], "a scatter or bubble series takes no 'type' or 'axis'")
         else if (xy && (s.x === undefined || s.y === undefined || s.x.length !== s.y.length))
             issue([ "series", i ], "a scatter or bubble series needs 'x' and 'y' of the same length")
         else if (xy && JSON.stringify(s.x) !== JSON.stringify(d.series[0]?.x))
@@ -875,6 +925,8 @@ export type TableBanding = z.infer<typeof TableBandingSchema>
 export type TextDirection = z.infer<typeof TextDirectionSchema>
 export type ChartData = z.infer<typeof ChartSchema>
 export type ChartDataPatch = z.infer<typeof ChartDataPatchSchema>
+export type SeriesType = z.infer<typeof SeriesTypeSchema>
+export type SeriesAxis = z.infer<typeof SeriesAxisSchema>
 export type ElementSpec = z.infer<typeof ElementSchema>
 export type ZOrder = z.infer<typeof ZOrderSchema>
 export type Dash = z.infer<typeof DashSchema>

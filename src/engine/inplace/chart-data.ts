@@ -10,13 +10,15 @@
 **  the next colour), trailing ones go; the formulas point at the new cell
 **  ranges and the embedded workbook's cells follow, so PowerPoint's "Edit
 **  Data" shows the new data. Type, axes, labels, formatting, legend and
-**  extensions stay.
+**  extensions stay -- a series given a `type` or `axis` moves into the
+**  group of that type and axis (`chart-groups.ts`).
 */
 
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError } from "../../infra/errors.js"
 import type { ChartDataPatch } from "../../schema/payloads.js"
 import { isXyGroup, multiLevel, seriesOf, valOf, type DataRole } from "../chart.js"
+import { placeSeries, placementOf } from "../chart-groups.js"
 import { DEFAULT_COLORS } from "../elements.js"
 import { bytesOf } from "../parts.js"
 import { NS_R, childOf, childrenOf, elements, firstElement } from "../xml.js"
@@ -545,6 +547,15 @@ export const setChartData = async (pkg: Package, slidePart: string, rels: Docume
         /*  kept categories: as many points as before  */
         dropPoints(ser, count)
     })
+
+    /*  a series given a type or an axis moves there  */
+    if (data.series.some((s) => s.type !== undefined || s.axis !== undefined))
+        placeSeries(doc, all, all.map((ser, i) => {
+            const s = data.series[i]
+            const now = placementOf(ser)
+            return now === null || s === undefined || (s.type === undefined && s.axis === undefined) ? null
+                : { type: s.type ?? now.type, axis: s.axis ?? now.axis }
+        }))
 
     /*  legend entries of series or points that are gone  */
     const varied = all.length === 1 && VARIED.includes((all[0]?.parentNode as Element | undefined)?.nodeName ?? "")

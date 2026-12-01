@@ -338,8 +338,9 @@ export interface GlueInfo {
      chart leaves empty reads as null.  */
 export interface ChartInfo {
     /**  chart type in el.add naming (`column`, `barStacked`, `line`,
-         `pie`, `doughnut`, `area`, `radar`, `scatter`, `bubble`, ...); a
-         combination chart joins its types with `+` (`column+line`)  */
+         `pie`, `doughnut`, `area`, `radar`, `scatter`, `bubble`, ...): the
+         type of its first series -- a series of a combination chart
+         plotted as another type names its own (`type`)  */
     type: string
     /**  category labels (the first level of multi-level categories)  */
     categories?: (string | number)[]
@@ -357,6 +358,13 @@ export interface ChartSeriesInfo {
     x?: (number | null)[]
     y?: (number | null)[]
     size?: (number | null)[]
+    /**  the series' type when it is not the chart's (a combination
+         chart: `column`, `line`, `area`, ...); mirrors el.add / el.set
+         series `type`  */
+    type?: string
+    /**  `secondary` when the series is plotted against the secondary
+         value axis; mirrors el.add / el.set series `axis`  */
+    axis?: "secondary"
 }
 
 /**  A placeholder as a layout change (`slide.fill` `layout`) matches it:

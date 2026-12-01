@@ -953,6 +953,498 @@ drittens|null",
 ]
 `;
 
+exports[`golden 1.3 features > combines chart types and axes on an empty deck from the fixture 1`] = `
+[
+  {
+    "charts": [
+      null,
+      null,
+      null,
+      {
+        "categories": [
+          "Q1",
+          "Q2",
+          "Q3",
+        ],
+        "series": [
+          {
+            "name": "Umsatz",
+            "values": [
+              10,
+              20,
+              30,
+            ],
+          },
+          {
+            "axis": "secondary",
+            "name": "Marge",
+            "type": "line",
+            "values": [
+              0.1,
+              0.15,
+              0.2,
+            ],
+          },
+        ],
+        "type": "column",
+      },
+      {
+        "categories": [
+          "a",
+          "b",
+        ],
+        "series": [
+          {
+            "name": "L",
+            "values": [
+              1,
+              2,
+            ],
+          },
+          {
+            "name": "S",
+            "type": "columnStacked",
+            "values": [
+              2,
+              1,
+            ],
+          },
+          {
+            "name": "F",
+            "type": "area",
+            "values": [
+              3,
+              3,
+            ],
+          },
+        ],
+        "type": "line",
+      },
+      {
+        "categories": [
+          "Q1",
+          "Q2",
+          "Q3",
+        ],
+        "series": [
+          {
+            "name": "Umsatz",
+            "values": [
+              10,
+              20,
+              30,
+            ],
+          },
+          {
+            "name": "Marge",
+            "values": [
+              0.1,
+              0.15,
+              0.2,
+            ],
+          },
+        ],
+        "type": "column",
+      },
+    ],
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [
+          "  chart>package:pkg:27b8f22f1c",
+          "  chart>package:pkg:27b8f22f1c",
+          "  chart>package:pkg:3fd8d92650",
+          "chart:areaChart+barChart+lineChart:F|a|b|3|3|S|a|b|2|1|L|a|b|1|2",
+          "chart:barChart+lineChart:Umsatz|Q1|Q2|Q3|10|20|30|Marge|Q1|Q2|Q3|0.1|0.15|0.2",
+          "chart:barChart:Umsatz|Q1|Q2|Q3|10|20|30|Marge|Q1|Q2|Q3|0.1|0.15|0.2",
+        ],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kombi-*|chart||{"x":0.5,"y":0.5,"w":6,"h":3.5}||null",
+          "Mix-*|chart||{"x":6.7,"y":0.5,"w":6,"h":3.5}||null",
+          "Saeulen-*|chart||{"x":0.5,"y":4.2,"w":6,"h":3}||null",
+        ],
+        "title": null,
+      },
+    ],
+    "ops": [
+      {
+        "layout": "DEFAULT",
+        "op": "slide.add",
+        "ref": "c",
+      },
+      {
+        "elements": [
+          {
+            "data": {
+              "axes": {
+                "y": {
+                  "title": "EUR",
+                },
+                "y2": {
+                  "format": "0%",
+                  "max": 0.5,
+                  "min": 0,
+                  "title": "Marge",
+                },
+              },
+              "categories": [
+                "Q1",
+                "Q2",
+                "Q3",
+              ],
+              "labels": {
+                "position": "center",
+              },
+              "series": [
+                {
+                  "name": "Umsatz",
+                  "values": [
+                    10,
+                    20,
+                    30,
+                  ],
+                },
+                {
+                  "axis": "secondary",
+                  "name": "Marge",
+                  "type": "line",
+                  "values": [
+                    0.1,
+                    0.15,
+                    0.2,
+                  ],
+                },
+              ],
+              "type": "column",
+            },
+            "frame": {
+              "h": 3.5,
+              "w": 6,
+              "x": 0.5,
+              "y": 0.5,
+            },
+            "name": "Kombi",
+            "type": "chart",
+          },
+          {
+            "data": {
+              "categories": [
+                "a",
+                "b",
+              ],
+              "series": [
+                {
+                  "name": "L",
+                  "values": [
+                    1,
+                    2,
+                  ],
+                },
+                {
+                  "name": "S",
+                  "type": "columnStacked",
+                  "values": [
+                    2,
+                    1,
+                  ],
+                },
+                {
+                  "name": "F",
+                  "type": "area",
+                  "values": [
+                    3,
+                    3,
+                  ],
+                },
+              ],
+              "type": "line",
+            },
+            "frame": {
+              "h": 3.5,
+              "w": 6,
+              "x": 6.7,
+              "y": 0.5,
+            },
+            "name": "Mix",
+            "type": "chart",
+          },
+          {
+            "data": {
+              "categories": [
+                "Q1",
+                "Q2",
+                "Q3",
+              ],
+              "series": [
+                {
+                  "name": "Umsatz",
+                  "values": [
+                    10,
+                    20,
+                    30,
+                  ],
+                },
+                {
+                  "name": "Marge",
+                  "values": [
+                    0.1,
+                    0.15,
+                    0.2,
+                  ],
+                },
+              ],
+              "type": "column",
+            },
+            "frame": {
+              "h": 3,
+              "w": 6,
+              "x": 0.5,
+              "y": 4.2,
+            },
+            "name": "Saeulen",
+            "type": "chart",
+          },
+        ],
+        "op": "el.add",
+        "slide": "$c",
+      },
+    ],
+    "parts": {
+      "ppt/charts/chart1.xml": [
+        "ser c:barChart Umsatz: 2094734554,2094734552,2094734556",
+        "ser c:lineChart Marge: 2094734558,2094734557",
+        "c:valAx 2094734552 0 l 2094734554 autoZero General EUR",
+        "c:valAx 2094734557 0 r 2094734558 max 0% Marge",
+        "c:catAx 2094734554 0 b 2094734552 autoZero General ",
+        "c:catAx 2094734558 1 b 2094734557 autoZero General ",
+      ],
+      "ppt/charts/chart2.xml": [
+        "ser c:areaChart F: 2094734554,2094734552",
+        "ser c:barChart S: 2094734554,2094734552",
+        "ser c:lineChart L: 2094734554,2094734552,2094734556",
+        "c:valAx 2094734552 0 l 2094734554 autoZero General ",
+        "c:catAx 2094734554 0 b 2094734552 autoZero General ",
+      ],
+      "ppt/charts/chart3.xml": [
+        "ser c:barChart Umsatz: 2094734554,2094734552,2094734556",
+        "ser c:barChart Marge: 2094734554,2094734552,2094734556",
+        "c:valAx 2094734552 0 l 2094734554 autoZero General ",
+        "c:catAx 2094734554 0 b 2094734552 autoZero General ",
+      ],
+    },
+    "warnings": [
+      "W_ELEMENT_OVERLAP",
+    ],
+  },
+  {
+    "charts": [
+      null,
+      null,
+      null,
+      {
+        "categories": [
+          "Q1",
+          "Q2",
+          "Q3",
+        ],
+        "series": [
+          {
+            "name": "Umsatz",
+            "values": [
+              10,
+              20,
+              30,
+            ],
+          },
+          {
+            "name": "Marge",
+            "values": [
+              0.1,
+              0.15,
+              0.2,
+            ],
+          },
+        ],
+        "type": "column",
+      },
+      {
+        "categories": [
+          "a",
+          "b",
+        ],
+        "series": [
+          {
+            "name": "L",
+            "values": [
+              1,
+              2,
+            ],
+          },
+          {
+            "name": "S",
+            "type": "columnStacked",
+            "values": [
+              2,
+              1,
+            ],
+          },
+          {
+            "name": "F",
+            "type": "area",
+            "values": [
+              3,
+              3,
+            ],
+          },
+        ],
+        "type": "line",
+      },
+      {
+        "categories": [
+          "Q1",
+          "Q2",
+          "Q3",
+        ],
+        "series": [
+          {
+            "name": "Umsatz",
+            "values": [
+              10,
+              20,
+              30,
+            ],
+          },
+          {
+            "axis": "secondary",
+            "name": "Marge",
+            "type": "line",
+            "values": [
+              0.1,
+              0.15,
+              0.2,
+            ],
+          },
+        ],
+        "type": "column",
+      },
+    ],
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "DEFAULT",
+        "notes": null,
+        "related": [
+          "  chart>package:pkg:3fd8d92650",
+          "  chart>package:pkg:bbd48c9898",
+          "  chart>package:pkg:bbd48c9898",
+          "chart:areaChart+barChart+lineChart:F|a|b|3|3|S|a|b|2|1|L|a|b|1|2",
+          "chart:barChart+lineChart:Umsatz|Q1|Q2|Q3|10|20|30|Marge|Q1|Q2|Q3|0.1|0.15|0.2",
+          "chart:barChart:Umsatz|Q1|Q2|Q3|10|20|30|Marge|Q1|Q2|Q3|0.1|0.15|0.2",
+        ],
+        "section": null,
+        "shapes": [
+          "Date Placeholder 1|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 2|placeholder|11|null||null",
+          "Slide Number Placeholder 3|placeholder|12|null|‹#›|null",
+          "Kombi-*|chart||{"x":0.5,"y":0.5,"w":6,"h":3.5}||null",
+          "Mix-*|chart||{"x":6.7,"y":0.5,"w":6,"h":3.5}||null",
+          "Saeulen-*|chart||{"x":0.5,"y":4.2,"w":6,"h":3}||null",
+        ],
+        "title": null,
+      },
+    ],
+    "ops": [
+      {
+        "data": {
+          "series": [
+            {
+              "name": "Umsatz",
+              "values": [
+                10,
+                20,
+                30,
+              ],
+            },
+            {
+              "axis": "secondary",
+              "name": "Marge",
+              "type": "line",
+              "values": [
+                0.1,
+                0.15,
+                0.2,
+              ],
+            },
+          ],
+        },
+        "name": "Saeulen",
+        "op": "el.set",
+        "slide": "0",
+      },
+      {
+        "data": {
+          "series": [
+            {
+              "name": "Umsatz",
+              "values": [
+                10,
+                20,
+                30,
+              ],
+            },
+            {
+              "axis": "primary",
+              "name": "Marge",
+              "type": "column",
+              "values": [
+                0.1,
+                0.15,
+                0.2,
+              ],
+            },
+          ],
+        },
+        "name": "Kombi",
+        "op": "el.set",
+        "slide": "0",
+      },
+    ],
+    "parts": {
+      "ppt/charts/chart1.xml": [
+        "ser c:barChart Umsatz: 2094734554,2094734552,2094734556",
+        "ser c:barChart Marge: 2094734554,2094734552,2094734556",
+        "c:valAx 2094734552 0 l 2094734554 autoZero General EUR",
+        "c:catAx 2094734554 0 b 2094734552 autoZero General ",
+      ],
+      "ppt/charts/chart2.xml": [
+        "ser c:areaChart F: 2094734554,2094734552",
+        "ser c:barChart S: 2094734554,2094734552",
+        "ser c:lineChart L: 2094734554,2094734552,2094734556",
+        "c:valAx 2094734552 0 l 2094734554 autoZero General ",
+        "c:catAx 2094734554 0 b 2094734552 autoZero General ",
+      ],
+      "ppt/charts/chart3.xml": [
+        "ser c:barChart Umsatz: 2094734554,2094734552,2094734556",
+        "ser c:lineChart Marge: 2094734558,2094734557",
+        "c:valAx 2094734552 0 l 2094734554 autoZero General ",
+        "c:valAx 2094734557 0 r 2094734558 max General ",
+        "c:catAx 2094734554 0 b 2094734552 autoZero General ",
+        "c:catAx 2094734558 1 b 2094734557 autoZero General ",
+      ],
+    },
+    "warnings": [],
+  },
+]
+`;
+
 exports[`golden 1.3 features > comments on an empty deck from the fixture 1`] = `
 [
   {
