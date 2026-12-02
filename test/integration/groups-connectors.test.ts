@@ -9,8 +9,9 @@
 **  child by its path (a frame in slide coordinates, the group fitted to
 **  its children again); el.add glues connectors to elements as real
 **  connectors (straight, elbow, curved); an el.set frame of an end routes
-**  every connector glued to it anew -- one glued in PowerPoint too -- and
-**  the result names them; an el.rm of an end unglues its connectors.
+**  every connector glued to it anew -- one glued in PowerPoint too, one
+**  glued to a placeholder a layout change moves -- and the result names
+**  them; an el.rm of an end unglues its connectors.
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
@@ -29,6 +30,7 @@ import { executeOps } from "../../src/commands/apply.js"
 import { DeckArchive, readTemplateInfo } from "../../src/engine/reader.js"
 import { verifyContent, type SlideExpect } from "../../src/engine/guard.js"
 import { OPTS } from "../util/elements.js"
+import { verifyFile } from "../../src/engine/verify.js"
 
 const IN = 914400
 
@@ -210,6 +212,27 @@ describe("glued connectors", () => {
                 { type: "connector", name: "Ph2", from: { el: "R" }, to: { el: "PptcPh-0" } } ] },
             { op: "el.set", slide: "$m", name: "PptcPh-0", frame: { x: 4, y: 1, w: 4, h: 1 } } ])
         expect(result.result.rerouted?.[0]?.connectors).toEqual([ "Ph2" ])
+    })
+
+    it("routes a connector glued to a placeholder anew when a layout change moves the placeholder", async () => {
+        await apply(deck, [
+            { op: "slide.add", layout: "CONTENT", ref: "l", placeholders: { title: { text: "Layout" }, body: { text: "a\nb" } } },
+            { op: "el.add", slide: "$l", elements: [ { type: "shape", name: "Ziel", shape: "rect", frame: { x: 10.5, y: 3, w: 2, h: 1 } },
+                { type: "connector", name: "Lk", from: { el: "PptcPh-1", side: "right" }, to: { el: "Ziel", side: "left" } } ] } ])
+        const result = await applyResult(deck, [ { op: "slide.fill", slide: "1", layout: "TWO_COLUMN" } ])
+        expect(result.result.rerouted).toEqual([ { index: 1, id: expect.any(Number) as number, connectors: [ expect.stringMatching(/^Lk-/) ] } ])
+        /*  from the right edge of the body as the new layout places it  */
+        const slide = (await stateOf(deck)).slides[1]
+        const info = await readTemplateInfo(await DeckArchive.open(deck))
+        const frame = info.layouts.find((l) => l.name === slide?.layoutName)?.placeholders.find((p) => p.idx === 1)?.frame
+        const doc = parseXml(await (await JSZip.loadAsync(readFileSync(deck))).file(slide?.part as string)?.async("string") as string)
+        const el = elements(doc, "p:cNvPr").find((c) => (c.getAttribute("name") ?? "").startsWith("Lk-"))?.parentNode?.parentNode as Element
+        const ends = connectorEnds(xfrmOf(el) as NonNullable<ReturnType<typeof xfrmOf>>)
+        const inch = (v: number): number => Math.round(v / IN * 100) / 100
+        expect([ inch(ends.from.x), inch(ends.from.y), inch(ends.to.x), inch(ends.to.y) ])
+            .toEqual([ Math.round(((frame?.x ?? 0) + (frame?.w ?? 0)) * 100) / 100, Math.round(((frame?.y ?? 0) + (frame?.h ?? 0) / 2) * 100) / 100,
+                10.5, 3.5 ])
+        expect(await verifyFile(deck)).toEqual([])
     })
 
     it("leaves a connector lying in a moved group with both ends in it", async () => {

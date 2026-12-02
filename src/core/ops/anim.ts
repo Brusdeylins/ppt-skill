@@ -305,54 +305,134 @@ export const removedBy = (keys: string[], planned: PlannedElement[]) => (el: Ani
 /**  the paragraphs, series and categories of a trim  */
 type Counts = Omit<PlannedTrim, "target" | "id">
 
-/**  an effect on a part of an element as the document leaves the slide's
+/**  one effect of a sequence as the document leaves the slide's
      animations so far: its sequence (`main`, the trigger element), its
-     element, its part -- and the text of an existing element as read
-     (an effect on each of its paragraphs)  */
-interface PartEffect {
+     element, the part of it (one paragraph -- `each`: the paragraphs a
+     planned step builds as its text is written; null: the whole
+     element), its type and start, its element's address as messages
+     show it  */
+export interface SeqEffect {
     seq: AnimElement | "main"
     el: AnimElement
-    part: AnimPart
-    text: string | null
+    part: { paragraph: number | "each" } | { series: number } | { category: number } | null
+    type: string
+    start: "click" | "with" | "after"
+    label: string
 }
 
-/**  the effects of a slide's input on parts of its elements, by the
-     elements' keys  */
-const inputPartEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string, Found>): PartEffect[] => {
+/**  the paragraphs of a range  */
+const range = (first: number, last: number): number[] => Array.from({ length: last - first + 1 }, (_, k) => first + k)
+
+/**
+ *  The effects one step stands for, as PowerPoint plays them: one per
+ *  paragraph of a range (the others with the first), one per paragraph
+ *  with text of `each` (the others on click) -- of a planned `each` one,
+ *  it builds the paragraphs the text has when it is written.
+ *
+ *  @param effect - the step as one effect (its part as the step gives it)
+ *  @param part - the step's part
+ *  @param text - the paragraphs of an existing element as read, null
+ *                for a planned step (or an unknown text)
+ *  @returns the effects
+ */
+const effectsOf = (effect: Omit<SeqEffect, "part">, part: AnimPart | null, text: string[] | null): SeqEffect[] => {
+    if (part === null || !("paragraph" in part))
+        return [ { ...effect, part } ]
+    const p = part.paragraph
+    if (typeof p === "number")
+        return [ { ...effect, part: { paragraph: p } } ]
+    if (Array.isArray(p))
+        return range(p[0], p[1]).map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "with" }))
+    if (text === null)
+        return [ { ...effect, part: { paragraph: "each" } } ]
+    return text.flatMap((t, n) => t.trim() === "" ? [] : [ n ])
+        .map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "click" }))
+}
+
+/**  the effects of a slide's input, in sequence order: the main
+     sequence's, then each trigger's  */
+const inputEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string, Found>): SeqEffect[] => {
     const source = entry.source
     const anims = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations : undefined
     if (anims === undefined)
         return []
     const sequences = [ { seq: "main" as const, steps: anims.main },
         ...anims.triggers.map((t) => ({ seq: elementKey(addressPath(t.click)), steps: t.steps })) ]
-    return sequences.flatMap(({ seq, steps }) => steps.flatMap((step): PartEffect[] => {
+    return sequences.flatMap(({ seq, steps }) => steps.flatMap((step): SeqEffect[] => {
         const target = step.target
-        if (typeof target === "string" || Array.isArray(target))
-            return []
-        const el = elementKey(addressPath(target.el))
-        const part: AnimPart = "paragraph" in target ? { paragraph: target.paragraph }
-            : "series" in target ? { series: target.series } : { category: target.category }
-        return [ { seq, el, part, text: found.get(el)?.shape.text ?? null } ]
+        const el = elementKey(addressPath(typeof target === "string" || Array.isArray(target) ? target : target.el))
+        const part: AnimPart | null = typeof target === "string" || Array.isArray(target) ? null : "paragraph" in target
+            ? { paragraph: target.paragraph } : "series" in target ? { series: target.series } : { category: target.category }
+        const text = found.get(el)?.shape.text ?? null
+        return effectsOf({ seq, el, type: step.type, start: step.start, label: found.get(el)?.label ?? el }, part,
+            text === null ? null : text.split("\n"))
     }))
 }
 
-/**  how many of the effects a part effect stands for lie beyond the
-     counts: one per paragraph of a range; `each` of the input: one per
-     paragraph with text, of a planned effect: none (it builds the
-     paragraphs the text has when it is written)  */
-const beyondCount = (effect: PartEffect, counts: Counts): number => {
+/**  whether an effect animates a part the counts no longer have  */
+const beyond = (effect: SeqEffect, counts: Counts): boolean => {
     const part = effect.part
+    if (part === null)
+        return false
     if ("series" in part)
-        return counts.series !== undefined && part.series >= counts.series ? 1 : 0
+        return counts.series !== undefined && part.series >= counts.series
     if ("category" in part)
-        return counts.categories !== undefined && part.category >= counts.categories ? 1 : 0
-    const paragraphs = counts.paragraphs
-    if (paragraphs === undefined)
-        return 0
-    if (part.paragraph === "each")
-        return (effect.text ?? "").split("\n").filter((t, i) => i >= paragraphs && t.trim() !== "").length
-    const [ st, end ] = typeof part.paragraph === "number" ? [ part.paragraph, part.paragraph ] : part.paragraph
-    return Math.max(0, end - Math.max(st, paragraphs) + 1)
+        return counts.categories !== undefined && part.category >= counts.categories
+    return counts.paragraphs !== undefined && part.paragraph !== "each" && part.paragraph >= counts.paragraphs
+}
+
+/**
+ *  The effects of a slide's sequences as the document leaves them so
+ *  far: the input's (those of removed elements gone), the cleared ones
+ *  out, the planned ones in -- each sequence in its order.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param found - the slide's existing elements by key
+ *  @returns the effects, one per paragraph a step animates
+ */
+export const sequenceEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string, Found>): SeqEffect[] => {
+    let effects = inputEffects(ctx, entry, found).filter((e) => typeof e.el !== "string" || !entry.removed(e.el))
+    const seqOf = (seq: PlannedAnimSeq): AnimElement | "main" => seq.kind === "main" ? "main" : seq.el
+    for (const anim of entry.anims)
+        if (anim.action === "clear")
+            effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)))
+        else {
+            const seq = seqOf(anim.seq)
+            const added = anim.steps.flatMap((st) => effectsOf({ seq, el: st.target, type: st.type, start: st.start, label: st.label },
+                st.part, null))
+            const after = effects.findLastIndex((e) => e.seq === seq)
+            effects.splice(after < 0 ? effects.length : after + 1, 0, ...added)
+        }
+    return effects
+}
+
+/**
+ *  The effects that start on click once trimmed effects went: a click
+ *  group whose click effect goes starts with its first remaining effect
+ *  (as the engine's removal makes it), by the trimmed click effect.
+ *
+ *  @param effects - the effects as the document leaves them, in order
+ *  @param gone - the trimmed effects
+ *  @returns the effect starting on click now, by the trimmed click
+ *           effect whose group it starts
+ */
+const promotedBy = (effects: SeqEffect[], gone: Set<SeqEffect>): Map<SeqEffect, SeqEffect> => {
+    const promoted = new Map<SeqEffect, SeqEffect>()
+    let click: SeqEffect | null = null
+    let open = false
+    for (const [ k, effect ] of effects.entries()) {
+        if (effect.start === "click" || (k > 0 && effect.seq !== (effects[k - 1] as SeqEffect).seq)) {
+            click = effect.start === "click" ? effect : null
+            open = click !== null && gone.has(click)
+            continue
+        }
+        if (open && click !== null && !gone.has(effect)) {
+            promoted.set(click, effect)
+            open = false
+        }
+    }
+    return promoted
 }
 
 /**  the paragraphs of a text  */
@@ -423,32 +503,30 @@ export const planTrims = (ctx: PlanContext): void => {
             continue
         const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
 
-        /*  the effects on parts as the document leaves them  */
-        let live = inputPartEffects(ctx, entry, found)
-        const seqOf = (seq: PlannedAnimSeq): AnimElement | "main" => seq.kind === "main" ? "main" : seq.el
-        for (const anim of entry.anims)
-            if (anim.action === "clear")
-                live = live.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)))
-            else
-                live.push(...anim.steps.flatMap((st): PartEffect[] => st.part === null ? []
-                    : [ { seq: seqOf(anim.seq), el: st.target, part: st.part, text: null } ]))
+        const effects = sequenceEffects(ctx, entry, found)
 
         entry.trims = [ ...counts ].map(([ target, c ]): PlannedTrim => {
             const id = typeof target === "string" ? found.get(target)?.shape.id ?? 0 : 0
             return { target, ...id > 0 && { id }, ...c }
         })
+        const trimmed = new Set(effects.filter((e) => entry.trims.some((trim) => e.el === trim.target && beyond(e, trim))))
+        const promoted = promotedBy(effects, trimmed)
         for (const trim of entry.trims) {
-            const gone = live.filter((e) => e.el === trim.target).reduce((n, e) => n + beyondCount(e, trim), 0)
-            if (gone === 0)
+            const gone = effects.filter((e) => e.el === trim.target && trimmed.has(e))
+            if (gone.length === 0)
                 continue
             const label = typeof trim.target === "string" ? found.get(trim.target)?.label ?? trim.target
                 : trim.target.name ?? trim.target.spec.type
             const has = [ ...trim.paragraphs !== undefined ? [ `${trim.paragraphs} paragraph(s)` ] : [],
                 ...trim.series !== undefined ? [ `${trim.series} series` ] : [],
                 ...trim.categories !== undefined ? [ `${trim.categories} categories` ] : [] ]
+            /*  a click whose effect goes is started by its next effect  */
+            const clicks = [ ...new Set(gone.flatMap((e) => promoted.has(e) ? [ (promoted.get(e) as SeqEffect).label ] : [])) ]
             ctx.plan.warnings.push({ code: "W_ANIM_DROPPED", slide: slideAddrOf(ctx, entry), element: label,
-                message: `'${label}' has ${has.join(" and ")} now: ${gone} animation effect(s) on the parts it no longer has go `
-                    + "-- animate it anew (anim.set) if it should still build" })
+                message: `'${label}' has ${has.join(" and ")} now: ${gone.length} animation effect(s) on the parts it no longer has go `
+                    + "-- animate it anew (anim.set) if it should still build" + (clicks.length === 0 ? ""
+                    : `; ${clicks.map((c) => `'${c}'`).join(", ")} played with a click that went and ${clicks.length === 1 ? "starts" : "start"} `
+                        + "on click now (anim.set re-times the sequence if it should play with another click)") })
         }
     }
 }

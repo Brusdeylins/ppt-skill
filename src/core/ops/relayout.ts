@@ -11,7 +11,8 @@
 **  layout), an empty unmatched one goes; the new layout's placeholders the
 **  slide lacks come empty (the footer band keeps its rules). The plan's
 **  read model of the slide switches to the new layout, so the fills of
-**  the same op and every later op address the new placeholders.
+**  the same op and every later op address the new placeholders; the
+**  connectors glued to a placeholder the new layout moves follow it.
 */
 
 import { PptcError } from "../../infra/errors.js"
@@ -21,6 +22,7 @@ import { seedPlaceholderName, type Frame, type Layout, type Placeholder, type Pl
 import { blank, overlapObstacles } from "./elements.js"
 import { entryLayout } from "./fill-common.js"
 import { dropAnimsOf, removedBy } from "./anim.js"
+import { planReroutes } from "./connectors.js"
 import { dropEdits, dropSteps, fileStep, slideAddrOf, type PlanContext, type PlannedRelayout, type RelayoutAction,
     type RelayoutPlan, type SlidePlanEntry } from "./registry.js"
 
@@ -140,8 +142,17 @@ const renameSeeded = (entry: SlidePlanEntry, actions: RelayoutAction[]): void =>
     if (renames.size === 0)
         return
     const to = (name: string): string => renames.get(name) ?? name
-    for (const shape of plan.shapes)
+    /*  the glued ends of the connectors name the placeholders anew  */
+    const reglue = (shape: ShapeInfo): void => {
+        for (const end of [ shape.from, shape.to ])
+            if (end !== undefined && typeof end.el === "string")
+                end.el = to(end.el)
+        shape.children?.forEach(reglue)
+    }
+    for (const shape of plan.shapes) {
         shape.name = to(shape.name)
+        reglue(shape)
+    }
     for (const slot of plan.slots)
         slot.name = to(slot.name)
     entry.renamed = new Map([ ...entry.renamed ].map(([ key, name ]) => [ to(key), name ]))
@@ -235,6 +246,7 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
     const kept: SlideSlot[] = []
     const addr = slideAddrOf(ctx, entry)
     const lints: (() => void)[] = []
+    const moved: SlideSlot[] = []
     for (const slot of plan.slots) {
         const shape = shapeOf(plan.shapes, slot)
         const oldPh: Placeholder | undefined = before?.placeholders.find((p) => p.idx === slot.idx)
@@ -278,6 +290,8 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
         actions.push(action)
         kept.push(slot)
 
+        const was = shape?.frame ?? oldPh?.frame ?? null
+
         /*  the read model follows the engine  */
         const oldIdx = slot.idx
         slot.type = action.type
@@ -293,6 +307,10 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
                 shape.frame = { ...frame }
         }
         const frameNow = shape?.frame ?? (target !== undefined ? newPh?.frame : oldPh?.frame) ?? null
+        /*  a placeholder the new layout moves: its glued connectors
+            follow it  */
+        if (was !== null && frameNow !== null && !sameFrame(was, frameNow))
+            moved.push(slot)
         for (const fill of entry.fills.filter((f) => f.phName === slot.name && f.phIdx === oldIdx)) {
             fill.phIdx = action.idx
             if (frameNow !== null)
@@ -345,6 +363,8 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
     plan.steps.push(step)
     fileStep(entry, { kind: "relayout", relayout: step })
     entry.layoutIndex = layoutIndex
+    for (const slot of moved)
+        planReroutes(ctx, entry, slot.name, addr)
     for (const lint of lints)
         lint()
 }

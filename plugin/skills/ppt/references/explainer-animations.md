@@ -84,7 +84,8 @@ picture shows it, not the text) or a move ends over text and the
 element stays (the slide show's end picture hides that text) -- move the
 element off the text. "Over text" means over the text itself, not over
 the box around it: a token ending on a box's edge beside its label (the
-end of a connector glued to the box) is fine, and a token a later step
+end of a connector glued to the box) is fine -- also when the boxes are
+grouped (a group's text is its elements' texts) --, and a token a later step
 hides (`hide`, its last effect an exit) is not in the end picture at
 all. A move `along` a connector is checked when the apply runs (the
 connector as routed), not under `--dry-run`; with `--strict` that apply
@@ -136,6 +137,9 @@ The op
   with `mode: "replace"` replaces exactly the `[n]` paragraphs (they go
   where the first old one stood); `"append"` numbers on. The sequence a
   click on a button starts writes `[Button n] text`.
+- **`mode: "append"`** continues the existing timeline: the steps start
+  from what it leaves visible -- a token it hid must be shown again
+  before it moves or is highlighted, a paragraph it showed is visible.
 - **`on: {click: "Button"}`**: the steps play when the presenter clicks
   that element (an interactive explainer) instead of on the slide's
   clicks.
@@ -147,7 +151,8 @@ What stays unchanged: every element (the token's frame excepted when it
 moves along a connector), the slide's other sequences, an existing
 timeline with `append`, the other notes paragraphs. `el.rm` of an
 element takes its effects along; `slide.copy` keeps the explainer;
-`slide.morph` drops it on the copy.
+`slide.morph` drops it on the copy, with its `[n]` and `[Button n]`
+notes paragraphs (the copy's other notes paragraphs stay).
 
 Errors
 ------

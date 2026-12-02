@@ -12,7 +12,7 @@
 **  op order -- as PowerPoint writes them: a GUID and creation time each,
 **  the slide moniker of the slide (its sldId and creation id, which a
 **  slide without one gets). A slide copy gets a creation id of its own,
-**  its comments name the copy.
+**  its comments are its own: fresh GUIDs, monikers naming the copy.
 */
 
 import { createHash, randomUUID } from "node:crypto"
@@ -145,7 +145,32 @@ const renewCreationId = async (pkg: Package, part: string, sldId: number, taken:
     pkg.write(part, slide)
 }
 
-/**  the comments a slide copy carries name the copy, not its source  */
+/**  give the comments and replies of a comment part fresh GUIDs, every
+     attribute naming one of the old ones (a reply's link to its comment)
+     the new one  */
+const renewIds = (doc: Document): void => {
+    const renewed = new Map<string, string>()
+    for (const cm of [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ]) {
+        const id = cm.getAttribute("id") ?? ""
+        if (id !== "" && !renewed.has(id))
+            renewed.set(id, guid())
+    }
+    const walk = (el: Element): void => {
+        for (const attr of Array.from(el.attributes)) {
+            const id = renewed.get(attr.value)
+            if (id !== undefined)
+                el.setAttribute(attr.name, id)
+        }
+        childrenOf(el).forEach(walk)
+    }
+    if (doc.documentElement !== null)
+        walk(doc.documentElement)
+}
+
+/**  the comments a slide copy carries are comments of their own: fresh
+     GUIDs (as PowerPoint's duplicate gives them; a GUID names one
+     comment in the whole deck) and slide monikers naming the copy, not
+     its source  */
 const retarget = async (pkg: Package, part: string, sldId: number): Promise<void> => {
     const rels = await pkg.rels(part)
     const cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null
@@ -155,8 +180,7 @@ const retarget = async (pkg: Package, part: string, sldId: number): Promise<void
     const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null
     const cId = found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId)
     const doc = await pkg.xml(cmPart)
-    if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId) && mk.getAttribute("cId") === cId))
-        return
+    renewIds(doc)
     retargetMonikers(doc, cId, sldId)
     if (found === null)
         pkg.write(part, slide)
@@ -188,7 +212,7 @@ export const writeComments = async (pkg: Package, slides: { entry: SlidePlanEntr
                 await renewCreationId(pkg, s.part, sldIds[i] ?? 0, taken)
     }
     for (const [ i, s ] of slides.entries())
-        if (copy(s) && s.entry.comments.length === 0)
+        if (copy(s))
             await retarget(pkg, s.part, sldIds[i] ?? 0)
     if (slides.every((s) => s.entry.comments.length === 0))
         return

@@ -548,6 +548,52 @@
 - **Skill: trigger words.** The `ppt` skill's description names
   groups, review comments, animations, transitions and Morph, and
   explainer animations.
+- **Fix: the overlap lint after regroups.** `W_ELEMENT_OVERLAP` looked
+  at the slide's elements as read: after an `el.ungroup` of the same
+  document an element moved beside the group's former children warned
+  that it covered the group, which no longer exists (and a group the
+  document forms warned that it covered its own members). The obstacles
+  are now the slide's top-level elements as the document's `el.group`
+  and `el.ungroup` leave them -- the model the stacking order and
+  `W_ANIM_STATIC` already used --, also on a copy and after a group
+  formed and ungrouped again.
+- **Fix: a group's text is its elements' texts.** A group counted with
+  its whole frame as text: an element beside the labels of grouped boxes
+  -- between them, or a token on a box's edge -- warned `W_ELEMENT_OVERLAP`
+  or `W_ANIM_STATIC`, and an explainer run again with `mode: "replace"`
+  failed under `--strict`. A group now counts by its elements that show
+  text, each with its own frame (the overlap lint) or the box its text
+  takes (`W_ANIM_STATIC`), at every depth, a moved or resized group's
+  elements where it puts them; an element over a grouped box's label
+  still warns.
+- **Fix: notes of a Morph copy.** `slide.morph` drops the copy's
+  timeline but kept the `[n]` and `[Button n]` speaker-notes paragraphs
+  an `anim.explain` wrote of it -- the copy's notes described clicks it
+  no longer has, and an explainer appended on the copy numbered on. The
+  copy now loses exactly those paragraphs (of every sequence); every
+  other paragraph stays with its formatting.
+- **`anim.explain` append continues the timeline.** With `mode:
+  "append"` the steps start from what the existing sequence leaves
+  visible (its effects as read and as the document leaves them): a move,
+  highlight or hide of an element it hid fails with `E_SCHEMA` (show it
+  again first), a paragraph it showed cannot be shown again.
+- **W_ANIM_DROPPED names the new click.** When a text or chart change
+  takes a click's first effect along, the click's next effect starts it
+  -- as when PowerPoint's Animation Pane deletes a click's first effect;
+  an effect added with `start: with` to the click that goes thus starts
+  on click. The warning names that effect (`'Badge' played with a click
+  that went and starts on click now`); `anim.set` re-times the sequence
+  if it should play with another click.
+- **Connectors follow a layout change.** A connector glued to a
+  placeholder that `slide.fill` `layout` moves (it takes the new
+  layout's frame) is routed anew, reported in `rerouted`; the guard lets
+  exactly its geometry change.
+- **Comments of a copy are its own.** `slide.copy` and `slide.morph` give
+  the comments and replies a copied slide carries fresh GUIDs (a reply's
+  link to its comment along), as comments planned on the copy get them;
+  the content guard checks a copy's comments by their places. `verify`
+  (`comment-id`) flags a comment id used twice in the whole deck, not
+  only within one slide's comments.
 
 ## 1.2.0
 

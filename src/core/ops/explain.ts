@@ -13,8 +13,9 @@
 **  motion path by an offset, to a place, or along a connector -- its path
 **  drawn by the engine from the slide as it lies then. An element's first
 **  show or hide decides whether it starts hidden, as PowerPoint decides
-**  it; a show of a visible element, a hide of a hidden one, a highlight
-**  or move of a hidden one fail. What the steps say becomes paragraphs of
+**  it (appended steps start from what the sequence leaves visible); a
+**  show of a visible element, a hide of a hidden one, a highlight or
+**  move of a hidden one fail. What the steps say becomes paragraphs of
 **  the speaker notes, `[n] ...` for step n (`[Trigger n] ...` for the
 **  sequence a click on `Trigger` starts), in place of the ones a former
 **  anim.explain of the sequence wrote; the other paragraphs stay.
@@ -28,11 +29,11 @@ import { effectParams, findEffect } from "../anim/effects.js"
 import type { Frame } from "../model.js"
 import { replaceRichText } from "../text-replace.js"
 import type { LintWarning } from "../lint.js"
-import { fileStep, slideAddrOf, type AnimElement, type PlanContext, type OpHandler, type MotionPath, type PlannedAnimStep,
-    type PlannedMotion, type SlidePlanEntry } from "./registry.js"
+import { fileStep, slideAddrOf, type AnimElement, type PlanContext, type OpHandler, type MotionPath, type PlannedAnimSeq,
+    type PlannedAnimStep, type PlannedMotion, type SlidePlanEntry } from "./registry.js"
 import { resolveEntry } from "./fill-common.js"
-import { addressText } from "./address.js"
-import { fileAdd, frameOf, planStep, resolveAnim, sequenceOf, type AnimResolved } from "./anim.js"
+import { addressText, allElements, editableShapes, nameMatches } from "./address.js"
+import { fileAdd, frameOf, planStep, resolveAnim, sequenceEffects, sequenceOf, type AnimResolved } from "./anim.js"
 import { coveredText } from "./elements.js"
 
 /**  the defaults of the actions: show and hide fade in 0.5 s, a
@@ -112,7 +113,7 @@ const same = (a: AnimElement, b: AnimElement): boolean => a === b
  *  @throws PptcError E_SCHEMA for an invalid step or default,
  *          E_ADDR_NOTFOUND / E_ADDR_AMBIGUOUS for an address
  */
-const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp): PlannedAnimStep[] => {
+const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq: PlannedAnimSeq): PlannedAnimStep[] => {
     const defaults = op.defaults ?? {}
     const show = visibilityEffect("entrance", defaults.show, SHOW, "show")
     const hide = visibilityEffect("exit", defaults.hide, HIDE, "hide")
@@ -189,7 +190,9 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp): Pla
             throw err
         }
     })
-    checkVisibility(shows, [ ...movers.map((m) => ({ ...m, what: "move" })), ...actors ])
+    /*  appended: the steps start from what the sequence leaves visible  */
+    const prior = op.mode === "append" ? priorVisibility(ctx, entry, seq) : { whole: new Map(), paras: new Map() }
+    checkVisibility(shows, [ ...movers.map((m) => ({ ...m, what: "move" })), ...actors ], prior)
 
     /*  the first move of an element starts from its place  */
     const seen = new Set<AnimElement>()
@@ -252,6 +255,40 @@ const planMove = (ctx: PlanContext, entry: SlidePlanEntry, move: ExplainMove, du
     return effect
 }
 
+/**  what is visible as a sequence leaves it: elements and paragraphs
+     by whether its last show or hide of them is a show  */
+interface Shown {
+    whole: Map<AnimElement, boolean>
+    paras: Map<AnimElement, Map<number, boolean>>
+}
+
+/**
+ *  What a sequence leaves visible as the document leaves it so far (its
+ *  effects as read, cleared and planned): the elements and paragraphs it
+ *  shows or hides, by its last entrance or exit of them. The paragraphs
+ *  a planned `each` builds are left out (they are known when the text is
+ *  written).
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param seq - the sequence
+ *  @returns the visible state
+ */
+const priorVisibility = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq): Shown => {
+    const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
+    const key = seq.kind === "main" ? "main" : seq.el
+    const shown: Shown = { whole: new Map(), paras: new Map() }
+    for (const e of sequenceEffects(ctx, entry, found).filter((x) => x.seq === key && (x.type === "entrance" || x.type === "exit")))
+        if (e.part === null)
+            shown.whole.set(e.el, e.type === "entrance")
+        else if ("paragraph" in e.part && e.part.paragraph !== "each") {
+            const map = shown.paras.get(e.el) ?? new Map<number, boolean>()
+            shown.paras.set(e.el, map)
+            map.set(e.part.paragraph, e.type === "entrance")
+        }
+    return shown
+}
+
 /**
  *  Check the shows and hides of the steps against what is visible: an
  *  element (or paragraph) starts hidden when its first show or hide is a
@@ -261,17 +298,21 @@ const planMove = (ctx: PlanContext, entry: SlidePlanEntry, move: ExplainMove, du
  *
  *  @param steps - the shows and hides per step
  *  @param actors - the highlights and moves with their steps
+ *  @param prior - what the sequence the steps append to leaves visible
+ *                 (elements and paragraphs it shows or hides)
  *  @throws PptcError E_SCHEMA naming the step and the element
  */
-const checkVisibility = (steps: Visibility[][], actors: { step: number, el: AnimElement, label: string, what: string }[]): void => {
+const checkVisibility = (steps: Visibility[][], actors: { step: number, el: AnimElement, label: string, what: string }[],
+    prior: Shown): void => {
     const all = steps.flat()
     const fail = (i: number, message: string): never => {
         throw new PptcError("E_SCHEMA", `steps[${i}]: ${message}`)
     }
-    /*  the visible state of every element and paragraph, from its first
-        show or hide  */
-    const whole = new Map<AnimElement, boolean>()
-    const paras = new Map<AnimElement, Map<number, boolean>>()
+    /*  the visible state of every element and paragraph: as the sequence
+        appended to leaves it, else from its first show or hide  */
+    const whole = new Map<AnimElement, boolean>(prior.whole)
+    const paras = new Map<AnimElement, Map<number, boolean>>([ ...prior.paras ].map(([ el, map ]) => [ el, new Map(map) ]))
+    const byParagraph = new Set(all.filter((v) => v.paras !== null).map((v) => v.el))
     for (const v of all) {
         if (v.paras === null) {
             if (!whole.has(v.el))
@@ -285,7 +326,7 @@ const checkVisibility = (steps: Visibility[][], actors: { step: number, el: Anim
                 map.set(p, v.action !== "show")
     }
     for (const v of all)
-        if (v.paras === null && v.action === "show" && paras.has(v.el))
+        if (v.paras === null && v.action === "show" && byParagraph.has(v.el))
             fail(steps.findIndex((s) => s.includes(v)), `'${v.label}' is shown as a whole and by paragraph -- show it one way`)
 
     steps.forEach((step, i) => {
@@ -337,6 +378,48 @@ const paragraphText = (p: Paragraph): string =>
     p.runs?.map((r) => r.text).join("") ?? p.text ?? ""
 
 /**
+ *  The speaker notes of a slide as the document leaves them so far: the
+ *  notes an op set, else the slide's existing ones (rich text when they
+ *  are) with an earlier text.replace of them applied.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @returns the notes and the replacements an earlier text.replace made
+ *           in them
+ */
+const notesBase = (ctx: PlanContext, entry: SlidePlanEntry): { base: RichText, replaced: { op: number, count: number }[] } => {
+    const replaced: { op: number, count: number }[] = []
+    let base: RichText = entry.notes ?? ""
+    if (entry.notes === null) {
+        const part = entry.source.kind === "self" ? entry.source.part : null
+        const slide = part === null ? undefined : ctx.deck.slides.find((s) => s.part === part)
+        base = slide?.notesParagraphs?.map((p): Paragraph => ({ ...p })) ?? slide?.notes ?? ""
+        for (const { replace } of entry.stepsOf("replace"))
+            if (replace.notes) {
+                const done = replaceRichText(base, replace)
+                base = done.text
+                if (done.count > 0)
+                    replaced.push({ op: replace.op, count: done.count })
+            }
+    }
+    return { base, replaced }
+}
+
+/**
+ *  Set the speaker notes of a slide: the notes set here take in what an
+ *  earlier text.replace found in the slide's existing notes.
+ *
+ *  @param entry - the plan entry
+ *  @param notes - the new notes and the replacements made in them
+ */
+const setNotes = (entry: SlidePlanEntry, notes: { text: RichText, replaced: { op: number, count: number }[] }): void => {
+    for (const { replace } of entry.stepsOf("replace"))
+        replace.notes = false
+    entry.replaced.push(...notes.replaced)
+    fileStep(entry, { kind: "notes", text: notes.text })
+}
+
+/**
  *  The speaker notes with what the steps say: the paragraphs of the
  *  sequence (`[n] ...`, `[Trigger n] ...`) a former anim.explain wrote
  *  give way to the new ones (`replace`) or are continued (`append`); the
@@ -353,20 +436,7 @@ const paragraphText = (p: Paragraph): string =>
 const explainNotes = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp):
     { text: RichText, replaced: { op: number, count: number }[] } | null => {
     const says = op.steps.map((s) => s.say)
-    const replaced: { op: number, count: number }[] = []
-    let base: RichText = entry.notes ?? ""
-    if (entry.notes === null) {
-        const part = entry.source.kind === "self" ? entry.source.part : null
-        const slide = part === null ? undefined : ctx.deck.slides.find((s) => s.part === part)
-        base = slide?.notesParagraphs?.map((p): Paragraph => ({ ...p })) ?? slide?.notes ?? ""
-        for (const { replace } of entry.stepsOf("replace"))
-            if (replace.notes) {
-                const done = replaceRichText(base, replace)
-                base = done.text
-                if (done.count > 0)
-                    replaced.push({ op: replace.op, count: done.count })
-            }
-    }
+    const { base, replaced } = notesBase(ctx, entry)
     const label = op.on === undefined || op.on === "main" ? "" : `${addressText(op.on.click)} `
     const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
     const mark = new RegExp(`^\\[${escaped}(\\d+)\\] `)
@@ -394,6 +464,33 @@ const explainNotes = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp
     if (rich === null)
         return { text: (out as string[]).join("\n"), replaced }
     return { text: out.length === 0 ? "" : out as Paragraph[], replaced }
+}
+
+/**
+ *  Drop what anim.explain wrote into the speaker notes of a slide whose
+ *  timeline goes (the copy slide.morph makes): the paragraphs of every
+ *  sequence -- `[n] ...` of the main one, `[Trigger n] ...` of the one a
+ *  click on a trigger starts (the trigger named as an address names it).
+ *  The other paragraphs stay, with their formatting when the notes are
+ *  rich text; the notes as the document leaves them so far are the base.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param triggers - the paths of full names of the slide's triggers
+ */
+export const dropExplainNotes = (ctx: PlanContext, entry: SlidePlanEntry, triggers: string[][]): void => {
+    const { base, replaced } = notesBase(ctx, entry)
+    const lines = typeof base === "string" ? paragraphs(base) : base.map(paragraphText)
+    const explained = (line: string): boolean => {
+        const mark = /^\[(?:([^\]]+) )?\d+\] /.exec(line)
+        const path = mark?.[1]?.split(" / ")
+        return mark !== null && (path === undefined || triggers.some((t) => t.length === path.length
+            && t.every((name, i) => nameMatches(name, path[i] as string))))
+    }
+    if (!lines.some(explained))
+        return
+    const kept = (typeof base === "string" ? lines : base as (string | Paragraph)[]).filter((_, k) => !explained(lines[k] as string))
+    setNotes(entry, { text: typeof base === "string" ? (kept as string[]).join("\n") : kept.length === 0 ? "" : kept as Paragraph[], replaced })
 }
 
 /**
@@ -443,19 +540,13 @@ export const animExplain: OpHandler<AnimExplainOp> = {
     plan(ctx, op): void {
         const entry = resolveEntry(ctx, op.slide)
         const seq = sequenceOf(ctx, entry, op.on)
-        const planned = expand(ctx, entry, op)
+        const planned = expand(ctx, entry, op, seq)
         const notes = explainNotes(ctx, entry, op)
         if (op.mode === "replace")
             fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } })
         fileAdd(ctx, entry, seq, planned)
         ctx.plan.warnings.push(...lintMoves(ctx, entry, planned))
-        if (notes !== null) {
-            /*  the notes set here take in what an earlier text.replace
-                found in the slide's existing notes  */
-            for (const { replace } of entry.stepsOf("replace"))
-                replace.notes = false
-            entry.replaced.push(...notes.replaced)
-            fileStep(entry, { kind: "notes", text: notes.text })
-        }
+        if (notes !== null)
+            setNotes(entry, notes)
     }
 }

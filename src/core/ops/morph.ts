@@ -26,9 +26,12 @@ import type { MorphChange, SlideMorphOp } from "../../schema/ops.js"
 import type { ElementSpec } from "../../schema/payloads.js"
 import { richTextToPlain, type LintWarning } from "../lint.js"
 import { isFooterKind, type ShapeInfo } from "../model.js"
-import { allElements, editableShapes, topPlanned } from "./address.js"
+import { addressPath, allElements, editableShapes, topPlanned } from "./address.js"
+import { sequenceEffects } from "./anim.js"
+import { dropExplainNotes } from "./explain.js"
 import { resolveEntry } from "./fill-common.js"
-import { fileStep, registerRef, slideAddrOf, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
+import { elementKey, fileStep, keyPath, registerRef, slideAddrOf, type AnimElement, type OpHandler, type PlanContext,
+    type SlidePlanEntry } from "./registry.js"
 import { planTransition } from "./transition.js"
 
 /**  the kinds of elements Morph pairs among themselves  */
@@ -246,13 +249,34 @@ export const planMorphs = (ctx: PlanContext): MorphReport[] => {
     return reports
 }
 
+/**
+ *  The triggers of a slide's interactive sequences as the document leaves
+ *  them so far (the input's and the planned ones): each as the paths of
+ *  full names an address of it may name -- as read, and as the document
+ *  leaves the names.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @returns the paths
+ */
+const triggerPaths = (ctx: PlanContext, entry: SlidePlanEntry): string[][] => {
+    const source = entry.source
+    const input = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations?.triggers ?? [] : []
+    const found = allElements(entry, editableShapes(ctx, entry))
+    const els: AnimElement[] = [ ...input.map((t) => elementKey(addressPath(t.click))),
+        ...entry.anims.flatMap((a) => a.seq !== null && a.seq.kind === "trigger" ? [ a.seq.el ] : []) ]
+    return els.flatMap((el) => typeof el !== "string" ? [ [ el.rename ?? el.name ?? el.spec.type ] ]
+        : [ keyPath(el), ...found.filter((f) => f.key === el).map((f) => f.label.split(" / ")) ])
+}
+
 /**  the name of the temporary ref a slide.morph's changes address the
      copy by (refs of the document start with a letter)  */
 const COPY_REF = "_morph"
 
 /**  op handler: slide.morph -- copy a slide right after it (its
-     animations dropped), apply the changes to the copy in order, give
-     the copy the Morph transition  */
+     animations dropped, with the notes paragraphs anim.explain wrote of
+     them), apply the changes to the copy in order, give the copy the
+     Morph transition  */
 export const slideMorph: OpHandler<SlideMorphOp> = {
     name: "slide.morph",
     plan(ctx, op): void {
@@ -262,9 +286,16 @@ export const slideMorph: OpHandler<SlideMorphOp> = {
         registerRef(ctx, op.ref, copy)
 
         /*  the copy drops its timeline: the planned effects and the ones
-            the source slide has  */
+            the source slide has -- and what an anim.explain wrote of them
+            into the speaker notes (only when there is a timeline to drop:
+            "[n] ..." notes of a slide without one are the author's own)  */
+        const triggers = triggerPaths(ctx, copy)
+        const found = new Map(allElements(copy, editableShapes(ctx, copy)).map((f) => [ f.key, f ]))
+        const timed = sequenceEffects(ctx, copy, found).length > 0
         copy.steps = copy.steps.filter((s) => s.kind !== "anim")
         fileStep(copy, { kind: "anim", anim: { action: "clear", seq: null, target: null } })
+        if (timed)
+            dropExplainNotes(ctx, copy, triggers)
         copy.transition = planTransition({ type: "morph", by: op.by ?? "object", duration: op.duration ?? 1,
             ...op.advance !== undefined && { advance: op.advance } })
 

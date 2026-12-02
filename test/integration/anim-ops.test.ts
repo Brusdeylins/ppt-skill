@@ -13,8 +13,9 @@
 **  renames keep the animations consistent; unknown effects and targets
 **  fail at plan time; W_ANIM_STATIC flags an exit effect over text; text
 **  or chart data that shrinks takes the effects on the parts it lost
-**  along (W_ANIM_DROPPED); the timing guard and the verify rules catch
-**  what the plan did not ask for.
+**  along (W_ANIM_DROPPED, naming an effect that starts on click once the
+**  first effect of its click goes); the timing guard and the verify
+**  rules catch what the plan did not ask for.
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
@@ -334,6 +335,24 @@ describe("text and chart data that shrink", () => {
         expect(codes(await apply(deck, [ { op: "el.set", slide: "0", name: "T", text: "a\nb" } ]), "W_ANIM_DROPPED")).toEqual([])
         expect(await ranges()).toEqual([ "0-0", "0-0" ])
         expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("names the effect that starts on click once the click effect it played with goes", async () => {
+        await apply(deck, [ { op: "anim.add", slide: "0", target: { el: "T", paragraph: "each" }, type: "entrance", effect: "fade" } ])
+        /*  A joins the last click (the third paragraph's), which goes: A
+            starts it on click now, as when PowerPoint's pane deletes a
+            click's first effect  */
+        const warnings = await apply(deck, [ { op: "el.set", slide: "0", name: "T", text: "a\nb" },
+            { op: "anim.add", slide: "0", target: "A", type: "entrance", effect: "fade", start: "with" } ])
+        expect(codes(warnings, "W_ANIM_DROPPED").map((w) => w.message)).toEqual([ expect.stringMatching(new RegExp("'T-[^']*' has 2 "
+            + "paragraph\\(s\\) now: 1 animation effect\\(s\\) on the parts it no longer has go -- animate it anew \\(anim\\.set\\) if it "
+            + "should still build; 'A-[^']*' played with a click that went and starts on click now")) ])
+        expect((await animsOf(0))?.main.map((st) => [ bare(st), st.start ])).toEqual([ [ { el: "T", paragraph: "each" }, "click" ], [ "A", "click" ] ])
+        expect(await verifyFile(deck)).toEqual([])
+        /*  an effect that played with a click that stays: no word of it  */
+        expect(codes(await apply(deck, [ { op: "anim.add", slide: "0", target: "Knopf", type: "entrance", effect: "fade", start: "with" },
+            { op: "el.set", slide: "0", name: "T", text: "a" } ]), "W_ANIM_DROPPED").map((w) => w.message))
+            .toEqual([ expect.not.stringContaining("on click now") ])
     })
 
     it("slide.fill text of a placeholder with fewer paragraphs takes the effects on the others along", async () => {

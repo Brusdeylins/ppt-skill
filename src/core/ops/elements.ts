@@ -200,15 +200,89 @@ export const textless = (entry: SlidePlanEntry, shape: ShapeInfo): boolean => {
     return edit !== undefined ? blank(edit.set.text) : (shape.text ?? "").trim() === ""
 }
 
+/**  whether an existing element shows text an element may cover: not a
+     picture (placeholder), connector or prompt box, nor a textbox or
+     autoshape without text (its text as el.set leaves it)  */
+const showsText = (entry: SlidePlanEntry, found: Found): boolean => {
+    const sh = found.shape
+    return sh.placeholderKind !== "picture" && sh.type !== "picture" && sh.type !== "connector"
+        && !found.name.startsWith(PROMPT_BOX_PREFIX) && !textless(entry, { ...sh, name: found.key })
+}
+
+/**  whether an element planned in the document shows text an element
+     may cover: not a plain panel, picture, connector or prompt box  */
+const plannedShowsText = (planned: PlannedElement): boolean =>
+    !plainPanel(planned.spec) && planned.spec.type !== "image" && planned.spec.type !== "connector"
+        && !(planned.name ?? "").startsWith(PROMPT_BOX_PREFIX)
+
+/**  one element of a group that shows text: the element (an existing
+     one as read, its name its key; a planned one's spec) and its frame
+     on the slide as the document leaves it  */
+interface TextPart {
+    element: ShapeInfo | ElementSpec
+    frame: Frame
+}
+
+/**
+ *  The elements of a group that show text, at every depth, with their
+ *  frames on the slide as the document leaves them -- as the regroups of
+ *  the document leave the group (a group it forms holds the planned
+ *  elements it took), the removed ones left out. A group whose frame an
+ *  el.set moved or resized takes its children along; a turned or
+ *  mirrored one does not map them plainly: null, its whole frame counts.
+ *
+ *  @param entry - the plan entry
+ *  @param shapes - the slide's top-level shapes
+ *  @param group - the group
+ *  @param frame - its frame as the document leaves it
+ *  @returns the elements, null when the whole frame counts
+ */
+const textParts = (entry: SlidePlanEntry, shapes: ShapeInfo[], group: Found, frame: Frame): TextPart[] | null => {
+    const read = group.shape.frame
+    const moved = read !== null && (read.x !== frame.x || read.y !== frame.y || read.w !== frame.w || read.h !== frame.h)
+    if (moved && ((group.shape.rotation ?? 0) !== 0 || group.shape.flipH === true || group.shape.flipV === true || read.w === 0
+        || read.h === 0))
+        return null
+    /*  a child's frame where the group's el.set puts the group  */
+    const map = (f: Frame): Frame => read === null || !moved ? f : {
+        x: frame.x + (f.x - read.x) * frame.w / read.w, y: frame.y + (f.y - read.y) * frame.h / read.h,
+        w: f.w * frame.w / read.w, h: f.h * frame.h / read.h }
+    const parts: TextPart[] = []
+    for (const child of siblings(entry, shapes, group)) {
+        const planned = plannedOf(child)
+        if (planned !== null) {
+            const f = specFrame(planned.spec)
+            if (f !== null && plannedShowsText(planned))
+                parts.push({ element: planned.spec, frame: map(f) })
+            continue
+        }
+        const f = plannedFrame(entry, child.key, child.shape.frame)
+        if (f === null || !showsText(entry, child))
+            continue
+        if (child.shape.type !== "group") {
+            parts.push({ element: { ...child.shape, name: child.key }, frame: map(f) })
+            continue
+        }
+        const inner = textParts(entry, shapes, child, f)
+        if (inner === null)
+            parts.push({ element: { ...child.shape, name: child.key }, frame: map(f) })
+        else
+            parts.push(...inner.map((p) => ({ ...p, frame: map(p.frame) })))
+    }
+    return parts
+}
+
 /**  text-bearing obstacles a new element must not cover: text placeholders
      (incl. footer/slide-number/date), textboxes and autoshapes with text,
-     tables, charts and groups -- existing or planned earlier, alike in one
-     apply and across applies. Exempt are picture placeholders, pictures,
-     lines and connectors, prompt boxes, a textbox or autoshape without
-     text (a plain panel; its text as el.set leaves it) and an element
-     placed or moved to the back so far in the document (a background
-     panel lies behind every shape, text on it covers nothing). Frames
-     planned by el.set count; `self` (a shape name) is left out.  */
+     tables, charts and groups (by the frames of their elements that show
+     text) -- existing or planned earlier, alike in one apply and across
+     applies, as the regroups of the document leave the slide. Exempt are
+     picture placeholders, pictures, lines and connectors, prompt boxes, a
+     textbox or autoshape without text (a plain panel; its text as el.set
+     leaves it) and an element placed or moved to the back so far in the
+     document (a background panel lies behind every shape, text on it
+     covers nothing). Frames planned by el.set count; `self` (the key of a
+     top-level element, the name of a planned one) is left out.  */
 export const overlapObstacles = (ctx: PlanContext, entry: SlidePlanEntry, self: string | null = null): Obstacle[] => {
     const obstacles: Obstacle[] = []
     const layout = entryLayout(ctx, entry)
@@ -224,16 +298,16 @@ export const overlapObstacles = (ctx: PlanContext, entry: SlidePlanEntry, self: 
         for (const frame of layout.reserved)
             obstacles.push({ name: "footer/slide-number/date area", frame })
     }
-    for (const sh of shapes) {
-        const frame = plannedFrame(entry, sh.name, sh.frame)
-        if (frame !== null && sh.name !== self && !sh.name.startsWith(PROMPT_BOX_PREFIX)
-            && sh.placeholderKind !== "picture" && sh.type !== "picture"
-            && sh.type !== "connector" && !plannedAtBack(entry, sh.name) && !textless(entry, sh)
-            /*  shapes removed earlier in the same document are gone  */
-            && !entry.removeNames.some((rm) => nameMatches(sh.name, rm)))
-            obstacles.push({ name: sh.name, frame })
+    /*  the top-level elements as the regroups leave them, the removed
+        ones left out  */
+    for (const f of siblings(entry, shapes, null)) {
+        const frame = plannedFrame(entry, f.key, f.shape.frame)
+        if (frame === null || f.key === self || plannedOf(f) !== null || !showsText(entry, f) || plannedAtBack(entry, f.key))
+            continue
+        const parts = f.shape.type === "group" ? textParts(entry, shapes, f, frame) : null
+        obstacles.push(...parts === null ? [ { name: f.name, frame } ] : parts.map((p) => ({ name: f.name, frame: p.frame })))
     }
-    for (const planned of entry.elements) {
+    for (const planned of topPlanned(entry, shapes)) {
         const frame = specFrame(planned.spec)
         if (frame !== null && !plainPanel(planned.spec) && planned.spec.type !== "image" && !plannedAtBack(entry, planned)
             && (planned.name === null || (!planned.name.startsWith(PROMPT_BOX_PREFIX) && planned.name !== self)))
@@ -399,8 +473,9 @@ const sizeOf = (text: RichText, size: number | undefined): number => Math.max(si
  *  by its paragraphs (an existing one's as an el.set planned so far sets
  *  them), font size, anchoring, alignment (an existing one's unknown: the
  *  whole inner width) and margins. The whole frame counts for anything
- *  else -- a placeholder (its formats inherited), a table, chart or group,
- *  vertical text, text columns.
+ *  else -- a placeholder (its formats inherited), a table or chart,
+ *  vertical text, text columns (a group's elements count each by its
+ *  own: `textParts`).
  *
  *  @param entry - the plan entry
  *  @param below - the element: an existing shape or a planned spec
@@ -431,7 +506,8 @@ const textArea = (entry: SlidePlanEntry, below: ShapeInfo | ElementSpec, box: Fr
  *  The text-bearing elements lying under an element after the steps
  *  planned so far -- below it in the stacking order and overlapping the
  *  box of their text (`textArea`): text placeholders (a footer-band copy
- *  too), textboxes and autoshapes with text, tables, charts and groups;
+ *  too), textboxes and autoshapes with text, tables, charts and groups
+ *  (the boxes of their elements' texts);
  *  prompt boxes, lines and connectors, pictures and plain panels show
  *  none.
  *
@@ -450,30 +526,36 @@ export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: str
     const covered: string[] = []
     for (const below of at < 0 ? [] : order.slice(0, at)) {
         let name: string
-        let box: Frame | null
+        let boxes: (Frame | null)[]
         if (typeof below === "string") {
-            const sh = top.get(below)?.shape
-            if (sh === undefined || [ "picture", "connector", "other" ].includes(sh.type) || sh.placeholderKind === "picture"
-                || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || (sh.type === "placeholder" && emptyPlaceholder(entry, sh)))
+            const found = top.get(below)
+            const sh = found?.shape
+            if (found === undefined || sh === undefined || [ "picture", "connector", "other" ].includes(sh.type)
+                || sh.placeholderKind === "picture" || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX)
+                || (sh.type === "placeholder" && emptyPlaceholder(entry, sh)))
                 continue
             const inherited = sh.placeholderIdx === null ? null
                 : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null
-            name = top.get(below)?.name ?? below
+            name = found.name
             const frame = plannedFrame(entry, below, sh.frame ?? inherited)
-            box = frame === null ? null : textArea(entry, sh, frame)
+            /*  a group's text: the boxes of its elements' texts  */
+            const parts = frame === null || sh.type !== "group" ? null : textParts(entry, existingShapes(ctx, entry), found, frame)
+            boxes = frame === null ? [] : parts === null ? [ textArea(entry, sh, frame) ]
+                : parts.filter((p) => !("id" in p.element) || p.element.type !== "other").map((p) => textArea(entry, p.element, p.frame))
         }
         else if ("band" in below) {
             name = below.name
-            box = below.frame
+            boxes = [ below.frame ]
         }
         else {
             if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
                 continue
             name = below.name ?? below.spec.type
             const frame = specFrame(below.spec)
-            box = frame === null ? null : textArea(entry, below.spec, frame)
+            boxes = frame === null ? [] : [ textArea(entry, below.spec, frame) ]
         }
-        if (box !== null && lintElementOverlap("", frame, [ { name, frame: box } ], { id: null, index: 0, title: null }) !== null)
+        if (boxes.some((box) => box !== null
+            && lintElementOverlap("", frame, [ { name, frame: box } ], { id: null, index: 0, title: null }) !== null))
             covered.push(name)
     }
     return covered

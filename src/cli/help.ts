@@ -119,7 +119,9 @@ op applies: place and route first, explain last. "say": one paragraph
 of the speaker notes, "[n] text" for step n ("[Button n]" in the
 sequence a click on Button starts); "mode" "replace" takes the place
 of the sequence's effects and of the paragraphs a former anim.explain
-of it wrote (the other paragraphs stay), "append" adds to both.
+of it wrote (the other paragraphs stay), "append" adds to both -- its
+steps start from what the sequence leaves visible (an element it hid
+is shown again before it moves).
 "defaults": { "show"|"hide": { effect, dir, duration }, "highlight":
 { color, duration }, "move": { duration } }. A show of a visible
 element, a hide of a hidden one, a highlight or move of a hidden one, a
@@ -174,10 +176,12 @@ know reads "type": "unknown" with its "effect" element; "sound" and
 another program wrote stays byte for byte unless an op sets it.
 
 slide.morph: the copy of "from" goes right after it (its animations
-dropped), "changes" (el.add, el.set, el.rm without "slide") apply to it
-in order, it gets the Morph transition ("by" default object, "duration"
-default 1 s, "advance"); "ref" names it for later ops. PowerPoint
-morphs what the two slides share from the old state into the new.
+dropped, and the "[n]" notes paragraphs an anim.explain wrote of them;
+the other notes stay), "changes" (el.add, el.set, el.rm without
+"slide") apply to it in order, it gets the Morph transition ("by"
+default object, "duration" default 1 s, "advance"); "ref" names it for
+later ops. PowerPoint morphs what the two slides share from the old
+state into the new.
 Pairing (Microsoft, 'Morph transition: Tips and tricks'): two elements
 of one type named alike with a leading "!!" always morph; a "!!" element
 never pairs with one without; charts cross-fade. Beyond that pptc
@@ -363,8 +367,11 @@ Options:
                     el.set data left an element fewer paragraphs,
                     series or categories than its effects animate: the
                     effects on the lost ones went -- animate it anew
-                    if it should still build; under --strict clear or
-                    set its animation in the same document),
+                    if it should still build; an effect that played
+                    with a click that went starts on click now, the
+                    message names it -- re-time it with anim.set if it
+                    should play with another click; under --strict
+                    clear or set its animation in the same document),
                     W_MORPH_HIDDEN (a Morph slide is hidden -- a
                     slide.morph copy of a hidden slide stays hidden:
                     its Morph never plays),
@@ -568,17 +575,19 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                keep their content and take the new frame (one moved by
                hand keeps its own), unmatched ones with content stay, empty
                ones go, the new layout's missing ones come empty (footer
-               band excepted); the op's fills and later ops address the
-               new layout; a slot holding a picture, table or chart
-               takes no text (E_SCHEMA -- check 'state' after a layout
-               change). Only on the user's request -- never to fix
+               band excepted); connectors glued to a placeholder the new
+               layout moves follow it ("rerouted"); the op's fills and
+               later ops address the new layout; a slot holding a
+               picture, table or chart takes no text (E_SCHEMA -- check
+               'state' after a layout change). Only on the user's request -- never to fix
                overflow
   slide.rm     { "op": "slide.rm",   "slide": SEL }
   slide.move   { "op": "slide.move", "slide": SEL, "to": 2 }
   slide.copy   { "op": "slide.copy", "slide": SEL, "ref": "copy1" }
   slide.morph  the next state of a slide for a Morph transition: copy
-               "from" right after it (animations dropped), apply the
-               changes to the copy, give it Morph ('pptc help transitions')
+               "from" right after it (animations dropped, with the
+               anim.explain "[n]" notes paragraphs), apply the changes
+               to the copy, give it Morph ('pptc help transitions')
                { "op": "slide.morph", "from": SEL, "ref": "next",
                  "by": "object", "duration": 1, "advance": { "after": 3 },
                  "changes": [ { "op": "el.set", "name": "Box",
@@ -663,10 +672,12 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  placed over it later in the document)
                W_ELEMENT_OVERLAP obstacles: text placeholders, the footer
                  band, textboxes/shapes with text, tables, charts and
-                 groups -- never pictures, picture placeholders, lines,
-                 prompt boxes or textboxes/shapes without text (a panel,
-                 also in later applies); a panel el.set gives text (not
-                 at the back) warns for each element lying over it
+                 groups (by their elements with text; as the document's
+                 el.group/el.ungroup leave them) -- never pictures,
+                 picture placeholders, lines, prompt boxes or
+                 textboxes/shapes without text (a panel, also in later
+                 applies); a panel el.set gives text (not at the back)
+                 warns for each element lying over it
                W_OFF_GUIDE (templates with guides, 'tpl inspect'): an
                  edge outside the contentArea, or near (0.02-0.25")
                  but not on a contentArea edge -- snap it to the named
@@ -797,11 +808,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                invent one:
                { "op": "comment.add", "slide": SEL, "author": "Name",
                  "initials": "NA",          // default: first letters
-                 "text": "Check this.\nSecond line",
+                 "text": "Check this.\\nSecond line",
                  "replyTo": 0 }             // a reply to the slide's
                                             // comment 0 ('state' lists
                                             // them; classic comments on
-                                            // the slide: E_SCHEMA)
+                                            // the slide: E_SCHEMA); a
+                                            // copied slide's comments get
+                                            // ids of their own
   el.group     group elements of one level (the slide's top level, or one
                group's children; existing ones and ones added earlier in
                the document) -- nothing moves, the group lies where the
@@ -870,7 +883,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                { color, duration }, move: { duration } }. "mode"
                replace takes the place of the sequence's effects and of
                the notes paragraphs a former anim.explain of it wrote;
-               append adds to them
+               append adds to them, from what the sequence leaves
+               visible
 
 Sections: the fill field "section" starts a section at the slide (created
 if missing); it runs up to the next section start, so a slide inside a

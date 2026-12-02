@@ -572,8 +572,11 @@ const unlikeSmartArt = async (before: JSZip, source: string, after: JSZip, part:
 
 /**  the modern review comments of a slide by id: a comment's XML
      without its replies and slide monikers, a reply's XML; null without
-     a comment part  */
-const commentPrints = async (zip: JSZip, slidePart: string): Promise<Map<string, string> | null> => {
+     a comment part. A slide copy's comments are its own (fresh ids, a
+     reply's link to its comment along): by their places, `comment <n>`
+     and `reply <n>.<m>`, every attribute naming an id of the part left
+     out.  */
+const commentPrints = async (zip: JSZip, slidePart: string, byPlace = false): Promise<Map<string, string> | null> => {
     const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS)
     const xml = rel === undefined || rel.target === null ? null : await canonText(zip, rel.target)
     if (xml === null)
@@ -589,13 +592,21 @@ const commentPrints = async (zip: JSZip, slidePart: string): Promise<Map<string,
     /*  the slide monikers name the slide (a copy's its own)  */
     for (const monikers of elements(doc, "pc:sldMkLst"))
         monikers.parentNode?.removeChild(monikers)
-    for (const cm of elements(doc, "p188:cm")) {
-        for (const reply of elements(cm, "p188:reply"))
-            out.set(`reply ${reply.getAttribute("id") ?? ""}`, serializeElement(reply))
+    const ids = new Set([ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ].map((c) => c.getAttribute("id") ?? ""))
+    const print = (el: Element): string => {
+        if (byPlace)
+            for (const node of [ el, ...elements(el, "*") ])
+                for (const attr of Array.from(node.attributes).filter((a) => ids.has(a.value)))
+                    node.removeAttribute(attr.name)
+        return serializeElement(el)
+    }
+    for (const [ n, cm ] of elements(doc, "p188:cm").entries()) {
+        for (const [ m, reply ] of elements(cm, "p188:reply").entries())
+            out.set(`reply ${byPlace ? `${n}.${m}` : reply.getAttribute("id") ?? ""}`, print(reply.cloneNode(true) as Element))
         const own = cm.cloneNode(true) as Element
         for (const list of childrenOf(own, [ "p188:replyLst" ]))
             own.removeChild(list)
-        out.set(`comment ${cm.getAttribute("id") ?? ""}`, serializeElement(own))
+        out.set(`comment ${byPlace ? String(n) : cm.getAttribute("id") ?? ""}`, print(own))
     }
     return out
 }
@@ -603,8 +614,8 @@ const commentPrints = async (zip: JSZip, slidePart: string): Promise<Map<string,
 /**
  *  The review comments of a touched slide that changed other than the
  *  plan says: every comment and reply of the source keeps its XML (a
- *  comment may gain replies), exactly the planned number of comments and
- *  replies comes.
+ *  comment may gain replies; a copy's in its place, with ids of its
+ *  own), exactly the planned number of comments and replies comes.
  *
  *  @param before - the input deck
  *  @param source - the source slide part
@@ -614,8 +625,9 @@ const commentPrints = async (zip: JSZip, slidePart: string): Promise<Map<string,
  *  @returns the findings
  */
 const changedComments = async (before: JSZip, source: string, after: JSZip, part: string, added: number): Promise<string[]> => {
-    const was = await commentPrints(before, source) ?? new Map<string, string>()
-    const now = await commentPrints(after, part) ?? new Map<string, string>()
+    const copy = part !== source
+    const was = await commentPrints(before, source, copy) ?? new Map<string, string>()
+    const now = await commentPrints(after, part, copy) ?? new Map<string, string>()
     const findings: string[] = []
     for (const [ id, xml ] of was)
         if (now.get(id) !== xml)

@@ -308,20 +308,22 @@ const transitionRules = (deck: Deck): Finding[] => {
 }
 
 /**  modern review comments hang together: every comment and reply names
-     an author of the deck's authors part, its id once, and a slide's
-     comment part is the one its extension list names  */
+     an author of the deck's authors part, its id once in the deck (a
+     GUID names one comment), and a slide's comment part is the one its
+     extension list names  */
 const commentRules = (deck: Deck): Finding[] => {
     const findings: Finding[] = []
     const authorsPart = (deck.rels.get("ppt/presentation.xml") ?? []).find((r) => r.el.getAttribute("Type") === REL_AUTHORS)?.target ?? null
     const authorsDoc = authorsPart === null ? undefined : deck.docs.get(authorsPart)
     const authors = new Set((authorsDoc === undefined ? [] : elements(authorsDoc, "p188:author")).map((a) => a.getAttribute("id") ?? ""))
+    const ids = new Set<string>()
+    const seen = new Set<string>()
     for (const slide of slideNames(deck))
         for (const rel of (deck.rels.get(slide) ?? []).filter((r) => r.el.getAttribute("Type") === REL_COMMENTS)) {
             const doc = rel.target === null ? undefined : deck.docs.get(rel.target)
             if (doc === undefined || rel.target === null)
                 continue
-            const ids = new Set<string>()
-            for (const cm of [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ]) {
+            for (const cm of seen.has(rel.target) ? [] : [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ]) {
                 const id = cm.getAttribute("id") ?? ""
                 if (ids.has(id))
                     findings.push(finding("comment-id", rel.target, `comment id ${id} is used twice`))
@@ -329,6 +331,7 @@ const commentRules = (deck: Deck): Finding[] => {
                 if (!authors.has(cm.getAttribute("authorId") ?? ""))
                     findings.push(finding("comment-author", rel.target, `comment ${id} names an author the deck's authors part lacks`))
             }
+            seen.add(rel.target)
             const slideDoc = deck.docs.get(slide)
             const named = (slideDoc === undefined ? [] : elements(slideDoc, "p188:commentRel")).map((r) => r.getAttribute("r:id"))
             if (!named.includes(rel.id))

@@ -200,4 +200,9 @@ Errors
   effects animate: the effects on the lost ones went with them. Read
   `state --level full` and animate it anew (`anim.set`) if it should
   still build; under `--strict` the apply fails -- clear or set the
-  element's animation in the same ops document.
+  element's animation in the same ops document. When a click's first
+  effect goes, the click's next effect starts it (as PowerPoint's
+  Animation Pane does when it deletes that effect): an effect added
+  `with` that click starts on click now -- the warning names it;
+  re-time the sequence with `anim.set` if it should play with another
+  click.

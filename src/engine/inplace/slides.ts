@@ -761,6 +761,8 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
     relayout: async (pass, step) => {
         const { pkg, part, slide, rels } = pass
         const done = await applyRelayout(pkg, part, slide, rels, [ step.relayout ], pass.work.layouts)
+        /*  what the slide inherits comes from the new layout now  */
+        pass.context = null
         pass.relaid ??= { images: [], refs: new Set() }
         for (const shape of done.removed) {
             release(pass, shape)

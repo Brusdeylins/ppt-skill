@@ -95,9 +95,11 @@ Execution Rules
   enter instead of the cover leaving, W_ANIM_DROPPED (el.set text,
   slide.fill text or el.set data left an element fewer paragraphs,
   series or categories than its animation built: the effects on the
-  lost ones went) -> read `state --level full` and, if it should still
-  build, animate it anew (anim.set); under `--strict` clear or set its
-  animation in the same ops document, W_MORPH_HIDDEN (a Morph slide is hidden, e.g. the slide.morph
+  lost ones went; an effect that played with a click that went starts
+  on click now -- the message names it) -> read `state --level full`
+  and, if it should still build, animate it anew (anim.set; re-time a
+  named effect the same way if it should play with another click);
+  under `--strict` clear or set its animation in the same ops document, W_MORPH_HIDDEN (a Morph slide is hidden, e.g. the slide.morph
   copy of a hidden slide: its Morph never plays) -> ask the user whether
   the slides should show,
   W_MORPH_UNMATCHED (on a Morph slide an element meant to morph has no
@@ -307,8 +309,10 @@ every     name, altText, title (accessibility: give images and charts an
 ```
 
 W_ELEMENT_OVERLAP obstacles: text placeholders and the footer band,
-textboxes and shapes WITH text, tables, charts, groups (existing or added
-earlier in the document). Never obstacles: pictures, picture placeholders,
+textboxes and shapes WITH text, tables, charts, groups (by their
+elements that show text, not the whole group frame; as el.group and
+el.ungroup of the document leave them -- existing or added earlier in
+the document). Never obstacles: pictures, picture placeholders,
 lines/connectors, prompt boxes, textboxes and shapes WITHOUT text (a panel
 -- also in later applies), and elements placed or moved to the back in the
 SAME document (a panel that gets text later counts again). A panel that
@@ -600,8 +604,9 @@ re-arrangement, a state change (before/after, step 1 -> step 2) or a
 zoom into a detail; use timeline animations (`anim.*`) for a build-up or
 a highlight on ONE slide. Build a Morph series with `slide.morph {from,
 ref?, changes: [el.set|el.add|el.rm payloads without slide], by?,
-duration?}`: it copies the slide right after it (its animations dropped),
-applies the changes, sets Morph (1 s). Pairing: same name and type pairs
+duration?}`: it copies the slide right after it (its animations dropped,
+and the `[n]` notes paragraphs an anim.explain wrote of them -- the
+other notes stay), applies the changes, sets Morph (1 s). Pairing: same name and type pairs
 (a copy keeps its names) -- but a shape whose TEXT changes fades out and
 in; to morph it, and to pair two DIFFERENT elements (another shape, a
 renamed one, an element added separately on each slide), give both the
@@ -633,7 +638,8 @@ to seven), and what the end picture shows; confirm it with the user
 (Asking the User procedure) before building. (2) On an existing slide
 read `state --slide SEL --level full` first; an existing timeline is
 someone's work -- ask before replacing it (`mode: "replace"`), else add
-after it (`"append"`). (3) Place NAMED elements with the layout rules
+after it (`"append"`: the steps start from what it leaves visible -- an
+element it hid is shown again before it moves or is highlighted). (3) Place NAMED elements with the layout rules
 (content area, guides, lints): boxes with a `fill` (a colour highlight
 needs one), connectors glued to them (`{el, side}`; a database as a
 rounded rectangle -- `can` does not glue), a small token (ellipse
@@ -717,7 +723,7 @@ in the slide show, a PDF or a print. A slide with classic comments takes
 no new ones (E_SCHEMA: tell the user to open and save the deck in a
 current PowerPoint, which converts them). pptc does not resolve or delete
 comments -- the user does that in PowerPoint; a copied slide keeps its
-comments.
+comments (as comments of its own, with new ids).
 
 Layout change: `slide.fill {slide, layout}` (index or exact name) changes
 an existing slide's layout -- ONLY when the user asks to change a
@@ -726,7 +732,8 @@ instead). Placeholders matched by type and idx keep their content and
 take the new layout's frame (one moved by hand keeps its own); unmatched
 ones with content stay where they were (W_ELEMENT_OVERLAP when they
 cover a new placeholder -- ask the user, e.g. move the text over), empty
-ones go; free elements stay. The op's `placeholders` and later ops
+ones go; free elements stay (a connector glued to a placeholder the
+new layout moves follows it: `rerouted`). The op's `placeholders` and later ops
 address the NEW layout (`PptcPh-<idx>` names follow the idx); the new
 layout's placeholders the slide lacks come EMPTY (prompt text in
 PowerPoint) -- fill them, now or in a later apply, or `el.rm` the ones

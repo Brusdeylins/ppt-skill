@@ -25,9 +25,9 @@ import { lintElementOverlap, lintFontSize, lintSlideBounds, richTextSizes, richT
 import { bandTag, entryLayout, resolveEntry } from "./fill-common.js"
 import { PROMPT_BOX_PREFIX, blank, coveringOverlaps, lintPlacement, overlapObstacles, plainPanel, plannedAtBack, plannedExtent, plannedFrame,
     rotatedBox, specFrame, tableStyleId, textless } from "./elements.js"
-import { addressPath, checkRename, editableShapes, resolveElement } from "./address.js"
+import { addressPath, checkRename, editableShapes, resolveElement, type Found } from "./address.js"
 import { planReroutes } from "./connectors.js"
-import { fileStep, keyPath, slideAddrOf, type ElementPatch, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
+import { fileStep, slideAddrOf, type ElementPatch, type OpHandler, type PlanContext, type SlidePlanEntry } from "./registry.js"
 import { applyTableEdit, patchTable, tableModel } from "./el-set-table.js"
 import { chartFacts, checkChartData, patchChart } from "./el-set-chart.js"
 
@@ -221,6 +221,9 @@ const completeFrame = (ctx: PlanContext, entry: SlidePlanEntry, shape: ShapeInfo
     return { ...patch, x: full.x, y: full.y, w: full.w, h: full.h }
 }
 
+/**  the top-level element an element lies in (or is)  */
+const outermost = (found: Found): Found => found.parent === null ? found : outermost(found.parent)
+
 /**  op handler: el.set  */
 export const elSet: OpHandler<ElSetOp> = {
     name: "el.set",
@@ -266,7 +269,9 @@ export const elSet: OpHandler<ElSetOp> = {
             }
             const frame = specFrame(planned.spec)
             if (set.frame !== undefined && !prompt && frame !== null && set.zOrder !== "back") {
-                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, planned.name), slideAddr)
+                /*  in a group the document forms: the group is no obstacle  */
+                const self = resolved.parent === null ? planned.name : outermost(resolved.parent).key
+                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self), slideAddr)
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
             }
@@ -332,8 +337,9 @@ export const elSet: OpHandler<ElSetOp> = {
             frame is linted below, once  */
         const resized = type === "table"
             && [ set.addRows, set.removeRows, set.addCols, set.removeCols ].some((f) => f !== undefined)
-        /*  a group's child lies in its group: the group is no obstacle  */
-        const self = found.groups.length > 0 ? keyPath(key)[0] as string : key
+        /*  a group's child lies in its group (one the document forms
+            too): the top-level group is no obstacle  */
+        const self = outermost(found).key
         if (set.frame !== undefined) {
             set.frame = completeFrame(ctx, entry, target, label, set.frame)
             const before = plannedFrame(entry, key, target.frame)

@@ -19542,7 +19542,9 @@ op applies: place and route first, explain last. "say": one paragraph
 of the speaker notes, "[n] text" for step n ("[Button n]" in the
 sequence a click on Button starts); "mode" "replace" takes the place
 of the sequence's effects and of the paragraphs a former anim.explain
-of it wrote (the other paragraphs stay), "append" adds to both.
+of it wrote (the other paragraphs stay), "append" adds to both -- its
+steps start from what the sequence leaves visible (an element it hid
+is shown again before it moves).
 "defaults": { "show"|"hide": { effect, dir, duration }, "highlight":
 { color, duration }, "move": { duration } }. A show of a visible
 element, a hide of a hidden one, a highlight or move of a hidden one, a
@@ -19593,10 +19595,12 @@ know reads "type": "unknown" with its "effect" element; "sound" and
 another program wrote stays byte for byte unless an op sets it.
 
 slide.morph: the copy of "from" goes right after it (its animations
-dropped), "changes" (el.add, el.set, el.rm without "slide") apply to it
-in order, it gets the Morph transition ("by" default object, "duration"
-default 1 s, "advance"); "ref" names it for later ops. PowerPoint
-morphs what the two slides share from the old state into the new.
+dropped, and the "[n]" notes paragraphs an anim.explain wrote of them;
+the other notes stay), "changes" (el.add, el.set, el.rm without
+"slide") apply to it in order, it gets the Morph transition ("by"
+default object, "duration" default 1 s, "advance"); "ref" names it for
+later ops. PowerPoint morphs what the two slides share from the old
+state into the new.
 Pairing (Microsoft, 'Morph transition: Tips and tricks'): two elements
 of one type named alike with a leading "!!" always morph; a "!!" element
 never pairs with one without; charts cross-fade. Beyond that pptc
@@ -19776,8 +19780,11 @@ Options:
                     el.set data left an element fewer paragraphs,
                     series or categories than its effects animate: the
                     effects on the lost ones went -- animate it anew
-                    if it should still build; under --strict clear or
-                    set its animation in the same document),
+                    if it should still build; an effect that played
+                    with a click that went starts on click now, the
+                    message names it -- re-time it with anim.set if it
+                    should play with another click; under --strict
+                    clear or set its animation in the same document),
                     W_MORPH_HIDDEN (a Morph slide is hidden -- a
                     slide.morph copy of a hidden slide stays hidden:
                     its Morph never plays),
@@ -19969,17 +19976,19 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                keep their content and take the new frame (one moved by
                hand keeps its own), unmatched ones with content stay, empty
                ones go, the new layout's missing ones come empty (footer
-               band excepted); the op's fills and later ops address the
-               new layout; a slot holding a picture, table or chart
-               takes no text (E_SCHEMA -- check 'state' after a layout
-               change). Only on the user's request -- never to fix
+               band excepted); connectors glued to a placeholder the new
+               layout moves follow it ("rerouted"); the op's fills and
+               later ops address the new layout; a slot holding a
+               picture, table or chart takes no text (E_SCHEMA -- check
+               'state' after a layout change). Only on the user's request -- never to fix
                overflow
   slide.rm     { "op": "slide.rm",   "slide": SEL }
   slide.move   { "op": "slide.move", "slide": SEL, "to": 2 }
   slide.copy   { "op": "slide.copy", "slide": SEL, "ref": "copy1" }
   slide.morph  the next state of a slide for a Morph transition: copy
-               "from" right after it (animations dropped), apply the
-               changes to the copy, give it Morph ('pptc help transitions')
+               "from" right after it (animations dropped, with the
+               anim.explain "[n]" notes paragraphs), apply the changes
+               to the copy, give it Morph ('pptc help transitions')
                { "op": "slide.morph", "from": SEL, "ref": "next",
                  "by": "object", "duration": 1, "advance": { "after": 3 },
                  "changes": [ { "op": "el.set", "name": "Box",
@@ -20064,10 +20073,12 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  placed over it later in the document)
                W_ELEMENT_OVERLAP obstacles: text placeholders, the footer
                  band, textboxes/shapes with text, tables, charts and
-                 groups -- never pictures, picture placeholders, lines,
-                 prompt boxes or textboxes/shapes without text (a panel,
-                 also in later applies); a panel el.set gives text (not
-                 at the back) warns for each element lying over it
+                 groups (by their elements with text; as the document's
+                 el.group/el.ungroup leave them) -- never pictures,
+                 picture placeholders, lines, prompt boxes or
+                 textboxes/shapes without text (a panel, also in later
+                 applies); a panel el.set gives text (not at the back)
+                 warns for each element lying over it
                W_OFF_GUIDE (templates with guides, 'tpl inspect'): an
                  edge outside the contentArea, or near (0.02-0.25")
                  but not on a contentArea edge -- snap it to the named
@@ -20198,12 +20209,13 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                invent one:
                { "op": "comment.add", "slide": SEL, "author": "Name",
                  "initials": "NA",          // default: first letters
-                 "text": "Check this.
-Second line",
+                 "text": "Check this.\\nSecond line",
                  "replyTo": 0 }             // a reply to the slide's
                                             // comment 0 ('state' lists
                                             // them; classic comments on
-                                            // the slide: E_SCHEMA)
+                                            // the slide: E_SCHEMA); a
+                                            // copied slide's comments get
+                                            // ids of their own
   el.group     group elements of one level (the slide's top level, or one
                group's children; existing ones and ones added earlier in
                the document) -- nothing moves, the group lies where the
@@ -20272,7 +20284,8 @@ Second line",
                { color, duration }, move: { duration } }. "mode"
                replace takes the place of the sequence's effects and of
                the notes paragraphs a former anim.explain of it wrote;
-               append adds to them
+               append adds to them, from what the sequence leaves
+               visible
 
 Sections: the fill field "section" starts a section at the slide (created
 if missing); it runs up to the next section start, so a slide inside a
@@ -20831,15 +20844,15 @@ var lintGuides = (name, frame, grid, slide) => {
 };
 var lintSlideBounds = (name, frame, slideSize, slide) => {
   const round = (v) => Math.round(v * 100) / 100;
-  const beyond = [
+  const beyond2 = [
     frame.x + frame.w > slideSize.w + GUIDE_TOLERANCE ? `its right edge at ${round(frame.x + frame.w)}" passes the slide's width (${slideSize.w}")` : null,
     frame.y + frame.h > slideSize.h + GUIDE_TOLERANCE ? `its bottom edge at ${round(frame.y + frame.h)}" passes the slide's height (${slideSize.h}")` : null
   ].filter((m) => m !== null);
-  return beyond.length === 0 ? null : {
+  return beyond2.length === 0 ? null : {
     code: "W_OFF_SLIDE",
     slide,
     element: name,
-    message: `element '${name}' leaves the slide: ${beyond.join(", ")} -- narrow its columns, remove rows or columns, or move it (el.set frame)`
+    message: `element '${name}' leaves the slide: ${beyond2.join(", ")} -- narrow its columns, remove rows or columns, or move it (el.set frame)`
   };
 };
 var intersectionArea = (a, b) => {
@@ -42720,7 +42733,20 @@ var dropAnimsOf = (entry, gone) => {
   });
 };
 var removedBy = (keys, planned) => (el) => typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el);
-var inputPartEffects = (ctx, entry, found) => {
+var range = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
+var effectsOf = (effect, part, text) => {
+  if (part === null || !("paragraph" in part))
+    return [{ ...effect, part }];
+  const p2 = part.paragraph;
+  if (typeof p2 === "number")
+    return [{ ...effect, part: { paragraph: p2 } }];
+  if (Array.isArray(p2))
+    return range(p2[0], p2[1]).map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "with" }));
+  if (text === null)
+    return [{ ...effect, part: { paragraph: "each" } }];
+  return text.flatMap((t, n) => t.trim() === "" ? [] : [n]).map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "click" }));
+};
+var inputEffects = (ctx, entry, found) => {
   const source = entry.source;
   const anims = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations : void 0;
   if (anims === void 0)
@@ -42731,26 +42757,60 @@ var inputPartEffects = (ctx, entry, found) => {
   ];
   return sequences2.flatMap(({ seq, steps }) => steps.flatMap((step) => {
     const target = step.target;
-    if (typeof target === "string" || Array.isArray(target))
-      return [];
-    const el = elementKey(addressPath(target.el));
-    const part = "paragraph" in target ? { paragraph: target.paragraph } : "series" in target ? { series: target.series } : { category: target.category };
-    return [{ seq, el, part, text: found.get(el)?.shape.text ?? null }];
+    const el = elementKey(addressPath(typeof target === "string" || Array.isArray(target) ? target : target.el));
+    const part = typeof target === "string" || Array.isArray(target) ? null : "paragraph" in target ? { paragraph: target.paragraph } : "series" in target ? { series: target.series } : { category: target.category };
+    const text = found.get(el)?.shape.text ?? null;
+    return effectsOf(
+      { seq, el, type: step.type, start: step.start, label: found.get(el)?.label ?? el },
+      part,
+      text === null ? null : text.split("\n")
+    );
   }));
 };
-var beyondCount = (effect, counts) => {
+var beyond = (effect, counts) => {
   const part = effect.part;
+  if (part === null)
+    return false;
   if ("series" in part)
-    return counts.series !== void 0 && part.series >= counts.series ? 1 : 0;
+    return counts.series !== void 0 && part.series >= counts.series;
   if ("category" in part)
-    return counts.categories !== void 0 && part.category >= counts.categories ? 1 : 0;
-  const paragraphs2 = counts.paragraphs;
-  if (paragraphs2 === void 0)
-    return 0;
-  if (part.paragraph === "each")
-    return (effect.text ?? "").split("\n").filter((t, i) => i >= paragraphs2 && t.trim() !== "").length;
-  const [st, end] = typeof part.paragraph === "number" ? [part.paragraph, part.paragraph] : part.paragraph;
-  return Math.max(0, end - Math.max(st, paragraphs2) + 1);
+    return counts.categories !== void 0 && part.category >= counts.categories;
+  return counts.paragraphs !== void 0 && part.paragraph !== "each" && part.paragraph >= counts.paragraphs;
+};
+var sequenceEffects = (ctx, entry, found) => {
+  let effects = inputEffects(ctx, entry, found).filter((e) => typeof e.el !== "string" || !entry.removed(e.el));
+  const seqOf = (seq) => seq.kind === "main" ? "main" : seq.el;
+  for (const anim of entry.anims)
+    if (anim.action === "clear")
+      effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)));
+    else {
+      const seq = seqOf(anim.seq);
+      const added = anim.steps.flatMap((st) => effectsOf(
+        { seq, el: st.target, type: st.type, start: st.start, label: st.label },
+        st.part,
+        null
+      ));
+      const after = effects.findLastIndex((e) => e.seq === seq);
+      effects.splice(after < 0 ? effects.length : after + 1, 0, ...added);
+    }
+  return effects;
+};
+var promotedBy = (effects, gone) => {
+  const promoted = /* @__PURE__ */ new Map();
+  let click = null;
+  let open2 = false;
+  for (const [k, effect] of effects.entries()) {
+    if (effect.start === "click" || k > 0 && effect.seq !== effects[k - 1].seq) {
+      click = effect.start === "click" ? effect : null;
+      open2 = click !== null && gone.has(click);
+      continue;
+    }
+    if (open2 && click !== null && !gone.has(effect)) {
+      promoted.set(click, effect);
+      open2 = false;
+    }
+  }
+  return promoted;
 };
 var paragraphCount = (text) => richTextToPlain(text).length;
 var setCounts = (entry) => {
@@ -42798,20 +42858,16 @@ var planTrims = (ctx) => {
     if (counts.size === 0)
       continue;
     const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
-    let live = inputPartEffects(ctx, entry, found);
-    const seqOf = (seq) => seq.kind === "main" ? "main" : seq.el;
-    for (const anim of entry.anims)
-      if (anim.action === "clear")
-        live = live.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)));
-      else
-        live.push(...anim.steps.flatMap((st) => st.part === null ? [] : [{ seq: seqOf(anim.seq), el: st.target, part: st.part, text: null }]));
+    const effects = sequenceEffects(ctx, entry, found);
     entry.trims = [...counts].map(([target, c]) => {
       const id = typeof target === "string" ? found.get(target)?.shape.id ?? 0 : 0;
       return { target, ...id > 0 && { id }, ...c };
     });
+    const trimmed = new Set(effects.filter((e) => entry.trims.some((trim) => e.el === trim.target && beyond(e, trim))));
+    const promoted = promotedBy(effects, trimmed);
     for (const trim of entry.trims) {
-      const gone = live.filter((e) => e.el === trim.target).reduce((n, e) => n + beyondCount(e, trim), 0);
-      if (gone === 0)
+      const gone = effects.filter((e) => e.el === trim.target && trimmed.has(e));
+      if (gone.length === 0)
         continue;
       const label = typeof trim.target === "string" ? found.get(trim.target)?.label ?? trim.target : trim.target.name ?? trim.target.spec.type;
       const has = [
@@ -42819,11 +42875,12 @@ var planTrims = (ctx) => {
         ...trim.series !== void 0 ? [`${trim.series} series`] : [],
         ...trim.categories !== void 0 ? [`${trim.categories} categories`] : []
       ];
+      const clicks = [...new Set(gone.flatMap((e) => promoted.has(e) ? [promoted.get(e).label] : []))];
       ctx.plan.warnings.push({
         code: "W_ANIM_DROPPED",
         slide: slideAddrOf(ctx, entry),
         element: label,
-        message: `'${label}' has ${has.join(" and ")} now: ${gone} animation effect(s) on the parts it no longer has go -- animate it anew (anim.set) if it should still build`
+        message: `'${label}' has ${has.join(" and ")} now: ${gone.length} animation effect(s) on the parts it no longer has go -- animate it anew (anim.set) if it should still build` + (clicks.length === 0 ? "" : `; ${clicks.map((c) => `'${c}'`).join(", ")} played with a click that went and ${clicks.length === 1 ? "starts" : "start"} on click now (anim.set re-times the sequence if it should play with another click)`)
       });
     }
   }
@@ -43174,6 +43231,46 @@ var textless = (entry, shape) => {
   const edit = entry.edits.findLast((e) => e.name === shape.name && e.set.text !== void 0);
   return edit !== void 0 ? blank(edit.set.text) : (shape.text ?? "").trim() === "";
 };
+var showsText = (entry, found) => {
+  const sh = found.shape;
+  return sh.placeholderKind !== "picture" && sh.type !== "picture" && sh.type !== "connector" && !found.name.startsWith(PROMPT_BOX_PREFIX) && !textless(entry, { ...sh, name: found.key });
+};
+var plannedShowsText = (planned) => !plainPanel(planned.spec) && planned.spec.type !== "image" && planned.spec.type !== "connector" && !(planned.name ?? "").startsWith(PROMPT_BOX_PREFIX);
+var textParts = (entry, shapes, group, frame) => {
+  const read = group.shape.frame;
+  const moved = read !== null && (read.x !== frame.x || read.y !== frame.y || read.w !== frame.w || read.h !== frame.h);
+  if (moved && ((group.shape.rotation ?? 0) !== 0 || group.shape.flipH === true || group.shape.flipV === true || read.w === 0 || read.h === 0))
+    return null;
+  const map2 = (f) => read === null || !moved ? f : {
+    x: frame.x + (f.x - read.x) * frame.w / read.w,
+    y: frame.y + (f.y - read.y) * frame.h / read.h,
+    w: f.w * frame.w / read.w,
+    h: f.h * frame.h / read.h
+  };
+  const parts = [];
+  for (const child of siblings(entry, shapes, group)) {
+    const planned = plannedOf(child);
+    if (planned !== null) {
+      const f2 = specFrame(planned.spec);
+      if (f2 !== null && plannedShowsText(planned))
+        parts.push({ element: planned.spec, frame: map2(f2) });
+      continue;
+    }
+    const f = plannedFrame(entry, child.key, child.shape.frame);
+    if (f === null || !showsText(entry, child))
+      continue;
+    if (child.shape.type !== "group") {
+      parts.push({ element: { ...child.shape, name: child.key }, frame: map2(f) });
+      continue;
+    }
+    const inner = textParts(entry, shapes, child, f);
+    if (inner === null)
+      parts.push({ element: { ...child.shape, name: child.key }, frame: map2(f) });
+    else
+      parts.push(...inner.map((p2) => ({ ...p2, frame: map2(p2.frame) })));
+  }
+  return parts;
+};
 var overlapObstacles = (ctx, entry, self2 = null) => {
   const obstacles = [];
   const layout = entryLayout(ctx, entry);
@@ -43188,12 +43285,14 @@ var overlapObstacles = (ctx, entry, self2 = null) => {
     for (const frame of layout.reserved)
       obstacles.push({ name: "footer/slide-number/date area", frame });
   }
-  for (const sh of shapes) {
-    const frame = plannedFrame(entry, sh.name, sh.frame);
-    if (frame !== null && sh.name !== self2 && !sh.name.startsWith(PROMPT_BOX_PREFIX) && sh.placeholderKind !== "picture" && sh.type !== "picture" && sh.type !== "connector" && !plannedAtBack(entry, sh.name) && !textless(entry, sh) && !entry.removeNames.some((rm) => nameMatches(sh.name, rm)))
-      obstacles.push({ name: sh.name, frame });
+  for (const f of siblings(entry, shapes, null)) {
+    const frame = plannedFrame(entry, f.key, f.shape.frame);
+    if (frame === null || f.key === self2 || plannedOf(f) !== null || !showsText(entry, f) || plannedAtBack(entry, f.key))
+      continue;
+    const parts = f.shape.type === "group" ? textParts(entry, shapes, f, frame) : null;
+    obstacles.push(...parts === null ? [{ name: f.name, frame }] : parts.map((p2) => ({ name: f.name, frame: p2.frame })));
   }
-  for (const planned of entry.elements) {
+  for (const planned of topPlanned(entry, shapes)) {
     const frame = specFrame(planned.spec);
     if (frame !== null && !plainPanel(planned.spec) && planned.spec.type !== "image" && !plannedAtBack(entry, planned) && (planned.name === null || !planned.name.startsWith(PROMPT_BOX_PREFIX) && planned.name !== self2))
       obstacles.push({ name: planned.name ?? planned.spec.type, frame });
@@ -43326,26 +43425,28 @@ var coveredText = (ctx, entry, target, frame) => {
   const covered2 = [];
   for (const below of at < 0 ? [] : order.slice(0, at)) {
     let name;
-    let box;
+    let boxes;
     if (typeof below === "string") {
-      const sh = top.get(below)?.shape;
-      if (sh === void 0 || ["picture", "connector", "other"].includes(sh.type) || sh.placeholderKind === "picture" || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || sh.type === "placeholder" && emptyPlaceholder(entry, sh))
+      const found = top.get(below);
+      const sh = found?.shape;
+      if (found === void 0 || sh === void 0 || ["picture", "connector", "other"].includes(sh.type) || sh.placeholderKind === "picture" || textless(entry, sh) || below.startsWith(PROMPT_BOX_PREFIX) || sh.type === "placeholder" && emptyPlaceholder(entry, sh))
         continue;
       const inherited = sh.placeholderIdx === null ? null : layout?.placeholders.find((ph) => ph.idx === sh.placeholderIdx)?.frame ?? null;
-      name = top.get(below)?.name ?? below;
+      name = found.name;
       const frame2 = plannedFrame(entry, below, sh.frame ?? inherited);
-      box = frame2 === null ? null : textArea(entry, sh, frame2);
+      const parts = frame2 === null || sh.type !== "group" ? null : textParts(entry, existingShapes(ctx, entry), found, frame2);
+      boxes = frame2 === null ? [] : parts === null ? [textArea(entry, sh, frame2)] : parts.filter((p2) => !("id" in p2.element) || p2.element.type !== "other").map((p2) => textArea(entry, p2.element, p2.frame));
     } else if ("band" in below) {
       name = below.name;
-      box = below.frame;
+      boxes = [below.frame];
     } else {
       if (plainPanel(below.spec) || below.spec.type === "image" || (below.name ?? "").startsWith(PROMPT_BOX_PREFIX))
         continue;
       name = below.name ?? below.spec.type;
       const frame2 = specFrame(below.spec);
-      box = frame2 === null ? null : textArea(entry, below.spec, frame2);
+      boxes = frame2 === null ? [] : [textArea(entry, below.spec, frame2)];
     }
-    if (box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null)
+    if (boxes.some((box) => box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null))
       covered2.push(name);
   }
   return covered2;
@@ -43592,8 +43693,16 @@ var renameSeeded = (entry, actions) => {
   if (renames.size === 0)
     return;
   const to = (name) => renames.get(name) ?? name;
-  for (const shape of plan.shapes)
+  const reglue = (shape) => {
+    for (const end of [shape.from, shape.to])
+      if (end !== void 0 && typeof end.el === "string")
+        end.el = to(end.el);
+    shape.children?.forEach(reglue);
+  };
+  for (const shape of plan.shapes) {
     shape.name = to(shape.name);
+    reglue(shape);
+  }
   for (const slot of plan.slots)
     slot.name = to(slot.name);
   entry.renamed = new Map([...entry.renamed].map(([key, name]) => [to(key), name]));
@@ -43675,6 +43784,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
   const kept = [];
   const addr = slideAddrOf(ctx, entry);
   const lints = [];
+  const moved = [];
   for (const slot of plan.slots) {
     const shape = shapeOf(plan.shapes, slot);
     const oldPh = before?.placeholders.find((p2) => p2.idx === slot.idx);
@@ -43711,6 +43821,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
     }
     actions.push(action);
     kept.push(slot);
+    const was = shape?.frame ?? oldPh?.frame ?? null;
     const oldIdx = slot.idx;
     slot.type = action.type;
     slot.idx = action.idx;
@@ -43725,6 +43836,8 @@ var planRelayout = (ctx, entry, layoutIndex) => {
         shape.frame = { ...frame };
     }
     const frameNow = shape?.frame ?? (target !== void 0 ? newPh?.frame : oldPh?.frame) ?? null;
+    if (was !== null && frameNow !== null && !sameFrame(was, frameNow))
+      moved.push(slot);
     for (const fill of entry.fills.filter((f) => f.phName === slot.name && f.phIdx === oldIdx)) {
       fill.phIdx = action.idx;
       if (frameNow !== null)
@@ -43778,6 +43891,8 @@ var planRelayout = (ctx, entry, layoutIndex) => {
   plan.steps.push(step);
   fileStep(entry, { kind: "relayout", relayout: step });
   entry.layoutIndex = layoutIndex;
+  for (const slot of moved)
+    planReroutes(ctx, entry, slot.name, addr);
   for (const lint of lints)
     lint();
 };
@@ -44357,6 +44472,7 @@ var completeFrame = (ctx, entry, shape, label, patch) => {
     throw new PptcError("E_SCHEMA", `element '${label}' inherits its frame and the layout gives none -- set x, y, w and h`);
   return { ...patch, x: full.x, y: full.y, w: full.w, h: full.h };
 };
+var outermost = (found) => found.parent === null ? found : outermost(found.parent);
 var elSet = {
   name: "el.set",
   plan(ctx, op) {
@@ -44391,7 +44507,8 @@ var elSet = {
       }
       const frame = specFrame(planned.spec);
       if (set2.frame !== void 0 && !prompt && frame !== null && set2.zOrder !== "back") {
-        const overlap = lintElementOverlap(label2, frame, overlapObstacles(ctx, entry, planned.name), slideAddr);
+        const self3 = resolved.parent === null ? planned.name : outermost(resolved.parent).key;
+        const overlap = lintElementOverlap(label2, frame, overlapObstacles(ctx, entry, self3), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
@@ -44433,7 +44550,7 @@ var elSet = {
       delete set2.focus;
     }
     const resized = type === "table" && [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
-    const self2 = found.groups.length > 0 ? keyPath(key)[0] : key;
+    const self2 = outermost(found).key;
     if (set2.frame !== void 0) {
       set2.frame = completeFrame(ctx, entry, target, label, set2.frame);
       const before = plannedFrame(entry, key, target.frame);
@@ -44707,7 +44824,7 @@ var fillOf = (entry, target) => {
   return entry.edits.findLast((e) => e.name === key && e.set.fill !== void 0)?.set.fill ?? target.found?.shape.fill ?? null;
 };
 var same = (a, b) => a === b;
-var expand = (ctx, entry, op) => {
+var expand = (ctx, entry, op, seq) => {
   const defaults2 = op.defaults ?? {};
   const show = visibilityEffect("entrance", defaults2.show, SHOW, "show");
   const hide2 = visibilityEffect("exit", defaults2.hide, HIDE, "hide");
@@ -44779,7 +44896,7 @@ var expand = (ctx, entry, op) => {
         planned.push(done);
         if (fx.action === "show" || fx.action === "hide") {
           const part = done.part;
-          const paras = part === null || !("paragraph" in part) ? null : typeof part.paragraph === "number" ? [part.paragraph] : Array.isArray(part.paragraph) ? range(part.paragraph[0], part.paragraph[1]) : null;
+          const paras = part === null || !("paragraph" in part) ? null : typeof part.paragraph === "number" ? [part.paragraph] : Array.isArray(part.paragraph) ? range2(part.paragraph[0], part.paragraph[1]) : null;
           visible.push({ action: fx.action, el: done.target, label: done.label, paras });
         }
       });
@@ -44790,7 +44907,8 @@ var expand = (ctx, entry, op) => {
       throw err;
     }
   });
-  checkVisibility(shows2, [...movers.map((m) => ({ ...m, what: "move" })), ...actors]);
+  const prior = op.mode === "append" ? priorVisibility(ctx, entry, seq) : { whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map() };
+  checkVisibility(shows2, [...movers.map((m) => ({ ...m, what: "move" })), ...actors], prior);
   const seen = /* @__PURE__ */ new Set();
   for (const step of planned)
     if (step.motion !== void 0 && !seen.has(step.target)) {
@@ -44799,7 +44917,7 @@ var expand = (ctx, entry, op) => {
     }
   return planned;
 };
-var range = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
+var range2 = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
 var planMove = (ctx, entry, move, duration3, movers, step) => {
   const mover = resolveAnim(ctx, entry, move.el);
   const kind = typeof mover.el === "string" ? mover.found?.shape.type : mover.el.spec.type;
@@ -44827,13 +44945,28 @@ var planMove = (ctx, entry, move, duration3, movers, step) => {
   effect.motion = { kind: "along", connector: connector.el, label: connector.label, reverse: move.reverse ?? false };
   return effect;
 };
-var checkVisibility = (steps, actors) => {
+var priorVisibility = (ctx, entry, seq) => {
+  const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
+  const key = seq.kind === "main" ? "main" : seq.el;
+  const shown = { whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map() };
+  for (const e of sequenceEffects(ctx, entry, found).filter((x) => x.seq === key && (x.type === "entrance" || x.type === "exit")))
+    if (e.part === null)
+      shown.whole.set(e.el, e.type === "entrance");
+    else if ("paragraph" in e.part && e.part.paragraph !== "each") {
+      const map2 = shown.paras.get(e.el) ?? /* @__PURE__ */ new Map();
+      shown.paras.set(e.el, map2);
+      map2.set(e.part.paragraph, e.type === "entrance");
+    }
+  return shown;
+};
+var checkVisibility = (steps, actors, prior) => {
   const all2 = steps.flat();
   const fail = (i, message) => {
     throw new PptcError("E_SCHEMA", `steps[${i}]: ${message}`);
   };
-  const whole = /* @__PURE__ */ new Map();
-  const paras = /* @__PURE__ */ new Map();
+  const whole = new Map(prior.whole);
+  const paras = new Map([...prior.paras].map(([el, map2]) => [el, new Map(map2)]));
+  const byParagraph = new Set(all2.filter((v) => v.paras !== null).map((v) => v.el));
   for (const v of all2) {
     if (v.paras === null) {
       if (!whole.has(v.el))
@@ -44847,7 +44980,7 @@ var checkVisibility = (steps, actors) => {
         map2.set(p2, v.action !== "show");
   }
   for (const v of all2)
-    if (v.paras === null && v.action === "show" && paras.has(v.el))
+    if (v.paras === null && v.action === "show" && byParagraph.has(v.el))
       fail(steps.findIndex((s) => s.includes(v)), `'${v.label}' is shown as a whole and by paragraph -- show it one way`);
   steps.forEach((step, i) => {
     const shownNow = /* @__PURE__ */ new Set();
@@ -44891,8 +45024,7 @@ var checkVisibility = (steps, actors) => {
 };
 var paragraphs = (text) => text === "" ? [] : text.split("\n");
 var paragraphText = (p2) => p2.runs?.map((r) => r.text).join("") ?? p2.text ?? "";
-var explainNotes = (ctx, entry, op) => {
-  const says = op.steps.map((s) => s.say);
+var notesBase = (ctx, entry) => {
   const replaced = [];
   let base = entry.notes ?? "";
   if (entry.notes === null) {
@@ -44907,6 +45039,17 @@ var explainNotes = (ctx, entry, op) => {
           replaced.push({ op: replace.op, count: done.count });
       }
   }
+  return { base, replaced };
+};
+var setNotes = (entry, notes) => {
+  for (const { replace } of entry.stepsOf("replace"))
+    replace.notes = false;
+  entry.replaced.push(...notes.replaced);
+  fileStep(entry, { kind: "notes", text: notes.text });
+};
+var explainNotes = (ctx, entry, op) => {
+  const says = op.steps.map((s) => s.say);
+  const { base, replaced } = notesBase(ctx, entry);
   const label = op.on === void 0 || op.on === "main" ? "" : `${addressText(op.on.click)} `;
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const mark = new RegExp(`^\\[${escaped}(\\d+)\\] `);
@@ -44932,6 +45075,19 @@ var explainNotes = (ctx, entry, op) => {
   if (rich === null)
     return { text: out.join("\n"), replaced };
   return { text: out.length === 0 ? "" : out, replaced };
+};
+var dropExplainNotes = (ctx, entry, triggers) => {
+  const { base, replaced } = notesBase(ctx, entry);
+  const lines = typeof base === "string" ? paragraphs(base) : base.map(paragraphText);
+  const explained = (line) => {
+    const mark = /^\[(?:([^\]]+) )?\d+\] /.exec(line);
+    const path11 = mark?.[1]?.split(" / ");
+    return mark !== null && (path11 === void 0 || triggers.some((t) => t.length === path11.length && t.every((name, i) => nameMatches(name, path11[i]))));
+  };
+  if (!lines.some(explained))
+    return;
+  const kept = (typeof base === "string" ? lines : base).filter((_, k) => !explained(lines[k]));
+  setNotes(entry, { text: typeof base === "string" ? kept.join("\n") : kept.length === 0 ? "" : kept, replaced });
 };
 var lintMoves = (ctx, entry, planned) => {
   const warnings = [];
@@ -44967,18 +45123,14 @@ var animExplain = {
   plan(ctx, op) {
     const entry = resolveEntry(ctx, op.slide);
     const seq = sequenceOf(ctx, entry, op.on);
-    const planned = expand(ctx, entry, op);
+    const planned = expand(ctx, entry, op, seq);
     const notes = explainNotes(ctx, entry, op);
     if (op.mode === "replace")
       fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } });
     fileAdd(ctx, entry, seq, planned);
     ctx.plan.warnings.push(...lintMoves(ctx, entry, planned));
-    if (notes !== null) {
-      for (const { replace } of entry.stepsOf("replace"))
-        replace.notes = false;
-      entry.replaced.push(...notes.replaced);
-      fileStep(entry, { kind: "notes", text: notes.text });
-    }
+    if (notes !== null)
+      setNotes(entry, notes);
   }
 };
 
@@ -45100,6 +45252,16 @@ var planMorphs = (ctx) => {
   });
   return reports;
 };
+var triggerPaths = (ctx, entry) => {
+  const source = entry.source;
+  const input2 = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations?.triggers ?? [] : [];
+  const found = allElements(entry, editableShapes(ctx, entry));
+  const els = [
+    ...input2.map((t) => elementKey(addressPath(t.click))),
+    ...entry.anims.flatMap((a) => a.seq !== null && a.seq.kind === "trigger" ? [a.seq.el] : [])
+  ];
+  return els.flatMap((el) => typeof el !== "string" ? [[el.rename ?? el.name ?? el.spec.type]] : [keyPath(el), ...found.filter((f) => f.key === el).map((f) => f.label.split(" / "))]);
+};
 var COPY_REF = "_morph";
 var slideMorph = {
   name: "slide.morph",
@@ -45108,8 +45270,13 @@ var slideMorph = {
     const copy = source.copy(ctx.nextVirtualId--);
     ctx.plan.entries.splice(ctx.plan.entries.indexOf(source) + 1, 0, copy);
     registerRef(ctx, op.ref, copy);
+    const triggers = triggerPaths(ctx, copy);
+    const found = new Map(allElements(copy, editableShapes(ctx, copy)).map((f) => [f.key, f]));
+    const timed = sequenceEffects(ctx, copy, found).length > 0;
     copy.steps = copy.steps.filter((s) => s.kind !== "anim");
     fileStep(copy, { kind: "anim", anim: { action: "clear", seq: null, target: null } });
+    if (timed)
+      dropExplainNotes(ctx, copy, triggers);
     copy.transition = planTransition({
       type: "morph",
       by: op.by ?? "object",
@@ -47459,7 +47626,7 @@ var readEffect = (timing, par) => {
   };
   return { node: par, cls, presetId, presetSubtype, start, target, spec };
 };
-var sequenceEffects = (timing, seqCTn) => childrenOf(childOf(seqCTn, ["p:childTnLst"]), ["p:par"]).flatMap((click) => childrenOf(childOf(cTnOf(click), ["p:childTnLst"]), ["p:par"]).flatMap((group) => childrenOf(childOf(cTnOf(group), ["p:childTnLst"]), ["p:par"]).filter(isEffectPar).map((par) => readEffect(timing, par))));
+var sequenceEffects2 = (timing, seqCTn) => childrenOf(childOf(seqCTn, ["p:childTnLst"]), ["p:par"]).flatMap((click) => childrenOf(childOf(cTnOf(click), ["p:childTnLst"]), ["p:par"]).flatMap((group) => childrenOf(childOf(cTnOf(group), ["p:childTnLst"]), ["p:par"]).filter(isEffectPar).map((par) => readEffect(timing, par))));
 var readTiming = (slide) => {
   const timing = timingOf(slide);
   const out = { main: [], triggers: [] };
@@ -47467,9 +47634,9 @@ var readTiming = (slide) => {
     return out;
   for (const { cTn, trigger } of sequences(timing))
     if (trigger === null)
-      out.main.push(...sequenceEffects(timing, cTn));
+      out.main.push(...sequenceEffects2(timing, cTn));
     else
-      out.triggers.push({ spid: trigger, effects: sequenceEffects(timing, cTn) });
+      out.triggers.push({ spid: trigger, effects: sequenceEffects2(timing, cTn) });
   return out;
 };
 
@@ -49387,7 +49554,7 @@ var unlikeSmartArt = async (before, source, after, part, ids) => {
       findings.push(`the SmartArt drawing shape ${shape} would no longer show its node's text`);
   return findings;
 };
-var commentPrints = async (zip, slidePart) => {
+var commentPrints = async (zip, slidePart, byPlace = false) => {
   const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS);
   const xml = rel === void 0 || rel.target === null ? null : await canonText(zip, rel.target);
   if (xml === null)
@@ -49401,19 +49568,28 @@ var commentPrints = async (zip, slidePart) => {
   }
   for (const monikers of elements(doc, "pc:sldMkLst"))
     monikers.parentNode?.removeChild(monikers);
-  for (const cm of elements(doc, "p188:cm")) {
-    for (const reply of elements(cm, "p188:reply"))
-      out.set(`reply ${reply.getAttribute("id") ?? ""}`, serializeElement(reply));
+  const ids = new Set([...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")].map((c) => c.getAttribute("id") ?? ""));
+  const print = (el) => {
+    if (byPlace)
+      for (const node2 of [el, ...elements(el, "*")])
+        for (const attr of Array.from(node2.attributes).filter((a) => ids.has(a.value)))
+          node2.removeAttribute(attr.name);
+    return serializeElement(el);
+  };
+  for (const [n, cm] of elements(doc, "p188:cm").entries()) {
+    for (const [m, reply] of elements(cm, "p188:reply").entries())
+      out.set(`reply ${byPlace ? `${n}.${m}` : reply.getAttribute("id") ?? ""}`, print(reply.cloneNode(true)));
     const own2 = cm.cloneNode(true);
     for (const list of childrenOf(own2, ["p188:replyLst"]))
       own2.removeChild(list);
-    out.set(`comment ${cm.getAttribute("id") ?? ""}`, serializeElement(own2));
+    out.set(`comment ${byPlace ? String(n) : cm.getAttribute("id") ?? ""}`, print(own2));
   }
   return out;
 };
 var changedComments = async (before, source, after, part, added) => {
-  const was = await commentPrints(before, source) ?? /* @__PURE__ */ new Map();
-  const now = await commentPrints(after, part) ?? /* @__PURE__ */ new Map();
+  const copy = part !== source;
+  const was = await commentPrints(before, source, copy) ?? /* @__PURE__ */ new Map();
+  const now = await commentPrints(after, part, copy) ?? /* @__PURE__ */ new Map();
   const findings = [];
   for (const [id, xml] of was)
     if (now.get(id) !== xml)
@@ -50110,7 +50286,7 @@ var timingRules = (deck) => {
         ));
     const counted = /* @__PURE__ */ new Map();
     for (const par of elements(timing, "p:par").filter(isEffectPar)) {
-      const beyond = /* @__PURE__ */ new Set();
+      const beyond2 = /* @__PURE__ */ new Set();
       for (const { spid, part: sub } of elements(par, "p:spTgt").map(targetOf2)) {
         if (sub === null || sub.kind === "bg")
           continue;
@@ -50118,9 +50294,9 @@ var timingRules = (deck) => {
           counted.set(spid, partCounts(deck, part, doc, spid));
         const counts = counted.get(spid) ?? null;
         if (counts !== null && partBeyond(sub, counts))
-          beyond.add(sub.kind === "para" ? `an animation effect of shape id ${spid} targets paragraph ${sub.end}, the shape has ${counts.paragraphs ?? 0}` : `an animation effect of shape id ${spid} targets series ${sub.series} / category ${sub.category}, the chart has ${counts.series ?? 0} series and ${counts.categories ?? "?"} categories`);
+          beyond2.add(sub.kind === "para" ? `an animation effect of shape id ${spid} targets paragraph ${sub.end}, the shape has ${counts.paragraphs ?? 0}` : `an animation effect of shape id ${spid} targets series ${sub.series} / category ${sub.category}, the chart has ${counts.series ?? 0} series and ${counts.categories ?? "?"} categories`);
       }
-      beyond.forEach((text) => findings.push(finding("timing-range", part, text)));
+      beyond2.forEach((text) => findings.push(finding("timing-range", part, text)));
     }
   }
   return findings;
@@ -50162,13 +50338,14 @@ var commentRules = (deck) => {
   const authorsPart = (deck.rels.get("ppt/presentation.xml") ?? []).find((r) => r.el.getAttribute("Type") === REL_AUTHORS)?.target ?? null;
   const authorsDoc = authorsPart === null ? void 0 : deck.docs.get(authorsPart);
   const authors = new Set((authorsDoc === void 0 ? [] : elements(authorsDoc, "p188:author")).map((a) => a.getAttribute("id") ?? ""));
+  const ids = /* @__PURE__ */ new Set();
+  const seen = /* @__PURE__ */ new Set();
   for (const slide of slideNames(deck))
     for (const rel of (deck.rels.get(slide) ?? []).filter((r) => r.el.getAttribute("Type") === REL_COMMENTS)) {
       const doc = rel.target === null ? void 0 : deck.docs.get(rel.target);
       if (doc === void 0 || rel.target === null)
         continue;
-      const ids = /* @__PURE__ */ new Set();
-      for (const cm of [...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")]) {
+      for (const cm of seen.has(rel.target) ? [] : [...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")]) {
         const id = cm.getAttribute("id") ?? "";
         if (ids.has(id))
           findings.push(finding("comment-id", rel.target, `comment id ${id} is used twice`));
@@ -50176,6 +50353,7 @@ var commentRules = (deck) => {
         if (!authors.has(cm.getAttribute("authorId") ?? ""))
           findings.push(finding("comment-author", rel.target, `comment ${id} names an author the deck's authors part lacks`));
       }
+      seen.add(rel.target);
       const slideDoc = deck.docs.get(slide);
       const named2 = (slideDoc === void 0 ? [] : elements(slideDoc, "p188:commentRel")).map((r) => r.getAttribute("r:id"));
       if (!named2.includes(rel.id))
@@ -53048,10 +53226,10 @@ var analyze = (series, keepCat) => {
         return null;
       if (f === void 0)
         continue;
-      const range2 = parseRange(f);
-      if (range2 === null)
+      const range3 = parseRange(f);
+      if (range3 === null)
         return null;
-      refs.push({ ser, role, range: range2 });
+      refs.push({ ser, role, range: range3 });
     }
   if (refs.length === 0)
     return null;
@@ -53072,26 +53250,26 @@ var analyze = (series, keepCat) => {
   let cat = null;
   let lo = Infinity;
   let hi = -Infinity;
-  for (const { ser, role, range: range2 } of refs) {
+  for (const { ser, role, range: range3 } of refs) {
     if (isCat({ role }) && keepCat) {
-      lo = Math.min(lo, byRows ? range2.r1 : range2.c1);
-      hi = Math.max(hi, byRows ? range2.r2 : range2.c2);
-      if (first !== null && fromOf(range2) !== first)
+      lo = Math.min(lo, byRows ? range3.r1 : range3.c1);
+      hi = Math.max(hi, byRows ? range3.r2 : range3.c2);
+      if (first !== null && fromOf(range3) !== first)
         return null;
-      first = fromOf(range2);
+      first = fromOf(range3);
       continue;
     }
-    const line = lineOf2(range2);
+    const line = lineOf2(range3);
     if (line === null)
       return null;
     if (role === "c:tx") {
-      if (fromOf(range2) !== toOf(range2) || header !== null && header !== fromOf(range2))
+      if (fromOf(range3) !== toOf(range3) || header !== null && header !== fromOf(range3))
         return null;
-      header = fromOf(range2);
+      header = fromOf(range3);
     } else {
-      if (first !== null && fromOf(range2) !== first)
+      if (first !== null && fromOf(range3) !== first)
         return null;
-      first = fromOf(range2);
+      first = fromOf(range3);
     }
     if (isCat({ role })) {
       if (cat !== null && cat !== line)
@@ -53100,7 +53278,7 @@ var analyze = (series, keepCat) => {
     }
     lo = Math.min(lo, line);
     hi = Math.max(hi, line);
-    for (let pos = fromOf(range2); pos <= toOf(range2); pos++)
+    for (let pos = fromOf(range3); pos <= toOf(range3); pos++)
       old.add(`${line},${pos}`);
     const own2 = lines.get(ser) ?? /* @__PURE__ */ new Map();
     own2.set(role, line);
@@ -53284,11 +53462,11 @@ var cloneSeries = (doc, last, idx, order) => {
   return clone2;
 };
 var dropPoints = (ser, count) => {
-  const beyond = (el) => valOf2(el, "c:idx") >= count;
-  for (const dPt of childrenOf(ser, ["c:dPt"]).filter(beyond))
+  const beyond2 = (el) => valOf2(el, "c:idx") >= count;
+  for (const dPt of childrenOf(ser, ["c:dPt"]).filter(beyond2))
     ser.removeChild(dPt);
   const labels = childOf(ser, ["c:dLbls"]);
-  for (const label of childrenOf(labels, ["c:dLbl"]).filter(beyond))
+  for (const label of childrenOf(labels, ["c:dLbl"]).filter(beyond2))
     labels?.removeChild(label);
 };
 var setChartData = async (pkg, slidePart, rels, shape, data) => {
@@ -54034,7 +54212,7 @@ var writeNotesBody = (notes, master, text, lang) => {
   const style = notesListStyle(txBody.parentNode, master);
   setBodyText(txBody, text, false, lang, false, (lvl) => ({ bullet: false, hanging: style(lvl).hanging }));
 };
-var setNotes = async (pkg, slidePart, slideRels, text, notesMaster, lang, shared) => {
+var setNotes2 = async (pkg, slidePart, slideRels, text, notesMaster, lang, shared) => {
   const master = notesMaster !== "" && pkg.has(notesMaster) ? await pkg.xml(notesMaster) : null;
   const current = pkg.targets(slidePart, slideRels).find((t) => t.kind === "notesSlide")?.target ?? null;
   if (current !== null && pkg.has(current)) {
@@ -54178,6 +54356,7 @@ var REPLAY = {
   relayout: async (pass, step) => {
     const { pkg, part, slide, rels } = pass;
     const done = await applyRelayout(pkg, part, slide, rels, [step.relayout], pass.work.layouts);
+    pass.context = null;
     pass.relaid ??= { images: [], refs: /* @__PURE__ */ new Set() };
     for (const shape of done.removed) {
       release(pass, shape);
@@ -54336,7 +54515,7 @@ var REPLAY = {
   },
   notes: async (pass, step) => {
     const { work } = pass;
-    await setNotes(pass.pkg, pass.part, pass.rels, step.text, work.notesMaster, work.lang, work.sharedNotes);
+    await setNotes2(pass.pkg, pass.part, pass.rels, step.text, work.notesMaster, work.lang, work.sharedNotes);
     pass.notesSet = true;
   },
   /*  a generated element enters the shape tree in front when its el.add
@@ -60222,6 +60401,24 @@ var renewCreationId = async (pkg, part, sldId, taken) => {
   taken.add(String(val));
   pkg.write(part, slide);
 };
+var renewIds = (doc) => {
+  const renewed = /* @__PURE__ */ new Map();
+  for (const cm of [...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")]) {
+    const id = cm.getAttribute("id") ?? "";
+    if (id !== "" && !renewed.has(id))
+      renewed.set(id, guid3());
+  }
+  const walk = (el) => {
+    for (const attr of Array.from(el.attributes)) {
+      const id = renewed.get(attr.value);
+      if (id !== void 0)
+        el.setAttribute(attr.name, id);
+    }
+    childrenOf(el).forEach(walk);
+  };
+  if (doc.documentElement !== null)
+    walk(doc.documentElement);
+};
 var retarget = async (pkg, part, sldId) => {
   const rels = await pkg.rels(part);
   const cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null;
@@ -60231,8 +60428,7 @@ var retarget = async (pkg, part, sldId) => {
   const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null;
   const cId = found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId);
   const doc = await pkg.xml(cmPart);
-  if (elements(doc, "pc:sldMk").every((mk) => mk.getAttribute("sldId") === String(sldId) && mk.getAttribute("cId") === cId))
-    return;
+  renewIds(doc);
   retargetMonikers(doc, cId, sldId);
   if (found === null)
     pkg.write(part, slide);
@@ -60253,7 +60449,7 @@ var writeComments = async (pkg, slides, lang) => {
         await renewCreationId(pkg, s.part, sldIds[i] ?? 0, taken);
   }
   for (const [i, s] of slides.entries())
-    if (copy(s) && s.entry.comments.length === 0)
+    if (copy(s))
       await retarget(pkg, s.part, sldIds[i] ?? 0);
   if (slides.every((s) => s.entry.comments.length === 0))
     return;
@@ -60649,7 +60845,7 @@ var expectations = (states) => states.map(({
       const seq = a.seq === null ? null : a.seq.kind === "main" ? "main" : a.seq.id ?? void 0;
       const target = a.target === null ? null : a.id ?? void 0;
       return seq === void 0 || target === void 0 ? [] : [{ seq, target }];
-    }), ...entry.trims.flatMap(({ target: _, id, ...beyond }) => id === void 0 ? [] : [{ seq: null, target: id, beyond }])]
+    }), ...entry.trims.flatMap(({ target: _, id, ...beyond2 }) => id === void 0 ? [] : [{ seq: null, target: id, beyond: beyond2 }])]
   } },
   /*  the animations a repair of a dead or missing reference (an
       effect's sound), a dead target or duplicate shape ids changed  */

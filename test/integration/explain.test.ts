@@ -11,9 +11,11 @@
 **  elbow connectors, the element put on the connector's start); what the
 **  steps say becomes the `[n]` paragraphs of the speaker notes, replaced
 **  on a re-run, continued by `append`; a trigger's explainer numbers its
-**  own; invalid steps fail at plan time; W_ANIM_STATIC flags a hidden
-**  cover and a move ending over text; el.rm, slide.copy and slide.morph
-**  keep the explainer consistent.
+**  own; `append` starts from what the sequence leaves visible; invalid
+**  steps fail at plan time; W_ANIM_STATIC flags a hidden cover and a
+**  move ending over text (a group's text by its elements'); el.rm,
+**  slide.copy and slide.morph keep the explainer consistent (a Morph
+**  copy without the notes of the timeline it drops).
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
@@ -351,6 +353,78 @@ describe("anim.explain", () => {
         await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Server", along: "Req" } } ] } ])
         await apply(deck, [ { op: "el.rm", slide: "0", name: "Req" } ])
         expect(short((await animsOf(0)).main)).toEqual([ "click path:lineRight Server" ])
+    })
+
+    it("counts a group's text by its elements' texts: a token beside a grouped box's label covers nothing", async () => {
+        await apply(deck, [ { op: "el.group", slide: "0", els: [ "Client", "Server" ], name: "System" } ])
+        /*  the headline case on grouped boxes, run twice (--strict
+            passes): the token lies on the client's edge after the first
+            run, beside its text  */
+        const explain = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Token" ], say: "Anfrage." },
+            { move: { el: "Token", along: "Req" } }, { hide: [ "Token" ] } ] }
+        expect(await apply(deck, [ explain ])).toEqual([])
+        expect(await apply(deck, [ explain ])).toEqual([])
+        /*  an element added between the grouped boxes covers no text  */
+        expect(await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "Mitte",
+            frame: { x: 3.5, y: 2.2, w: 1, h: 0.6 }, text: "M" } ] } ])).toEqual([])
+        /*  over a grouped box's label: the group's text is covered  */
+        expect(codes(await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "Deckel",
+            frame: { x: 1.6, y: 2.3, w: 0.8, h: 0.4 }, text: "D" } ] } ]), "W_ELEMENT_OVERLAP").map((w) => w.message))
+            .toEqual([ expect.stringContaining("covers 'System'") ])
+        expect(codes(await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Token" ] },
+            { move: { el: "Token", to: { x: 5.85, y: 2.35 } } } ] } ]), "W_ANIM_STATIC").map((w) => w.message))
+            .toEqual([ expect.stringMatching(/'Token-[^']*' ends its moves over the text of 'System'/) ])
+    })
+
+    it("appends to what the sequence leaves visible", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { show: [ "Token", { el: "Text", paragraph: 1 } ] }, { move: { el: "Token", along: "Req" } }, { hide: [ "Token" ] } ] } ])
+        const append = async (steps: unknown[]): Promise<{ code: string, message: string } | null> =>
+            await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps } ])
+        /*  the token left: it moves only when shown again  */
+        expect(await append([ { move: { el: "Token", to: { dx: 1 } } } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/steps\[0\]: 'Token-[^']*' is hidden at this step/) })
+        expect(await append([ { highlight: { el: "Token", style: "pulse" } } ])).toMatchObject({ code: "E_SCHEMA" })
+        expect(await append([ { hide: [ "Token" ] } ])).toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("is hidden") })
+        /*  the paragraph came: it can go, not come again  */
+        expect(await append([ { show: [ { el: "Text", paragraph: 1 } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("paragraph 1 of 'Text-") })
+        expect(await append([ { hide: [ { el: "Text", paragraph: 1 } ] } ])).toBeNull()
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "Token" ] },
+            { move: { el: "Token", to: { dx: 1 } } } ] } ])
+        expect(short((await animsOf(0)).main).slice(-2)).toEqual([ "click entrance:fade Token", "click path:lineRight Token" ])
+        /*  so within one document: the effects planned before count  */
+        expect(await errorOf([ { op: "anim.add", slide: "0", target: "DB", type: "exit", effect: "fade" },
+            { op: "anim.explain", slide: "0", mode: "append", steps: [ { highlight: { el: "DB", style: "pulse" } } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/'DB-[^']*' is hidden/) })
+    })
+
+    it("leaves on a slide.morph copy no notes of the timeline it drops; the other paragraphs stay", async () => {
+        await apply(deck, [
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Server" ], say: "Haupt." } ] },
+            { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [ { show: [ "DB" ], say: "Klick." } ] }
+        ])
+        await apply(deck, [ { op: "slide.fill", slide: "0", notes: [ { runs: [ { text: "Einleitung.", bold: true } ] },
+            { text: "[1] Haupt." }, { text: "[Knopf 1] Klick." }, { text: "[Andere 1] bleibt." }, { text: "Nachwort." } ] } ])
+        await apply(deck, [ { op: "slide.morph", from: "0", changes: [ { op: "el.set", name: "Server", frame: { y: 3 } } ] } ])
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Haupt.\n[Knopf 1] Klick.\n[Andere 1] bleibt.\nNachwort.")
+        expect(await notesOf(1)).toBe("Einleitung.\n[Andere 1] bleibt.\nNachwort.")
+        expect((await stateOf(deck)).slides[1]?.notesParagraphs?.[0]).toMatchObject({ runs: [ { text: "Einleitung.", bold: true } ] })
+        /*  an explainer on the copy numbers from 1  */
+        await apply(deck, [ { op: "anim.explain", slide: "1", mode: "append", steps: [ { show: [ "Server" ], say: "Neu." } ] } ])
+        expect(await notesOf(1)).toBe("Einleitung.\n[Andere 1] bleibt.\nNachwort.\n[1] Neu.")
+        /*  in one document: the paragraphs the explainer just wrote go too  */
+        await apply(deck, [ { op: "anim.explain", slide: "1", mode: "replace", steps: [ { show: [ "DB" ], say: "Eins." } ] },
+            { op: "slide.morph", from: "1", changes: [] } ])
+        expect(await notesOf(1)).toBe("Einleitung.\n[Andere 1] bleibt.\nNachwort.\n[1] Eins.")
+        expect(await notesOf(2)).toBe("Einleitung.\n[Andere 1] bleibt.\nNachwort.")
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("keeps on a slide.morph copy of a slide without a timeline the author's own [n] notes", async () => {
+        await apply(deck, [ { op: "slide.fill", slide: "0", notes: "[1] Quelle: Smith 2020\nFreier Text\n[2] Zweite Quelle" } ])
+        await apply(deck, [ { op: "slide.morph", from: "0", changes: [] } ])
+        expect(await notesOf(1)).toBe("[1] Quelle: Smith 2020\nFreier Text\n[2] Zweite Quelle")
     })
 
     it("takes in a text.replace of the notes planned before it", async () => {

@@ -11,8 +11,10 @@
 **  of the same document address the regrouped elements as `state` lists
 **  them after the apply (el.set, el.rm, anim, connectors, a layout
 **  change, slide.morph changes; a formed group removed as its members,
-**  ungrouped again, renamed); plan-time errors; the content guard's
-**  regroup check, also where later ops changed a regroup.
+**  ungrouped again, renamed); the overlap lint on groups (by their
+**  elements with text, as the regroups leave them); plan-time errors;
+**  the content guard's regroup check, also where later ops changed a
+**  regroup.
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
@@ -25,7 +27,8 @@ import JSZip from "jszip"
 import { verifyContent, type SlideExpect } from "../../src/engine/guard.js"
 import { DeckArchive, readDeckState, readTemplateInfo } from "../../src/engine/reader.js"
 import { planOps } from "../../src/core/ops/planner.js"
-import { apply, craftSlide, failure, freshDeck, slideDoc, stateOf } from "../util/elements.js"
+import { executeOps } from "../../src/commands/apply.js"
+import { OPTS, apply, craftSlide, failure, freshDeck, slideDoc, stateOf } from "../util/elements.js"
 import { craftDiagram, grp, sp } from "../util/crafted.js"
 
 let deck: string
@@ -322,6 +325,42 @@ describe("later ops of the document address the regrouped elements", () => {
         expect(paar(2).children?.map((c) => c.text)).toEqual([ "B", "K" ])
         expect(paar(2).frame?.y).toBeCloseTo(3, 2)
         expect(paar(1).frame?.y).toBeCloseTo(1, 2)
+    })
+})
+
+describe("the overlap lint on groups (W_ELEMENT_OVERLAP)", () => {
+    /**  the covered elements an apply's overlap warnings name  */
+    const covers = (warnings: unknown[]): string[] => (warnings as { code: string, covers?: string }[])
+        .filter((w) => w.code === "W_ELEMENT_OVERLAP").map((w) => w.covers ?? "")
+
+    it("counts a group by its elements that show text, not its whole frame", async () => {
+        /*  between Kind A and Kind B: inside Gruppe's frame, beside its
+            elements; over Kind A: Gruppe's text is covered  */
+        const add = (x: number): unknown[] => [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "X",
+            frame: { x, y: 1.2, w: 0.8, h: 0.5 }, text: "x" } ] } ]
+        expect(covers(await apply(deck, add(2.1)))).toEqual([])
+        expect(covers(await apply(deck, add(1.1)))).toEqual([ "Gruppe" ])
+    })
+
+    it("sees the slide as the regroups of the document leave it", async () => {
+        /*  an ungrouped group is gone: its children lie on their own --
+            in the same document, on a copy, after a group formed and
+            ungrouped again, in a later document  */
+        const lower = (slide: string): unknown => ({ op: "el.set", slide, name: "Kind A", frame: { y: 1.2 } })
+        const ungroup = (slide: string): unknown => ({ op: "el.ungroup", slide, el: "Gruppe" })
+        const dry = async (ops: unknown[]): Promise<unknown[]> =>
+            (await executeOps(deck, { ops } as never, { ...OPTS, dryRun: true })).warnings as unknown[]
+        expect(covers(await dry([ ungroup("0"), lower("0") ]))).toEqual([])
+        expect(covers(await dry([ { op: "slide.copy", slide: "0", ref: "c" }, ungroup("$c"), lower("$c") ]))).toEqual([])
+        expect(covers(await dry([ ungroup("0"), { op: "el.group", slide: "0", els: [ "Kind A", "Kind B" ], name: "Oben" },
+            { op: "el.ungroup", slide: "0", el: "Oben" }, lower("0") ]))).toEqual([])
+        /*  a group the document forms does not cover its own members  */
+        expect(covers(await dry([ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" },
+            { op: "el.set", slide: "0", name: "Paar", frame: { x: 5.5 } } ]))).toEqual([])
+        /*  what lies beside stays an obstacle  */
+        expect(covers(await dry([ ungroup("0"), { op: "el.set", slide: "0", name: "Kind A", frame: { x: 2.8 } } ]))).toEqual([ "Kind B" ])
+        await apply(deck, [ ungroup("0") ])
+        expect(covers(await apply(deck, [ lower("0") ]))).toEqual([])
     })
 })
 
