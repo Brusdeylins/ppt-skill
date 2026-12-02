@@ -17,7 +17,9 @@ import path from "node:path"
 import JSZip from "jszip"
 import type { Element } from "@xmldom/xmldom"
 import { elements, firstElement } from "../../src/engine/xml.js"
-import { TMP, apply, failure, freshDeck, png, slideDoc, stateOf } from "../util/elements.js"
+import { executeOps } from "../../src/commands/apply.js"
+import { PptcError } from "../../src/infra/errors.js"
+import { OPTS, TMP, apply, failure, freshDeck, png, slideDoc, stateOf } from "../util/elements.js"
 
 let deck: string
 const WIDE = path.join(TMP, "bg-wide.png")
@@ -102,7 +104,7 @@ describe("slide backgrounds", () => {
         expect(await media()).toHaveLength(1)
     })
 
-    it("fails at plan time on a focus without a crop, an SVG and a missing file", async () => {
+    it("fails at plan time on a focus without a crop, an SVG, a missing file and an unknown type -- under --dry-run too", async () => {
         expect(await failure(deck, [ { op: "slide.fill", slide: "0", background: { image: WIDE, fit: "tile", focus: "top" } } ])).toBe("E_SCHEMA")
         expect(await failure(deck, [ { op: "slide.fill", slide: "0", background: { image: WIDE, focus: "middle" } } ])).toBe("E_SCHEMA")
         expect(await failure(deck, [ { op: "slide.fill", slide: "0", background: { gradient: { stops: [ { color: "FFFFFF" } ] } } } ]))
@@ -112,6 +114,13 @@ describe("slide backgrounds", () => {
         const svg = path.join(TMP, "bg.svg")
         writeFileSync(svg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>")
         expect(await failure(deck, [ { op: "slide.fill", slide: "0", background: { image: svg } } ])).toBe("E_SCHEMA")
-        expect(await failure(deck, [ { op: "slide.fill", slide: "0", background: { image: path.join(TMP, "nope.png") } } ])).not.toBeNull()
+        expect(await failure(deck, [ { op: "slide.fill", slide: "0", background: { image: path.join(TMP, "nope.png") } } ])).toBe("E_FILE")
+        /*  checked at plan time: --dry-run already reports it  */
+        const dry = async (ops: unknown[]): Promise<string | null> => await executeOps(deck, { ops } as never, { ...OPTS, dryRun: true })
+            .then(() => null, (err: unknown) => err instanceof PptcError ? err.code : String(err))
+        expect(await dry([ { op: "slide.fill", slide: "0", background: { image: path.join(TMP, "nope.png") } } ])).toBe("E_FILE")
+        const odd = path.join(TMP, "bg.xyz")
+        writeFileSync(odd, png(10, 10))
+        expect(await dry([ { op: "slide.fill", slide: "0", background: { image: odd } } ])).toBe("E_SCHEMA")
     })
 })

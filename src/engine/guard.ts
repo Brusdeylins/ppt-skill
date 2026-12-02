@@ -95,6 +95,10 @@ export interface SlideExpect {
          keeps its XML (a comment may gain replies); absent: the slide's
          comment part does not change  */
     comments?: number
+    /**  whether a repair gave comments of the slide that carried an
+         earlier slide's GUIDs fresh ones (W_REPAIRED): its comments are
+         compared by their places, as a copy's  */
+    commentsRenewed?: boolean
     /**  the groups ops form (their name, the input shape ids of the
          existing members) and ungroup (the group's id, the ids of what
          lay in it): the members lie in one group of that name, an
@@ -615,17 +619,20 @@ const commentPrints = async (zip: JSZip, slidePart: string, byPlace = false): Pr
  *  The review comments of a touched slide that changed other than the
  *  plan says: every comment and reply of the source keeps its XML (a
  *  comment may gain replies; a copy's in its place, with ids of its
- *  own), exactly the planned number of comments and replies comes.
+ *  own, as the comments a repair gave fresh GUIDs), exactly the planned
+ *  number of comments and replies comes.
  *
  *  @param before - the input deck
  *  @param source - the source slide part
  *  @param after - the output deck
  *  @param part - the output slide part
  *  @param added - the comments and replies the plan adds
+ *  @param renewed - whether a repair renewed GUIDs of the slide's comments
  *  @returns the findings
  */
-const changedComments = async (before: JSZip, source: string, after: JSZip, part: string, added: number): Promise<string[]> => {
-    const copy = part !== source
+const changedComments = async (before: JSZip, source: string, after: JSZip, part: string, added: number,
+    renewed: boolean): Promise<string[]> => {
+    const copy = part !== source || renewed
     const was = await commentPrints(before, source, copy) ?? new Map<string, string>()
     const now = await commentPrints(after, part, copy) ?? new Map<string, string>()
     const findings: string[] = []
@@ -693,7 +700,7 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
 
         /*  comments an op adds: checked one by one, not by the part's hash  */
         if (exp.comments !== undefined) {
-            for (const finding of await changedComments(before, exp.source, after, outPart, exp.comments))
+            for (const finding of await changedComments(before, exp.source, after, outPart, exp.comments, exp.commentsRenewed === true))
                 blocked.push(`slide ${exp.label}: ${finding}`)
             was.assets = was.assets.filter((a) => !a.startsWith("comments:"))
             now.assets = now.assets.filter((a) => !a.startsWith("comments:"))

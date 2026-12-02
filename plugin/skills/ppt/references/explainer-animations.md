@@ -122,12 +122,13 @@ The op
   lighter/darker variant) -- the element needs a solid `fill`; `{el, style: "pulse"}` pulses it once
   (no fill needed). One element or a list.
 - **`move`**: `{el, to: {dx, dy}}` (inches) or `{el, to: {x, y}}` (its
-  top-left corner) from where its earlier moves left it; `{el, along:
-  "Connector", reverse?}` along a straight or elbow connector, from its
-  start (`reverse`: from its end). The element's first move along a
-  connector puts its centre on that start (its frame changes); a later
-  one first crosses to the connector's start (through the box between
-  two connectors). The path follows the connector as it lies when the op
+  top-left corner) from where its earlier moves left it (appended: also
+  those of the existing timeline); `{el, along: "Connector", reverse?}`
+  along a straight or elbow connector, from its start (`reverse`: from
+  its end). The element's first move along a connector puts its centre
+  on that start (its frame changes) -- not when the timeline appended to
+  already moved it; a later one first crosses to the connector's start
+  (through the box between two connectors). The path follows the connector as it lies when the op
   applies: place and route first, explain last -- after moving boxes,
   run the explainer again (`mode: "replace"`). One element or a list.
 - **`say`**: what the speaker says at this step -- one paragraph of the
@@ -136,10 +137,23 @@ The op
   the `anim.explain` (a later `notes` replaces all of them). A re-run
   with `mode: "replace"` replaces exactly the `[n]` paragraphs (they go
   where the first old one stood); `"append"` numbers on. The sequence a
-  click on a button starts writes `[Button n] text`.
+  click on a button starts writes `[Button n] text`. `anim.clear` and
+  `anim.set` `mode: "replace"` remove effects only: the `[n]` paragraphs
+  stay (a later `append` numbers on from them) -- only `anim.explain`
+  `replace` and `slide.morph` manage them; when you clear an explainer
+  for good, set the notes without them (`slide.fill` `notes`).
 - **`mode: "append"`** continues the existing timeline: the steps start
   from what it leaves visible -- a token it hid must be shown again
-  before it moves or is highlighted, a paragraph it showed is visible.
+  before it moves or is highlighted, a paragraph it showed is visible --
+  and where it left the elements it moved: an element's first move
+  starts at the end of its last motion path in that sequence (`to
+  {dx, dy}` from there; `along` crosses from there to the connector's
+  start, the element's frame stays where it is, so the existing paths
+  still play from the right place). pptc follows motion paths made of
+  lines (its own moves, `lineRight`-like paths); an element the timeline
+  moved on a curve (e.g. a path drawn in PowerPoint) cannot move in an
+  appended step (`E_SCHEMA`) -- explain the sequence anew with
+  `mode: "replace"` (ask first), or leave that element's moves out.
 - **`on: {click: "Button"}`**: the steps play when the presenter clicks
   that element (an interactive explainer) instead of on the slide's
   clicks.
@@ -148,7 +162,7 @@ The op
   `highlight` `{color, duration}`, `move` `{duration}` (default 1 s).
 
 What stays unchanged: every element (the token's frame excepted when it
-moves along a connector), the slide's other sequences, an existing
+first moves along a connector), the slide's other sequences, an existing
 timeline with `append`, the other notes paragraphs. `el.rm` of an
 element takes its effects along; `slide.copy` keeps the explainer;
 `slide.morph` drops it on the copy, with its `[n]` and `[Button n]`
@@ -163,7 +177,8 @@ Errors
   one, a highlight or move of a hidden one (show it before or in that
   step), an element shown whole AND by paragraph, a colour highlight on
   an element without a fill (give it one, or use `pulse`), `along` a
-  non-connector or a curved connector, an unknown default effect (the
+  non-connector or a curved connector, an appended move of an element
+  the timeline moved on a curve, an unknown default effect (the
   valid ones are listed), a step with only `say`/`wait`, a `say` with a
   line break; `el.rm` of a connector an explainer of the same document
   moves along (remove the move first).

@@ -52,9 +52,10 @@ these structurally:
   fails with `E_INTEGRITY` and nothing is written.
 - **Deterministic.** The same input deck and ops document write the same
   part content (ids, part names, chart colours, a copy's creation id).
-  Three things are unique by nature instead: the `-<uuid>` suffix of a
-  generated element's name (addresses match the name before it), and a
-  review comment's GUID and creation time.
+  Four things are unique by nature instead: the `-<uuid>` suffix of a
+  generated element's name (addresses match the name before it), a
+  review comment's GUID and creation time, and the GUID of a comment
+  author new to the deck (`ppt/authors.xml`).
 
 ## Installation
 
@@ -418,7 +419,9 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   the write: `W_REPAIRED` (the input deck carried PowerPoint repair
   triggers on a slide or a layout -- duplicate shape ids, dead or duplicate
   relationships, references to missing relationships, animations of
-  missing shapes, a shared notes part -- and pptc repaired it, naming what it removed; the deck is written,
+  missing shapes, a shared notes part, review comments with the GUID of
+  an earlier slide's comment (as pptc 1.2's slide copies left them: they
+  get fresh GUIDs, rule `comment-id`) -- and pptc repaired it, naming what it removed; the deck is written,
   tell the user) and `W_INPUT_DEFECT` (the input deck carries repair
   triggers pptc cannot repair, e.g. a slide listed twice; they stay as
   they were, only triggers pptc itself would add block the write), and
@@ -568,7 +571,9 @@ Anatomy:
   ten stops, theme colours welcome, `pos` in percent -- evenly spaced
   where left out --, `type` `linear` (default, `angle` in degrees, 90:
   top to bottom) or `radial` (from the centre, no `angle`); positions
-  must not fall, a `focus` needs `crop` -- else `E_SCHEMA`); or `"layout"`: the
+  must not fall, a `focus` needs `crop` -- else `E_SCHEMA`; a missing
+  picture file fails with `E_FILE`, an unknown image type with
+  `E_SCHEMA`, both at plan time, also under `--dry-run`); or `"layout"`: the
   slide's own background goes and the layout's shows again; the last
   one of a document counts, a replaced picture goes from the deck when
   nothing else shows it; `state --level full` reads a slide's own
@@ -1088,7 +1093,11 @@ their own (a reply's link to its comment along). The content guard lets
 exactly the planned comments and replies come and every other comment
 keep its XML (a copy's by their places); `verify` checks that every
 comment names an author of the authors part, its id once in the deck,
-and that the slide's extension list names its comment part.
+and that the slide's extension list names its comment part. An apply
+repairs a comment or reply whose GUID an earlier slide's comment
+carries (as pptc 1.2's slide copies left them): it gets a fresh GUID, a
+reply's link to its comment along (`W_REPAIRED`; the guard compares
+that slide's comments by their places).
 
 ### Animations
 
@@ -1204,11 +1213,12 @@ content area and guides); the op only says what happens per click.
   (`flashBulb`, PowerPoint's Pulse).
 - **`move`** (one or a list): `{ "el", "to": { "dx", "dy" } }` (inches) or
   `{ "el", "to": { "x", "y" } }` (its top-left corner; an axis left out
-  stays) -- from where its earlier moves of the op left it -- or
+  stays) -- from where its earlier moves left it -- or
   `{ "el", "along": "Connector", "reverse"? }`: along a straight or elbow
   connector from its start (from its end with `reverse`). The first move
   of an element along a connector puts its centre on the connector's
-  start (its frame changes: the static picture shows it there). The
+  start (its frame changes: the static picture shows it there); a later
+  one first crosses to the connector's start. The
   path follows the connector as it lies when the op applies -- place and
   route first, explain last; `el.rm` of a connector a planned move
   follows fails. A move is a motion path (`lineRight` with its own path).
@@ -1220,7 +1230,19 @@ content area and guides); the op only says what happens per click.
   `"append"` adds effects after the existing ones and numbers its
   paragraphs on -- its steps start from what the sequence leaves visible
   (an element it hid needs a `show` again before a step moves,
-  highlights or hides it: `E_SCHEMA` otherwise). `mode` is required.
+  highlights or hides it: `E_SCHEMA` otherwise) and from where its
+  motion paths left the elements it moved: an element's first move
+  starts at the end of its last motion path in the sequence (as read,
+  or planned earlier in the document; a path played back with `rewind`
+  leaves it where it was), an `along` then crosses to the connector's
+  start and the element's frame stays, so the existing paths play on
+  from the right place. pptc follows paths of lines (`M`, `L`, `E`, as
+  its own moves and PowerPoint's line paths write them); an appended
+  move of an element the sequence moved on a curve or another path
+  fails with `E_SCHEMA`. `anim.clear` and `anim.set` `replace` remove
+  effects only: the `[n]` paragraphs stay (a later `append` numbers on
+  from them) -- `anim.explain` `replace` and `slide.morph` manage them,
+  `slide.fill` `notes` sets the notes without them. `mode` is required.
 - **`defaults`**: `show` / `hide` `{ effect, dir, duration }` (an
   entrance / exit effect of the catalogue), `highlight` `{ color,
   duration }`, `move` `{ duration }` (default 1 s).
@@ -1228,7 +1250,8 @@ content area and guides); the op only says what happens per click.
   show of a visible element, a hide of a hidden one, a highlight or move
   of a hidden one, an element shown whole and by paragraph, a colour
   highlight without a fill, a move along no connector or a curved one,
-  a step that animates nothing fail with `E_SCHEMA`. `W_ANIM_STATIC`
+  an appended move of an element the sequence moved on a curve, a step
+  that animates nothing fail with `E_SCHEMA`. `W_ANIM_STATIC`
   warns when a hidden element covers text or a move (by offsets or to
   places) ends over text and the element stays (its last effect no
   exit); where moves along a connector end the apply checks (the engine

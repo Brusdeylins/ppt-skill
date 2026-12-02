@@ -153,6 +153,11 @@ const renameSeeded = (entry: SlidePlanEntry, actions: RelayoutAction[]): void =>
         shape.name = to(shape.name)
         reglue(shape)
     }
+    /*  and the glued ends of the connectors the document added  */
+    for (const element of entry.elements)
+        for (const end of [ element.glue?.from, element.glue?.to ])
+            if (end !== undefined && typeof end.target === "string")
+                end.target = to(end.target)
     for (const slot of plan.slots)
         slot.name = to(slot.name)
     entry.renamed = new Map([ ...entry.renamed ].map(([ key, name ]) => [ to(key), name ]))

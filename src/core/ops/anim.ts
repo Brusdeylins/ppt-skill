@@ -21,7 +21,7 @@
 import { PptcError } from "../../infra/errors.js"
 import type { AnimAddOp, AnimClearOp, AnimSetOp } from "../../schema/ops.js"
 import type { AnimSequence, AnimStep, AnimTarget, ElementAddress, ElementSpec, RichText } from "../../schema/payloads.js"
-import { effectParams, findEffect } from "../anim/effects.js"
+import { effectParams, findEffect, templateBody } from "../anim/effects.js"
 import type { Frame } from "../model.js"
 import { richTextToPlain, type LintWarning } from "../lint.js"
 import { elementKey, fileStep, keyWithin, slideAddrOf, type AnimElement, type AnimPart, type OpHandler, type PlanContext,
@@ -318,6 +318,67 @@ export interface SeqEffect {
     type: string
     start: "click" | "with" | "after"
     label: string
+    /**  where a motion path leaves its element (absent: it is none, or it
+         plays back -- `rewind`)  */
+    move?: MoveEnd
+}
+
+/**  where a motion path leaves its element: the end of its path, an
+     offset from the element's place in fractions of the slide (motion
+     paths are relative to that place); `drawn` for a move of an
+     anim.explain of the document (the engine draws it and continues
+     from its end); `unknown` with the reason when its path is no
+     polyline pptc can follow  */
+export type MoveEnd = { x: number, y: number } | "drawn" | { unknown: string }
+
+/**  a number of a motion path (PowerPoint writes exponents, `1.2E-6`)  */
+const PATH_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/
+
+/**
+ *  The start and end of a motion path that is a polyline -- absolute
+ *  moves and lines (`M x y L x y ... E`), as pptc and PowerPoint's line
+ *  paths write them.
+ *
+ *  @param path - the path
+ *  @returns its first and last point, or why it is not followed (curves,
+ *           relative or closed paths)
+ */
+const polylineEnds = (path: string): { start: { x: number, y: number }, end: { x: number, y: number } } | string => {
+    const tokens = path.trim().split(/\s+/)
+    if (tokens.at(-1) === "E")
+        tokens.pop()
+    const points: { x: number, y: number }[] = []
+    for (let i = 0; i < tokens.length; i += 3) {
+        const [ cmd, x, y ] = tokens.slice(i, i + 3)
+        if (cmd !== (i === 0 ? "M" : "L"))
+            return cmd === "C" || cmd === "c" ? "a curve" : `the command '${cmd ?? ""}' (pptc follows lines: M, L, E)`
+        if (x === undefined || y === undefined || !PATH_NUMBER.test(x) || !PATH_NUMBER.test(y))
+            return "a malformed path"
+        points.push({ x: Number(x), y: Number(y) })
+    }
+    const [ start, end ] = [ points[0], points.at(-1) ]
+    return start === undefined || end === undefined ? "an empty path" : { start, end }
+}
+
+/**
+ *  Where a motion path effect leaves its element.
+ *
+ *  @param step - the effect: its catalogue effect and option, its path
+ *                (absent or null: the effect's own), whether it plays
+ *                back (`rewind`) or reverses (`autoReverse`)
+ *  @returns the end, undefined when it leaves the element where it was
+ */
+const moveEnd = (step: { effect: string, dir: string, path: string | null, rewind: boolean, autoReverse: boolean }): MoveEnd | undefined => {
+    if (step.rewind)
+        return undefined
+    const ref = findEffect("path", step.effect, step.dir === "" ? undefined : step.dir)
+    const path = step.path ?? (typeof ref === "string" ? null : /<p:animMotion [^>]*path="([^"]*)"/.exec(templateBody(ref.template))?.[1] ?? null)
+    if (path === null)
+        return { unknown: "a motion path pptc does not know" }
+    const ends = polylineEnds(path)
+    if (typeof ends === "string")
+        return { unknown: `${ends} in its motion path` }
+    return step.autoReverse ? ends.start : ends.end
 }
 
 /**  the paragraphs of a range  */
@@ -364,8 +425,10 @@ const inputEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string
         const part: AnimPart | null = typeof target === "string" || Array.isArray(target) ? null : "paragraph" in target
             ? { paragraph: target.paragraph } : "series" in target ? { series: target.series } : { category: target.category }
         const text = found.get(el)?.shape.text ?? null
-        return effectsOf({ seq, el, type: step.type, start: step.start, label: found.get(el)?.label ?? el }, part,
-            text === null ? null : text.split("\n"))
+        const move = step.type === "path" && part === null ? moveEnd({ effect: step.effect, dir: step.dir ?? "", path: step.path ?? null,
+            rewind: step.rewind === true, autoReverse: step.autoReverse === true }) : undefined
+        return effectsOf({ seq, el, type: step.type, start: step.start, label: found.get(el)?.label ?? el, ...move !== undefined && { move } },
+            part, text === null ? null : text.split("\n"))
     }))
 }
 
@@ -399,8 +462,11 @@ export const sequenceEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: 
             effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)))
         else {
             const seq = seqOf(anim.seq)
-            const added = anim.steps.flatMap((st) => effectsOf({ seq, el: st.target, type: st.type, start: st.start, label: st.label },
-                st.part, null))
+            const added = anim.steps.flatMap((st) => {
+                const move = st.type !== "path" || st.part !== null ? undefined : st.motion !== undefined ? "drawn" as const : moveEnd(st)
+                return effectsOf({ seq, el: st.target, type: st.type, start: st.start, label: st.label, ...move !== undefined && { move } },
+                    st.part, null)
+            })
             const after = effects.findLastIndex((e) => e.seq === seq)
             effects.splice(after < 0 ? effects.length : after + 1, 0, ...added)
         }

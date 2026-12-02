@@ -111,9 +111,10 @@ Execution Rules
   sites pptc does not know: the connector kept its place -- tell the user
   (moving the shape once in PowerPoint re-routes it). A
   W_REPAIRED warning on a successful apply means the deck carried
-  PowerPoint repair triggers on that slide and pptc repaired them -- tell
-  the user which slide and what the message says was removed, do not hide
-  it. A W_INPUT_DEFECT warning means the deck already carried repair
+  PowerPoint repair triggers on that slide (or deck-wide, e.g. review
+  comments copied by pptc 1.2 that shared GUIDs and got fresh ones) and
+  pptc repaired them -- tell the user which slide and what the message
+  says was removed or renewed, do not hide it. A W_INPUT_DEFECT warning means the deck already carried repair
   triggers pptc cannot repair; they stay as they were -- tell the user,
   quoting the message, that they predate this edit (PowerPoint may still
   offer a repair) and were not caused by it. A W_REPLACE_SKIPPED warning
@@ -639,7 +640,13 @@ to seven), and what the end picture shows; confirm it with the user
 read `state --slide SEL --level full` first; an existing timeline is
 someone's work -- ask before replacing it (`mode: "replace"`), else add
 after it (`"append"`: the steps start from what it leaves visible -- an
-element it hid is shown again before it moves or is highlighted). (3) Place NAMED elements with the layout rules
+element it hid is shown again before it moves or is highlighted -- and
+where its motion paths left an element: a move continues from there, an
+`along` crosses to the connector's start without moving the frame; a
+move of an element it moved on a curve fails, E_SCHEMA). `anim.clear`
+and `anim.set replace` keep the `[n]` notes paragraphs an explainer
+wrote -- only `anim.explain` `replace` and `slide.morph` manage them;
+remove them with `slide.fill notes` when you clear an explainer. (3) Place NAMED elements with the layout rules
 (content area, guides, lints): boxes with a `fill` (a colour highlight
 needs one), connectors glued to them (`{el, side}`; a database as a
 rounded rectangle -- `can` does not glue), a small token (ellipse

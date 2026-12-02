@@ -121,7 +121,11 @@ sequence a click on Button starts); "mode" "replace" takes the place
 of the sequence's effects and of the paragraphs a former anim.explain
 of it wrote (the other paragraphs stay), "append" adds to both -- its
 steps start from what the sequence leaves visible (an element it hid
-is shown again before it moves).
+is shown again before it moves) and move an element on from the end of
+its last motion path in the sequence ("along" crosses to the
+connector's start, the frame stays; one it moved on a curve cannot
+move: E_SCHEMA). anim.clear and anim.set "replace" keep the "[n]"
+paragraphs (only anim.explain "replace" and slide.morph manage them).
 "defaults": { "show"|"hide": { effect, dir, duration }, "highlight":
 { color, duration }, "move": { duration } }. A show of a visible
 element, a hide of a hidden one, a highlight or move of a hidden one, a
@@ -884,7 +888,7 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                replace takes the place of the sequence's effects and of
                the notes paragraphs a former anim.explain of it wrote;
                append adds to them, from what the sequence leaves
-               visible
+               visible and where its motion paths left the elements
 
 Sections: the fill field "section" starts a section at the slide (created
 if missing); it runs up to the next section start, so a slide inside a

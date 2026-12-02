@@ -11,7 +11,9 @@
 **  same), `highlight` a fill colour held until the next step resets it
 **  (changeFillColor there and back) or a pulse (flashBulb), `move` a
 **  motion path by an offset, to a place, or along a connector -- its path
-**  drawn by the engine from the slide as it lies then. An element's first
+**  drawn by the engine from the slide as it lies then (appended steps
+**  move an element from where the sequence's last motion path left it; a
+**  path that is no polyline fails). An element's first
 **  show or hide decides whether it starts hidden, as PowerPoint decides
 **  it (appended steps start from what the sequence leaves visible); a
 **  show of a visible element, a hide of a hidden one, a highlight or
@@ -33,7 +35,7 @@ import { fileStep, slideAddrOf, type AnimElement, type PlanContext, type OpHandl
     type PlannedAnimStep, type PlannedMotion, type SlidePlanEntry } from "./registry.js"
 import { resolveEntry } from "./fill-common.js"
 import { addressText, allElements, editableShapes, nameMatches } from "./address.js"
-import { fileAdd, frameOf, planStep, resolveAnim, sequenceEffects, sequenceOf, type AnimResolved } from "./anim.js"
+import { fileAdd, frameOf, planStep, resolveAnim, sequenceEffects, sequenceOf, type AnimResolved, type MoveEnd } from "./anim.js"
 import { coveredText } from "./elements.js"
 
 /**  the defaults of the actions: show and hide fade in 0.5 s, a
@@ -123,6 +125,8 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
 
     const planned: PlannedAnimStep[] = []
     const shows: Visibility[][] = []
+    /*  appended: the moves start where the sequence leaves the elements  */
+    const moved = op.mode === "append" ? priorMoves(ctx, entry, seq) : new Map<AnimElement, MoveEnd>()
     const movers: { step: number, el: AnimElement, label: string }[] = []
     const actors: { step: number, el: AnimElement, label: string, what: string }[] = []
     /*  the colour highlights of the previous step, reset by this one  */
@@ -154,7 +158,7 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
                     duration: colorDuration } })
             }
             for (const m of listOf<ExplainMove>(step.move))
-                effects.push(planMove(ctx, entry, m, moveDuration, movers, i))
+                effects.push(planMove(ctx, entry, m, moveDuration, movers, i, moved))
             /*  the colours of the previous step go back (an element this
                 step colours again takes its new colour instead)  */
             for (const h of held)
@@ -194,14 +198,41 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
     const prior = op.mode === "append" ? priorVisibility(ctx, entry, seq) : { whole: new Map(), paras: new Map() }
     checkVisibility(shows, [ ...movers.map((m) => ({ ...m, what: "move" })), ...actors ], prior)
 
-    /*  the first move of an element starts from its place  */
+    /*  the first move of an element starts from its place -- or, when
+        the sequence appended to moved it, from where its last motion
+        path left it (the engine continues an earlier anim.explain's
+        moves of the document by itself)  */
     const seen = new Set<AnimElement>()
     for (const step of planned)
         if (step.motion !== undefined && !seen.has(step.target)) {
             seen.add(step.target)
-            step.motion.first = true
+            const end = moved.get(step.target)
+            if (end === undefined)
+                step.motion.first = true
+            else if (typeof end === "object" && !("unknown" in end))
+                step.motion.from = end
         }
     return planned
+}
+
+/**
+ *  Where the sequence the steps append to leaves the elements it moves,
+ *  as the document leaves it so far (its effects as read, cleared and
+ *  planned): by the last motion path of each whole element.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param seq - the sequence
+ *  @returns the end of each moved element's last motion path
+ */
+const priorMoves = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq): Map<AnimElement, MoveEnd> => {
+    const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
+    const key = seq.kind === "main" ? "main" : seq.el
+    const moved = new Map<AnimElement, MoveEnd>()
+    for (const e of sequenceEffects(ctx, entry, found))
+        if (e.seq === key && e.part === null && e.move !== undefined)
+            moved.set(e.el, e.move)
+    return moved
 }
 
 /**  the paragraphs of a range  */
@@ -219,20 +250,29 @@ const range = (first: number, last: number): number[] => Array.from({ length: la
  *  @param duration - its duration in seconds
  *  @param movers - the moves so far (appended to)
  *  @param step - the step's position
+ *  @param moved - where the sequence appended to leaves the elements it
+ *                 moved
  *  @returns the expanded effect
+ *  @throws PptcError E_SCHEMA when the sequence appended to moved the
+ *          element on a path pptc cannot follow
  */
 const planMove = (ctx: PlanContext, entry: SlidePlanEntry, move: ExplainMove, duration: number,
-    movers: { step: number, el: AnimElement, label: string }[], step: number): Expanded => {
+    movers: { step: number, el: AnimElement, label: string }[], step: number, moved: Map<AnimElement, MoveEnd>): Expanded => {
     const mover = resolveAnim(ctx, entry, move.el)
     const kind = typeof mover.el === "string" ? mover.found?.shape.type : mover.el.spec.type
     if (kind === "connector")
         throw new PptcError("E_SCHEMA", `'${mover.label}' is a connector: an explainer moves shapes, textboxes and pictures`)
+    const before = moved.get(mover.el)
+    if (typeof before === "object" && "unknown" in before)
+        throw new PptcError("E_SCHEMA", `'${mover.label}' was moved before in the sequence appended to, on ${before.unknown} -- pptc `
+            + "cannot tell where that leaves it, so an appended move would start from the wrong place: explain the sequence anew "
+            + "(mode 'replace'), or append no move of it")
     /*  the engine draws the path from the element's own frame  */
     const found = mover.found
     if (found !== null && found.shape.frame === null && !entry.edits.some((e) => e.name === found.key && e.set.frame !== undefined))
         throw new PptcError("E_SCHEMA", `'${mover.label}' takes its frame from the layout: give it one of its own (el.set frame) before `
             + "it moves")
-    const first = !movers.some((m) => same(m.el, mover.el))
+    const first = !movers.some((m) => same(m.el, mover.el)) && before === undefined
     movers.push({ step, el: mover.el, label: mover.label })
     const effect: Expanded = { action: "move", step: { target: move.el, type: "path", effect: MOTION, duration } }
     if ("to" in move) {
@@ -495,7 +535,8 @@ export const dropExplainNotes = (ctx: PlanContext, entry: SlidePlanEntry, trigge
 
 /**
  *  W_ANIM_STATIC of a move: an element whose moves (by offsets and to
- *  places, from a frame the plan knows) end over text -- the end picture
+ *  places, from a frame the plan knows -- appended, from where the
+ *  sequence's last motion path left it) end over text -- the end picture
  *  of the slide show hides that text; not one a later step hides (its
  *  last effect an exit: it leaves the end picture). Moves along a
  *  connector end where the engine routes it: the engine checks them when
@@ -514,6 +555,13 @@ const lintMoves = (ctx: PlanContext, entry: SlidePlanEntry, planned: PlannedAnim
             continue
         const moves = planned.filter((s) => s.target === el && s.motion !== undefined)
         let frame: Frame | null = frameOf(ctx, entry, { target: el })
+        /*  appended: from where the sequence left it (an earlier
+            anim.explain of the document: where the engine draws it)  */
+        const start = (moves[0] as PlannedAnimStep).motion as PlannedMotion
+        if (frame !== null && !start.first) {
+            const size = ctx.deck.slideSize
+            frame = start.from === undefined ? null : { ...frame, x: frame.x + start.from.x * size.w, y: frame.y + start.from.y * size.h }
+        }
         for (const m of moves) {
             const motion = m.motion as PlannedMotion
             if (frame === null || motion.kind === "along") {

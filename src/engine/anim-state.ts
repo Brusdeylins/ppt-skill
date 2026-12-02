@@ -65,7 +65,7 @@ const stepOf = (effect: ReadEffect, addressOf: (spid: string) => ElementAddress 
         target: address, type: ref.type, effect: ref.effect, ...ref.dir !== "" && { dir: ref.dir }, start: spec.start,
         ...params.duration && spec.duration !== null && { duration: seconds(spec.duration) },
         ...spec.delay > 0 && { delay: seconds(spec.delay) },
-        ...repeat !== null && Number.isFinite(repeat) && { repeat },
+        ...repeat !== null && (repeat === "indefinite" || Number.isFinite(repeat)) && { repeat },
         ...spec.rewind && { rewind: true },
         ...spec.autoRev && { autoReverse: true },
         ...params.color && spec.color !== null && spec.color !== base.color && { color: spec.color },

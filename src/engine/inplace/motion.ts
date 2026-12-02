@@ -8,10 +8,12 @@
 **  offset from the element's place on the slide, in fractions of the
 **  slide's width and height (PowerPoint's `p:animMotion` with origin
 **  `layout`); each move starts where the element's earlier moves of the
-**  same anim.explain left it. A move along a connector follows its
-**  corners (core/geometry's connectorPath); the element's first move
+**  document left it -- an appended explainer's first move where the last
+**  motion path of the sequence left it. A move along a connector follows
+**  its corners (core/geometry's connectorPath); the element's first move
 **  along one puts it on the connector's start -- its centre on the start
-**  point, the element's frame changed on the slide.
+**  point, the element's frame changed on the slide --, unless the
+**  sequence appended to moved it: then it crosses to the start first.
 */
 
 import type { Element } from "@xmldom/xmldom"
@@ -46,8 +48,9 @@ const cornersOf = (cxn: Element): Point[] | null => {
 
 /**
  *  The motion path of one move: from where the element's earlier moves
- *  left it, by an offset, to a place, or along a connector (the first
- *  move along one puts the element on its start).
+ *  left it (or the sequence appended to, `from`), by an offset, to a
+ *  place, or along a connector (the first move along one puts the
+ *  element on its start).
  *
  *  @param motion - the move as planned
  *  @param shape - the element that moves
@@ -64,7 +67,8 @@ export const motionPath = (motion: PlannedMotion, shape: Element, connector: Ele
     const box = slideBoxOf(shape)
     if (box === null)
         throw new PptcError("E_ENGINE", `'${label}' has no frame of its own to move from`)
-    const start = motion.first ? { x: 0, y: 0 } : offsets.get(shape) ?? { x: 0, y: 0 }
+    const start = motion.first ? { x: 0, y: 0 } : motion.from !== undefined ? { x: motion.from.x * size.w, y: motion.from.y * size.h }
+        : offsets.get(shape) ?? { x: 0, y: 0 }
     let points: Point[]
     switch (motion.kind) {
         case "by":
@@ -95,8 +99,11 @@ export const motionPath = (motion: PlannedMotion, shape: Element, connector: Ele
         }
     }
     offsets.set(shape, points.at(-1) as Point)
-    /*  a corner where the element already is draws no segment  */
-    const corners = points.filter((p, i) => i === 0 || Math.abs(p.x - (points[i - 1] as Point).x) + Math.abs(p.y - (points[i - 1] as Point).y) > 1)
-    const [ head, ...rest ] = corners.map((p) => `${fraction(p.x / size.w)} ${fraction(p.y / size.h)}`)
+    /*  a corner where the element already is draws no segment (also as
+        written: a start read back from a path is as exact as its
+        fractions)  */
+    const written = points.map((p) => `${fraction(p.x / size.w)} ${fraction(p.y / size.h)}`)
+    const [ head, ...rest ] = written.filter((p, i) => i === 0 || (Math.abs((points[i] as Point).x - (points[i - 1] as Point).x)
+        + Math.abs((points[i] as Point).y - (points[i - 1] as Point).y) > 1 && p !== written[i - 1]))
     return `M ${head ?? "0 0"} ${rest.map((p) => `L ${p} `).join("")}E`
 }

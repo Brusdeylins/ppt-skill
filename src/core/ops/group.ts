@@ -158,11 +158,14 @@ export const elUngroup: OpHandler<ElUngroupOp> = {
                 + `('${frame.label}'), which PowerPoint cannot turn -- ungroup it in PowerPoint`)
         const children = siblings(entry, shapes, found).filter((f) => plannedOf(f) === null)
         /*  a group formed earlier in the document that holds the
-            ungrouped one: its children lie in it now  */
+            ungrouped one: its children lie in it now; a group ungrouped
+            earlier that held it: its children stay, it goes  */
         const id = found.shape.id
         for (const step of entry.steps)
             if (step.kind === "group" && id > 0 && step.group.ids.includes(id))
                 step.group.ids = [ ...step.group.ids.filter((i) => i !== id), ...children.flatMap((f) => f.shape.id > 0 ? [ f.shape.id ] : []) ]
+            else if (step.kind === "ungroup" && id > 0)
+                step.ids = step.ids.filter((i) => i !== id)
         fileStep(entry, { kind: "ungroup", target: found.key, name: found.label, children: children.map((f) => f.key),
             connectors: inside.filter((f) => f.shape.type === "connector" && f.shape.id > 0).map((f) => f.shape.id),
             id, ids: inside.filter((f) => f.shape.id > 0).map((f) => f.shape.id) })

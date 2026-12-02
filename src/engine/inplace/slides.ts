@@ -40,7 +40,7 @@ import { setChartData, type ChartDataDone } from "./chart-data.js"
 import { childFramePatch, dropGlue, glueConnector, inheritedXfrm, makeConnector, refitGroups, routeGlued, type GlueEnd,
     type Inherited } from "./connectors.js"
 import { chainOf, shapeChildren, slideBoxOf, xfrmOf } from "../xfrm.js"
-import { slideFrame, textBox, type TextLayout } from "../../core/geometry.js"
+import { slideFrame, textBox, type Point, type TextLayout } from "../../core/geometry.js"
 import { PROMPT_BOX_PREFIX } from "../../core/ops/elements.js"
 import { motionPath, type Offsets } from "./motion.js"
 import { groupShapes, ungroupShape } from "./groups.js"
@@ -666,8 +666,11 @@ interface Pass {
     /**  relationship ids the effects an animation step removed referenced
          (a sound): they go unless still referenced  */
     cleared: string[]
-    /**  where the moves of anim.explain left the elements so far  */
+    /**  where the moves of anim.explain left the elements so far: the
+         last move of each (the end picture) and per sequence (the main
+         one, a trigger element's) -- a move continues its sequence's  */
     offsets: Offsets
+    seqOffsets: Map<Element | "main", Offsets>
     /**  the elements a move took along a connector, with the move's
          address of them  */
     along: Map<Element, string>
@@ -1030,9 +1033,13 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             const spid = idOfShape(shape)
             /*  a move of anim.explain: its path from the slide as it lies  */
             const motion = step.motion
+            const offsets = pass.seqOffsets.get(trigger ?? "main") ?? new Map<Element, Point>()
+            pass.seqOffsets.set(trigger ?? "main", offsets)
             const path = motion === undefined ? step.path : motionPath(motion, shape,
                 motion.kind === "along" ? shapeOf(motion.connector, `connector '${motion.label}'`) : null, await slideSizeOf(pass.pkg),
-                pass.offsets, step.label)
+                offsets, step.label)
+            if (motion !== undefined)
+                pass.offsets.set(shape, offsets.get(shape) as Point)
             if (motion?.kind === "along")
                 pass.along.set(shape, step.label)
             /*  one step at a time: each written id belongs to its step's
@@ -1228,7 +1235,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
         swaps: [], charts: [], diagrams: [], shown: new Map(), relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
         notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
-        cleared: [], offsets: new Map(), along: new Map()
+        cleared: [], offsets: new Map(), seqOffsets: new Map(), along: new Map()
     }
     for (const step of entry.steps)
         await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)

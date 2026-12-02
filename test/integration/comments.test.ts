@@ -13,7 +13,8 @@
 **  back; a reply to a missing comment, a slide with classic comments and
 **  a missing author fail at plan time; the content guard and verify
 **  catch a comment that changed or appeared unasked, and an id used
-**  twice in the deck.
+**  twice in the deck; the ids a pptc 1.2 slide copy left twice are
+**  repaired (W_REPAIRED).
 */
 
 import { describe, expect, it } from "vitest"
@@ -22,7 +23,8 @@ import JSZip from "jszip"
 import { verifyFile } from "../../src/engine/verify.js"
 import { verifyContent } from "../../src/engine/guard.js"
 import { OpsDocumentSchema } from "../../src/schema/ops.js"
-import { apply, failure, freshDeck, stateOf } from "../util/elements.js"
+import { executeOps } from "../../src/commands/apply.js"
+import { OPTS, apply, failure, freshDeck, stateOf } from "../util/elements.js"
 
 /**  the parts of a deck by name  */
 const partsOf = async (deck: string): Promise<JSZip> => await JSZip.loadAsync(readFileSync(deck))
@@ -229,6 +231,53 @@ describe("comment.add", () => {
         const id = ids[0]?.[0] as string
         await rewrite(deck, cmParts[2] as string, (xml) => xml.replace(/(<p188:cm id=")\{[^}]+\}"/, `$1${id}"`))
         expect(await verifyFile(deck)).toEqual([ `${cmParts[2] as string}: comment id ${id} is used twice` ])
+    })
+
+    it("repairs the comments a pptc 1.2 slide copy left with its source's GUIDs: fresh GUIDs, reported, the guard by places", async () => {
+        const deck = await freshDeck("comments-dup-guids.pptx")
+        await apply(deck, [ { op: "slide.add", layout: "DEFAULT", ref: "a" }, { op: "slide.add", layout: "DEFAULT" },
+            { op: "comment.add", slide: "$a", author: "A B", text: "eins" }, { op: "comment.add", slide: "$a", author: "C D", text: "zwei", replyTo: 0 } ])
+        await apply(deck, [ { op: "slide.copy", slide: "0" } ])
+        /*  as pptc 1.2 copied it: the source's comment part as it was  */
+        const cmOf = async (index: number): Promise<string> => {
+            const part = (await stateOf(deck)).slides[index]?.part as string
+            const rels = await ((await partsOf(deck)).file(part.replace(/slides\/(slide\d+\.xml)$/, "slides/_rels/$1.rels")) as JSZip.JSZipObject)
+                .async("string")
+            return `ppt/comments/${/Target="\.\.\/comments\/([^"]+)"/.exec(rels)?.[1] ?? ""}`
+        }
+        const [ source, copy ] = [ await cmOf(0), await cmOf(1) ]
+        const text = async (part: string): Promise<string> => await ((await partsOf(deck)).file(part) as JSZip.JSZipObject).async("string")
+        const sourceXml = await text(source)
+        await rewrite(deck, copy, () => sourceXml)
+        const ids = [ ...sourceXml.matchAll(/<p188:(?:cm|reply) id="(\{[^}]+\})"/g) ].map((m) => m[1] as string)
+        expect(await verifyFile(deck)).toEqual(ids.map((id) => `${copy}: comment id ${id} is used twice`))
+
+        /*  an apply on another slide repairs it: W_REPAIRED naming the
+            rule, no W_INPUT_DEFECT; the source keeps its GUIDs, the
+            copy's reply stays in its comment  */
+        const warnings = (await executeOps(deck, { ops: [ { op: "slide.fill", slide: "2", notes: "Notiz" } ] } as never, OPTS)).warnings
+        expect(warnings.map((w) => w.code)).toEqual([ "W_REPAIRED" ])
+        expect(warnings[0]?.message).toMatch(new RegExp(`${copy} \\(comment-id: comment ids .* are used on an earlier slide too\\); pptc gave `
+            + "them fresh GUIDs"))
+        expect(await verifyFile(deck)).toEqual([])
+        expect(await text(source)).toBe(sourceXml)
+        const renewed = await text(copy)
+        expect(ids.filter((id) => renewed.includes(id))).toEqual([])
+        expect(renewed.replace(/\{[0-9A-F-]{36}\}/g, "{}")).toBe(sourceXml.replace(/\{[0-9A-F-]{36}\}/g, "{}"))
+        expect((await stateOf(deck)).slides[1]?.comments?.map((c) => [ c.text, ...(c.replies ?? []).map((r) => r.text) ]))
+            .toEqual([ [ "eins", "zwei" ] ])
+
+        /*  on the slide itself, with a reply the op adds: the guard
+            compares its comments by their places  */
+        await rewrite(deck, copy, () => sourceXml)
+        const again = await apply(deck, [ { op: "comment.add", slide: "1", author: "A B", text: "drei", replyTo: 0 },
+            { op: "slide.fill", slide: "1", notes: "Kopie" } ]) as { code: string }[]
+        expect(again.map((w) => w.code)).toEqual([ "W_REPAIRED" ])
+        expect(await verifyFile(deck)).toEqual([])
+        expect((await stateOf(deck)).slides[1]?.comments?.map((c) => [ c.text, ...(c.replies ?? []).map((r) => r.text) ]))
+            .toEqual([ [ "eins", "zwei", "drei" ] ])
+        const second = await text(copy)
+        expect(ids.filter((id) => second.includes(id))).toEqual([])
     })
 
     it("the content guard checks the comments of a slide copy by their places, with ids of their own", async () => {

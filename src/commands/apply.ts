@@ -170,6 +170,14 @@ export const executeOps = async (
                     throw new PptcError("E_SCHEMA", `unsupported image type '.${ext}' for a picture`,
                         { supported: Object.keys(IMAGE_TYPES) })
             }
+        for (const { background } of entry.stepsOf("background"))
+            if (background.kind === "image") {
+                requireFile(background.image, "image")
+                const ext = path.extname(background.image).slice(1).toLowerCase()
+                if (ext !== "" && IMAGE_TYPES[ext] === undefined)
+                    throw new PptcError("E_SCHEMA", `unsupported image type '.${ext}' for a background`,
+                        { supported: Object.keys(IMAGE_TYPES) })
+            }
     }
     if (opts.strict && plan.warnings.length > 0)
         throw new PptcError("E_LINT",

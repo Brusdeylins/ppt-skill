@@ -385,6 +385,33 @@ describe("regroup guard", () => {
             [ "Paar", "Innen2", "Frei" ], undefined, [ "Innen", "Kind C" ] ])
     })
 
+    it("ungroups an outer group, then its inner group at its new level -- also after a group formed of it", async () => {
+        const ops = [ { op: "el.ungroup", slide: "0", el: "Gruppe" }, { op: "el.ungroup", slide: "0", el: "Innen" } ]
+        expect(await failure(deck, ops)).toBeNull()
+        expect(await top()).toEqual([ "Kind A", "Kind B", "Kind C", "Box", "Kreis", "Pfeil", "Bogen", "Frei" ])
+        expect(Object.keys(await tree()).filter((n) => [ "Gruppe", "Innen" ].includes(n))).toEqual([])
+    })
+
+    it("ungroups an outer group, regroups its inner group and ungroups that in its new group; inner first still works", async () => {
+        const archive = await DeckArchive.open(deck)
+        const state = await readDeckState(archive)
+        const info = await readTemplateInfo(archive)
+        const ops = [ { op: "el.ungroup", slide: "0", el: "Gruppe" }, { op: "el.group", slide: "0", els: [ "Innen", "Box" ], name: "N" },
+            { op: "el.ungroup", slide: "0", el: [ "N", "Innen" ] } ]
+        const plan = planOps({ ops } as never, state, info.layouts, null, 8, null)
+        const steps = plan.entries[0]?.steps ?? []
+        expect(steps.flatMap((s): unknown[] => s.kind === "group" ? [ [ s.group.name, s.group.ids ] ] : s.kind === "ungroup" ? [ [ s.id, s.ids ] ] : []))
+            .toEqual([ [ 900, [ 901, 902, 904 ] ], [ "N", [ 910, 904 ] ], [ 903, [ 904 ] ] ])
+        await apply(deck, ops)
+        const t = await tree()
+        expect([ t["Kind A"]?.path, t["Kind C"]?.path, t["Box"]?.path, t["Innen"], t["Gruppe"] ]).toEqual([ undefined, [ "N", "Kind C" ],
+            [ "N", "Box" ], undefined, undefined ])
+        /*  the inner group first, then the outer one  */
+        await craftDiagram(deck, 0, 800)
+        await apply(deck, [ { op: "el.ungroup", slide: "0", el: [ "Gruppe", "Innen" ] }, { op: "el.ungroup", slide: "0", el: "Gruppe" } ])
+        expect(Object.keys(await tree()).filter((n) => [ "Gruppe", "Innen" ].includes(n))).toEqual([])
+    })
+
 
     it("blocks a group whose members do not lie in it, and an ungroup that loses an element", async () => {
         const before = await JSZip.loadAsync(readFileSync(deck))

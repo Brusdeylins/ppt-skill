@@ -11,7 +11,8 @@
 **  elbow connectors, the element put on the connector's start); what the
 **  steps say becomes the `[n]` paragraphs of the speaker notes, replaced
 **  on a re-run, continued by `append`; a trigger's explainer numbers its
-**  own; `append` starts from what the sequence leaves visible; invalid
+**  own; `append` starts from what the sequence leaves visible and moves
+**  an element from where its motion paths left it; invalid
 **  steps fail at plan time; W_ANIM_STATIC flags a hidden cover and a
 **  move ending over text (a group's text by its elements'); el.rm,
 **  slide.copy and slide.morph keep the explainer consistent (a Morph
@@ -397,6 +398,63 @@ describe("anim.explain", () => {
         expect(await errorOf([ { op: "anim.add", slide: "0", target: "DB", type: "exit", effect: "fade" },
             { op: "anim.explain", slide: "0", mode: "append", steps: [ { highlight: { el: "DB", style: "pulse" } } ] } ]))
             .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/'DB-[^']*' is hidden/) })
+    })
+
+    it("appends moves from where the sequence's motion paths left the element, its frame where it is", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { move: { el: "Token", along: "Req" } }, { move: { el: "Token", along: "Query" } } ] } ])
+        const w = 12191695 / 914400
+        const h = 7.5
+        const f = (v: number, of: number): number => Number((v / of).toFixed(5))
+        const paths = async (): Promise<(string | undefined)[]> => (await animsOf(0)).main.map((s) => s.path)
+        const before = await paths()
+        /*  along after along: back from the DB, the token's frame stays
+            on Req's start, the earlier paths play from there  */
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "append", steps: [
+            { move: { el: "Token", along: "Query", reverse: true } } ] } ])
+        expect(offOf(await slideDoc(deck, 0), "Token")).toEqual({ x: 2.85, y: 2.35 })
+        expect(await paths()).toEqual([ ...before, `M ${f(7, w)} ${f(1.5, h)} L ${f(7, w)} 0 L ${f(4, w)} 0 E` ])
+        /*  by an offset after the moves; along again: across to its start
+            first; two appends in one document continue each other  */
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", to: { dx: 1 } } } ] },
+            { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", along: "Req" } } ] } ])
+        expect(offOf(await slideDoc(deck, 0), "Token")).toEqual({ x: 2.85, y: 2.35 })
+        expect((await paths()).slice(-2)).toEqual([ `M ${f(4, w)} 0 L ${f(5, w)} 0 E`, `M ${f(5, w)} 0 L 0 0 L ${f(2, w)} 0 E` ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("continues a sequence's moves of the same document, not another sequence's", async () => {
+        await apply(deck, [
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Token", to: { dx: 1 } } } ] },
+            { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [ { move: { el: "Token", to: { dy: 2 } } } ] },
+            { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", to: { dx: 1 } } } ] }
+        ])
+        const w = 12191695 / 914400
+        const f = (v: number): number => Number((v / w).toFixed(5))
+        const anims = await animsOf(0)
+        expect(anims.main.map((s) => s.path)).toEqual([ `M 0 0 L ${f(1)} 0 E`, `M ${f(1)} 0 L ${f(2)} 0 E` ])
+        expect(anims.triggers[0]?.steps.map((s) => s.path)).toEqual([ `M 0 0 L 0 ${Number((2 / 7.5).toFixed(5))} E` ])
+    })
+
+    it("appends moves after motion paths of other ops: a preset's own path, PowerPoint's lines; a curve fails", async () => {
+        const append = [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", to: { dx: 0, dy: -1 } } } ] } ]
+        await apply(deck, [ { op: "anim.add", slide: "0", target: "Token", type: "path", effect: "lineRight" }, ...append ])
+        expect((await animsOf(0)).main.at(-1)?.path).toBe(`M 0.25 0 L 0.25 ${Number((-1 / 7.5).toFixed(5))} E`)
+        /*  a path played back (rewind) leaves the element where it was  */
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: [
+            { target: "Token", type: "path", effect: "lineRight", path: "M -4.16667E-6 -4.07407E-6 L 0.29236 0.00093 E" },
+            { target: "Token", type: "path", effect: "lineRight", path: "M 0 0 L 0.5 0.5 E", rewind: true } ] }, ...append ])
+        expect((await animsOf(0)).main.at(-1)?.path).toBe(`M 0.29236 0.00093 L 0.29236 ${Number((0.00093 - 1 / 7.5).toFixed(5))} E`)
+        /*  a curve: where it ends is not followed  */
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: [
+            { target: "Token", type: "path", effect: "lineRight", path: "M 0 0 C 0.1 0.1 0.2 0.1 0.3 0 E" } ] } ])
+        expect(await errorOf(append)).toMatchObject({ code: "E_SCHEMA",
+            message: expect.stringMatching(/steps\[0\]: 'Token-[^']*' was moved before in the sequence appended to, on a curve in its motion path/) })
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", along: "Req" } } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA" })
+        /*  explained anew, or without a move of it: fine  */
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps: [ { highlight: { el: "Server" } } ] } ])).toBeNull()
+        expect(await errorOf([ { ...append[0], mode: "replace" } ])).toBeNull()
     })
 
     it("leaves on a slide.morph copy no notes of the timeline it drops; the other paragraphs stay", async () => {

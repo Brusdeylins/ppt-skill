@@ -33,7 +33,8 @@ import { Package } from "./package.js"
 import { repairPart } from "./repair.js"
 import { createSlide, dropLinksToRemoved, editSlide } from "./slides.js"
 import { generateElements } from "./transplant.js"
-import { writeComments } from "./comments.js"
+import { renewDuplicateIds, writeComments } from "./comments.js"
+import { REL_COMMENTS } from "../comments.js"
 import { readPalette } from "../elements.js"
 import { ThemeResolver } from "../theme.js"
 import { mayMatch, replacePlain } from "../../core/text-replace.js"
@@ -289,6 +290,18 @@ const renumberSlideIds = (pkg: Package, deck: Deck, warnings: LintWarning[]): bo
     return renumbered
 }
 
+/**  comments with a GUID an earlier slide's comment carries get fresh
+     ones (engine/inplace/comments)
+     @returns the comment parts repaired  */
+const renewCommentIds = async (pkg: Package, deck: Deck, warnings: LintWarning[]): Promise<Set<string>> => {
+    const repaired = await renewDuplicateIds(pkg, deck.input.map((s) => s.part))
+    for (const [ part, ids ] of repaired)
+        warnings.push(repairedWarning(DECK_WIDE, `the input deck carried PowerPoint repair triggers in ${part} (comment-id: `
+            + `comment id${ids.length === 1 ? ` ${ids.join(", ")} is` : `s ${ids.join(", ")} are`} used on an earlier slide too); `
+            + `pptc gave ${ids.length === 1 ? "it a fresh GUID" : "them fresh GUIDs"}, a reply's link to its comment along`))
+    return new Set(repaired.keys())
+}
+
 /**  the slide parts that go: those of removed entries (a part another,
      kept entry lists stays), plus slide parts outside the slide list
      (garbage PowerPoint complains about)  */
@@ -443,10 +456,15 @@ const removeSlides = async (pkg: Package, removed: Set<string>): Promise<void> =
     }
 }
 
+/**  whether a repair renewed GUIDs in the comment part of a slide (its
+     closure)  */
+const commentsRenewed = (closure: PartView[], renewed: Set<string>): boolean =>
+    (closure[0]?.rels ?? []).some((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null && renewed.has(r.target))
+
 /**  what the content guard allows to change on each output slide  */
-const expectations = (states: SlideState[]): SlideExpect[] =>
+const expectations = (states: SlideState[], renewed: Set<string>): SlideExpect[] =>
     states.map(({ entry, part, touched, defects, released, repairs, sourceRepairs, partReleased, replacedImages, pictures, charts,
-        diagrams, runImages }, i) => ({
+        diagrams, runImages, closure }, i) => ({
         source: entry.source.kind === "self" && touched ? entry.source.part : null,
         label: `#${i} '${entry.title ?? ""}'`,
         /*  notes change when an op sets them or a text.replace replaced
@@ -470,9 +488,11 @@ const expectations = (states: SlideState[]): SlideExpect[] =>
             || e.set.removeRows !== undefined || e.set.removeCols !== undefined)
             || entry.fills.some((f) => f.text !== undefined && !f.append) || runImages,
         replaced: replacedImages,
-        /*  comments an op adds; a copy's comments name the copy  */
-        ...(entry.comments.length > 0 || (entry.source.kind === "self" && part !== entry.source.part))
+        /*  comments an op adds; a copy's comments name the copy; a
+            repair renewed GUIDs of the slide's comments  */
+        ...(entry.comments.length > 0 || (entry.source.kind === "self" && part !== entry.source.part) || commentsRenewed(closure, renewed))
             && { comments: entry.comments.length },
+        ...commentsRenewed(closure, renewed) && { commentsRenewed: true },
         pictures,
         charts,
         ...diagrams.length > 0 && { diagrams },
@@ -709,6 +729,7 @@ const executePlan = async (outFile: string, plan: MutationPlan, archive: DeckArc
     await repairPackage(pkg, warnings, repaired)
     const deck = await readDeck(pkg, warnings)
     const renumbered = renumberSlideIds(pkg, deck, warnings)
+    const renewed = await renewCommentIds(pkg, deck, warnings)
     const matched = matchInput(plan, deck)
     const removed = removedSlides(pkg, deck, matched, warnings)
 
@@ -733,7 +754,7 @@ const executePlan = async (outFile: string, plan: MutationPlan, archive: DeckArc
     /*  self-checks before writing: repair triggers the apply adds, the
         content of every touched slide, every part of every untouched slide  */
     const after = await JSZip.loadAsync(finalBytes)
-    const expects = expectations(states)
+    const expects = expectations(states, renewed)
     const content = await verifyContent(archive.zip, after, expects, repaired)
     const findings = [
         ...await newDefects(after, archive.zip, warnings),

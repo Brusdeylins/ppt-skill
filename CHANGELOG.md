@@ -535,10 +535,11 @@
   frame, its formats being inherited) -- the same in the plan-time check
   of moves and exits and in the engine's check of moves along a
   connector. `references/explainer-animations.md` and `SKILL.md` say so.
-- **Deterministic output, three named exceptions.** The same input and
+- **Deterministic output, four named exceptions.** The same input and
   ops document write the same part content; a generated element's
-  `-<uuid>` name suffix and a review comment's GUID and creation time
-  are new on every apply by nature (ARCHITECTURE). `pptc help anim` and
+  `-<uuid>` name suffix, a review comment's GUID and creation time, and
+  the GUID of a comment author new to the deck (`ppt/authors.xml`) are
+  new on every apply by nature (ARCHITECTURE). `pptc help anim` and
   `help transitions` sort their catalogues without the machine's locale.
 - **Tests: the guards proven.** The content guard is tested on a
   sabotaged output (an effect gone or added, the transition changed,
@@ -594,6 +595,53 @@
   the content guard checks a copy's comments by their places. `verify`
   (`comment-id`) flags a comment id used twice in the whole deck, not
   only within one slide's comments.
+- **Comment GUIDs of pptc 1.2 copies repaired.** A slide copy pptc 1.2
+  made kept its source's comment GUIDs: every 1.3 apply warned
+  `W_INPUT_DEFECT` (`comment-id`). An apply now gives the comments and
+  replies whose GUID an earlier slide's comment carries fresh GUIDs (a
+  reply's link to its comment along) and reports `W_REPAIRED` naming the
+  rule; the content guard compares that slide's comments by their
+  places, the parts of untouched slides keep the repaired bytes.
+- **Fix: an outer and its inner group ungrouped in one document.**
+  `el.ungroup` of a group and then of a group that lay in it (now at
+  its level, or regrouped by an `el.group` between) failed with
+  `E_INTEGRITY` ("an element of ungrouped group id N would be missing"):
+  the guard expected the inner group, which the later op dissolves. The
+  expectations now follow the document's end state (inner first worked
+  before and still does).
+- **Fix: appended moves start where the timeline left the element.**
+  `anim.explain` with `mode: "append"` drew an element's first move from
+  its place on the slide: an `along` put the element's frame on the
+  connector's start again (the existing paths, relative to that frame,
+  then played from the wrong place), a `to {dx, dy}` started at the
+  static frame. An appended move now starts at the end of the element's
+  last motion path in the sequence (as read, or planned earlier in the
+  document; a path played back with `rewind` leaves it where it was),
+  an `along` crosses from there to the connector's start and leaves the
+  frame where it is. A path pptc cannot follow (a curve, a relative or
+  closed path, an effect it does not know) fails the appended move with
+  `E_SCHEMA` naming the reason.
+- **Fix: state reads an endless repeat.** `state --level full` dropped
+  `"repeat": "indefinite"`, so a timeline read and written back with
+  `anim.set` `replace` lost its loops; it reads back now, with every
+  other step field in the form `anim.set` takes.
+- **Fix: a missing background picture at plan time.** A `background`
+  `image` that does not exist failed only when the apply wrote
+  (`E_ENGINE`); it fails at plan time with `E_FILE` (an unknown image
+  type with `E_SCHEMA`), also under `--dry-run`, as placeholder and
+  `el.add` images do.
+- **Fix: a planned connector glued to a renamed placeholder.** A
+  connector an `el.add` of the document glued to a placeholder by its
+  `PptcPh-<idx>` name kept that name across a later `slide.fill`
+  `layout` that renamed the placeholder, and glued to the new layout's
+  placeholder of that name; it follows the rename now, as existing
+  connectors did.
+- **Docs: explainer notes and anim.clear.** `anim.clear` and `anim.set`
+  `replace` remove effects only: the `[n]` notes paragraphs an
+  `anim.explain` wrote stay (a later `append` numbers on from them) --
+  `anim.explain` `replace` and `slide.morph` manage them; README,
+  `SKILL.md`, `references/explainer-animations.md` and `pptc help anim`
+  say so.
 
 ## 1.2.0
 

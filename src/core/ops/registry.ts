@@ -129,13 +129,15 @@ export interface PlannedAnimStep {
 }
 
 /**  a move of an explainer step, its path drawn by the engine from where
-     the element's earlier moves of the same anim.explain left it (`first`:
-     from its place on the slide): by an offset (inches), to a place (its
-     top-left corner in inches, null: the axis stays), or along a
-     connector (an existing one by key, or one planned in the document;
-     `reverse`: from its end) -- the first move of an element along a
-     connector puts it on the connector's start  */
-export type PlannedMotion = { first: boolean } & MotionPath
+     the element's earlier moves of the document left it (`first`: from
+     its place on the slide; `from`: from the end of the last motion path
+     of the sequence appended to, an offset from its place in fractions of
+     the slide): by an offset (inches), to a place (its top-left corner in
+     inches, null: the axis stays), or along a connector (an existing one
+     by key, or one planned in the document; `reverse`: from its end) --
+     the first move of an element along a connector puts it on the
+     connector's start, unless the sequence appended to moved it  */
+export type PlannedMotion = { first: boolean, from?: { x: number, y: number } } & MotionPath
 
 /**  the path of a move (see `PlannedMotion`)  */
 export type MotionPath =

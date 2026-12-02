@@ -12,7 +12,9 @@
 **  op order -- as PowerPoint writes them: a GUID and creation time each,
 **  the slide moniker of the slide (its sldId and creation id, which a
 **  slide without one gets). A slide copy gets a creation id of its own,
-**  its comments are its own: fresh GUIDs, monikers naming the copy.
+**  its comments are its own: fresh GUIDs, monikers naming the copy. The
+**  input's comments with a GUID an earlier slide's carries are repaired
+**  first (fresh GUIDs).
 */
 
 import { createHash, randomUUID } from "node:crypto"
@@ -145,14 +147,14 @@ const renewCreationId = async (pkg: Package, part: string, sldId: number, taken:
     pkg.write(part, slide)
 }
 
-/**  give the comments and replies of a comment part fresh GUIDs, every
-     attribute naming one of the old ones (a reply's link to its comment)
-     the new one  */
-const renewIds = (doc: Document): void => {
+/**  give the comments and replies of a comment part (those with one of
+     the `only` GUIDs, when given) fresh GUIDs, every attribute naming one
+     of the old ones (a reply's link to its comment) the new one  */
+const renewIds = (doc: Document, only?: Set<string>): void => {
     const renewed = new Map<string, string>()
     for (const cm of [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ]) {
         const id = cm.getAttribute("id") ?? ""
-        if (id !== "" && !renewed.has(id))
+        if (id !== "" && !renewed.has(id) && (only === undefined || only.has(id)))
             renewed.set(id, guid())
     }
     const walk = (el: Element): void => {
@@ -185,6 +187,53 @@ const retarget = async (pkg: Package, part: string, sldId: number): Promise<void
     if (found === null)
         pkg.write(part, slide)
     pkg.write(cmPart, doc)
+}
+
+/**
+ *  Repair the review comments whose GUID a comment or reply of an earlier
+ *  slide carries (a GUID names one comment in the deck; pptc 1.2's slide
+ *  copies kept their source's): the later ones get fresh GUIDs, a reply's
+ *  link to its comment along -- before the edits, so the parts of the
+ *  slides no op touches keep the repaired bytes.
+ *
+ *  @param pkg - the deck package
+ *  @param slides - the input slide parts in slide list order
+ *  @returns the comment parts repaired, with the GUIDs each renewed
+ */
+export const renewDuplicateIds = async (pkg: Package, slides: string[]): Promise<Map<string, string[]>> => {
+    const seen = new Set<string>()
+    const parts = new Set<string>()
+    const repaired = new Map<string, string[]>()
+    /*  a GUID twice takes two comment parts  */
+    if (Object.keys(pkg.zip.files).filter((f) => /^ppt\/comments\/[^/]+\.xml$/.test(f)).length < 2)
+        return repaired
+    for (const part of slides) {
+        /*  a part that does not parse is left as it is (verify names it)  */
+        let doc: Document
+        let cmPart: string | null
+        try {
+            const rels = await pkg.rels(part)
+            cmPart = pkg.targets(part, rels).find((t) => t.el.getAttribute("Type") === REL_COMMENTS)?.target ?? null
+            if (cmPart === null || parts.has(cmPart) || !pkg.has(cmPart))
+                continue
+            parts.add(cmPart)
+            doc = await pkg.xml(cmPart)
+        }
+        catch {
+            continue
+        }
+        const ids = [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ].map((c) => c.getAttribute("id") ?? "")
+            .filter((id) => id !== "")
+        const twice = [ ...new Set(ids.filter((id) => seen.has(id))) ]
+        if (twice.length > 0) {
+            renewIds(doc, new Set(twice))
+            pkg.write(cmPart, doc)
+            repaired.set(cmPart, twice)
+        }
+        for (const c of [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ])
+            seen.add(c.getAttribute("id") ?? "")
+    }
+    return repaired
 }
 
 /**

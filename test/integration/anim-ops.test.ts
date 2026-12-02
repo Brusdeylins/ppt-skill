@@ -117,6 +117,24 @@ describe("anim.add and anim.set", () => {
         expect(await animsOf(0)).toEqual(anims)
     })
 
+    it("round-trips the step fields: repeat (indefinite too), rewind, autoReverse, duration, delay, colour, amount, path", async () => {
+        const steps = [
+            { target: "A", type: "emphasis", effect: "spin", start: "click", duration: 1.5, repeat: "indefinite", amount: 180 },
+            { target: "A", type: "emphasis", effect: "changeFillColor", start: "with", duration: 2, delay: 0.25, repeat: 3, autoReverse: true,
+                color: "accent3" },
+            { target: "Knopf", type: "path", effect: "lineRight", start: "after", duration: 2, repeat: 2.5, rewind: true, path: "M 0 0 L 0.3 0 E" },
+            { target: "T", type: "exit", effect: "fade", start: "click", duration: 0.5, rewind: true }
+        ]
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps } ])
+        const before = timingText(await slideDoc(deck, 0))
+        expect([ ...before.matchAll(/repeatCount="(\w+)"/g) ].map((m) => m[1])).toEqual([ "indefinite", "3000", "2500" ])
+        const anims = await animsOf(0) as SlideAnimations
+        expect(anims.main.map((s) => ({ ...s, target: bare(s) }))).toEqual(steps)
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: anims.main } ])
+        expect(timingText(await slideDoc(deck, 0))).toBe(before)
+        expect(await animsOf(0)).toEqual(anims)
+    })
+
     it("starts an interactive sequence on a click of its trigger element", async () => {
         await apply(deck, [
             { op: "anim.add", slide: "0", target: "A", type: "entrance", effect: "appear" },

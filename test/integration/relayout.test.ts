@@ -334,6 +334,21 @@ describe("slide.fill layout", () => {
         expect(caption).toMatchObject({ placeholderIdx: 2, text: "First point\nZweiter point", fontColor: "C00000", altText: "Caption" })
     })
 
+    it("a connector the document glued to the renamed placeholder stays glued to it", async () => {
+        const file = await deckWith("planned-glue", [ CONTENT_SLIDE ])
+        await apply(file, [
+            { op: "el.add", slide: "0", elements: [ { type: "shape", name: "Ziel", shape: "rect", frame: { x: 10.5, y: 3, w: 2, h: 1 } },
+                { type: "connector", name: "Lk", from: { el: "PptcPh-1", side: "bottom" }, to: { el: "Ziel", side: "bottom" } } ] },
+            { op: "slide.fill", slide: "0", layout: "PICTURE" }
+        ])
+        const slide = await slideOf(file, 0)
+        const lk = slide.shapes.find((s) => s.name.startsWith("Lk"))
+        /*  the body became the caption PptcPh-2; PptcPh-1 is the new
+            picture placeholder  */
+        expect(slide.shapes.find((s) => s.name === "PptcPh-2")?.text).toBe("First point\nSecond point")
+        expect(lk?.from).toEqual({ el: "PptcPh-2", side: "bottom" })
+    })
+
     it("a placeholder without counterpart whose idx the new layout uses takes a fresh one", async () => {
         const file = await deckWith("fresh-idx", [ { op: "slide.add", layout: "PICTURE", placeholders: {
             title: { text: "Photo" }, image: { image: IMAGE }, "2": { text: "Caption" } } } ])
