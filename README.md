@@ -45,6 +45,16 @@ these structurally:
   derived generically from the OOXML geometry, no template-specific code.
 - **Typed failures.** Exit codes per error class, machine-readable
   `error.code`, and Zod issue paths in `error.details` for self-correction.
+- **Self-checked writes.** Before the atomic write every apply checks its
+  own output: `verify` (no new PowerPoint repair trigger), the content
+  guard (a touched slide changed only as the ops asked) and the byte
+  guard (every part of an untouched slide keeps every byte). A finding
+  fails with `E_INTEGRITY` and nothing is written.
+- **Deterministic.** The same input deck and ops document write the same
+  part content (ids, part names, chart colours, a copy's creation id).
+  Three things are unique by nature instead: the `-<uuid>` suffix of a
+  generated element's name (addresses match the name before it), and a
+  review comment's GUID and creation time.
 
 ## Installation
 
@@ -54,6 +64,11 @@ pptc --version
 ```
 
 Or without installing: `npx @brusdeylins/pptc ...`. Requires Node.js >= 20.
+
+pptc runs on macOS, Windows and Linux (CI runs lint, the test suite and
+a smoke apply of the built bundle on all three). It is one self-contained
+bundle that loads nothing from outside at runtime: no network access, no
+update check, the animation and transition catalogues are built in.
 
 ## The PowerPoint Skill (Claude Code plugin)
 
@@ -97,8 +112,13 @@ dialog, stage gate) -- one file for all skills of the plugin.
 Not a developer? The Claude app installs the same plugin from this repo:
 **Settings → Plugins → Add → "Add marketplace"**, enter
 `Brusdeylins/ppt-skill`, then install the **ppt** plugin. No clone, no
-`npm` -- the bundled pptc is self-contained. (Per-skill ZIP uploads were
-retired in 1.0.6; the marketplace is the single distribution channel.)
+`npm` -- the bundled pptc is self-contained. Alternatively, every
+[GitHub release](https://github.com/Brusdeylins/ppt-skill/releases)
+carries the skills as ZIPs: `ppt.zip` and `ppt-prepare.zip` (one skill
+folder each, the shared `control.md` inlined) to upload as custom skills
+in the Claude app, and `ppt-skills-<version>.zip` (both skills with
+`meta/control.md`, in the plugin layout) for marketplace owners who
+vendor the skills into a plugin of their own.
 
 **Handing the plan from `ppt-prepare` to `ppt` when files are not
 shared.** On hosts where each skill run has its own sandbox (no shared
@@ -132,7 +152,7 @@ pptc state deck.pptx --level full
         "subtitle": { "text": "Subtitle" }
       },
       "notes": "Welcome the audience." },
-    { "op": "slide.add", "layout": 4,
+    { "op": "slide.add", "layout": "Title Only",
       "placeholders": { "title": { "text": "Figures" } } },
     { "op": "el.add", "slide": "title:Figures", "elements": [
       { "type": "chart", "frame": { "x": 0.7, "y": 1.9, "w": 12, "h": 4.7 },
@@ -164,7 +184,7 @@ Every command prints exactly one JSON envelope on stdout (see
 earlier in the same ops document).
 
 **Payloads:** `--ops @file.json` reads a file, `--ops -` reads stdin, `-e`
-takes one inline op. Agents should write the file with their editor tool and
+(`--expr`) takes one inline op. Agents should write the file with their editor tool and
 pass `@file` -- that removes shell quoting from the threat model.
 
 **Human console:** `--plain` on the read commands (`help`, `state`,
@@ -185,7 +205,7 @@ pptc tpl describe corp.potx --plain  # readable template description
 
 ### Read templates
 
-#### `pptc tpl list <dir>`
+#### `pptc tpl list <dir> [--plain]`
 
 Inventory of all `.potx`/`.pptx` files in a directory, sorted, each with a
 `sidecar` flag telling whether a human-curated `<name>.md` companion file
@@ -217,19 +237,25 @@ area, left part") -- so image prompts can keep those regions as negative
 space. Use this when you need exact values; use `describe` when an LLM
 should pick layouts.
 
-#### `pptc tpl validate <tpl>`
+#### `pptc tpl validate <tpl> [--plain]`
 
 Checks a template against pptc's expectations (layouts present, notes master
-for speaker notes, ...). Reports `issues` with severities; exit 7 when a
-`fail`-grade issue exists.
+for speaker notes, a title and fillable placeholders per layout, unique
+placeholder names, ...). Reports `issues` with severities (`warn`,
+`fail`) and `status` `ok`/`warn`; a `fail`-grade issue fails with
+`E_LINT` (exit 7).
 
 ### Read decks
 
-#### `pptc state <deck> [--slide SEL] [--level summary|text|full]`
+#### `pptc state <deck> [--slide SEL] [--level summary|text|full] [--plain]`
 
-The deck read model and the **`rev` token** for optimistic locking.
+The deck read model and the **`rev` token** for optimistic locking. The
+result carries the `slideSize` (inches), the `slideCount`, the deck's
+custom document properties (`customProps` -- what `meta.props` stored,
+the deck's self-describing memory) and the `slides`.
 
-- `--level summary` -- ids, indices, titles, layout indices, `hidden:
+- `--level summary` -- ids, indices, titles, layout names and indices,
+  the number of shapes, `hasNotes`, `hidden:
   true` on every hidden slide ("Hide Slide"; preserved across `apply`),
   the `transition` of a slide that has one, by its type (`"fade"`), and
   the number of its review `comments`
@@ -276,7 +302,8 @@ The deck read model and the **`rev` token** for optimistic locking.
   placeholder; a fixed date is plain text), formatted speaker notes as
   `notesParagraphs` next to the plain `notes` (also on the text level;
   there a bullet or a level is formatting too) -- enough to recreate or edit a styled table, diagram or
-  code block without touching the raw XML; and the slide's `animations`
+  code block without touching the raw XML; the slide's own `background`
+  in the form the fill field takes it; and the slide's `animations`
   (`main`, `triggers: [{ click, steps }]`) in the form `anim.set` takes
   them (see [Animations](#animations)) and its `transition`. Colors read as RRGGBB, theme
   colors resolved against the slide's master theme and color map, a
@@ -284,11 +311,12 @@ The deck read model and the **`rev` token** for optimistic locking.
   `tint`, `shade`) as the color it shows. A date placeholder reads the
   text its date field last showed (often an old date): PowerPoint shows
   the current date in the layout's format when the deck opens; set
-  another format or a fixed date with the fill field `date`
+  another format or a fixed date with the fill field `date`.
   `--level full` also lists the deck's table styles (`tableStyles`:
   `default` -- the style PowerPoint gives new tables -- and the styles
   the deck `defined` in `ppt/tableStyles.xml`)
 - `--slide SEL` -- restrict to one slide
+- `--plain` -- a readable slide list instead of the JSON envelope
 
 Read-before-write protocol: take `rev` from here and pass it to
 `apply --rev` (or `expectRev` in the ops document).
@@ -297,27 +325,42 @@ Read-before-write protocol: take `rev` from here and pass it to
 
 #### `pptc verify <deck> [--strict]`
 
-Checks a finished deck against every known PowerPoint **"repair" trigger**
-(dangling relationships, stale `docProps/app.xml`, shared notesSlides, broken
-content types, schema-order and reference errors, animations targeting a
-missing shape). `apply` already self-verifies
+Checks a finished deck against every known PowerPoint **"repair" trigger**.
+`apply` already self-verifies
 its own output before writing, so a freshly built deck is clean by construction;
 run `verify` as an explicit gate after a build, or on any `.pptx` whose origin
 you do not control.
 
+| Area | Checks |
+|---|---|
+| package | every XML part well-formed; `[Content_Types].xml` present, every part with a content type, no override for a missing part or twice; no orphan part (charts, embeddings, media, SmartArt diagrams and drawings, comments, tags, ink, ActiveX, theme overrides) |
+| parts | no duplicate shape id on a slide, no duplicate or dead relationship, no reference to a missing relationship, no animation of a missing shape |
+| slide list | every `sldId` resolves to a slide part, no slide listed twice, no `sldId` twice, no slide relationship or slide part outside the list, schema order of `presentation.xml`, no section naming a removed slide |
+| properties | `docProps/app.xml` slide count and title list match the deck |
+| notes | every notes part belongs to its slide, none shared by two slides |
+| animations | every time node id once, every build entry with its effect, every effect on a paragraph, series or category names one its shape has |
+| transitions | at most one per slide, in schema order; an `mc:AlternateContent` holding it has one in each branch and declares the prefixes its choice requires; a slide's `mc:Ignorable` prefixes are declared |
+| comments | every comment names an author of the authors part, its id once in the deck, the slide's extension list names its comment part |
+
+Inside `apply` one more rule holds: a media file kept under its name
+keeps its bytes.
+
 - `result.ok` -- `true` when there are no findings
-- `result.findings` -- the list of repair triggers (empty when clean)
+- `result.findings` -- the repair triggers as readable `part: finding`
+  lines (empty when clean)
 - `--strict` -- any finding is a hard failure (exit 8) instead of a report
 
 ### Write decks
 
-#### `pptc new <deck> --template <tpl> [--force] [--ops @file] [--strict]`
+#### `pptc new <deck> --template <tpl> [--force] [--ops @file] [--strict] [--min-font-pt N]`
 
 Creates a valid, zero-slide deck carrying the template's masters, layouts and
-theme. Refuses to overwrite an existing file unless `--force` is given. With
-`--ops` the deck is built in the same run (same semantics as `apply`).
+theme (the template's example slides, notes and sections are stripped; the
+deck opens in normal view). Refuses to overwrite an existing file unless
+`--force` is given. With `--ops` the deck is built in the same run (same
+semantics as `apply`, also `--strict` and `--min-font-pt`).
 
-#### `pptc apply <deck> (--ops @file|- | -e '<op>') [--template <tpl>] [--dry-run] [--strict] [--rev R] [--out F]`
+#### `pptc apply <deck> (--ops @file|- | -e '<op>') [--template <tpl>] [--dry-run] [--strict] [--min-font-pt N] [--rev R] [--out F]`
 
 The single write path. Validates and plans the **whole** ops document first
 (schema, every selector, capacity lint), then applies everything in one
@@ -357,8 +400,11 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   written) and `W_ANIM_DROPPED` (an `el.set` text, `slide.fill` text or
   `el.set` data left an element fewer paragraphs, series or categories
   than its effects animate: the effects on the lost ones went with them
-  -- animate it anew if it should still build; under `--strict` clear or
-  set its animation in the same document) and
+  -- animate it anew if it should still build; an effect that played
+  with a click that went starts on click now, as when PowerPoint's
+  Animation Pane deletes a click's first effect, and the message names
+  it -- re-time it with `anim.set` if it should play with another click;
+  under `--strict` clear or set its animation in the same document) and
   `W_MORPH_HIDDEN` (a slide the document gives a Morph transition is
   hidden -- e.g. the copy `slide.morph` makes of a hidden slide, which
   stays hidden like its source: the slide show skips it, its Morph never
@@ -410,9 +456,10 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
 
 ### Micro edits (no JSON document needed)
 
-Each compiles to exactly one `slide.fill`/`slide.rm`/`slide.move` op and runs
-through the same validated, atomic apply path. All of them accept
-`--rev R`, `--strict` and `--dry-run`.
+Each compiles to `slide.fill`/`slide.rm`/`slide.move` ops -- one, or for
+`footer` without `--slide` one per slide -- and runs through the same
+validated, atomic apply path. All of them accept `--rev R`, `--strict`,
+`--dry-run` and `--min-font-pt N`.
 
 #### `pptc text <deck> --slide SEL [--ph KEY] [--append] "text"`
 
@@ -451,9 +498,14 @@ JSON Schema of one op (e.g. `pptc schema slide.fill`) or of the whole ops
 document -- generated from the validating Zod schemas, so it is always
 authoritative. Without argument: the list of op names.
 
-#### `pptc help` / `pptc --version`
+#### `pptc help [command|ops|anim|transitions|selectors] [--plain]` / `pptc --version`
 
-Usage summary / version envelope.
+Usage summary, or the detailed help of a command or topic: `ops` (the
+write API), `anim` (animations, `anim.explain` and the effect catalogue),
+`transitions` (transitions, Morph and the transition catalogue),
+`selectors` (slide addressing). `pptc <command> --help` (or `-h`) prints
+a command's help as plain text. `--version` returns the version
+envelope.
 
 **Placeholder keys** in `slide.fill`/`text`: the OOXML `idx` (`"13"`), or
 semantic keys resolved against the layout: `"title"`, `"subtitle"`,
@@ -515,7 +567,8 @@ Anatomy:
   gradient `{gradient: {stops: [{color, pos}], type, angle}}` (two to
   ten stops, theme colours welcome, `pos` in percent -- evenly spaced
   where left out --, `type` `linear` (default, `angle` in degrees, 90:
-  top to bottom) or `radial` (from the centre)); or `"layout"`: the
+  top to bottom) or `radial` (from the centre, no `angle`); positions
+  must not fall, a `focus` needs `crop` -- else `E_SCHEMA`); or `"layout"`: the
   slide's own background goes and the layout's shows again; the last
   one of a document counts, a replaced picture goes from the deck when
   nothing else shows it; `state --level full` reads a slide's own
@@ -540,7 +593,8 @@ Anatomy:
   inside the paragraph, as PowerPoint writes it) or rich text (runs with
   bold/italic/color/size, bullet levels).
 - **Rich text**: a paragraph is `{ "text": ... }` or `{ "runs": [...] }`
-  with `level`, `alignment`, `bullet` (`true`, `"number"` for 1. 2. 3.,
+  with `level` (0-8), `alignment` (`left`, `center`, `right`,
+  `justify`), `bullet` (`true`, `"number"` for 1. 2. 3.,
   `false`; in placeholders `true` keeps the placeholder's own bullet
   style where its level shows one, else -- a subtitle, a caption, a
   textbox, shape or table cell -- it writes a bullet `•` with a hanging
@@ -618,17 +672,17 @@ Recommended agent loop:
 |---|---|
 | `slide.add` | add a slide from a template layout (`layout`: index or name; optional `ref`, `at`, inline fill) |
 | `slide.fill` | fill placeholders (`text`/`image`), `notes`, `footer`, `slideNumber`, `date`, `background`, `hidden` (hide/show), `section`, `transition` of a slide; `layout` changes its layout -- see below |
-| `slide.rm` / `slide.move` / `slide.copy` | structure edits (a copy keeps the transition and the animations; the copy of a slide planned in the same document keeps its elements' names) |
-| `slide.morph` | the next state of a slide for a Morph transition: copy `from` right after it (its animations dropped), apply `changes` (`el.add`/`el.set`/`el.rm` payloads without `slide`) to the copy, give it the Morph transition (`by`, `duration` default 1 s, `advance`); `ref` names the copy -- see [Transitions and Morph](#transitions-and-morph) |
+| `slide.rm` / `slide.move` / `slide.copy` | structure edits: remove (`slide`), move to zero-based `to`, copy right after the source (`ref` names the copy; it keeps the transition, the animations and the comments -- with a creation id and comment GUIDs of its own --, and the copy of a slide planned in the same document keeps its elements' names) |
+| `slide.morph` | the next state of a slide for a Morph transition: copy `from` right after it (its animations dropped, with the `[n]` notes paragraphs an `anim.explain` wrote of them), apply `changes` (`el.add`/`el.set`/`el.rm` payloads without `slide`) to the copy, give it the Morph transition (`by`, `duration` default 1 s, `advance`); `ref` names the copy -- see [Transitions and Morph](#transitions-and-morph) |
 | `el.add` | add free elements: `textbox`, `table`, `chart`, `shape`, `image`, `connector` -- all share `frame: {x,y,w,h}` in inches (see below) |
 | `el.set` / `el.rm` | change / remove an element by shape name in place; matches exactly or as prefix of the engine's UUID-suffixed names (`Kasten` matches `Kasten-1d22c8b0-...`), and also targets elements generated earlier in the same ops document and the placeholders of slides added in it (`PptcPh-<idx>`); a group's child by its path (`"name": ["Gruppe", "Kind"]`, nested groups one name per level, as `state --level full` lists them); `el.set` takes text, frame, style, border dash, alt text, image, table cells, rows, columns, style and style options, chart data, the stacking order, a new name and text columns (`columns`, `columnGap`) -- see below; `el.rm` removes exactly the element's animation effects and build entries (the slide's other animations keep their bytes, an emptied timing goes), a group's child (not the last one: remove the group) and the glue of the connectors glued to it (they keep their place, `W_CONNECTOR_UNGLUED`) |
 | `text.replace` | find and replace plain text in the whole deck or on one `slide` -- see below |
 | `section.rename` / `section.rm` | rename a section (`from`, `to`) / remove one (`name`; its slides join the previous section) -- see below |
 | `anim.add` / `anim.set` / `anim.clear` | native PowerPoint animations: append one effect to a slide's main sequence or to the sequence a click on an element starts (`on: {click}`), a sequence's effects as one list (`mode`: `append` or `replace`), remove effects (all, of a sequence, of an element) -- see [Animations](#animations) |
-| `el.group` / `el.ungroup` | group elements of one level under a new `name` (`els`: names or group paths) / put a group's children in its place (`el`) -- nothing moves on the slide; see [Groups](#groups) |
+| `el.group` / `el.ungroup` | group two or more elements of one level under a new `name` (`els`: names or group paths) / put a group's children in its place (`el`) -- nothing moves on the slide; see [Groups](#groups) |
 | `comment.add` | a review comment (PowerPoint's modern, threaded comments) or a reply on a slide: `author` (required -- the person the comment shows), `initials`, `text`, `replyTo` -- see [Review comments](#review-comments) |
 | `anim.explain` | an explainer animation in plain steps -- `show`, `hide`, `highlight`, `move` (by an offset, to a place, along a connector), `say` (speaker notes), `wait` --, one click per step, expanded into the effects `anim.set` writes (`mode`: `append` or `replace`) -- see [Explainer animations](#explainer-animations) |
-| `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`) |
+| `img.prompts` | overlay picture placeholders with visible image-prompt boxes (removable via `el.rm`): `prompts` is one text for every picture placeholder of the `slide`, or a map from placeholder idx to text (`{ "13": "..." }`); a layout without picture placeholders fails with `E_ADDR_NOTFOUND` |
 | `meta.props` | document properties: core fields (title, author, subject, keywords, category, comments) and/or arbitrary `custom` name/value pairs stored in the `.pptx` (read back by `state` -- the deck's self-describing memory); only the named custom properties change (as text), every other one stays as it is, whatever its type |
 
 Run `pptc schema <op>` for the authoritative JSON Schema with all fields, or
@@ -650,8 +704,9 @@ then one shape up/down) and -- except connectors -- a
   and the text box layout shared with `shape`: `valign`
   (`top`/`middle`/`bottom`), `margin` (inner margin in inches: one value
   or `[left, top, right, bottom]`), `textDirection` (`horizontal`,
-  `rotate90`, `rotate270`, `stacked`); `hyperlink` (URL or slide link:
-  the click target of the whole box).
+  `rotate90`, `rotate270`, `stacked`), `columns` (1-16 text columns) and
+  `columnGap` (inches); `hyperlink` (URL or slide link: the click target
+  of the whole box).
 - **`shape`**: `shape` -- a preset geometry: basic `rect`, `roundRect`,
   `round1Rect`, `round2SameRect`, `snip1Rect`, `ellipse`, `diamond`,
   `triangle`, `parallelogram`, `trapezoid`, `pentagon`, `hexagon`,
@@ -669,7 +724,8 @@ then one shape up/down) and -- except connectors -- a
   (rich text), `fill`, `transparency`, `border`,
   `borderPt`, `dash` (as on a textbox; a `line` takes it without a
   `border`), `fontColor`, `fontSize`, `lang`, `valign`, `margin`,
-  `textDirection`, `hyperlink` (e.g. a back button to `slide:title:Agenda`).
+  `textDirection`, `columns`, `columnGap`, `hyperlink` (e.g. a back
+  button to `slide:title:Agenda`).
 - **`table`**: `data: {headers, rows, style}` (`style`: `headerBg`,
   `headerFg`, `altRowBg`, `fontSize`, `border`, `headerHeight`,
   `rowHeight`); `colWidths` (inches per column, as `state` reports them;
@@ -735,11 +791,10 @@ then one shape up/down) and -- except connectors -- a
   `axes.y2` without a secondary series and label positions a series type
   does not take fail with `E_SCHEMA`. A line series is drawn as pptc's
   line charts are (2 pt, circle markers).
-- **`image`**: `path`, `fit` (`stretch` -- the default --, `crop`
-  at the `focus` (as for picture placeholders, default the centre) --,
-  `crop`:
-  centered cover, `contain`: the frame stays and the whole image fits
-  inside it, centered, the rest of the frame empty),
+- **`image`**: `path`, `fit` (`stretch` -- the default --; `crop`:
+  covers the frame, cut at the `focus` -- as for picture placeholders,
+  default the centre --; `contain`: the frame stays and the whole image
+  fits inside it, centered, the rest of the frame empty),
   `hyperlink` (URL or slide link).
 - **`connector`**: `from`/`to` -- a point `[x, y]`, or glued to an
   element: `{"el": "Box", "side": "right"}` (`el` a name or a group
@@ -779,7 +834,10 @@ then one shape up/down) and -- except connectors -- a
 The overlap lint (`W_ELEMENT_OVERLAP`) takes the box a rotated element
 covers. Its obstacles are text placeholders and the footer/slide-number/
 date area, textboxes and shapes with text (as the document leaves it),
-tables, charts and groups -- existing or added earlier in the document.
+tables, charts and groups -- existing or added earlier in the document,
+as the document's `el.group` and `el.ungroup` leave them; a group
+counts by its elements that show text (each with its own frame), not
+its whole frame.
 Pictures, picture placeholders, lines and connectors, prompt boxes and
 textboxes or shapes without text (a plain panel -- in this apply and in
 later ones) never count; a panel that `el.set` gives text (not at the
@@ -793,7 +851,9 @@ The capacity of a placeholder takes the font size its layout gives it
 (the layout placeholder's own first-level size, else the master's title
 or body style); one with vertical text (rotated by 90 or 270 degrees in
 the layout) swaps its width and height, a `\v` line break counts as a
-line, and a paragraph with an explicit `size` takes lines of that size.
+line, a paragraph with an explicit `size` takes lines of that size, and
+a placeholder with text columns (its own, or `el.set` `columns` in the
+document) holds as many columns of lines, each as wide as a column.
 
 The guide lint (`W_OFF_GUIDE`) runs on decks whose slide masters carry
 drawing guides (`p15:sldGuideLst`; `tpl inspect` reports them with the
@@ -1013,7 +1073,7 @@ slide's comment part (related from the slide, named in its extension
 list), a GUID and the creation time per comment, the slide moniker (its
 sldId and creation id -- a slide without one gets one; a `slide.copy` or
 `slide.morph` copy gets a creation id of its own, its comments name the
-copy). `"replyTo": 0`
+copy and get GUIDs of their own). `"replyTo": 0`
 makes it a reply to the slide's comment of that 0-based index, as `state`
 lists them (the comments added earlier in the document count on; a
 missing one fails with `E_ADDR_NOTFOUND`). The `author` is required --
@@ -1023,11 +1083,12 @@ none (`E_SCHEMA`; PowerPoint converts them when it saves the deck).
 `state` lists a slide's `comments` on the text and full level (`author`,
 `initials`, `text`, `created`, `replies`, `resolved: true`, `legacy:
 true` for a classic comment) and counts them on the summary level. A
-copied slide keeps its comments, which then name the copy. The content
-guard lets exactly the planned comments and replies come and every other
-comment keep its XML; `verify` checks that every comment names an author
-of the authors part, its id once, and that the slide's extension list
-names its comment part.
+copied slide keeps its comments, which then name the copy, with GUIDs of
+their own (a reply's link to its comment along). The content guard lets
+exactly the planned comments and replies come and every other comment
+keep its XML (a copy's by their places); `verify` checks that every
+comment names an author of the authors part, its id once in the deck,
+and that the slide's extension list names its comment part.
 
 ### Animations
 
@@ -1047,9 +1108,9 @@ sequence, in the order they play.
 ```
 
 - **`anim.add`** appends ONE effect (the step's fields beside `op`,
-  `slide` and `on`), **`anim.set`** a list (`steps`) -- `mode: "append"`
-  adds them, `"replace"` takes the place of every effect of the
-  sequence --, **`anim.clear`** removes effects: all of the slide, those
+  `slide` and `on`), **`anim.set`** a list (`steps`) -- `mode`
+  (required): `"append"` adds them, `"replace"` takes the place of every
+  effect of the sequence --, **`anim.clear`** removes effects: all of the slide, those
   of one sequence (`on`), those of one element (`target`), or both.
 - **Sequences.** `on` is `"main"` (default) or `{ "click": "Button" }`:
   the interactive sequence a click on that element starts (a trigger).
@@ -1133,7 +1194,7 @@ content area and guides); the op only says what happens per click.
   or leave -- `fade`, 0.5 s by default. An element (or paragraph) whose
   first show or hide is a show starts hidden; every other element stays
   as it is.
-- **`highlight`**: `{ "el", "style": "color" }` (default) gives the
+- **`highlight`** (one or a list): `{ "el", "style": "color" }` (default) gives the
   element's fill a colour (`color`, default `accent2`) until the next
   step brings its own fill back (two `changeFillColor` effects; the
   element needs a solid fill; the way back writes the fill as the slide
@@ -1141,7 +1202,7 @@ content area and guides); the op only says what happens per click.
   darker variant; `state` reads such a variant's way back without a
   `color`, as pptc's colours carry no modifiers), `"style": "pulse"` pulses it once
   (`flashBulb`, PowerPoint's Pulse).
-- **`move`**: `{ "el", "to": { "dx", "dy" } }` (inches) or
+- **`move`** (one or a list): `{ "el", "to": { "dx", "dy" } }` (inches) or
   `{ "el", "to": { "x", "y" } }` (its top-left corner; an axis left out
   stays) -- from where its earlier moves of the op left it -- or
   `{ "el", "along": "Connector", "reverse"? }`: along a straight or elbow
@@ -1157,7 +1218,9 @@ content area and guides); the op only says what happens per click.
   of the paragraphs a former `anim.explain` of the sequence wrote (the
   new ones where the first old one stood; every other paragraph stays);
   `"append"` adds effects after the existing ones and numbers its
-  paragraphs on.
+  paragraphs on -- its steps start from what the sequence leaves visible
+  (an element it hid needs a `show` again before a step moves,
+  highlights or hides it: `E_SCHEMA` otherwise). `mode` is required.
 - **`defaults`**: `show` / `hide` `{ effect, dir, duration }` (an
   entrance / exit effect of the catalogue), `highlight` `{ color,
   duration }`, `move` `{ duration }` (default 1 s).
@@ -1171,11 +1234,13 @@ content area and guides); the op only says what happens per click.
   exit); where moves along a connector end the apply checks (the engine
   routes the connector: not under `--dry-run`). Text counts by the box
   it takes in its frame (estimated from its lines, font size, anchoring,
-  alignment and margins; a placeholder's whole frame), so a token on a
-  box's edge beside its label does not warn.
+  alignment and margins; a placeholder's whole frame; a group's text by
+  the boxes of its elements' texts), so a token on a box's edge beside
+  its label does not warn, also when the boxes are grouped.
 - **Read back.** `state --level full` reads the expansion as the normal
   flat list of `anim.set` steps; `el.rm`, `slide.copy` and `slide.morph`
-  treat its effects as any others.
+  treat its effects as any others -- the copy `slide.morph` makes drops
+  them with its `[n]` notes paragraphs (the other paragraphs stay).
 
 ### Transitions and Morph
 
@@ -1275,7 +1340,8 @@ kind or a content placeholder; same idx first, then in idx order:
   `PptcPh-<idx>`, inheriting their frame, PowerPoint shows their prompt) -- fill them in the same
   op or in any later apply; the footer band is not created (`slideNumber`,
   `date`, `footer` keep their rules);
-- other elements stay as they are.
+- other elements stay as they are; a connector glued to a placeholder
+  the new layout moves is routed anew (`rerouted`).
 
 The op's `placeholders` and every later op of the document address the
 NEW layout; text that no longer fits its new frame warns
@@ -1305,15 +1371,24 @@ Exactly one JSON document on stdout; logs (if any) on stderr.
 
 ```json
 { "ok": true,  "cmd": "apply", "file": "...", "rev": { "before": "...", "after": "..." },
-  "result": { "applied": 6, "slides": { "intro": { "id": 263, "index": 0 } },
+  "result": { "applied": 6, "slideCount": 12, "dryRun": false,
+              "slides": { "intro": { "id": 263, "index": 0 } },
               "replacements": [ { "op": 5, "count": 2, "slides": [ { "id": 263, "index": 0, "count": 2 } ] } ] },
-  "warnings": [ { "code": "W_TEXT_OVERFLOW", "placeholder": 13, "estimatedLines": 14, "maxLines": 12 } ] }
+  "warnings": [ { "code": "W_TEXT_OVERFLOW", "slide": { "id": 263, "index": 0, "title": "Agenda" },
+                  "placeholder": 13, "estimatedLines": 14, "maxLines": 12,
+                  "message": "text needs ~14 lines but placeholder 13 fits ~12" } ] }
 ```
 
 ```json
 { "ok": false, "cmd": "apply",
-  "error": { "code": "E_SCHEMA", "message": "...", "details": { "issues": [ ... ] } } }
+  "error": { "code": "E_ADDR_NOTFOUND", "message": "op 0 (slide.fill): no slide with id 999",
+             "details": { "failedAt": 0, "op": "slide.fill", "details": { "available": [ ... ] } } } }
 ```
+
+`result.slides` maps the document's `ref`s to the slides they name;
+`slideCount` is the deck's after the apply; `new` adds `created: true`.
+A failure of the document's validation carries the Zod issues
+(`details.issues`), a failure of an op its index (`details.failedAt`).
 
 | Exit | Class | Codes |
 |---|---|---|
@@ -1323,8 +1398,46 @@ Exactly one JSON document on stdout; logs (if any) on stderr.
 | 4 | file/template I/O | `E_FILE`, `E_TEMPLATE` |
 | 5 | engine | `E_ENGINE` |
 | 6 | revision conflict | `E_REV_CONFLICT` |
-| 7 | lint under `--strict` | `E_LINT` |
-| 8 | integrity (self-verify / `verify --strict`) | `E_INTEGRITY` |
+| 7 | lint under `--strict`, `tpl validate` failure | `E_LINT` |
+| 8 | integrity (self-verify, content or byte guard / `verify --strict`) | `E_INTEGRITY` |
+
+| Error | Meaning |
+|---|---|
+| `E_USAGE` | unknown command, missing argument or option |
+| `E_SCHEMA` | the ops document or a payload failed validation -- at the schema or at plan time (a field an element does not take, an unknown effect, ...) |
+| `E_JSON` | the payload is not parseable JSON |
+| `E_ADDR_NOTFOUND` | a slide, layout, placeholder, element, section, comment or trigger does not exist (candidates in `details`) |
+| `E_ADDR_AMBIGUOUS` | a selector or key matches more than one target, or a new name is taken |
+| `E_FILE` | a file or directory is missing or unreadable, or `new` would overwrite one without `--force` |
+| `E_TEMPLATE` | a template is missing or malformed, or its layouts differ from the deck's |
+| `E_ENGINE` | an unexpected failure inside the OOXML engine |
+| `E_REV_CONFLICT` | `--rev` / `expectRev` does not match the deck (re-read with `state`) |
+| `E_LINT` | lint warnings under `--strict`, or a `fail`-grade `tpl validate` issue |
+| `E_INTEGRITY` | the output would carry a new repair trigger, or a slide's content would change, vanish or move although no op asked for it; `verify --strict` with findings |
+
+Warnings never stop a write by themselves. Every warning carries `code`,
+`slide` (`id`, `index`, `title`) and `message`, plus fields of its own.
+`--strict` turns the first eleven into `E_LINT` (exit 7) before anything
+is written; the last four are found during the write and are reported
+only (details: `--strict` under [Write decks](#write-decks)):
+
+| Warning | `--strict` | Meaning |
+|---|---|---|
+| `W_TEXT_OVERFLOW` | exit 7 | planned text exceeds the placeholder's capacity -- shorten or split it |
+| `W_ELEMENT_OVERLAP` | exit 7 | an added or moved element covers a text-bearing shape (see the overlap lint) |
+| `W_FONT_TOO_SMALL` | exit 7 | an explicit font size is below `--min-font-pt` |
+| `W_OFF_GUIDE` | exit 7 | on a template with guides, an edge lies outside the content area or near but not on its edge (see the guide lint) |
+| `W_OFF_SLIDE` | exit 7 | rows or columns `el.set` adds push a table past the slide's edge |
+| `W_CONNECTOR_UNGLUED` | exit 7 | `el.rm` removed an element connectors are glued to: they keep their place, unglued |
+| `W_CONNECTOR_UNROUTED` | exit 7 | an end of a glued connector moved, but pptc knows no connection sites of its geometry: it keeps its place |
+| `W_ANIM_STATIC` | exit 7 | an element an exit hides, or an `anim.explain` move ends, over text: the static picture is incomplete |
+| `W_ANIM_DROPPED` | exit 7 | a text or chart change left an element fewer paragraphs, series or categories than its effects animate: those effects went |
+| `W_MORPH_HIDDEN` | exit 7 | a slide given a Morph transition is hidden: its Morph never plays |
+| `W_MORPH_UNMATCHED` | exit 7 | an element meant to morph has no partner on the slide before: it fades instead |
+| `W_REPAIRED` | reported | the input deck carried repair triggers pptc repaired (named in the message) |
+| `W_INPUT_DEFECT` | reported | the input deck carries repair triggers pptc cannot repair; they stay as they were |
+| `W_REPLACE_SKIPPED` | reported | `text.replace` found its text in a chart (or unshown SmartArt data) it leaves as it is |
+| `W_CHART_WORKBOOK` | reported | `el.set` `data` changed a chart whose embedded workbook pptc cannot rewrite |
 
 ## Architecture in a Nutshell
 
@@ -1348,7 +1461,14 @@ PPTX work is split across **three parts**:
 
 The principle: an own, small engine for the package operations, libraries
 only as generators -- every apply changes exactly what the plan asks for,
-self-checked before the atomic write.
+self-checked before the atomic write: `verify` on the output (only
+triggers the input already carried and pptc cannot repair may stay,
+`W_INPUT_DEFECT`), the **content guard** (every touched slide against
+its source: its elements, texts, pictures, charts, notes, animations,
+transition, comments, groups and connector geometry change only where an
+op asked) and the **byte guard** (every part of every untouched slide
+against the input). Any finding is `E_INTEGRITY`, and the deck stays as
+it was.
 
 ## Design Decisions
 
@@ -1374,51 +1494,72 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the layer model and data flow, and
 ## Development
 
 ```
-npm install        # dependencies
-npm test           # build + vitest (unit, golden, integration, contract)
-npm run lint       # eslint (incl. TSDoc) + tsc --noEmit
-npm run build      # esbuild bundle -> dst/pptc.mjs
+npm install         # dependencies
+npm test            # build + vitest (unit, golden, integration, contract)
+npm run lint        # eslint (incl. TSDoc) + tsc --noEmit
+npm run build       # esbuild bundle -> dst/pptc.mjs
 npm run plugin:sync # rebuild + copy the bundle into the plugin (+ both VERSION files)
+npm run skill:zip   # plugin:sync + the skill ZIPs of a release
+node scripts/ci-smoke.mjs        # smoke apply through the built bundle (as CI runs it)
+node scripts/bench.mjs [runs]    # wall-clock time of a trivial apply
+node scripts/version-bump.mjs <major|minor|patch>
 ```
 
-The transition catalogue (`src/core/anim/transition-catalogue.ts`) is
-made the same way: `node scripts/dev/trans-gen.mjs gen` and `reopen`
-(PowerPoint writes one slide per entry effect of its scripting
-dictionary, plus durations and advances), then
-`node scripts/dev/trans-extract.mjs` (the catalogue and
-`test/fixtures/anim/transitions-oracle.json`). PowerPoint runs
-sandboxed: it saves and opens only in folders it was granted, so the
-scripts work in `demo/render/anim-gen/` and move the files afterwards.
-`node scripts/dev/trans-check.mjs <out-dir>` builds the transition and
-Morph check decks, `node scripts/dev/explain-check.mjs <out-dir>` those
-of `anim.explain` (one slide per feature, and one explainer built as
-the skill instructs), `node scripts/dev/video-check.mjs <deck>...` has
-PowerPoint export them as movies into `demo/render/video/` and extracts
-frames for a look (macOS only). `node scripts/dev/roundtrip-check.mjs
-<deck>...` has PowerPoint open each check deck (after `pptc verify
---strict`), save it as a presentation of its own and as a PDF in
-`demo/render/`, compares `pptc state --level full` of the deck and of
-PowerPoint's save (normalising only what PowerPoint rewrites: package,
-part names, ids, media names, comment times, the shown text of date and
-slide-number fields) and has pptc edit PowerPoint's save (macOS only).
+CI (GitHub Actions) runs lint, the test suite and the smoke apply on
+Linux, Windows and macOS with Node.js 20.
 
-The animation effect catalogue (`src/core/anim/catalogue.ts`) is
-generated, never edited: on macOS with Microsoft PowerPoint, a
-maintainer runs `node scripts/dev/anim-gen.mjs probe`, `gen` and
-`reopen` (PowerPoint creates one slide per effect x option in new
-presentations under the gitignored `demo/render/anim-gen/`, closing each
-after saving), then `node scripts/dev/anim-extract.mjs` (the catalogue
-and the oracle fixture `test/fixtures/anim/oracle.json`). Nothing of
-this runs at runtime or in CI.
+**Maintainer tools (`scripts/dev/`).** Not part of pptc, the skills or
+CI, never run at runtime; the generators and the PowerPoint checks need
+macOS with Microsoft PowerPoint, which they drive through AppleScript on
+presentations they create themselves (PowerPoint runs sandboxed, so they
+work in a gitignored folder of the working copy it was granted access to).
+
+- **The animation effect catalogue** (`src/core/anim/catalogue.ts`) is
+  generated, never edited: `node scripts/dev/anim-gen.mjs probe`, `gen`
+  and `reopen` (PowerPoint creates one slide per effect x option in new
+  presentations, closing each after saving), then
+  `node scripts/dev/anim-extract.mjs` (the catalogue and the oracle
+  fixture `test/fixtures/anim/oracle.json`); `anim-dump.mjs` dumps the
+  generated timings for inspection.
+- **The transition catalogue** (`src/core/anim/transition-catalogue.ts`)
+  is made the same way: `node scripts/dev/trans-gen.mjs gen` and
+  `reopen` (PowerPoint writes one slide per entry effect of its scripting
+  dictionary, plus durations and advances), then
+  `node scripts/dev/trans-extract.mjs` (the catalogue and
+  `test/fixtures/anim/transitions-oracle.json`).
+- **Check decks**: `node scripts/dev/anim-check.mjs`, `trans-check.mjs`
+  and `explain-check.mjs <out-dir>` build the check decks of the
+  animation ops, the transitions and Morph, and `anim.explain` (one slide
+  per feature, and one explainer built as the skill instructs) with the
+  built CLI on the neutral fixture.
+- **Video check**: `node scripts/dev/video-check.mjs <deck>...` has
+  PowerPoint export each deck as a movie and extracts frames and contact
+  sheets for a look (`video-frames.swift`, AVFoundation of the system).
+- **Round trip**: `node scripts/dev/roundtrip-check.mjs <deck>...` has
+  PowerPoint open each check deck (after `pptc verify --strict`), save it
+  as a presentation of its own and as a PDF, compares `pptc state --level
+  full` of the deck and of PowerPoint's save (normalising only what
+  PowerPoint rewrites: package, part names, ids, media names, comment
+  times, the shown text of date and slide-number fields) and has pptc
+  edit PowerPoint's save.
 
 ## Packaging & Distribution
 
-The plugin marketplace in this repo is the single distribution channel
-(Claude Code and the Claude app install from it directly); the pptc CLI is
-additionally published to npm. Per-skill ZIPs were retired in 1.0.6 -- the
-skills share `plugin/meta/control.md`, which a stand-alone skill folder
-cannot carry. In-house distributions that bundle company templates live in
-a downstream company repo that vendors this plugin and overlays its own
+Three channels, all with the neutral template only:
+
+- **Plugin marketplace** in this repo -- Claude Code and the Claude app
+  install the `ppt` plugin (both skills, the bundled pptc) from it
+  directly.
+- **GitHub release assets**, built by `npm run skill:zip`: `ppt.zip` and
+  `ppt-prepare.zip` (a stand-alone skill folder each; the shared
+  `plugin/meta/control.md` is inlined into its `SKILL.md`, since there is
+  no `../../meta` beside it) for upload into the Claude app, and
+  `ppt-skills-<version>.zip` (`skills/ppt`, `skills/ppt-prepare`,
+  `meta/control.md` -- the plugin layout) for marketplace owners.
+- **npm**: the pptc CLI as `@brusdeylins/pptc`.
+
+In-house distributions that bundle company templates live in a
+downstream company repo that vendors this plugin and overlays its own
 templates.
 
 Templates are richer with a sidecar: put `<name>.md` next to `<name>.potx`
