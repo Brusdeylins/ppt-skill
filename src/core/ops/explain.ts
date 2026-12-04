@@ -102,14 +102,19 @@ interface Actor {
     what: "move" | "highlight" | "dim" | "undim" | "arrive"
 }
 
+/**  the effect of a show or hide (or a send's entrance or exit) as
+     checked: the catalogue effect, its option, its duration (absent: the
+     effect's own)  */
+type VisibilityEffect = { effect: string, dir?: string, duration?: number }
+
 /**  an effect as a default or an item gives it  */
 type EffectGiven = { effect?: string | undefined, dir?: string | undefined, duration?: number | undefined } | undefined
 
 /**  the effect of a show or hide (or a send's entrance and exit) as given,
      checked against the catalogue: an effect given leaves the fallback's
      option and duration  */
-const visibilityEffect = (type: AnimType, given: EffectGiven, fallback: { effect: string, dir?: string, duration: number },
-    name: string): { effect: string, dir?: string, duration?: number } => {
+const visibilityEffect = (type: AnimType, given: EffectGiven, fallback: VisibilityEffect & { duration: number },
+    name: string): VisibilityEffect => {
     const effect = given?.effect ?? fallback.effect
     const dir = given?.dir ?? (given?.effect === undefined ? fallback.dir : undefined)
     const ref = findEffect(type, effect, dir)
@@ -125,8 +130,8 @@ const visibilityEffect = (type: AnimType, given: EffectGiven, fallback: { effect
 /**  the effect of one show or hide item: its own (`effect`, `dir`,
      `duration`: an effect of its own replaces the default one, an option
      or duration alone applies to it), else the default  */
-const itemEffect = (type: AnimType, item: ExplainTarget, given: EffectGiven, fallback: { effect: string, duration: number },
-    standard: { effect: string, dir?: string, duration?: number }, name: string): { effect: string, dir?: string, duration?: number } => {
+const itemEffect = (type: AnimType, item: ExplainTarget, given: EffectGiven, fallback: VisibilityEffect & { duration: number },
+    standard: VisibilityEffect, name: string): VisibilityEffect => {
     if (typeof item === "string" || Array.isArray(item) || (item.effect === undefined && item.dir === undefined && item.duration === undefined))
         return standard
     const own = item.effect !== undefined ? { effect: item.effect, dir: item.dir, duration: item.duration }
@@ -189,8 +194,11 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
 
     const planned: PlannedAnimStep[] = []
     const shows: Visibility[][] = []
-    /*  appended: the moves start where the sequence leaves the elements  */
-    const moved = op.mode === "append" ? priorMoves(ctx, entry, seq) : new Map<AnimElement, MoveEnd>()
+    /*  appended: the steps start from what the sequence leaves -- the
+        moves where it leaves the elements, visible and dimmed as it
+        leaves them  */
+    const prior = priorOf(ctx, entry, op.mode === "append" ? seq : null)
+    const moved = prior.moves
     const movers: { step: number, el: AnimElement, label: string }[] = []
     const actors: Actor[] = []
     const sent: { step: number, el: AnimElement, label: string }[] = []
@@ -280,9 +288,6 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
             throw err
         }
     })
-    /*  appended: the steps start from what the sequence leaves visible
-        and dimmed  */
-    const prior = op.mode === "append" ? priorVisibility(ctx, entry, seq) : { whole: new Map(), paras: new Map(), dimmed: new Map() }
     checkSent(sent, shows, [ ...movers.map((m) => ({ ...m, what: "move" as const })), ...actors ], prior)
     checkVisibility(shows, [ ...movers.map((m) => ({ ...m, what: "move" as const })), ...actors.filter((a) => a.what !== "undim") ], prior)
     checkDims(actors.filter((a) => a.what === "dim" || a.what === "undim"), prior)
@@ -303,26 +308,6 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
                 step.motion.from = end
         }
     return planned
-}
-
-/**
- *  Where the sequence the steps append to leaves the elements it moves,
- *  as the document leaves it so far (its effects as read, cleared and
- *  planned): by the last motion path of each whole element.
- *
- *  @param ctx - the plan context
- *  @param entry - the plan entry
- *  @param seq - the sequence
- *  @returns the end of each moved element's last motion path
- */
-const priorMoves = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq): Map<AnimElement, MoveEnd> => {
-    const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
-    const key = seq.kind === "main" ? "main" : seq.el
-    const moved = new Map<AnimElement, MoveEnd>()
-    for (const e of sequenceEffects(ctx, entry, found))
-        if (e.seq === key && e.part === null && e.move !== undefined)
-            moved.set(e.el, e.move)
-    return moved
 }
 
 /**  the paragraphs of a range  */
@@ -444,7 +429,7 @@ const arrivalOf = (ctx: PlanContext, entry: SlidePlanEntry, connector: AnimResol
  *          pulse on an end glued to nothing
  */
 const planSend = (ctx: PlanContext, entry: SlidePlanEntry, x: ExplainSend, fx: { duration: number, ease: Ease,
-    show: AnimStepEffect, hide: AnimStepEffect, pulse: number | undefined }, step: number,
+    show: VisibilityEffect, hide: VisibilityEffect, pulse: number | undefined }, step: number,
     sent: { step: number, el: AnimElement, label: string }[], actors: Actor[], helper: Context): Expanded[] => {
     const packet = moverOf(ctx, entry, x.el, "sends")
     if (sent.some((s) => s.step === step && same(s.el, packet.el)))
@@ -487,48 +472,54 @@ const planSend = (ctx: PlanContext, entry: SlidePlanEntry, x: ExplainSend, fx: {
     return out
 }
 
-/**  an effect of a show or hide as checked  */
-type AnimStepEffect = { effect: string, dir?: string, duration?: number }
-
-/**  what is visible as a sequence leaves it: elements and paragraphs
-     by whether its last show or hide of them is a show; elements by
-     whether its last transparency of them dims them  */
-interface Shown {
+/**  what the sequence the steps append to leaves: where its motion paths
+     leave the elements it moves (by the last motion path of each whole
+     element), the elements and paragraphs by whether its last show or
+     hide of them is a show, the elements by whether its last
+     transparency of them dims them  */
+interface Prior {
+    moves: Map<AnimElement, MoveEnd>
     whole: Map<AnimElement, boolean>
     paras: Map<AnimElement, Map<number, boolean>>
     dimmed: Map<AnimElement, boolean>
 }
 
 /**
- *  What a sequence leaves visible as the document leaves it so far (its
- *  effects as read, cleared and planned): the elements and paragraphs it
- *  shows or hides, by its last entrance or exit of them, and the
- *  elements it dims, by its last transparency of them. The paragraphs a
- *  planned `each` builds are left out (they are known when the text is
- *  written).
+ *  What the sequence the steps append to leaves, as the document leaves
+ *  it so far (its effects as read, cleared and planned), in one pass over
+ *  its effects: where its motion paths leave the elements, what it
+ *  leaves visible (the elements and paragraphs it shows or hides, by its
+ *  last entrance or exit of them) and dimmed (by its last transparency
+ *  of them). The paragraphs a planned `each` builds are left out (they
+ *  are known when the text is written).
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
- *  @param seq - the sequence
- *  @returns the visible state
+ *  @param seq - the sequence, null: none (mode replace)
+ *  @returns what it leaves
  */
-const priorVisibility = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq): Shown => {
+const priorOf = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq | null): Prior => {
+    const prior: Prior = { moves: new Map(), whole: new Map(), paras: new Map(), dimmed: new Map() }
+    if (seq === null)
+        return prior
     const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
     const key = seq.kind === "main" ? "main" : seq.el
-    const shown: Shown = { whole: new Map(), paras: new Map(), dimmed: new Map() }
-    const effects = sequenceEffects(ctx, entry, found).filter((x) => x.seq === key)
-    for (const e of effects)
+    for (const e of sequenceEffects(ctx, entry, found).filter((x) => x.seq === key)) {
+        if (e.part === null && e.move !== undefined)
+            prior.moves.set(e.el, e.move)
         if (e.dim !== undefined)
-            shown.dimmed.set(e.el, e.dim)
-    for (const e of effects.filter((x) => x.type === "entrance" || x.type === "exit"))
+            prior.dimmed.set(e.el, e.dim)
+        if (e.type !== "entrance" && e.type !== "exit")
+            continue
         if (e.part === null)
-            shown.whole.set(e.el, e.type === "entrance")
+            prior.whole.set(e.el, e.type === "entrance")
         else if ("paragraph" in e.part && e.part.paragraph !== "each") {
-            const map = shown.paras.get(e.el) ?? new Map<number, boolean>()
-            shown.paras.set(e.el, map)
+            const map = prior.paras.get(e.el) ?? new Map<number, boolean>()
+            prior.paras.set(e.el, map)
             map.set(e.part.paragraph, e.type === "entrance")
         }
-    return shown
+    }
+    return prior
 }
 
 /**
@@ -545,7 +536,7 @@ const priorVisibility = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAn
  *                 (elements and paragraphs it shows or hides)
  *  @throws PptcError E_SCHEMA naming the step and the element
  */
-const checkVisibility = (steps: Visibility[][], actors: Actor[], prior: Shown): void => {
+const checkVisibility = (steps: Visibility[][], actors: Actor[], prior: Prior): void => {
     const all = steps.flat()
     const fail = (i: number, message: string): never => {
         throw new PptcError("E_SCHEMA", `steps[${i}]: ${message}`)
@@ -628,7 +619,7 @@ const VERBS: Readonly<Record<Actor["what"], string>> = { move: "moves it", highl
  *  @param prior - what the sequence the steps append to leaves visible
  *  @throws PptcError E_SCHEMA naming the step and the element
  */
-const checkSent = (sent: { step: number, el: AnimElement, label: string }[], shows: Visibility[][], actors: Actor[], prior: Shown): void => {
+const checkSent = (sent: { step: number, el: AnimElement, label: string }[], shows: Visibility[][], actors: Actor[], prior: Prior): void => {
     const sends = new Map(sent.map((s) => [ s.el, s ]))
     const others = [ ...shows.flatMap((step, i) => step.map((v) => ({ step: i, el: v.el, label: v.label, what: v.action }))), ...actors ]
         .sort((a, b) => a.step - b.step)
@@ -654,7 +645,7 @@ const checkSent = (sent: { step: number, el: AnimElement, label: string }[], sho
  *  @param prior - what the sequence the steps append to leaves dimmed
  *  @throws PptcError E_SCHEMA naming the step and the element
  */
-const checkDims = (actions: Actor[], prior: Shown): void => {
+const checkDims = (actions: Actor[], prior: Prior): void => {
     const dimmed = new Map(prior.dimmed)
     const steps = new Map<number, AnimElement[]>()
     for (const a of actions) {

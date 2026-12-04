@@ -45100,7 +45100,8 @@ var expand = (ctx, entry, op, seq, helper) => {
   };
   const planned = [];
   const shows2 = [];
-  const moved = op.mode === "append" ? priorMoves(ctx, entry, seq) : /* @__PURE__ */ new Map();
+  const prior = priorOf(ctx, entry, op.mode === "append" ? seq : null);
+  const moved = prior.moves;
   const movers = [];
   const actors = [];
   const sent = [];
@@ -45208,7 +45209,6 @@ var expand = (ctx, entry, op, seq, helper) => {
       throw err;
     }
   });
-  const prior = op.mode === "append" ? priorVisibility(ctx, entry, seq) : { whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map(), dimmed: /* @__PURE__ */ new Map() };
   checkSent(sent, shows2, [...movers.map((m) => ({ ...m, what: "move" })), ...actors], prior);
   checkVisibility(shows2, [...movers.map((m) => ({ ...m, what: "move" })), ...actors.filter((a) => a.what !== "undim")], prior);
   checkDims(actors.filter((a) => a.what === "dim" || a.what === "undim"), prior);
@@ -45223,15 +45223,6 @@ var expand = (ctx, entry, op, seq, helper) => {
         step.motion.from = end;
     }
   return planned;
-};
-var priorMoves = (ctx, entry, seq) => {
-  const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
-  const key = seq.kind === "main" ? "main" : seq.el;
-  const moved = /* @__PURE__ */ new Map();
-  for (const e of sequenceEffects(ctx, entry, found))
-    if (e.seq === key && e.part === null && e.move !== void 0)
-      moved.set(e.el, e.move);
-  return moved;
 };
 var range2 = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
 var moverOf = (ctx, entry, address, what) => {
@@ -45350,23 +45341,28 @@ var planSend = (ctx, entry, x, fx, step, sent, actors, helper) => {
   }
   return out;
 };
-var priorVisibility = (ctx, entry, seq) => {
+var priorOf = (ctx, entry, seq) => {
+  const prior = { moves: /* @__PURE__ */ new Map(), whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map(), dimmed: /* @__PURE__ */ new Map() };
+  if (seq === null)
+    return prior;
   const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
   const key = seq.kind === "main" ? "main" : seq.el;
-  const shown = { whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map(), dimmed: /* @__PURE__ */ new Map() };
-  const effects = sequenceEffects(ctx, entry, found).filter((x) => x.seq === key);
-  for (const e of effects)
+  for (const e of sequenceEffects(ctx, entry, found).filter((x) => x.seq === key)) {
+    if (e.part === null && e.move !== void 0)
+      prior.moves.set(e.el, e.move);
     if (e.dim !== void 0)
-      shown.dimmed.set(e.el, e.dim);
-  for (const e of effects.filter((x) => x.type === "entrance" || x.type === "exit"))
+      prior.dimmed.set(e.el, e.dim);
+    if (e.type !== "entrance" && e.type !== "exit")
+      continue;
     if (e.part === null)
-      shown.whole.set(e.el, e.type === "entrance");
+      prior.whole.set(e.el, e.type === "entrance");
     else if ("paragraph" in e.part && e.part.paragraph !== "each") {
-      const map2 = shown.paras.get(e.el) ?? /* @__PURE__ */ new Map();
-      shown.paras.set(e.el, map2);
+      const map2 = prior.paras.get(e.el) ?? /* @__PURE__ */ new Map();
+      prior.paras.set(e.el, map2);
       map2.set(e.part.paragraph, e.type === "entrance");
     }
-  return shown;
+  }
+  return prior;
 };
 var checkVisibility = (steps, actors, prior) => {
   const all2 = steps.flat();
