@@ -50,6 +50,12 @@
 **  edited, glued, grouped anew, explained; a layout change after the
 **  regroups; a formed group removed; slide.morph changes to a group),
 **  pinned like the group scenario plus the animations `state` reads.
+**  Phase 7 (an entry of its own): sends with rings and pulses, dims and
+**  undims, a show item with an effect of its own, a move along a curved
+**  connector at one speed, a trigger's ring helper, an append with a
+**  recoloured ring, the rings of earlier applies removed with their
+**  packet -- pinned like phase 4 plus the frames of the packets, the
+**  token and the ring helpers.
 **  Updated once in 1.3 for
 **  Decision D: chart package hashes only (the chart workbooks lost the
 **  table part no sheet lists); the comments entry once for the copy's
@@ -345,6 +351,64 @@ describe("golden 1.3 features", () => {
                 const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
                 slides.push({ timing: /<p:timing>.*<\/p:timing>/s.exec(xml)?.[0] ?? null, animations: slide.animations ?? null,
                     token: slide.shapes.find((sh) => sh.name.startsWith("Paket"))?.frame ?? null, notes: slide.notes })
+            }
+            prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
+        }
+        expect(JSON.parse(JSON.stringify(prints).replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "-*")))
+            .toMatchSnapshot()
+    }, 120000)
+
+    /*  phase 7: richer explainers -- sends with rings and pulses, dims,
+        an item's own effect, a curved connector, linear motion, a
+        trigger's ring helper, an append, the rings of earlier applies
+        removed with their packet  */
+    it("explains with sends, rings, dims, item effects, curves and ease on an empty deck from the fixture", async () => {
+        mkdirSync(TMP, { recursive: true })
+        const deck = path.join(TMP, "features-1-3-explain-2.pptx")
+        writeFileSync(deck, await buildEmptyDeck(FIXTURE))
+        const steps: Step[] = [
+            { ops: [ { op: "slide.add", layout: "DEFAULT", ref: "d", notes: "Der Weg einer Anfrage." } ], craft: true },
+            { ops: [
+                { op: "el.add", slide: "0", elements: [
+                    { type: "shape", name: "Web", shape: "rect", frame: { x: 8.5, y: 1, w: 1.8, h: 0.9 }, text: "Web", fill: "accent1" },
+                    { type: "shape", name: "App", shape: "rect", frame: { x: 11, y: 1, w: 1.8, h: 0.9 }, text: "App", fill: "accent1" },
+                    { type: "shape", name: "Daten", shape: "roundRect", frame: { x: 11, y: 4, w: 1.8, h: 1.2 }, text: "DB", fill: "accent3" },
+                    { type: "connector", name: "Anfrage", from: { el: "Web", side: "right" }, to: { el: "App", side: "left" } },
+                    { type: "connector", name: "Kurve", from: { el: "Web", side: "bottom" }, to: { el: "Daten", side: "left" },
+                        route: "curved" },
+                    { type: "shape", name: "Paket", shape: "roundRect", frame: { x: 10, y: 0.5, w: 1.2, h: 0.3 }, text: "GET /",
+                        fill: "accent2" },
+                    { type: "shape", name: "Punkt", shape: "ellipse", frame: { x: 12.4, y: 0.5, w: 0.2, h: 0.2 }, fill: "accent4" },
+                    { type: "shape", name: "Token", shape: "ellipse", frame: { x: 8, y: 6.5, w: 0.3, h: 0.3 }, fill: "accent2" },
+                    { type: "shape", name: "Balken", shape: "rect", frame: { x: 8.5, y: 6.9, w: 4, h: 0.2 }, fill: "accent5" }
+                ] },
+                { op: "anim.explain", slide: "0", mode: "replace", steps: [
+                    { send: { el: "Paket", along: "Anfrage" }, highlight: { el: "App" }, say: "Die Anfrage geht los." },
+                    { show: [ { el: "Balken", effect: "wipe", dir: "left", duration: 1 } ], dim: [ "Web", "Box" ], say: "Es lädt." },
+                    { move: { el: "Token", along: "Kurve", ease: "linear" }, undim: [ "Web" ] },
+                    { send: { el: "Paket", along: "Kurve", arrive: "pulse" }, wait: 0.5, say: "Die DB antwortet." }
+                ] }
+            ] },
+            { ops: [ { op: "anim.explain", slide: "0", on: { click: "Kreis" }, mode: "replace", steps: [
+                { send: { el: "Punkt", along: "Anfrage", reverse: true }, say: "Ein Klick." } ] } ] },
+            { ops: [ { op: "anim.explain", slide: "0", mode: "append", defaults: { move: { ease: "linear" }, send: { ripple: { color: "00B050" } } },
+                steps: [ { send: { el: "Paket", along: "Anfrage", reverse: true }, say: "Zurück." } ] } ] },
+            { ops: [ { op: "el.rm", slide: "0", name: "Paket" }, { op: "slide.copy", slide: "0" } ] }
+        ]
+        const prints: unknown[] = []
+        for (const step of steps) {
+            const result = await executeOps(deck, { ops: step.ops } as never, opts)
+            if (step.craft === true)
+                await craftDiagram(deck, 0)
+            await expectIntact(deck)
+            const state = await readDeckState(await DeckArchive.open(deck))
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            const slides: unknown[] = []
+            for (const slide of state.slides) {
+                const xml = await (zip.file(slide.part) as JSZip.JSZipObject).async("string")
+                slides.push({ timing: /<p:timing>.*<\/p:timing>/s.exec(xml)?.[0] ?? null, animations: slide.animations ?? null,
+                    frames: slide.shapes.filter((sh) => /^(Token|Paket|Punkt|PptcRipple)/.test(sh.name))
+                        .map((sh) => ({ name: maskName(sh.name), frame: sh.frame, border: sh.border ?? null })), notes: slide.notes })
             }
             prints.push({ ops: step.ops, warnings: result.warnings.map((w) => w.code), slides, fingerprint: await fingerprint(deck) })
         }

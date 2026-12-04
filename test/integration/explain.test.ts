@@ -959,6 +959,85 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    describe("along a flipped, rotated and grouped curved connector: the path from glued site to glued site, the ring at the arrival's centre", () => {
+        /**  the absolute start and end of a path (inches) drawn from an
+             element's centre  */
+        const ends = (path: string, centre: { x: number, y: number }): { x: number, y: number }[] => {
+            const v = path.replace(/ E$/, "").split(" ").filter((t) => !/^[MLC]$/.test(t)).map(Number)
+            return [ [ v[0], v[1] ], [ v.at(-2), v.at(-1) ] ].map(([ x, y ]) => ({ x: centre.x + (x as number) * w, y: centre.y + (y as number) * h }))
+        }
+        const close = (got: { x: number, y: number }[], want: { x: number, y: number }[]): void => {
+            expect(got).toHaveLength(want.length)
+            got.forEach((p, i) => {
+                expect(p.x).toBeCloseTo(want[i]?.x as number, 3)
+                expect(p.y).toBeCloseTo(want[i]?.y as number, 3)
+            })
+        }
+        /**  where the ring helper's jump ends (its centre on the slide)  */
+        const ringAt = async (main: AnimStepInfo[]): Promise<{ x: number, y: number }> => {
+            const ring = (await shapesOf(0)).find((sh) => sh.name === "PptcRipple")
+            const centre = { x: (ring?.frame?.x ?? 0) + 0.15, y: (ring?.frame?.y ?? 0) + 0.15 }
+            return ends(main.find((s) => s.target === "PptcRipple" && s.type === "path")?.path as string, centre)[1] as { x: number, y: number }
+        }
+        const steps = (along: unknown): unknown[] => [ { send: { el: "Paket", along } }, { move: { el: "Token", along } } ]
+
+        it("flipped: from the DB's left side back to the client's bottom", async () => {
+            await apply(deck, [ packet, { op: "el.add", slide: "0", elements: [ { type: "connector", name: "Zurueck",
+                from: { el: "DB", side: "left" }, to: { el: "Client", side: "bottom" }, route: "curved" } ] },
+            { op: "anim.explain", slide: "0", mode: "replace", steps: steps("Zurueck") } ])
+            const doc = await slideDoc(deck, 0)
+            const xfrm = firstElement(shapeNamed(doc, "Zurueck"), "a:xfrm") as Element
+            expect([ xfrm.getAttribute("flipH"), xfrm.getAttribute("flipV") ]).toEqual([ "1", "1" ])
+            const main = (await animsOf(0)).main
+            const paths = main.filter((s) => s.type === "path" && s.target !== "PptcRipple").map((s) => s.path as string)
+            close(ends(paths[0] as string, { x: 4, y: 2.15 }), [ { x: 9, y: 4.5 }, { x: 2, y: 3 } ])
+            /*  the token put on the start: its centre at the DB's left side  */
+            expect(offOf(doc, "Token")).toEqual({ x: 8.85, y: 4.35 })
+            close(ends(paths[1] as string, { x: 9, y: 4.5 }), [ { x: 9, y: 4.5 }, { x: 2, y: 3 } ])
+            /*  the ring at the client's centre  */
+            close([ await ringAt(main) ], [ { x: 2, y: 2.5 } ])
+            expect(await verifyFile(deck)).toEqual([])
+        })
+
+        it("rotated: leaving the client downwards, entering the DB from the left (a quarter turn)", async () => {
+            await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: steps("Bogen") } ])
+            const doc = await slideDoc(deck, 0)
+            expect(Number((firstElement(shapeNamed(doc, "Bogen"), "a:xfrm") as Element).getAttribute("rot") ?? "0") % 21600000).not.toBe(0)
+            const main = (await animsOf(0)).main
+            const paths = main.filter((s) => s.type === "path" && s.target !== "PptcRipple").map((s) => s.path as string)
+            close(ends(paths[0] as string, { x: 4, y: 2.15 }), [ { x: 2, y: 3 }, { x: 9, y: 4.5 } ])
+            expect(offOf(doc, "Token")).toEqual({ x: 1.85, y: 2.85 })
+            close(ends(paths[1] as string, { x: 2, y: 3 }), [ { x: 2, y: 3 }, { x: 9, y: 4.5 } ])
+            /*  the ring at the DB's centre  */
+            close([ await ringAt(main) ], [ { x: 10, y: 4.5 } ])
+            expect(await verifyFile(deck)).toEqual([])
+        })
+
+        it("grouped, the group scaled: the sites and the arrival where the group shows them", async () => {
+            await apply(deck, [ packet, { op: "el.group", slide: "0", els: [ "Client", "DB", "Bogen" ], name: "Gruppe" } ])
+            /*  the group shows its children 1.2 times their size  */
+            let map = (p: { x: number, y: number }): { x: number, y: number } => p
+            await craftSlide(deck, 0, (xml) => {
+                const at = xml.indexOf("name=\"Gruppe\"")
+                const grp = xml.slice(xml.indexOf("<a:xfrm", at), xml.indexOf("</a:xfrm>", at))
+                const num = (tag: string, a: string): number => Number(new RegExp(`<a:${tag} [^>]*${a}="(-?\\d+)"`).exec(grp)?.[1])
+                const [ ox, oy, cx, cy, chx, chy ] = [ num("off", "x"), num("off", "y"), num("ext", "cx"), num("ext", "cy"), num("chOff", "x"),
+                    num("chOff", "y") ]
+                map = (p) => ({ x: (ox + (p.x * 914400 - chx) * 1.2) / 914400, y: (oy + (p.y * 914400 - chy) * 1.2) / 914400 })
+                const scaled = grp.replace(`<a:ext cx="${cx}" cy="${cy}"/>`, `<a:ext cx="${Math.round(cx * 1.2)}" cy="${Math.round(cy * 1.2)}"/>`)
+                return xml.replace(grp, scaled)
+            })
+            await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: steps([ "Gruppe", "Bogen" ]) } ])
+            const main = (await animsOf(0)).main
+            const paths = main.filter((s) => s.type === "path" && s.target !== "PptcRipple").map((s) => s.path as string)
+            const [ from, to ] = [ map({ x: 2, y: 3 }), map({ x: 9, y: 4.5 }) ]
+            close(ends(paths[0] as string, { x: 4, y: 2.15 }), [ from, to ])
+            close(ends(paths[1] as string, from), [ from, to ])
+            close([ await ringAt(main) ], [ map({ x: 10, y: 4.5 }) ])
+            expect(await verifyFile(deck)).toEqual([])
+        })
+    })
+
     it("rings at the end point of a connector glued to nothing there", async () => {
         await apply(deck, [ packet, { op: "el.add", slide: "0", elements: [ { type: "connector", name: "Frei", from: { el: "Client", side: "bottom" },
             to: [ 2, 4.5 ] } ] }, { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Frei" } } ] } ])
@@ -1095,6 +1174,15 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
             expect(await append([ { show: [ "DB" ] }, step ])).toMatchObject({ code: "E_SCHEMA",
                 message: expect.stringMatching(/steps\[1\]: 'Paket-[^']*' is sent in the sequence appended to -- an element that is sent is only ever sent .*leave it out of '(show|hide|move|highlight|dim)'/) })
         expect(await append([ { send: { el: "Paket", along: "Query", arrive: "pulse" } } ])).toBeNull()
+        /*  sent again: from Query's start (the server's right side, 7/2.5),
+            the packet's frame where it is, the earlier send kept  */
+        const main = (await animsOf(0)).main
+        expect(short(main)).toEqual([ "click entrance:zoom Paket", "with path:lineRight Paket", "with exit:zoom Paket",
+            "with entrance:appear PptcRipple", "with path:lineRight PptcRipple", "with emphasis:growShrink PptcRipple",
+            "with exit:fade PptcRipple", "click entrance:zoom Paket", "with path:lineRight Paket", "with exit:zoom Paket",
+            "with emphasis:flashBulb DB" ])
+        expect(main[8]?.path).toBe(`M ${f(3, w)} ${f(0.35, h)} L ${f(6, w)} ${f(0.35, h)} L ${f(6, w)} ${f(1.85, h)} E`)
+        expect(offOf(await slideDoc(deck, 0), "Paket")).toEqual({ x: 3.2, y: 2 })
         /*  so in one document  */
         expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] },
             { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "Paket" ] } ] } ]))
