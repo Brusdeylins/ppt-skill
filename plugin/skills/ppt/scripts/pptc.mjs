@@ -44262,16 +44262,19 @@ var emptyPlaceholder = (entry, sh) => {
 };
 var insetOf = (margin) => margin === void 0 ? [0.1, 0.05, 0.1, 0.05] : typeof margin === "number" ? [margin, margin, margin, margin] : margin;
 var sizeOf = (text, size) => Math.max(size ?? 18, ...richTextSizes(text));
-var textArea = (entry, below, box) => {
+var textArea = (ctx, entry, below, box) => {
   if ("id" in below) {
     if (below.placeholderIdx !== null || below.type !== "shape" && below.type !== "textbox" || below.textDirection !== void 0 || (below.columns ?? 1) > 1)
       return box;
-    const text = entry.edits.findLast((e) => e.name === below.name && e.set.text !== void 0)?.set.text ?? below.text ?? "";
+    const set2 = entry.edits.findLast((e) => e.name === below.name && e.set.text !== void 0)?.set.text;
+    const part = entry.source.kind === "self" ? entry.source.part : null;
+    const facts = set2 !== void 0 ? void 0 : ctx.deck.slides.find((s) => s.part === part)?.textFacts?.[below.id];
+    const text = set2 ?? below.text ?? "";
     return textBox(box, {
       lines: richTextToPlain(text),
-      sizePt: sizeOf(text, below.fontSize),
+      sizePt: facts?.sizePt ?? sizeOf(text, below.fontSize),
       anchor: below.valign ?? "top",
-      align: null,
+      align: facts?.align ?? null,
       inset: insetOf(below.margin)
     }, 1 / 72);
   }
@@ -44306,7 +44309,7 @@ var coveredText = (ctx, entry, target, frame) => {
       name = found.name;
       const frame2 = plannedFrame(entry, below, sh.frame ?? inherited);
       const parts = frame2 === null || sh.type !== "group" ? null : textParts(entry, existingShapes(ctx, entry), found, frame2);
-      boxes = frame2 === null ? [] : parts === null ? [textArea(entry, sh, frame2)] : parts.filter((p2) => !("id" in p2.element) || p2.element.type !== "other").map((p2) => textArea(entry, p2.element, p2.frame));
+      boxes = frame2 === null ? [] : parts === null ? [textArea(ctx, entry, sh, frame2)] : parts.filter((p2) => !("id" in p2.element) || p2.element.type !== "other").map((p2) => textArea(ctx, entry, p2.element, p2.frame));
     } else if ("band" in below) {
       name = below.name;
       boxes = [below.frame];
@@ -44315,7 +44318,7 @@ var coveredText = (ctx, entry, target, frame) => {
         continue;
       name = below.name ?? below.spec.type;
       const frame2 = specFrame(below.spec);
-      boxes = frame2 === null ? [] : [textArea(entry, below.spec, frame2)];
+      boxes = frame2 === null ? [] : [textArea(ctx, entry, below.spec, frame2)];
     }
     if (boxes.some((box) => box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null))
       covered2.push(name);
@@ -48710,6 +48713,517 @@ var focusOf = (crop) => {
   return focus.x === 0.5 && focus.y === 0.5 ? null : focus;
 };
 
+// src/engine/text.ts
+var HLINK_ATTR = "pptc-hlink";
+var setClickLink = (shape, target) => {
+  const cNvPr = firstElement(shape, "p:cNvPr");
+  if (cNvPr === null)
+    return;
+  for (const old of childrenOf(cNvPr, ["a:hlinkClick"]))
+    cNvPr.removeChild(old);
+  if (target === null || target === "")
+    return;
+  const hlink = shape.ownerDocument.createElementNS(NS_A, "a:hlinkClick");
+  hlink.setAttribute(HLINK_ATTR, target);
+  cNvPr.insertBefore(hlink, cNvPr.firstChild);
+};
+var toParagraphs = (text) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
+var BASELINE = { superscript: 3e4, subscript: -25e3 };
+var RPR_ORDER = [
+  "a:ln",
+  "a:noFill",
+  "a:solidFill",
+  "a:gradFill",
+  "a:blipFill",
+  "a:pattFill",
+  "a:grpFill",
+  "a:effectLst",
+  "a:effectDag",
+  "a:highlight",
+  "a:uLnTx",
+  "a:uLn",
+  "a:uFillTx",
+  "a:uFill",
+  "a:latin",
+  "a:ea",
+  "a:cs",
+  "a:sym",
+  "a:hlinkClick",
+  "a:hlinkMouseOver",
+  "a:rtl",
+  "a:extLst"
+];
+var PPR_ORDER = [
+  "a:lnSpc",
+  "a:spcBef",
+  "a:spcAft",
+  "a:buClrTx",
+  "a:buClr",
+  "a:buSzTx",
+  "a:buSzPct",
+  "a:buSzPts",
+  "a:buFontTx",
+  "a:buFont",
+  "a:buNone",
+  "a:buAutoNum",
+  "a:buChar",
+  "a:buBlip",
+  "a:tabLst",
+  "a:defRPr",
+  "a:extLst"
+];
+var RUN_FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
+var BULLETS = ["a:buNone", "a:buAutoNum", "a:buChar", "a:buBlip"];
+var BULLET_INDENT = 342900;
+var place = (parent, child, order, replaces) => {
+  for (const old of childrenOf(parent, replaces))
+    parent.removeChild(old);
+  const rank = order.indexOf(child.nodeName);
+  parent.insertBefore(child, childrenOf(parent, order.slice(rank + 1))[0] ?? null);
+};
+var applyRunFormat = (doc, rPr, run, merge2) => {
+  if (run.bold !== void 0)
+    rPr.setAttribute("b", run.bold ? "1" : "0");
+  if (run.italic !== void 0)
+    rPr.setAttribute("i", run.italic ? "1" : "0");
+  if (run.underline === true)
+    rPr.setAttribute("u", "sng");
+  else if (run.underline === false && merge2)
+    rPr.setAttribute("u", "none");
+  if (run.strike !== void 0)
+    rPr.setAttribute("strike", run.strike ? "sngStrike" : "noStrike");
+  const baseline = Number(rPr.getAttribute("baseline") ?? "0");
+  if (run.superscript === true)
+    rPr.setAttribute("baseline", String(BASELINE.superscript));
+  else if (run.subscript === true)
+    rPr.setAttribute("baseline", String(BASELINE.subscript));
+  else if (run.superscript === false && baseline > 0 || run.subscript === false && baseline < 0)
+    rPr.removeAttribute("baseline");
+  if (run.size !== void 0)
+    rPr.setAttribute("sz", String(Math.round(run.size * 100)));
+  if (run.charSpacing !== void 0)
+    rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)));
+  if (run.caps !== void 0)
+    rPr.setAttribute("cap", run.caps);
+  if (run.color !== void 0) {
+    const fill = doc.createElementNS(NS_A, "a:solidFill");
+    fill.appendChild(colorElement(doc, run.color));
+    place(rPr, fill, RPR_ORDER, RUN_FILLS);
+  }
+  if (run.highlight !== void 0) {
+    const highlight = doc.createElementNS(NS_A, "a:highlight");
+    highlight.appendChild(colorElement(doc, run.highlight));
+    place(rPr, highlight, RPR_ORDER, ["a:highlight"]);
+  }
+  if (run.font !== void 0) {
+    const latin = doc.createElementNS(NS_A, "a:latin");
+    latin.setAttribute("typeface", run.font);
+    place(rPr, latin, RPR_ORDER, ["a:latin"]);
+  }
+  if (run.hyperlink !== void 0) {
+    const hlink = doc.createElementNS(NS_A, "a:hlinkClick");
+    hlink.setAttribute(HLINK_ATTR, run.hyperlink);
+    place(rPr, hlink, RPR_ORDER, ["a:hlinkClick"]);
+  }
+  return rPr;
+};
+var buildRunProps = (doc, run, lang) => {
+  const rPr = doc.createElementNS(NS_A, "a:rPr");
+  rPr.setAttribute("lang", run.lang ?? lang);
+  return applyRunFormat(doc, rPr, run, false);
+};
+var runFormatted = (run) => [
+  run.bold,
+  run.italic,
+  run.underline,
+  run.strike,
+  run.superscript,
+  run.subscript,
+  run.size,
+  run.font,
+  run.color,
+  run.highlight,
+  run.hyperlink,
+  run.charSpacing,
+  run.caps
+].some((v) => v !== void 0);
+var keptRunProps = (doc, kept, lang, deckLang2) => {
+  const rPr = doc.createElementNS(NS_A, "a:rPr");
+  for (let i = 0; i < kept.attributes.length; i++) {
+    const attr = kept.attributes.item(i);
+    if (attr !== null && attr.name !== "err")
+      rPr.setAttribute(attr.name, attr.value);
+  }
+  for (const child of childrenOf(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
+    rPr.appendChild(doc.importNode(child, true));
+  rPr.setAttribute("lang", lang ?? kept.getAttribute("lang") ?? deckLang2);
+  return rPr;
+};
+var breakProps = (rPr) => {
+  const props = rPr.cloneNode(true);
+  for (const link of childrenOf(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
+    props.removeChild(link);
+  return props;
+};
+var buildRun = (doc, run, lang, kept = null, own2) => {
+  const rPr = kept?.rPr === null || kept?.rPr === void 0 ? buildRunProps(doc, run, run.lang ?? own2 ?? lang) : runFormatted(run) ? applyRunFormat(doc, keptRunProps(doc, kept.rPr, run.lang ?? own2, lang), run, true) : keptRunProps(doc, kept.rPr, run.lang ?? own2, lang);
+  const pieces = run.text.split("\v");
+  const out = [];
+  pieces.forEach((piece, i) => {
+    if (i > 0) {
+      const br = doc.createElementNS(NS_A, "a:br");
+      br.appendChild(breakProps(rPr));
+      out.push(br);
+    }
+    if (piece === "" && pieces.length > 1)
+      return;
+    const r = doc.createElementNS(NS_A, "a:r");
+    r.appendChild(rPr.cloneNode(true));
+    const t = doc.createElementNS(NS_A, "a:t");
+    t.appendChild(doc.createTextNode(piece));
+    r.appendChild(t);
+    out.push(r);
+  });
+  return out;
+};
+var spacing = (doc, tag2, unit2, val) => {
+  const el = doc.createElementNS(NS_A, tag2);
+  const v = doc.createElementNS(NS_A, unit2);
+  v.setAttribute("val", String(Math.round(val)));
+  el.appendChild(v);
+  return el;
+};
+var paragraphRun = (p2) => ({
+  text: p2.text ?? "",
+  ...p2.bold !== void 0 && { bold: p2.bold },
+  ...p2.italic !== void 0 && { italic: p2.italic },
+  ...p2.underline !== void 0 && { underline: p2.underline },
+  ...p2.strike !== void 0 && { strike: p2.strike },
+  ...p2.superscript !== void 0 && { superscript: p2.superscript },
+  ...p2.subscript !== void 0 && { subscript: p2.subscript },
+  ...p2.size !== void 0 && { size: p2.size },
+  ...p2.font !== void 0 && { font: p2.font },
+  ...p2.color !== void 0 && { color: p2.color },
+  ...p2.highlight !== void 0 && { highlight: p2.highlight },
+  ...p2.charSpacing !== void 0 && { charSpacing: p2.charSpacing },
+  ...p2.caps !== void 0 && { caps: p2.caps }
+});
+var runsOf = (p2) => p2.runs?.map((r) => ({ ...paragraphRun(p2), ...r })) ?? [paragraphRun(p2)];
+var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
+var ownListStyle = (shape) => {
+  const txBody = shape === null ? null : childrenOf(shape, ["p:txBody"])[0] ?? null;
+  return txBody === null ? null : childrenOf(txBody, ["a:lstStyle"])[0] ?? null;
+};
+var placeholdersOf = (doc) => {
+  const tree = doc === null ? null : firstElement(doc, "p:spTree");
+  return (tree === null ? [] : childrenOf(tree, ["p:sp"])).flatMap((sp) => {
+    const ph = firstElement(sp, "p:ph");
+    return ph === null ? [] : [{ sp, ph }];
+  });
+};
+var placeholderListStyle = (shape, layout, master) => {
+  const ph = firstElement(shape, "p:ph");
+  const type = ph?.getAttribute("type") ?? "obj";
+  const idx = ph?.getAttribute("idx") ?? "0";
+  const typeOf = (el) => el.getAttribute("type") ?? "obj";
+  const inLayout = placeholdersOf(layout);
+  const layoutSp = (inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx && typeOf(p2.ph) === type) ?? inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx) ?? inLayout.find((p2) => typeOf(p2.ph) === type))?.sp ?? null;
+  const kind = ["title", "ctrTitle"].includes(type) ? "title" : ["dt", "ftr", "sldNum", "hdr"].includes(type) ? type : "body";
+  const masterSp = placeholdersOf(master).find((p2) => typeOf(p2.ph) === kind)?.sp ?? null;
+  const txStyles = master === null ? null : firstElement(master, "p:txStyles");
+  const textStyle = txStyles === null ? null : childrenOf(txStyles, [
+    kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
+  ])[0] ?? null;
+  return chainedListStyle([ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle]);
+};
+var notesListStyle = (shape, master) => {
+  const masterSp = placeholdersOf(master).find((p2) => p2.ph.getAttribute("type") === "body")?.sp ?? null;
+  return chainedListStyle([ownListStyle(shape), ownListStyle(masterSp), master === null ? null : firstElement(master, "p:notesStyle")]);
+};
+var chainedListStyle = (chain) => (lvl) => {
+  const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
+  const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== void 0);
+  const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
+  return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
+};
+var applyBullet = (doc, pPr, bullet, style) => {
+  if (bullet === false) {
+    place(pPr, doc.createElementNS(NS_A, "a:buNone"), PPR_ORDER, BULLETS);
+    return;
+  }
+  if (pPr.hasAttribute("indent") ? Number(pPr.getAttribute("indent")) >= 0 : !style.hanging) {
+    if (style.hanging) {
+      pPr.removeAttribute("marL");
+      pPr.removeAttribute("indent");
+    } else if (!style.bullet) {
+      pPr.setAttribute("marL", String(BULLET_INDENT * (Number(pPr.getAttribute("lvl") ?? "0") + 1)));
+      pPr.setAttribute("indent", String(-BULLET_INDENT));
+    }
+  }
+  if (bullet === "number") {
+    const num = doc.createElementNS(NS_A, "a:buAutoNum");
+    num.setAttribute("type", "arabicPeriod");
+    place(pPr, num, PPR_ORDER, BULLETS);
+    return;
+  }
+  for (const old of childrenOf(pPr, ["a:buNone", "a:buAutoNum"]))
+    pPr.removeChild(old);
+  if (style.bullet)
+    return;
+  if (childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+    return;
+  if (childrenOf(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
+    const size = doc.createElementNS(NS_A, "a:buSzPct");
+    size.setAttribute("val", "100000");
+    place(pPr, size, PPR_ORDER, []);
+  }
+  const char = doc.createElementNS(NS_A, "a:buChar");
+  char.setAttribute("char", "\u2022");
+  place(pPr, char, PPR_ORDER, []);
+};
+var TAB_ALIGN = { left: "l", center: "ctr", right: "r", decimal: "dec" };
+var applyParagraphLayout = (pPr, p2) => {
+  const doc = pPr.ownerDocument;
+  if (p2.indent !== void 0)
+    pPr.setAttribute("marL", String(inchToEmu(p2.indent)));
+  if (p2.firstLine !== void 0)
+    pPr.setAttribute("indent", String(inchToEmu(p2.firstLine)));
+  if (p2.tabs !== void 0) {
+    const list = doc.createElementNS(NS_A, "a:tabLst");
+    for (const stop of p2.tabs) {
+      const tab = doc.createElementNS(NS_A, "a:tab");
+      tab.setAttribute("pos", String(inchToEmu(stop.pos)));
+      tab.setAttribute("algn", TAB_ALIGN[stop.align ?? "left"]);
+      list.appendChild(tab);
+    }
+    place(pPr, list, PPR_ORDER, ["a:tabLst"]);
+  }
+};
+var setColumns = (txBody, columns, gap) => {
+  const bodyPr = childrenOf(txBody, ["a:bodyPr"])[0];
+  if (bodyPr === void 0)
+    return;
+  if (columns !== void 0) {
+    if (columns === 1)
+      bodyPr.removeAttribute("numCol");
+    else
+      bodyPr.setAttribute("numCol", String(columns));
+  }
+  if (gap !== void 0) {
+    if (gap === 0)
+      bodyPr.removeAttribute("spcCol");
+    else
+      bodyPr.setAttribute("spcCol", String(inchToEmu(gap)));
+  }
+};
+var finishText = (txBody, text) => {
+  const doc = txBody.ownerDocument;
+  const paragraphs2 = toParagraphs(text);
+  const ps = childrenOf(txBody, ["a:p"]);
+  if (ps.length !== paragraphs2.length)
+    return;
+  paragraphs2.forEach((p2, i) => {
+    const el = ps[i];
+    if (p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0) {
+      let pPr = childrenOf(el, ["a:pPr"])[0];
+      if (pPr === void 0) {
+        pPr = doc.createElementNS(NS_A, "a:pPr");
+        el.insertBefore(pPr, el.firstChild);
+      }
+      applyParagraphLayout(pPr, p2);
+    }
+    const pieces = runsOf(p2).flatMap((run) => run.text.split("\v").filter((piece) => piece !== "").map(() => run));
+    const rs = childrenOf(el, ["a:r"]);
+    if (rs.length !== pieces.length)
+      return;
+    pieces.forEach((run, k) => {
+      if (run.charSpacing === void 0 && run.caps === void 0)
+        return;
+      const rPr = childrenOf(rs[k], ["a:rPr"])[0];
+      if (rPr === void 0)
+        return;
+      applyRunFormat(doc, rPr, {
+        ...run.charSpacing !== void 0 && { charSpacing: run.charSpacing },
+        ...run.caps !== void 0 && { caps: run.caps }
+      }, false);
+    });
+  });
+};
+var buildParagraph = (doc, p2, lang, kept, styleAt) => {
+  const el = doc.createElementNS(NS_A, "a:p");
+  const keptLevel = Number(kept?.pPr?.getAttribute("lvl") ?? "0");
+  const style = styleAt(p2.level ?? keptLevel);
+  const needsPPr = p2.level !== void 0 || p2.alignment !== void 0 || p2.bullet === false || p2.bullet === "number" || p2.bullet === true && !style.bullet || p2.lineSpacing !== void 0 || p2.spaceBefore !== void 0 || p2.spaceAfter !== void 0 || p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0;
+  const pPr = kept?.pPr !== null && kept?.pPr !== void 0 ? doc.importNode(kept.pPr, true) : needsPPr ? doc.createElementNS(NS_A, "a:pPr") : null;
+  if (pPr !== null) {
+    const relevel = p2.level !== void 0 && kept?.pPr !== null && kept?.pPr !== void 0 && p2.level !== keptLevel;
+    if (relevel) {
+      pPr.removeAttribute("marL");
+      pPr.removeAttribute("indent");
+    }
+    if (p2.level !== void 0)
+      pPr.setAttribute("lvl", String(p2.level));
+    if (relevel && p2.bullet === void 0 && childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+      applyBullet(doc, pPr, true, style);
+    if (p2.alignment !== void 0)
+      pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p2.alignment]);
+    if (p2.lineSpacing !== void 0)
+      place(pPr, spacing(doc, "a:lnSpc", "a:spcPct", p2.lineSpacing * 1e5), PPR_ORDER, ["a:lnSpc"]);
+    if (p2.spaceBefore !== void 0)
+      place(pPr, spacing(doc, "a:spcBef", "a:spcPts", p2.spaceBefore * 100), PPR_ORDER, ["a:spcBef"]);
+    if (p2.spaceAfter !== void 0)
+      place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p2.spaceAfter * 100), PPR_ORDER, ["a:spcAft"]);
+    if (p2.bullet !== void 0)
+      applyBullet(doc, pPr, p2.bullet, style);
+    applyParagraphLayout(pPr, p2);
+    el.appendChild(pPr);
+  }
+  const runs = runsOf(p2);
+  for (const run of runs)
+    for (const node2 of kept === null ? buildRun(doc, run, p2.lang ?? lang) : buildRun(doc, run, lang, kept, p2.lang))
+      el.appendChild(node2);
+  return el;
+};
+var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = false) => {
+  const doc = txBody.ownerDocument;
+  const styleAt = typeof styleBullets === "function" ? styleBullets : () => ({ bullet: styleBullets, hanging: false });
+  const first = childrenOf(txBody, ["a:p"])[0];
+  const kept = !keep || first === void 0 ? null : {
+    pPr: childrenOf(first, ["a:pPr"])[0] ?? null,
+    rPr: childrenOf(txBody, ["a:p"]).flatMap((p2) => childrenOf(p2, ["a:r"])).map((r) => childrenOf(r, ["a:rPr"])[0] ?? null)[0] ?? childrenOf(first, ["a:endParaRPr"])[0] ?? null
+  };
+  if (!append) {
+    for (const p2 of childrenOf(txBody, ["a:p"]))
+      txBody.removeChild(p2);
+    for (const fit of childrenOf(txBody, ["a:bodyPr"]).flatMap((bodyPr) => childrenOf(bodyPr, ["a:normAutofit"]))) {
+      fit.removeAttribute("fontScale");
+      fit.removeAttribute("lnSpcReduction");
+    }
+  }
+  for (const paragraph of toParagraphs(text))
+    txBody.appendChild(buildParagraph(doc, paragraph, lang, kept, styleAt));
+};
+var textBodyOf = (shape, paragraph) => {
+  let txBody = firstElement(shape, "p:txBody");
+  if (txBody === null && shape.nodeName === "p:sp") {
+    const doc = shape.ownerDocument;
+    txBody = doc.createElementNS(shape.namespaceURI, "p:txBody");
+    txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
+    txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
+    if (paragraph)
+      txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
+    let anchor2 = shape.firstChild;
+    while (anchor2 !== null && !(anchor2.nodeType === 1 && anchor2.nodeName === "p:extLst"))
+      anchor2 = anchor2.nextSibling;
+    shape.insertBefore(txBody, anchor2);
+  }
+  return txBody;
+};
+var DATE_FIELD_ID = "{0C7E3A51-2B6D-4F18-9E42-7D5A1C3B8F60}";
+var dateFields = (scope) => elements(scope, "a:fld").filter((f) => /^datetime\d*$/.test(f.getAttribute("type") ?? ""));
+var setDateField = (shape, date5, lang) => {
+  const txBody = textBodyOf(shape, true);
+  if (txBody === null)
+    return;
+  const doc = txBody.ownerDocument;
+  const fields = dateFields(txBody);
+  if ("fixed" in date5) {
+    if (fields.length === 0) {
+      setBodyText(txBody, date5.fixed, false, lang, true, true);
+      return;
+    }
+    const [first, ...rest] = fields;
+    const r = doc.createElementNS(NS_A, "a:r");
+    const rPr = childrenOf(first, ["a:rPr"])[0];
+    r.appendChild(rPr !== void 0 ? rPr.cloneNode(true) : buildRunProps(doc, {}, lang));
+    const t = doc.createElementNS(NS_A, "a:t");
+    t.appendChild(doc.createTextNode(date5.fixed));
+    r.appendChild(t);
+    first.parentNode?.replaceChild(r, first);
+    for (const field2 of rest)
+      field2.parentNode?.removeChild(field2);
+    return;
+  }
+  if (fields.length > 0) {
+    for (const field2 of fields)
+      field2.setAttribute("type", date5.format);
+    return;
+  }
+  const ps = childrenOf(txBody, ["a:p"]);
+  const p2 = ps[0] ?? txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
+  for (const other of ps.slice(1))
+    txBody.removeChild(other);
+  const kept = childrenOf(p2, ["a:r"]).map((run) => childrenOf(run, ["a:rPr"])[0])[0];
+  for (const old of childrenOf(p2, ["a:r", "a:br", "a:fld"]))
+    p2.removeChild(old);
+  const field = doc.createElementNS(NS_A, "a:fld");
+  field.setAttribute("id", DATE_FIELD_ID);
+  field.setAttribute("type", date5.format);
+  field.appendChild(kept !== void 0 ? kept.cloneNode(true) : buildRunProps(doc, {}, lang));
+  field.appendChild(doc.createElementNS(NS_A, "a:t"));
+  p2.insertBefore(field, childrenOf(p2, ["a:endParaRPr"])[0] ?? null);
+};
+var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) => {
+  const txBody = textBodyOf(shape, false);
+  if (txBody === null)
+    throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' (${shape.nodeName}) has no text body to take text`);
+  setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true);
+};
+var replaceInBody = (txBody, spec) => {
+  let count = 0;
+  const dropped = [];
+  for (const p2 of childrenOf(txBody, ["a:p"])) {
+    const segments = [[]];
+    for (let n = p2.firstChild; n !== null; n = n.nextSibling)
+      if (n.nodeType === 1 && n.nodeName === "a:r")
+        segments[segments.length - 1].push(n);
+      else if (n.nodeType === 1)
+        segments.push([]);
+    for (const runs of segments.filter((seg) => seg.length > 0)) {
+      const ts = runs.map((r) => childrenOf(r, ["a:t"])[0] ?? null);
+      const done = replaceRuns(ts.map((t) => t?.textContent ?? ""), spec);
+      if (done.count === 0)
+        continue;
+      count += done.count;
+      runs.forEach((r, i) => {
+        const text = done.texts[i];
+        const t = ts[i] ?? null;
+        if (text === null || text === void 0) {
+          p2.removeChild(r);
+          dropped.push(r);
+        } else if (t !== null && text !== t.textContent) {
+          while (t.firstChild !== null)
+            t.removeChild(t.firstChild);
+          t.appendChild(r.ownerDocument.createTextNode(text));
+        }
+      });
+    }
+  }
+  return { count, dropped };
+};
+var ALIGNS = { l: "left", ctr: "center", r: "right" };
+var textLayoutOf = (shape) => {
+  const body = childrenOf(shape, ["p:txBody"])[0];
+  const pr = body === void 0 ? void 0 : childrenOf(body, ["a:bodyPr"])[0];
+  if (body === void 0 || pr === void 0 || firstElement(shape, "p:ph") !== null || !["", "horz"].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
+    return null;
+  const paras = childrenOf(body, ["a:p"]);
+  const sizes = [...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr")].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100).filter((sz) => Number.isFinite(sz) && sz > 0);
+  const aligns = new Set(paras.map((para) => childrenOf(para, ["a:pPr"])[0]?.getAttribute("algn") ?? "l"));
+  const anchor2 = pr.getAttribute("anchor");
+  const inset = (name, def) => {
+    const v = Number(pr.getAttribute(name) ?? "NaN");
+    return Number.isFinite(v) ? v : def;
+  };
+  return {
+    lines: paras.map(paragraphText2),
+    sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
+    anchor: anchor2 === "ctr" ? "middle" : anchor2 === "b" ? "bottom" : "top",
+    align: aligns.size === 1 ? ALIGNS[[...aligns][0]] ?? null : null,
+    inset: [inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720)]
+  };
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -49485,6 +49999,7 @@ var readDeckState = async (archive) => {
     const colors = await themes.palette(part, doc, layoutPart);
     const shapes = [];
     const slots = [];
+    const textFacts = {};
     let title = null;
     const addresses = /* @__PURE__ */ new Map();
     const connectors = [];
@@ -49517,6 +50032,9 @@ var readDeckState = async (archive) => {
         shape.hyperlink = hyperlink;
       if (node2.nodeName === "p:sp")
         Object.assign(shape, shapeStyle(node2, colors));
+      const layout = node2.nodeName === "p:sp" ? textLayoutOf(node2) : null;
+      if (layout !== null)
+        textFacts[shape.id] = { sizePt: layout.sizePt, align: layout.align };
       if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp")
         Object.assign(shape, lineEnds(node2));
       if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp" || node2.nodeName === "p:pic")
@@ -49561,9 +50079,9 @@ var readDeckState = async (archive) => {
       const relIds = node2.nodeName === "p:graphicFrame" ? firstElement(node2, "dgm:relIds") : null;
       if (relIds !== null) {
         const data = await optXml(slideRelMap.get(relIds.getAttribute("r:dm") ?? "")?.target ?? null);
-        const layout = smartArtLayout(await optXml(slideRelMap.get(relIds.getAttribute("r:lo") ?? "")?.target ?? null));
+        const layout2 = smartArtLayout(await optXml(slideRelMap.get(relIds.getAttribute("r:lo") ?? "")?.target ?? null));
         if (data !== null)
-          shape.smartArt = { ...layout !== null && { layout }, nodes: smartArtNodes(data) };
+          shape.smartArt = { ...layout2 !== null && { layout: layout2 }, nodes: smartArtNodes(data) };
       }
       if (shape.type === "chart") {
         const rid = firstElement(node2, "c:chart")?.getAttribute("r:id") ?? "";
@@ -49657,6 +50175,7 @@ var readDeckState = async (archive) => {
       part,
       section: sectionOf.get(id) ?? null,
       slots,
+      textFacts,
       ...animations !== null && { animations },
       ...transition !== null && { transition },
       ...background !== void 0 && { background },
@@ -51524,495 +52043,6 @@ var buildEmptyDeck = async (template) => {
   await gcAssets(zip);
   await cleanContentTypes(zip);
   return await zip.generateAsync({ type: "nodebuffer" });
-};
-
-// src/engine/text.ts
-var HLINK_ATTR = "pptc-hlink";
-var setClickLink = (shape, target) => {
-  const cNvPr = firstElement(shape, "p:cNvPr");
-  if (cNvPr === null)
-    return;
-  for (const old of childrenOf(cNvPr, ["a:hlinkClick"]))
-    cNvPr.removeChild(old);
-  if (target === null || target === "")
-    return;
-  const hlink = shape.ownerDocument.createElementNS(NS_A, "a:hlinkClick");
-  hlink.setAttribute(HLINK_ATTR, target);
-  cNvPr.insertBefore(hlink, cNvPr.firstChild);
-};
-var toParagraphs = (text) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
-var BASELINE = { superscript: 3e4, subscript: -25e3 };
-var RPR_ORDER = [
-  "a:ln",
-  "a:noFill",
-  "a:solidFill",
-  "a:gradFill",
-  "a:blipFill",
-  "a:pattFill",
-  "a:grpFill",
-  "a:effectLst",
-  "a:effectDag",
-  "a:highlight",
-  "a:uLnTx",
-  "a:uLn",
-  "a:uFillTx",
-  "a:uFill",
-  "a:latin",
-  "a:ea",
-  "a:cs",
-  "a:sym",
-  "a:hlinkClick",
-  "a:hlinkMouseOver",
-  "a:rtl",
-  "a:extLst"
-];
-var PPR_ORDER = [
-  "a:lnSpc",
-  "a:spcBef",
-  "a:spcAft",
-  "a:buClrTx",
-  "a:buClr",
-  "a:buSzTx",
-  "a:buSzPct",
-  "a:buSzPts",
-  "a:buFontTx",
-  "a:buFont",
-  "a:buNone",
-  "a:buAutoNum",
-  "a:buChar",
-  "a:buBlip",
-  "a:tabLst",
-  "a:defRPr",
-  "a:extLst"
-];
-var RUN_FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
-var BULLETS = ["a:buNone", "a:buAutoNum", "a:buChar", "a:buBlip"];
-var BULLET_INDENT = 342900;
-var place = (parent, child, order, replaces) => {
-  for (const old of childrenOf(parent, replaces))
-    parent.removeChild(old);
-  const rank = order.indexOf(child.nodeName);
-  parent.insertBefore(child, childrenOf(parent, order.slice(rank + 1))[0] ?? null);
-};
-var applyRunFormat = (doc, rPr, run, merge2) => {
-  if (run.bold !== void 0)
-    rPr.setAttribute("b", run.bold ? "1" : "0");
-  if (run.italic !== void 0)
-    rPr.setAttribute("i", run.italic ? "1" : "0");
-  if (run.underline === true)
-    rPr.setAttribute("u", "sng");
-  else if (run.underline === false && merge2)
-    rPr.setAttribute("u", "none");
-  if (run.strike !== void 0)
-    rPr.setAttribute("strike", run.strike ? "sngStrike" : "noStrike");
-  const baseline = Number(rPr.getAttribute("baseline") ?? "0");
-  if (run.superscript === true)
-    rPr.setAttribute("baseline", String(BASELINE.superscript));
-  else if (run.subscript === true)
-    rPr.setAttribute("baseline", String(BASELINE.subscript));
-  else if (run.superscript === false && baseline > 0 || run.subscript === false && baseline < 0)
-    rPr.removeAttribute("baseline");
-  if (run.size !== void 0)
-    rPr.setAttribute("sz", String(Math.round(run.size * 100)));
-  if (run.charSpacing !== void 0)
-    rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)));
-  if (run.caps !== void 0)
-    rPr.setAttribute("cap", run.caps);
-  if (run.color !== void 0) {
-    const fill = doc.createElementNS(NS_A, "a:solidFill");
-    fill.appendChild(colorElement(doc, run.color));
-    place(rPr, fill, RPR_ORDER, RUN_FILLS);
-  }
-  if (run.highlight !== void 0) {
-    const highlight = doc.createElementNS(NS_A, "a:highlight");
-    highlight.appendChild(colorElement(doc, run.highlight));
-    place(rPr, highlight, RPR_ORDER, ["a:highlight"]);
-  }
-  if (run.font !== void 0) {
-    const latin = doc.createElementNS(NS_A, "a:latin");
-    latin.setAttribute("typeface", run.font);
-    place(rPr, latin, RPR_ORDER, ["a:latin"]);
-  }
-  if (run.hyperlink !== void 0) {
-    const hlink = doc.createElementNS(NS_A, "a:hlinkClick");
-    hlink.setAttribute(HLINK_ATTR, run.hyperlink);
-    place(rPr, hlink, RPR_ORDER, ["a:hlinkClick"]);
-  }
-  return rPr;
-};
-var buildRunProps = (doc, run, lang) => {
-  const rPr = doc.createElementNS(NS_A, "a:rPr");
-  rPr.setAttribute("lang", run.lang ?? lang);
-  return applyRunFormat(doc, rPr, run, false);
-};
-var runFormatted = (run) => [
-  run.bold,
-  run.italic,
-  run.underline,
-  run.strike,
-  run.superscript,
-  run.subscript,
-  run.size,
-  run.font,
-  run.color,
-  run.highlight,
-  run.hyperlink,
-  run.charSpacing,
-  run.caps
-].some((v) => v !== void 0);
-var keptRunProps = (doc, kept, lang, deckLang2) => {
-  const rPr = doc.createElementNS(NS_A, "a:rPr");
-  for (let i = 0; i < kept.attributes.length; i++) {
-    const attr = kept.attributes.item(i);
-    if (attr !== null && attr.name !== "err")
-      rPr.setAttribute(attr.name, attr.value);
-  }
-  for (const child of childrenOf(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
-    rPr.appendChild(doc.importNode(child, true));
-  rPr.setAttribute("lang", lang ?? kept.getAttribute("lang") ?? deckLang2);
-  return rPr;
-};
-var breakProps = (rPr) => {
-  const props = rPr.cloneNode(true);
-  for (const link of childrenOf(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
-    props.removeChild(link);
-  return props;
-};
-var buildRun = (doc, run, lang, kept = null, own2) => {
-  const rPr = kept?.rPr === null || kept?.rPr === void 0 ? buildRunProps(doc, run, run.lang ?? own2 ?? lang) : runFormatted(run) ? applyRunFormat(doc, keptRunProps(doc, kept.rPr, run.lang ?? own2, lang), run, true) : keptRunProps(doc, kept.rPr, run.lang ?? own2, lang);
-  const pieces = run.text.split("\v");
-  const out = [];
-  pieces.forEach((piece, i) => {
-    if (i > 0) {
-      const br = doc.createElementNS(NS_A, "a:br");
-      br.appendChild(breakProps(rPr));
-      out.push(br);
-    }
-    if (piece === "" && pieces.length > 1)
-      return;
-    const r = doc.createElementNS(NS_A, "a:r");
-    r.appendChild(rPr.cloneNode(true));
-    const t = doc.createElementNS(NS_A, "a:t");
-    t.appendChild(doc.createTextNode(piece));
-    r.appendChild(t);
-    out.push(r);
-  });
-  return out;
-};
-var spacing = (doc, tag2, unit2, val) => {
-  const el = doc.createElementNS(NS_A, tag2);
-  const v = doc.createElementNS(NS_A, unit2);
-  v.setAttribute("val", String(Math.round(val)));
-  el.appendChild(v);
-  return el;
-};
-var paragraphRun = (p2) => ({
-  text: p2.text ?? "",
-  ...p2.bold !== void 0 && { bold: p2.bold },
-  ...p2.italic !== void 0 && { italic: p2.italic },
-  ...p2.underline !== void 0 && { underline: p2.underline },
-  ...p2.strike !== void 0 && { strike: p2.strike },
-  ...p2.superscript !== void 0 && { superscript: p2.superscript },
-  ...p2.subscript !== void 0 && { subscript: p2.subscript },
-  ...p2.size !== void 0 && { size: p2.size },
-  ...p2.font !== void 0 && { font: p2.font },
-  ...p2.color !== void 0 && { color: p2.color },
-  ...p2.highlight !== void 0 && { highlight: p2.highlight },
-  ...p2.charSpacing !== void 0 && { charSpacing: p2.charSpacing },
-  ...p2.caps !== void 0 && { caps: p2.caps }
-});
-var runsOf = (p2) => p2.runs?.map((r) => ({ ...paragraphRun(p2), ...r })) ?? [paragraphRun(p2)];
-var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
-var ownListStyle = (shape) => {
-  const txBody = shape === null ? null : childrenOf(shape, ["p:txBody"])[0] ?? null;
-  return txBody === null ? null : childrenOf(txBody, ["a:lstStyle"])[0] ?? null;
-};
-var placeholdersOf = (doc) => {
-  const tree = doc === null ? null : firstElement(doc, "p:spTree");
-  return (tree === null ? [] : childrenOf(tree, ["p:sp"])).flatMap((sp) => {
-    const ph = firstElement(sp, "p:ph");
-    return ph === null ? [] : [{ sp, ph }];
-  });
-};
-var placeholderListStyle = (shape, layout, master) => {
-  const ph = firstElement(shape, "p:ph");
-  const type = ph?.getAttribute("type") ?? "obj";
-  const idx = ph?.getAttribute("idx") ?? "0";
-  const typeOf = (el) => el.getAttribute("type") ?? "obj";
-  const inLayout = placeholdersOf(layout);
-  const layoutSp = (inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx && typeOf(p2.ph) === type) ?? inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx) ?? inLayout.find((p2) => typeOf(p2.ph) === type))?.sp ?? null;
-  const kind = ["title", "ctrTitle"].includes(type) ? "title" : ["dt", "ftr", "sldNum", "hdr"].includes(type) ? type : "body";
-  const masterSp = placeholdersOf(master).find((p2) => typeOf(p2.ph) === kind)?.sp ?? null;
-  const txStyles = master === null ? null : firstElement(master, "p:txStyles");
-  const textStyle = txStyles === null ? null : childrenOf(txStyles, [
-    kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
-  ])[0] ?? null;
-  return chainedListStyle([ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle]);
-};
-var notesListStyle = (shape, master) => {
-  const masterSp = placeholdersOf(master).find((p2) => p2.ph.getAttribute("type") === "body")?.sp ?? null;
-  return chainedListStyle([ownListStyle(shape), ownListStyle(masterSp), master === null ? null : firstElement(master, "p:notesStyle")]);
-};
-var chainedListStyle = (chain) => (lvl) => {
-  const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
-  const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== void 0);
-  const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
-  return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
-};
-var applyBullet = (doc, pPr, bullet, style) => {
-  if (bullet === false) {
-    place(pPr, doc.createElementNS(NS_A, "a:buNone"), PPR_ORDER, BULLETS);
-    return;
-  }
-  if (pPr.hasAttribute("indent") ? Number(pPr.getAttribute("indent")) >= 0 : !style.hanging) {
-    if (style.hanging) {
-      pPr.removeAttribute("marL");
-      pPr.removeAttribute("indent");
-    } else if (!style.bullet) {
-      pPr.setAttribute("marL", String(BULLET_INDENT * (Number(pPr.getAttribute("lvl") ?? "0") + 1)));
-      pPr.setAttribute("indent", String(-BULLET_INDENT));
-    }
-  }
-  if (bullet === "number") {
-    const num = doc.createElementNS(NS_A, "a:buAutoNum");
-    num.setAttribute("type", "arabicPeriod");
-    place(pPr, num, PPR_ORDER, BULLETS);
-    return;
-  }
-  for (const old of childrenOf(pPr, ["a:buNone", "a:buAutoNum"]))
-    pPr.removeChild(old);
-  if (style.bullet)
-    return;
-  if (childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
-    return;
-  if (childrenOf(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
-    const size = doc.createElementNS(NS_A, "a:buSzPct");
-    size.setAttribute("val", "100000");
-    place(pPr, size, PPR_ORDER, []);
-  }
-  const char = doc.createElementNS(NS_A, "a:buChar");
-  char.setAttribute("char", "\u2022");
-  place(pPr, char, PPR_ORDER, []);
-};
-var TAB_ALIGN = { left: "l", center: "ctr", right: "r", decimal: "dec" };
-var applyParagraphLayout = (pPr, p2) => {
-  const doc = pPr.ownerDocument;
-  if (p2.indent !== void 0)
-    pPr.setAttribute("marL", String(inchToEmu(p2.indent)));
-  if (p2.firstLine !== void 0)
-    pPr.setAttribute("indent", String(inchToEmu(p2.firstLine)));
-  if (p2.tabs !== void 0) {
-    const list = doc.createElementNS(NS_A, "a:tabLst");
-    for (const stop of p2.tabs) {
-      const tab = doc.createElementNS(NS_A, "a:tab");
-      tab.setAttribute("pos", String(inchToEmu(stop.pos)));
-      tab.setAttribute("algn", TAB_ALIGN[stop.align ?? "left"]);
-      list.appendChild(tab);
-    }
-    place(pPr, list, PPR_ORDER, ["a:tabLst"]);
-  }
-};
-var setColumns = (txBody, columns, gap) => {
-  const bodyPr = childrenOf(txBody, ["a:bodyPr"])[0];
-  if (bodyPr === void 0)
-    return;
-  if (columns !== void 0) {
-    if (columns === 1)
-      bodyPr.removeAttribute("numCol");
-    else
-      bodyPr.setAttribute("numCol", String(columns));
-  }
-  if (gap !== void 0) {
-    if (gap === 0)
-      bodyPr.removeAttribute("spcCol");
-    else
-      bodyPr.setAttribute("spcCol", String(inchToEmu(gap)));
-  }
-};
-var finishText = (txBody, text) => {
-  const doc = txBody.ownerDocument;
-  const paragraphs2 = toParagraphs(text);
-  const ps = childrenOf(txBody, ["a:p"]);
-  if (ps.length !== paragraphs2.length)
-    return;
-  paragraphs2.forEach((p2, i) => {
-    const el = ps[i];
-    if (p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0) {
-      let pPr = childrenOf(el, ["a:pPr"])[0];
-      if (pPr === void 0) {
-        pPr = doc.createElementNS(NS_A, "a:pPr");
-        el.insertBefore(pPr, el.firstChild);
-      }
-      applyParagraphLayout(pPr, p2);
-    }
-    const pieces = runsOf(p2).flatMap((run) => run.text.split("\v").filter((piece) => piece !== "").map(() => run));
-    const rs = childrenOf(el, ["a:r"]);
-    if (rs.length !== pieces.length)
-      return;
-    pieces.forEach((run, k) => {
-      if (run.charSpacing === void 0 && run.caps === void 0)
-        return;
-      const rPr = childrenOf(rs[k], ["a:rPr"])[0];
-      if (rPr === void 0)
-        return;
-      applyRunFormat(doc, rPr, {
-        ...run.charSpacing !== void 0 && { charSpacing: run.charSpacing },
-        ...run.caps !== void 0 && { caps: run.caps }
-      }, false);
-    });
-  });
-};
-var buildParagraph = (doc, p2, lang, kept, styleAt) => {
-  const el = doc.createElementNS(NS_A, "a:p");
-  const keptLevel = Number(kept?.pPr?.getAttribute("lvl") ?? "0");
-  const style = styleAt(p2.level ?? keptLevel);
-  const needsPPr = p2.level !== void 0 || p2.alignment !== void 0 || p2.bullet === false || p2.bullet === "number" || p2.bullet === true && !style.bullet || p2.lineSpacing !== void 0 || p2.spaceBefore !== void 0 || p2.spaceAfter !== void 0 || p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0;
-  const pPr = kept?.pPr !== null && kept?.pPr !== void 0 ? doc.importNode(kept.pPr, true) : needsPPr ? doc.createElementNS(NS_A, "a:pPr") : null;
-  if (pPr !== null) {
-    const relevel = p2.level !== void 0 && kept?.pPr !== null && kept?.pPr !== void 0 && p2.level !== keptLevel;
-    if (relevel) {
-      pPr.removeAttribute("marL");
-      pPr.removeAttribute("indent");
-    }
-    if (p2.level !== void 0)
-      pPr.setAttribute("lvl", String(p2.level));
-    if (relevel && p2.bullet === void 0 && childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
-      applyBullet(doc, pPr, true, style);
-    if (p2.alignment !== void 0)
-      pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p2.alignment]);
-    if (p2.lineSpacing !== void 0)
-      place(pPr, spacing(doc, "a:lnSpc", "a:spcPct", p2.lineSpacing * 1e5), PPR_ORDER, ["a:lnSpc"]);
-    if (p2.spaceBefore !== void 0)
-      place(pPr, spacing(doc, "a:spcBef", "a:spcPts", p2.spaceBefore * 100), PPR_ORDER, ["a:spcBef"]);
-    if (p2.spaceAfter !== void 0)
-      place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p2.spaceAfter * 100), PPR_ORDER, ["a:spcAft"]);
-    if (p2.bullet !== void 0)
-      applyBullet(doc, pPr, p2.bullet, style);
-    applyParagraphLayout(pPr, p2);
-    el.appendChild(pPr);
-  }
-  const runs = runsOf(p2);
-  for (const run of runs)
-    for (const node2 of kept === null ? buildRun(doc, run, p2.lang ?? lang) : buildRun(doc, run, lang, kept, p2.lang))
-      el.appendChild(node2);
-  return el;
-};
-var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = false) => {
-  const doc = txBody.ownerDocument;
-  const styleAt = typeof styleBullets === "function" ? styleBullets : () => ({ bullet: styleBullets, hanging: false });
-  const first = childrenOf(txBody, ["a:p"])[0];
-  const kept = !keep || first === void 0 ? null : {
-    pPr: childrenOf(first, ["a:pPr"])[0] ?? null,
-    rPr: childrenOf(txBody, ["a:p"]).flatMap((p2) => childrenOf(p2, ["a:r"])).map((r) => childrenOf(r, ["a:rPr"])[0] ?? null)[0] ?? childrenOf(first, ["a:endParaRPr"])[0] ?? null
-  };
-  if (!append) {
-    for (const p2 of childrenOf(txBody, ["a:p"]))
-      txBody.removeChild(p2);
-    for (const fit of childrenOf(txBody, ["a:bodyPr"]).flatMap((bodyPr) => childrenOf(bodyPr, ["a:normAutofit"]))) {
-      fit.removeAttribute("fontScale");
-      fit.removeAttribute("lnSpcReduction");
-    }
-  }
-  for (const paragraph of toParagraphs(text))
-    txBody.appendChild(buildParagraph(doc, paragraph, lang, kept, styleAt));
-};
-var textBodyOf = (shape, paragraph) => {
-  let txBody = firstElement(shape, "p:txBody");
-  if (txBody === null && shape.nodeName === "p:sp") {
-    const doc = shape.ownerDocument;
-    txBody = doc.createElementNS(shape.namespaceURI, "p:txBody");
-    txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
-    txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
-    if (paragraph)
-      txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
-    let anchor2 = shape.firstChild;
-    while (anchor2 !== null && !(anchor2.nodeType === 1 && anchor2.nodeName === "p:extLst"))
-      anchor2 = anchor2.nextSibling;
-    shape.insertBefore(txBody, anchor2);
-  }
-  return txBody;
-};
-var DATE_FIELD_ID = "{0C7E3A51-2B6D-4F18-9E42-7D5A1C3B8F60}";
-var dateFields = (scope) => elements(scope, "a:fld").filter((f) => /^datetime\d*$/.test(f.getAttribute("type") ?? ""));
-var setDateField = (shape, date5, lang) => {
-  const txBody = textBodyOf(shape, true);
-  if (txBody === null)
-    return;
-  const doc = txBody.ownerDocument;
-  const fields = dateFields(txBody);
-  if ("fixed" in date5) {
-    if (fields.length === 0) {
-      setBodyText(txBody, date5.fixed, false, lang, true, true);
-      return;
-    }
-    const [first, ...rest] = fields;
-    const r = doc.createElementNS(NS_A, "a:r");
-    const rPr = childrenOf(first, ["a:rPr"])[0];
-    r.appendChild(rPr !== void 0 ? rPr.cloneNode(true) : buildRunProps(doc, {}, lang));
-    const t = doc.createElementNS(NS_A, "a:t");
-    t.appendChild(doc.createTextNode(date5.fixed));
-    r.appendChild(t);
-    first.parentNode?.replaceChild(r, first);
-    for (const field2 of rest)
-      field2.parentNode?.removeChild(field2);
-    return;
-  }
-  if (fields.length > 0) {
-    for (const field2 of fields)
-      field2.setAttribute("type", date5.format);
-    return;
-  }
-  const ps = childrenOf(txBody, ["a:p"]);
-  const p2 = ps[0] ?? txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
-  for (const other of ps.slice(1))
-    txBody.removeChild(other);
-  const kept = childrenOf(p2, ["a:r"]).map((run) => childrenOf(run, ["a:rPr"])[0])[0];
-  for (const old of childrenOf(p2, ["a:r", "a:br", "a:fld"]))
-    p2.removeChild(old);
-  const field = doc.createElementNS(NS_A, "a:fld");
-  field.setAttribute("id", DATE_FIELD_ID);
-  field.setAttribute("type", date5.format);
-  field.appendChild(kept !== void 0 ? kept.cloneNode(true) : buildRunProps(doc, {}, lang));
-  field.appendChild(doc.createElementNS(NS_A, "a:t"));
-  p2.insertBefore(field, childrenOf(p2, ["a:endParaRPr"])[0] ?? null);
-};
-var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) => {
-  const txBody = textBodyOf(shape, false);
-  if (txBody === null)
-    throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' (${shape.nodeName}) has no text body to take text`);
-  setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true);
-};
-var replaceInBody = (txBody, spec) => {
-  let count = 0;
-  const dropped = [];
-  for (const p2 of childrenOf(txBody, ["a:p"])) {
-    const segments = [[]];
-    for (let n = p2.firstChild; n !== null; n = n.nextSibling)
-      if (n.nodeType === 1 && n.nodeName === "a:r")
-        segments[segments.length - 1].push(n);
-      else if (n.nodeType === 1)
-        segments.push([]);
-    for (const runs of segments.filter((seg) => seg.length > 0)) {
-      const ts = runs.map((r) => childrenOf(r, ["a:t"])[0] ?? null);
-      const done = replaceRuns(ts.map((t) => t?.textContent ?? ""), spec);
-      if (done.count === 0)
-        continue;
-      count += done.count;
-      runs.forEach((r, i) => {
-        const text = done.texts[i];
-        const t = ts[i] ?? null;
-        if (text === null || text === void 0) {
-          p2.removeChild(r);
-          dropped.push(r);
-        } else if (t !== null && text !== t.textContent) {
-          while (t.firstChild !== null)
-            t.removeChild(t.firstChild);
-          t.appendChild(r.ownerDocument.createTextNode(text));
-        }
-      });
-    }
-  }
-  return { count, dropped };
 };
 
 // src/engine/inplace/edits.ts
@@ -55197,28 +55227,6 @@ var REPLAY = {
   }
 };
 var COVERED_AREA = 0.05 * 914400 * 914400;
-var ALIGNS = { l: "left", ctr: "center", r: "right" };
-var textLayoutOf = (shape) => {
-  const body = childrenOf(shape, ["p:txBody"])[0];
-  const pr = body === void 0 ? void 0 : childrenOf(body, ["a:bodyPr"])[0];
-  if (body === void 0 || pr === void 0 || firstElement(shape, "p:ph") !== null || !["", "horz"].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
-    return null;
-  const paras = childrenOf(body, ["a:p"]);
-  const sizes = [...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr")].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100).filter((sz) => Number.isFinite(sz) && sz > 0);
-  const aligns = new Set(paras.map((para) => childrenOf(para, ["a:pPr"])[0]?.getAttribute("algn") ?? "l"));
-  const anchor2 = pr.getAttribute("anchor");
-  const inset = (name, def) => {
-    const v = Number(pr.getAttribute(name) ?? "NaN");
-    return Number.isFinite(v) ? v : def;
-  };
-  return {
-    lines: paras.map(paragraphText2),
-    sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
-    anchor: anchor2 === "ctr" ? "middle" : anchor2 === "b" ? "bottom" : "top",
-    align: aligns.size === 1 ? ALIGNS[[...aligns][0]] ?? null : null,
-    inset: [inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720)]
-  };
-};
 var coveredAtEnd = (shape, offset, inherited) => {
   const box = slideBoxOf(shape);
   if (box === null)

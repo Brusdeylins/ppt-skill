@@ -418,6 +418,15 @@ export interface SlideSlot extends PlaceholderSlot {
     content: "text" | "picture" | "table" | "chart" | "graphic" | null
 }
 
+/**  The font size and alignment of a shape's text as the text box
+     estimate takes them: the largest size of its runs (pt; 18 when it
+     inherits every one) and the alignment of its paragraphs (left when
+     one inherits it, null when they differ).  */
+export interface TextFacts {
+    sizePt: number
+    align: "left" | "center" | "right" | null
+}
+
 /**  One slide of an existing deck (read model).  */
 export interface SlideInfo {
     /**  stable OOXML slide id from `p:sldIdLst` (canonical address)  */
@@ -450,6 +459,11 @@ export interface SlideInfo {
     /**  the top-level placeholders in document order (graphic frames
          included), for a layout change; not part of the `state` output  */
     slots?: SlideSlot[]
+    /**  how the text of each textbox and autoshape (at every depth) lies,
+         by shape id, as the engine's text box estimate reads it: its
+         largest font size and its paragraphs' alignment (for the lints
+         of the planner); not part of the `state` output  */
+    textFacts?: Record<number, TextFacts>
     /**  the slide's animations, absent when it has none  */
     animations?: SlideAnimations
     /**  the slide's transition, absent when it has none  */

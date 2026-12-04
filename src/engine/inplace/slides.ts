@@ -29,7 +29,7 @@ import { EMPTY_RELS, PartAllocator, REL, relTarget, relsPartOf } from "../parts.
 import { fitImage, imageSize, type Box, type ImageFit, type ImageSize } from "../image-size.js"
 import { slideFromLayout } from "../seed.js"
 import { digestBytes, type PictureShown } from "../guard.js"
-import { HLINK_ATTR, notesListStyle, placeholderListStyle, setBodyText, setDateField, setShapeText, type ListStyle } from "../text.js"
+import { HLINK_ATTR, notesListStyle, placeholderListStyle, setBodyText, setDateField, setShapeText, textLayoutOf, type ListStyle } from "../text.js"
 import { NS_A, NS_P, NS_R, childrenOf, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
 import type { Package } from "./package.js"
 import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, trimAnimations, type Repair } from "./repair.js"
@@ -40,7 +40,7 @@ import { setChartData, type ChartDataDone } from "./chart-data.js"
 import { childFramePatch, dropGlue, glueConnector, inheritedXfrm, makeConnector, refitGroups, routeGlued, type GlueEnd,
     type Inherited } from "./connectors.js"
 import { chainOf, shapeChildren, slideBoxOf, xfrmOf } from "../xfrm.js"
-import { slideFrame, textBox, type Point, type TextLayout } from "../../core/geometry.js"
+import { slideFrame, textBox, type Point } from "../../core/geometry.js"
 import { PROMPT_BOX_PREFIX } from "../../core/ops/elements.js"
 import { motionPath, type Offsets } from "./motion.js"
 import { groupShapes, ungroupShape } from "./groups.js"
@@ -1060,38 +1060,6 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
 /**  the least area (square inches) an element must cover of a text to
      hide it, as the overlap lint counts  */
 const COVERED_AREA = 0.05 * 914400 * 914400
-
-/**  the alignments of a paragraph (`algn`) the text box estimate knows  */
-const ALIGNS: Readonly<Record<string, TextLayout["align"]>> = { l: "left", ctr: "center", r: "right" }
-
-/**  how the text of a shape lies in its frame (EMU) as its XML says: its
-     paragraphs, its largest font size (18 pt when it inherits one), the
-     body's anchoring and inner margins, the paragraphs' alignment; null
-     when the estimate would not hold -- a placeholder (its text formats
-     inherited), vertical text, text columns: its whole frame counts  */
-const textLayoutOf = (shape: Element): TextLayout | null => {
-    const body = childrenOf(shape, [ "p:txBody" ])[0]
-    const pr = body === undefined ? undefined : childrenOf(body, [ "a:bodyPr" ])[0]
-    if (body === undefined || pr === undefined || firstElement(shape, "p:ph") !== null
-        || ![ "", "horz" ].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
-        return null
-    const paras = childrenOf(body, [ "a:p" ])
-    const sizes = [ ...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr") ].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100)
-        .filter((sz) => Number.isFinite(sz) && sz > 0)
-    const aligns = new Set(paras.map((para) => childrenOf(para, [ "a:pPr" ])[0]?.getAttribute("algn") ?? "l"))
-    const anchor = pr.getAttribute("anchor")
-    const inset = (name: string, def: number): number => {
-        const v = Number(pr.getAttribute(name) ?? "NaN")
-        return Number.isFinite(v) ? v : def
-    }
-    return {
-        lines: paras.map(paragraphText),
-        sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
-        anchor: anchor === "ctr" ? "middle" : anchor === "b" ? "bottom" : "top",
-        align: aligns.size === 1 ? ALIGNS[[ ...aligns ][0] as string] ?? null : null,
-        inset: [ inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720) ]
-    }
-}
 
 /**  the texts an element covers where its moves end (its offset from its
      place, EMU): the shapes with text below it in the stacking order (its

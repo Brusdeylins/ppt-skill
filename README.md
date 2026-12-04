@@ -1342,8 +1342,9 @@ content area and guides); the op only says what happens per click.
   places) ends over text and the element stays (its last effect no
   exit); where moves along a connector end the apply checks (the engine
   routes the connector: not under `--dry-run`). Text counts by the box
-  it takes in its frame (estimated from its lines, font size, anchoring,
-  alignment and margins; a placeholder's whole frame; a group's text by
+  it takes in its frame (estimated from its lines, largest font size,
+  anchoring, paragraph alignment -- left where a paragraph inherits
+  one -- and margins; a placeholder's whole frame; a group's text by
   the boxes of its elements' texts), so a token on a box's edge beside
   its label does not warn, also when the boxes are grouped.
 - **Read back.** `state --level full` reads the expansion as the normal

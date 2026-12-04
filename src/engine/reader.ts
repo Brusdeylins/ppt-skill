@@ -30,9 +30,10 @@ import { commentAuthors, readComments } from "./comments.js"
 import { smartArtLayout, smartArtNodes } from "./smartart.js"
 import { readBackground } from "./background.js"
 import { focusOf } from "./image-size.js"
+import { textLayoutOf } from "./text.js"
 import type {
     BandSlot, ChartInfo, CommentInfo, DeckSection, DeckState, Frame, Layout, ParaInfo, Placeholder, PlaceholderKind, PlaceholderSlot,
-    RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo
+    RunInfo, ShapeInfo, SlideInfo, SlideSlot, TemplateInfo, TextDirectionInfo, TextFacts
 } from "../core/model.js"
 
 /**  An opened OOXML archive with cached XML parsing.  */
@@ -1003,6 +1004,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         const colors = await themes.palette(part, doc, layoutPart)
         const shapes: ShapeInfo[] = []
         const slots: SlideSlot[] = []
+        const textFacts: Record<number, TextFacts> = {}
         let title: string | null = null
         /*  the address and preset geometry of every element by its id
             (the first of an id), for the glue of connectors  */
@@ -1040,6 +1042,10 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 shape.hyperlink = hyperlink
             if (node.nodeName === "p:sp")
                 Object.assign(shape, shapeStyle(node, colors))
+            /*  the size and alignment the text box estimate takes  */
+            const layout = node.nodeName === "p:sp" ? textLayoutOf(node) : null
+            if (layout !== null)
+                textFacts[shape.id] = { sizePt: layout.sizePt, align: layout.align }
             if (node.nodeName === "p:sp" || node.nodeName === "p:cxnSp")
                 Object.assign(shape, lineEnds(node))
             if (node.nodeName === "p:sp" || node.nodeName === "p:cxnSp" || node.nodeName === "p:pic")
@@ -1179,7 +1185,7 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
         }
         slides.push({ id, index, title, layoutName, layoutIndex, shapes, notes, ...notesParagraphs !== undefined && { notesParagraphs },
             hidden, part, section: sectionOf.get(id) ?? null,
-            slots, ...animations !== null && { animations }, ...transition !== null && { transition },
+            slots, textFacts, ...animations !== null && { animations }, ...transition !== null && { transition },
             ...background !== undefined && { background },
             ...comments.length > 0 && { comments } })
     }

@@ -471,26 +471,31 @@ const sizeOf = (text: RichText, size: number | undefined): number => Math.max(si
 /**
  *  The box the text of an element takes in its frame (inches), estimated
  *  as the engine estimates it (`textBox`): a textbox's or autoshape's text
- *  by its paragraphs (an existing one's as an el.set planned so far sets
- *  them), font size, anchoring, alignment (an existing one's unknown: the
- *  whole inner width) and margins. The whole frame counts for anything
- *  else -- a placeholder (its formats inherited), a table or chart,
- *  vertical text, text columns (a group's elements count each by its
- *  own: `textParts`).
+ *  by its paragraphs, font size, anchoring, alignment and margins -- an
+ *  existing one's largest font size and its paragraphs' alignment as the
+ *  engine reads them (`textFacts`), its text as an el.set planned so far
+ *  sets it (then its alignment unknown: the whole inner width). The whole
+ *  frame counts for anything else -- a placeholder (its formats
+ *  inherited), a table or chart, vertical text, text columns (a group's
+ *  elements count each by its own: `textParts`).
  *
+ *  @param ctx - the plan context
  *  @param entry - the plan entry
  *  @param below - the element: an existing shape or a planned spec
  *  @param box - its frame
  *  @returns the box of its text, null when it shows none
  */
-const textArea = (entry: SlidePlanEntry, below: ShapeInfo | ElementSpec, box: Frame): Frame | null => {
+const textArea = (ctx: PlanContext, entry: SlidePlanEntry, below: ShapeInfo | ElementSpec, box: Frame): Frame | null => {
     if ("id" in below) {
         if (below.placeholderIdx !== null || (below.type !== "shape" && below.type !== "textbox") || below.textDirection !== undefined
             || (below.columns ?? 1) > 1)
             return box
-        const text = entry.edits.findLast((e) => e.name === below.name && e.set.text !== undefined)?.set.text ?? below.text ?? ""
-        return textBox(box, { lines: richTextToPlain(text), sizePt: sizeOf(text, below.fontSize), anchor: below.valign ?? "top", align: null,
-            inset: insetOf(below.margin) }, 1 / 72)
+        const set = entry.edits.findLast((e) => e.name === below.name && e.set.text !== undefined)?.set.text
+        const part = entry.source.kind === "self" ? entry.source.part : null
+        const facts = set !== undefined ? undefined : ctx.deck.slides.find((s) => s.part === part)?.textFacts?.[below.id]
+        const text = set ?? below.text ?? ""
+        return textBox(box, { lines: richTextToPlain(text), sizePt: facts?.sizePt ?? sizeOf(text, below.fontSize),
+            anchor: below.valign ?? "top", align: facts?.align ?? null, inset: insetOf(below.margin) }, 1 / 72)
     }
     if ((below.type !== "shape" && below.type !== "textbox") || below.text === undefined || below.textDirection !== undefined
         || (below.columns ?? 1) > 1)
@@ -541,8 +546,8 @@ export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: str
             const frame = plannedFrame(entry, below, sh.frame ?? inherited)
             /*  a group's text: the boxes of its elements' texts  */
             const parts = frame === null || sh.type !== "group" ? null : textParts(entry, existingShapes(ctx, entry), found, frame)
-            boxes = frame === null ? [] : parts === null ? [ textArea(entry, sh, frame) ]
-                : parts.filter((p) => !("id" in p.element) || p.element.type !== "other").map((p) => textArea(entry, p.element, p.frame))
+            boxes = frame === null ? [] : parts === null ? [ textArea(ctx, entry, sh, frame) ]
+                : parts.filter((p) => !("id" in p.element) || p.element.type !== "other").map((p) => textArea(ctx, entry, p.element, p.frame))
         }
         else if ("band" in below) {
             name = below.name
@@ -553,7 +558,7 @@ export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: str
                 continue
             name = below.name ?? below.spec.type
             const frame = specFrame(below.spec)
-            boxes = frame === null ? [] : [ textArea(entry, below.spec, frame) ]
+            boxes = frame === null ? [] : [ textArea(ctx, entry, below.spec, frame) ]
         }
         if (boxes.some((box) => box !== null
             && lintElementOverlap("", frame, [ { name, frame: box } ], { id: null, index: 0, title: null }) !== null))

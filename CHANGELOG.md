@@ -708,6 +708,13 @@
   `anim.explain` `replace` and `slide.morph` manage them; README,
   `SKILL.md`, `references/explainer-animations.md` and `pptc help anim`
   say so.
+- **Fix: the text of an existing element as the engine estimates it.**
+  `W_ANIM_STATIC` at plan time estimated the box of an existing
+  textbox's or autoshape's text with the size of its first run and its
+  whole inner width: a large second line was missed, a short line on the
+  right warned on the left. It takes the largest font size of its runs
+  and its paragraphs' alignment (left where a paragraph inherits one)
+  now, as the engine's check of moves along a connector does.
 - **Fix: a `line` chart without markers.** A `line` chart drew a circle
   on every point, as `lineMarkers` does (PptxGenJS' default symbol); it
   draws the lines alone now. A line series of a combination chart takes

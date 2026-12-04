@@ -349,6 +349,19 @@ describe("plan-time checks", () => {
         expect(codes(warnings, "W_ANIM_STATIC").map((w) => w.message)).toEqual([ expect.stringContaining("'Deckel' leaves") ])
         expect(await failure(deck, [ { op: "anim.add", slide: "0", target: "Deckel", type: "exit", effect: "fade" } ])).toBeNull()
     })
+
+    it("estimates an existing text by its largest font size and its paragraphs' alignment (W_ANIM_STATIC)", async () => {
+        /*  a small first line over a large one; a short line on the right  */
+        await apply(deck, [ { op: "el.add", slide: "1", elements: [
+            { type: "textbox", name: "Gross", frame: { x: 0.5, y: 1.5, w: 6, h: 4 },
+                text: [ { runs: [ { text: "klein", size: 10 } ] }, { runs: [ { text: "eine sehr große Zeile", size: 40 } ] } ] },
+            { type: "textbox", name: "Rechts", frame: { x: 7, y: 1.5, w: 5.5, h: 1 }, text: [ { text: "rechts", alignment: "right" } ] },
+            { type: "shape", shape: "rect", name: "Unten", frame: { x: 0.6, y: 2.3, w: 1, h: 0.5 } },
+            { type: "shape", shape: "rect", name: "Links", frame: { x: 7.1, y: 1.6, w: 1.5, h: 0.5 } } ] } ])
+        const warnings = await apply(deck, [ { op: "anim.add", slide: "1", target: "Unten", type: "exit", effect: "fade" },
+            { op: "anim.add", slide: "1", target: "Links", type: "exit", effect: "fade" } ])
+        expect(codes(warnings, "W_ANIM_STATIC").map((w) => w.message)).toEqual([ expect.stringMatching(/'Unten-[^']*' leaves .* 'Gross-/) ])
+    })
 })
 
 describe("text and chart data that shrink", () => {
