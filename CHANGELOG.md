@@ -723,6 +723,14 @@
   element of its group was not checked at all (its whole group was left
   out); it is checked against the texts of its group's other elements
   now (`covers` names them by their path), never against its own place.
+- **Fix: an elbow from a side facing away.** An elbow connector whose
+  explicit side faced away from the other end ran back through that
+  side (its first segment pointed into its own shape), and one whose end
+  side faced away entered against it. It leaves (or enters) such a side
+  by a quarter-inch stub now and runs around: four segments
+  (`bentConnector4`) for sides on different axes, five
+  (`bentConnector5`) for sides on one axis; the other routes keep their
+  two or three segments. Curved connectors keep their path.
 - **Fix: a `line` chart without markers.** A `line` chart drew a circle
   on every point, as `lineMarkers` does (PptxGenJS' default symbol); it
   draws the lines alone now. A line series of a combination chart takes

@@ -696,7 +696,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  elbow/curved connector is a real connector (p:cxnSp),
                  follows its ends when an el.set frame moves them (also
                  in later applies, also one glued in PowerPoint), and
-                 sides on different axes give a two-segment path;
+                 sides on different axes give a two-segment path (an
+                 elbow from or into a side facing away: a stub first);
                  "color", "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval

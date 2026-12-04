@@ -825,12 +825,15 @@ then one shape up/down) and -- except connectors -- a
   segments (`bentConnector3`, `curvedConnector3`) when both sides lie on
   one axis (the middle one halfway, or a quarter inch beyond both ends
   when they face the same way), two (`bentConnector2`, `curvedConnector2`)
-  when they lie on different axes; a free end lies where it is. When an
+  when they lie on different axes; an elbow whose side faces away from
+  the other end leaves (or enters) it by a quarter-inch stub first --
+  four or five segments (`bentConnector4`, `bentConnector5`); a free end
+  lies where it is. When an
   `el.set` frame moves an element -- in the same apply or a later one --
   every connector glued to it (or to an element in a moved group, or lying
   in it) is routed anew, a connector glued in PowerPoint too (its path
-  stays: straight, elbow or curved; a five-segment elbow becomes a
-  three-segment one); the apply reports them (`result.rerouted`). A
+  stays: straight, elbow or curved; an elbow takes as many segments as
+  its sides need); the apply reports them (`result.rerouted`). A
   connector glued to a geometry pptc knows no sites of keeps its place
   (`W_CONNECTOR_UNROUTED`). A glued connector takes no `el.set` frame (it
   follows its ends: `E_SCHEMA`); an `el.rm` of an element unglues the

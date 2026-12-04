@@ -408,7 +408,8 @@ them names, then the connectors. Choose the `route` by the diagram:
 `straight` for a simple chain, `elbow` for orthogonal flowcharts and org
 charts, `curved` sparingly (cycles). `side: "auto"` picks the side facing
 the other box -- give the side explicitly when the flow must leave at a
-fixed side (a decision's yes/no branches). Glue works on rectangles and
+fixed side (a decision's yes/no branches; an elbow from a side facing
+away leaves it by a short stub and runs around). Glue works on rectangles and
 their kin, ellipses, diamonds, triangles, the common flowchart shapes,
 textboxes, pictures and placeholders; for other shapes give a point. A
 glued connector cannot be moved by itself (E_SCHEMA): move its boxes, or

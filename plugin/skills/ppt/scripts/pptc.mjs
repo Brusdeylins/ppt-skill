@@ -20097,7 +20097,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  elbow/curved connector is a real connector (p:cxnSp),
                  follows its ends when an el.set frame moves them (also
                  in later applies, also one glued in PowerPoint), and
-                 sides on different axes give a two-segment path;
+                 sides on different axes give a two-segment path (an
+                 elbow from or into a side facing away: a stub first);
                  "color", "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval
@@ -42176,7 +42177,7 @@ var routeConnector = (route, from, to, margin) => {
     flipV: dy < 0
   };
   if (route === "straight")
-    return { prst: "straightConnector1", ...straight, adj: null };
+    return { prst: "straightConnector1", ...straight, adj: [] };
   const startH = from.dir !== null ? horizontal(from.dir) : to.dir !== null ? horizontal(to.dir) : Math.abs(dx) >= Math.abs(dy);
   const endH = to.dir !== null ? horizontal(to.dir) : startH;
   const family2 = route === "elbow" ? "bentConnector" : "curvedConnector";
@@ -42189,16 +42190,23 @@ var routeConnector = (route, from, to, margin) => {
     flipH: dy < 0,
     flipV: dx > 0
   };
-  if (startH !== endH)
-    return { prst: `${family2}2`, ...box, adj: null };
-  const along = startH ? "x" : "y";
-  const s = from.point[along];
-  const e = to.point[along];
   const sign = (v) => v < 0 ? -1 : 1;
-  const out = from.dir !== null ? sign(from.dir[along]) : sign(e - s);
-  const back = to.dir !== null ? sign(to.dir[along]) : -sign(e - s);
-  const mid = out !== back ? (s + e) / 2 : out > 0 ? Math.max(s, e) + margin : Math.min(s, e) - margin;
-  return { prst: `${family2}3`, ...box, adj: e === s ? 5e4 : Math.round((mid - s) / (e - s) * 1e5) };
+  const xf = { ...box, rot: box.rot };
+  const at = (p2) => localToParent(xf, p2);
+  const axis = (p2) => ({ x: at(p2).x - at({ x: 0, y: 0 }).x, y: at(p2).y - at({ x: 0, y: 0 }).y });
+  const facing = (d, of, none) => d === null ? none : sign(d.x * of.x + d.y * of.y);
+  const out = facing(from.dir, axis({ x: 1, y: 0 }), 1);
+  const into = facing(to.dir, axis(startH === endH ? { x: 1, y: 0 } : { x: 0, y: 1 }), -1);
+  const frac = (v) => Math.round(v * 1e5);
+  if (startH !== endH) {
+    if (route !== "elbow" || out > 0 && into < 0 || box.w === 0 || box.h === 0)
+      return { prst: `${family2}2`, ...box, adj: [] };
+    return { prst: "bentConnector4", ...box, adj: [frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5)] };
+  }
+  if (route === "elbow" && out < 0 && into > 0 && box.w > 0 && box.h > 0)
+    return { prst: "bentConnector5", ...box, adj: [frac(-margin / box.w), 5e4, frac(1 + margin / box.w)] };
+  const mid = box.w === 0 || out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w;
+  return { prst: `${family2}3`, ...box, adj: [frac(mid)] };
 };
 var connectorEnds = (xf) => ({
   from: localToParent(xf, { x: 0, y: 0 }),
@@ -54275,12 +54283,12 @@ var writeRoute = (cxn, route, from, to) => {
   const prstGeom = doc.createElementNS(NS_A, "a:prstGeom");
   prstGeom.setAttribute("prst", geo.prst);
   const avLst = doc.createElementNS(NS_A, "a:avLst");
-  if (geo.adj !== null) {
+  geo.adj.forEach((val, i) => {
     const gd = doc.createElementNS(NS_A, "a:gd");
-    gd.setAttribute("name", "adj1");
-    gd.setAttribute("fmla", `val ${geo.adj}`);
+    gd.setAttribute("name", `adj${i + 1}`);
+    gd.setAttribute("fmla", `val ${val}`);
     avLst.appendChild(gd);
-  }
+  });
   prstGeom.appendChild(avLst);
   if (old !== null)
     spPr?.replaceChild(prstGeom, old);
