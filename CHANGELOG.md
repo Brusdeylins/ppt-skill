@@ -124,13 +124,7 @@
   without rings goes -- so after `anim.clear`, `anim.set` `replace` and
   `el.rm` of its trigger (also in a later apply); a trigger renamed
   since keeps its one helper (the next explainer on the new name renames
-  it).
-- **No shape id of a removed element reused in the same apply.** A
-  generated element never takes the id of an element the same apply
-  removed from its slide (as a formed group never does): the effects of
-  the removed one go by that id at the end of the slide's pass and took
-  the new element's along -- an `el.rm` of the top-most element, then
-  `el.add` and `anim.add` in one document lost the new effect. The content guard expects it: exactly
+  it). The content guard expects the helper: exactly
   one top-level shape of its name where the plan adds it, none where the
   plan removes it (a removal that keeps the slide's assets checked).
   `dim` / `undim` make elements 60 % transparent (`defaults.dim.amount`)
@@ -155,6 +149,12 @@
   `explain-check.mjs` adds feature slides for sends, rings, dims, item
   effects, smooth vs linear and curves, and rebuilds the demo in the
   same style.
+- **No shape id of a removed element reused in the same apply.** A
+  generated element never takes the id of an element the same apply
+  removed from its slide (as a formed group never does): the effects of
+  the removed one go by that id at the end of the slide's pass and took
+  the new element's along -- an `el.rm` of the top-most element, then
+  `el.add` and `anim.add` in one document lost the new effect.
 - **Chains of `after` effects.** Three or more effects after each other
   in one click group now play one after the other: each new time group
   starts at the end of the previous one counted from the click group's
