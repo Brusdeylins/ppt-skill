@@ -1029,10 +1029,28 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         const seqOf = (seq: PlannedAnimSeq): SequenceRef => seq.kind === "main" ? seq
             : { kind: "trigger", spid: idOfShape(shapeOf(seq.el, `trigger element '${seq.label}'`)) }
         if (anim.action === "clear") {
-            const spid = anim.target === null ? null : idOfShape(shapeOf(anim.target, "element to clear the animations of"))
-            pass.cleared.push(...anim.nth !== undefined && anim.seq !== null && spid !== null
-                ? clearNth(pass.slide, pass.effects, seqOf(anim.seq), spid, anim.nth)
-                : clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid))
+            const target = anim.target === null ? null : shapeOf(anim.target, "element to clear the animations of")
+            const spid = target === null ? null : idOfShape(target)
+            if (anim.nth !== undefined && anim.seq !== null && spid !== null) {
+                pass.cleared.push(...clearNth(pass.slide, pass.effects, seqOf(anim.seq), spid, anim.nth))
+                return
+            }
+            pass.cleared.push(...clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid))
+
+            /*  the moves cleared leave nothing to continue from or to end
+                at (an effect by position is one of the input's: no move
+                of the document)  */
+            const key = anim.seq === null ? null : anim.seq.kind === "main" ? "main" : shapeOf(anim.seq.el, "trigger element")
+            for (const [ seq, offsets ] of pass.seqOffsets)
+                if (key === null || key === seq)
+                    for (const shape of [ ...offsets.keys() ])
+                        if (target === null || target === shape)
+                            offsets.delete(shape)
+            for (const [ shape, along ] of pass.along)
+                if (target === null || target === shape)
+                    for (const seq of along.seqs)
+                        if (key === null || key === seq)
+                            along.seqs.delete(seq)
             return
         }
         const seq = seqOf(anim.seq)
@@ -1269,7 +1287,8 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         sequence that moved it (where that sequence's moves leave it),
         unless it leaves that picture (the sequence's last effect of it is
         an exit; another sequence's exit does not count: a button may
-        never be clicked)  */
+        never be clicked) -- a sequence that animates it no more (a later
+        step cleared it, its trigger left) has none  */
     const endsOverText: SlideEdited["endsOverText"] = []
     const timing = pass.along.size === 0 ? null : readTiming(slide)
     const effectsOf = (seq: Element | "main"): ReadEffect[] => timing === null ? [] : seq === "main" ? timing.main
@@ -1280,7 +1299,9 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         const spid = idOfShape(shape)
         for (const seq of seqs) {
             const last = effectsOf(seq).findLast((e) => e.target !== null && e.target.spid === spid && e.target.part === null)
-            const covers = last?.cls === "exit" ? []
+            if (last === undefined)
+                continue
+            const covers = last.cls === "exit" ? []
                 : coveredAtEnd(shape, pass.seqOffsets.get(seq)?.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass))
             if (covers.length > 0) {
                 endsOverText.push({ element: label, covers })

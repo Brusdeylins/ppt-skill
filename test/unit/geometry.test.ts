@@ -143,6 +143,74 @@ describe("routes", () => {
             { point: { x: 400, y: 200 }, dir: SIDE_DIRS.right }, 25).prst).toBe("curvedConnector3")
     })
 
+    it("runs an elbow's stubs and middle segment around the boxes of its ends where they would cross one", () => {
+        type Box = { x: number, y: number, w: number, h: number }
+        const whole = (geo: ReturnType<typeof routeConnector>): Point[] => pathOf(geo).map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+        const site = (b: Box, s: Side): Point => ({ x: b.x + b.w * (s === "left" ? 0 : s === "right" ? 1 : 0.5),
+            y: b.y + b.h * (s === "top" ? 0 : s === "bottom" ? 1 : 0.5) })
+        /*  whether a segment along an axis runs through a box's inside  */
+        const inside = (path: Point[], b: Box): boolean => path.slice(1).some((q, i) => {
+            const p = path[i] as Point
+            const cut = (u: number, v: number, lo: number, hi: number): boolean => Math.min(Math.max(u, v), hi) - Math.max(Math.min(u, v), lo) > 0.01
+            return p.y === q.y ? p.y > b.y && p.y < b.y + b.h && cut(p.x, q.x, b.x, b.x + b.w)
+                : p.x > b.x && p.x < b.x + b.w && cut(p.y, q.y, b.y, b.y + b.h)
+        })
+
+        /*  the headline case: from the left side of A to the right side
+            of B, the boxes side by side and overlapping on y -- halfway
+            the middle segment ran through both; above both now (as near
+            as below: the lesser way), out of and into the sides  */
+        const a = { x: 200, y: 300, w: 200, h: 100 }
+        const b = { x: 700, y: 320, w: 200, h: 100 }
+        const from = { point: site(a, "left"), dir: SIDE_DIRS.left }
+        const to = { point: site(b, "right"), dir: SIDE_DIRS.right }
+        expect(whole(routeConnector("elbow", from, to, 25))).toEqual([ { x: 200, y: 350 }, { x: 175, y: 350 }, { x: 175, y: 360 },
+            { x: 925, y: 360 }, { x: 925, y: 370 }, { x: 900, y: 370 } ])
+        const around = routeConnector("elbow", { ...from, box: a }, { ...to, box: b }, 25)
+        expect(around.prst).toBe("bentConnector5")
+        expect(whole(around)).toEqual([ { x: 200, y: 350 }, { x: 175, y: 350 }, { x: 175, y: 275 }, { x: 925, y: 275 }, { x: 925, y: 370 },
+            { x: 900, y: 370 } ])
+        /*  a stub between boxes a margin apart: halfway in the gap  */
+        const left = { x: -250, y: 0, w: 200, h: 100 }
+        const home = { x: 0, y: 0, w: 200, h: 100 }
+        expect(whole(routeConnector("elbow", { point: site(home, "top"), dir: SIDE_DIRS.top, box: home },
+            { point: site(left, "right"), dir: SIDE_DIRS.right, box: left }, 25)))
+            .toEqual([ { x: 100, y: 0 }, { x: 100, y: -25 }, { x: -25, y: -25 }, { x: -25, y: 50 }, { x: -50, y: 50 } ])
+
+        /*  boxes at least two margins apart, every pair of sides, either
+            way: a stubbed path runs through neither box, leaves and enters
+            the sides; every other route is the one without the boxes  */
+        const sides: Side[] = [ "top", "right", "bottom", "left" ]
+        for (const [ one, size ] of [ [ { x: 0, y: 0, w: 200, h: 100 }, { w: 200, h: 100 } ], [ { x: 0, y: 0, w: 80, h: 260 }, { w: 300, h: 60 } ] ] as const)
+            for (let dx = -500; dx <= 500; dx += 40)
+                for (let dy = -400; dy <= 400; dy += 40) {
+                    const other = { x: dx, y: dy, ...size }
+                    if (dx > -size.w - 50 && dx < one.w + 50 && dy > -size.h - 50 && dy < one.h + 50)
+                        continue
+                    for (const [ p, q ] of [ [ one, other ], [ other, one ] ] as [ Box, Box ][])
+                        for (const sp of sides)
+                            for (const sq of sides) {
+                                const start = { point: site(p, sp), dir: SIDE_DIRS[sp] }
+                                const end = { point: site(q, sq), dir: SIDE_DIRS[sq] }
+                                if (start.point.x === end.point.x || start.point.y === end.point.y)
+                                    continue
+                                const geo = routeConnector("elbow", { ...start, box: p }, { ...end, box: q }, 25)
+                                const plain = routeConnector("elbow", start, end, 25)
+                                const path = pathOf(geo)
+                                if (geo.prst !== "bentConnector4" && geo.prst !== "bentConnector5") {
+                                    expect(geo).toEqual(plain)
+                                    continue
+                                }
+                                if (!inside(pathOf(plain), p) && !inside(pathOf(plain), q))
+                                    expect(geo).toEqual(plain)
+                                expect([ inside(path, p), inside(path, q) ]).toEqual([ false, false ])
+                                expect([ path[0], path.at(-1) ]).toEqual([ r(start.point), r(end.point) ])
+                                expect(dir(path[0] as Point, path[1] as Point)).toEqual(r(SIDE_DIRS[sp]))
+                                expect(dir(path.at(-2) as Point, path.at(-1) as Point)).toEqual(r({ x: -SIDE_DIRS[sq].x, y: -SIDE_DIRS[sq].y }))
+                            }
+                }
+    })
+
     it("puts a facing elbow's middle segment halfway, a same-way one beyond both ends", () => {
         const facing = routeConnector("elbow", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.right }, { point: { x: 400, y: 200 }, dir: SIDE_DIRS.left }, 25)
         expect([ facing.prst, facing.adj, facing.rot ]).toEqual([ "bentConnector3", [ 50000 ], 0 ])

@@ -55,8 +55,20 @@ const centerOf = (shape: Element, inherited: Inherited): Point | null => {
     return xf === null ? null : toSlide(chainOf(shape), { x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 })
 }
 
-/**  a connection site of an element on the slide: its point and the
-     direction it faces, null when the element has no such site  */
+/**  the corners of a box  */
+const cornersOf = (b: { x: number, y: number, w: number, h: number }): Point[] =>
+    [ { x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x, y: b.y + b.h }, { x: b.x + b.w, y: b.y + b.h } ]
+
+/**  the bounds of points  */
+const boundsOf = (points: Point[]): { x: number, y: number, w: number, h: number } => {
+    const x = Math.min(...points.map((p) => p.x))
+    const y = Math.min(...points.map((p) => p.y))
+    return { x, y, w: Math.max(...points.map((p) => p.x)) - x, h: Math.max(...points.map((p) => p.y)) - y }
+}
+
+/**  a connection site of an element on the slide: its point, the
+     direction it faces and the element's bounds, null when the element
+     has no such site  */
 const siteOf = (shape: Element, idx: number, inherited: Inherited): RouteEnd | null => {
     const site = siteAt(sitePreset(shape), idx)
     const xf = frameOf(shape, inherited)
@@ -64,7 +76,8 @@ const siteOf = (shape: Element, idx: number, inherited: Inherited): RouteEnd | n
         return null
     const chain = chainOf(shape)
     return { point: toSlide(chain, localToParent(xf, { x: site.x * xf.w, y: site.y * xf.h })),
-        dir: dirToSlide(chain, dirOfShape(xf, SIDE_DIRS[site.side])) }
+        dir: dirToSlide(chain, dirOfShape(xf, SIDE_DIRS[site.side])),
+        box: boundsOf(cornersOf({ x: 0, y: 0, w: xf.w, h: xf.h }).map((p) => toSlide(chain, localToParent(xf, p)))) }
 }
 
 /**  the glue elements of a connector's non-visual properties  */
@@ -101,7 +114,8 @@ export const routeGlued = (slide: Document, cxn: Element, inherited: Inherited):
 const writeRoute = (cxn: Element, route: Route, from: RouteEnd, to: RouteEnd): void => {
     const chain = chainOf(cxn)
     const local = (end: RouteEnd): RouteEnd => ({ point: fromSlide(chain, end.point),
-        dir: end.dir === null ? null : dirFromSlide(chain, end.dir) })
+        dir: end.dir === null ? null : dirFromSlide(chain, end.dir),
+        ...end.box !== undefined && { box: boundsOf(cornersOf(end.box).map((p) => fromSlide(chain, p))) } })
     const o = fromSlide(chain, { x: 0, y: 0 })
     const m = fromSlide(chain, { x: MARGIN, y: 0 })
     const geo = routeConnector(route, local(from), local(to), Math.hypot(m.x - o.x, m.y - o.y))

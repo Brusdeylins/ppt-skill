@@ -18,7 +18,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import JSZip from "jszip"
 import type { Element } from "@xmldom/xmldom"
-import { connectorEnds, type Point } from "../../src/core/geometry.js"
+import { connectorEnds, connectorPath, type Point } from "../../src/core/geometry.js"
 import type { ShapeInfo } from "../../src/core/model.js"
 import { chainOf, xfrmOf } from "../../src/engine/xfrm.js"
 import { toSlide } from "../../src/core/geometry.js"
@@ -232,6 +232,43 @@ describe("glued connectors", () => {
         expect([ inch(ends.from.x), inch(ends.from.y), inch(ends.to.x), inch(ends.to.y) ])
             .toEqual([ Math.round(((frame?.x ?? 0) + (frame?.w ?? 0)) * 100) / 100, Math.round(((frame?.y ?? 0) + (frame?.h ?? 0) / 2) * 100) / 100,
                 10.5, 3.5 ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("routes an elbow out of and into sides facing away around both boxes, when added and when an end moves", async () => {
+        /*  the corners of a connector's path on the slide, in inches  */
+        const corners = async (name: string): Promise<Point[]> => {
+            const el = await node(name)
+            const geom = firstElement(el, "a:prstGeom") as Element
+            const adj = elements(geom, "a:gd").map((gd) => Number((gd.getAttribute("fmla") ?? "").replace("val ", "")))
+            return (connectorPath(xfrmOf(el) as NonNullable<ReturnType<typeof xfrmOf>>, geom.getAttribute("prst") ?? "", adj) ?? [])
+                .map((p) => toSlide(chainOf(el), p)).map((p) => ({ x: Math.round(p.x / IN * 1000) / 1000, y: Math.round(p.y / IN * 1000) / 1000 }))
+        }
+        /*  whether a segment of a path runs through a box's inside  */
+        const through = (path: Point[], b: { x: number, y: number, w: number, h: number }): boolean => path.slice(1).some((q, i) => {
+            const p = path[i] as Point
+            const cut = (u: number, v: number, lo: number, hi: number): boolean => Math.min(Math.max(u, v), hi) - Math.max(Math.min(u, v), lo) > 0.01
+            return p.y === q.y ? p.y > b.y && p.y < b.y + b.h && cut(p.x, q.x, b.x, b.x + b.w)
+                : p.x > b.x && p.x < b.x + b.w && cut(p.y, q.y, b.y, b.y + b.h)
+        })
+        const a = { x: 2, y: 3, w: 2, h: 1 }
+        const b = { x: 7, y: 3.2, w: 2, h: 1 }
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [
+            { type: "shape", shape: "rect", name: "Links", frame: a, text: "A" },
+            { type: "shape", shape: "rect", name: "Rechts", frame: b, text: "B" },
+            { type: "connector", name: "Zurueck", from: { el: "Links", side: "left" }, to: { el: "Rechts", side: "right" }, route: "elbow" } ] } ])
+        /*  out of A's left side, above both boxes (as near as below: the
+            lesser way), into B's right side  */
+        expect(firstElement(await node("Zurueck"), "a:prstGeom")?.getAttribute("prst")).toBe("bentConnector5")
+        expect(await corners("Zurueck")).toEqual([ { x: 2, y: 3.5 }, { x: 1.75, y: 3.5 }, { x: 1.75, y: 2.75 }, { x: 9.25, y: 2.75 },
+            { x: 9.25, y: 3.7 }, { x: 9, y: 3.7 } ])
+        /*  B made smaller below A's middle: below both boxes now, the
+            nearer way  */
+        await apply(deck, [ { op: "el.set", slide: "0", name: "Rechts", frame: { y: 3.8, h: 0.4 } } ])
+        const path = await corners("Zurueck")
+        expect([ through(path, a), through(path, { ...b, y: 3.8, h: 0.4 }) ]).toEqual([ false, false ])
+        expect(path).toEqual([ { x: 2, y: 3.5 }, { x: 1.75, y: 3.5 }, { x: 1.75, y: 4.45 }, { x: 9.25, y: 4.45 }, { x: 9.25, y: 4 },
+            { x: 9, y: 4 } ])
         expect(await verifyFile(deck)).toEqual([])
     })
 

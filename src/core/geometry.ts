@@ -388,11 +388,14 @@ export const routeOf = (preset: string | null): Route | null => {
     return /^curvedConnector\d$/.test(preset) ? "curved" : null
 }
 
-/**  one end of a connector to route: its point and the outward direction
-     of the site it is glued to (null: a free end)  */
+/**  one end of a connector to route: its point, the outward direction
+     of the site it is glued to (null: a free end) and the bounds of the
+     element it is glued to (absent: a free end) -- an elbow's detour
+     runs around it  */
 export interface RouteEnd {
     point: Point
     dir: Point | null
+    box?: { x: number, y: number, w: number, h: number }
 }
 
 /**  A routed connector: its preset geometry, the box in its parent's
@@ -415,6 +418,83 @@ export interface ConnectorGeometry {
 /**  whether a direction runs rather horizontally  */
 const horizontal = (d: Point): boolean => Math.abs(d.x) >= Math.abs(d.y)
 
+/**  bounds by their edges  */
+interface Bounds {
+    x0: number
+    y0: number
+    x1: number
+    y1: number
+}
+
+/**  whether a path of segments along the axes runs through the inside
+     of bounds -- along or onto an edge does not count, nor less than
+     `eps` inside  */
+const crosses = (path: Point[], b: Bounds, eps: number): boolean => path.slice(1).some((q, i) => {
+    const p = path[i] as Point
+    const inside = (v: number, lo: number, hi: number): boolean => v > lo + eps && v < hi - eps
+    const overlap = (u: number, v: number, lo: number, hi: number): boolean => Math.min(Math.max(u, v), hi) - Math.max(Math.min(u, v), lo) > eps
+    return p.y === q.y ? inside(p.y, b.y0, b.y1) && overlap(p.x, q.x, b.x0, b.x1) : inside(p.x, b.x0, b.x1) && overlap(p.y, q.y, b.y0, b.y1)
+})
+
+/**
+ *  The adjustments of an elbow with stubs (`bentConnector4`,
+ *  `bentConnector5`) that run around the boxes of its ends: as given
+ *  when its path runs through neither, else its nearest detour that does
+ *  -- each segment the adjustments place where it is, beyond both boxes
+ *  by `margin` on either side or halfway in a gap of two margins between
+ *  them: the fewest segments moved, then the least way (a tie: the lesser
+ *  place); the stubs out of the start and into the end keep their ways;
+ *  as given when no detour runs clear.
+ *
+ *  @param prst - the preset (`bentConnector4` or `bentConnector5`)
+ *  @param w - the box's width (the end's x in it)
+ *  @param h - the box's height (the end's y in it)
+ *  @param adj - the adjustments (1/100000 of the box's width or height)
+ *  @param boxes - the bounds of the ends' elements in the box
+ *  @param margin - how far a detour runs beyond the boxes
+ *  @returns the adjustments
+ */
+const detour = (prst: string, w: number, h: number, adj: number[], boxes: Bounds[], margin: number): number[] => {
+    /*  the corners by the segments' places: x, y (, x) alternately  */
+    const five = prst === "bentConnector5"
+    const along = (k: number): number => k % 2 === 0 ? w : h
+    const corners = (v: number[]): Point[] => five
+        ? [ { x: 0, y: 0 }, { x: v[0] as number, y: 0 }, { x: v[0] as number, y: v[1] as number }, { x: v[2] as number, y: v[1] as number },
+            { x: v[2] as number, y: h }, { x: w, y: h } ]
+        : [ { x: 0, y: 0 }, { x: v[0] as number, y: 0 }, { x: v[0] as number, y: v[1] as number }, { x: w, y: v[1] as number }, { x: w, y: h } ]
+    const eps = margin / 1000
+    const given = adj.map((a, k) => a / 100000 * along(k))
+
+    /*  clear of the boxes, out of the start and into the end the ways
+        the sides face  */
+    const last = adj.length - 1
+    const clear = (v: number[]): boolean => Math.sign(v[0] as number) === Math.sign(given[0] as number)
+        && Math.sign((v[last] as number) - along(last)) === Math.sign((given[last] as number) - along(last))
+        && !boxes.some((b) => crosses(corners(v), b, eps))
+    if (boxes.length === 0 || clear(given))
+        return adj
+
+    /*  each segment where it is, beyond both boxes or halfway in the gap
+        between them (two margins wide at least), the nearer place first;
+        the combinations by how many segments move, then how far  */
+    const places = given.map((v, k) => {
+        const spans = boxes.map((b) => k % 2 === 0 ? [ b.x0, b.x1 ] as const : [ b.y0, b.y1 ] as const)
+        const [ p, q ] = spans
+        const gap = p === undefined || q === undefined ? [] : q[0] - p[1] >= 2 * margin ? [ (p[1] + q[0]) / 2 ]
+            : p[0] - q[1] >= 2 * margin ? [ (q[1] + p[0]) / 2 ] : []
+        const around = [ ...gap, Math.min(...spans.map((r) => r[0])) - margin, Math.max(...spans.map((r) => r[1])) + margin ]
+        return [ v, ...around.filter((a) => a !== v).sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || a - b) ]
+    })
+    let combos: number[][] = [ [] ]
+    for (const options of places)
+        combos = combos.flatMap((c) => options.map((o) => [ ...c, o ]))
+    const cost = (v: number[]): [ number, number ] => [ v.filter((p, k) => p !== given[k]).length,
+        v.reduce((sum, p, k) => sum + Math.abs(p - (given[k] as number)), 0) ]
+    const best = combos.map((v) => ({ v, c: cost(v) })).filter(({ v }) => clear(v))
+        .sort((a, b) => a.c[0] - b.c[0] || a.c[1] - b.c[1])[0]
+    return best === undefined ? adj : best.v.map((p, k) => Math.round(p / along(k) * 100000))
+}
+
 /**
  *  Route a connector between two ends. The preset connector geometries
  *  run from the top-left to the bottom-right of their box, the first
@@ -428,7 +508,8 @@ const horizontal = (d: Point): boolean => Math.abs(d.x) >= Math.abs(d.y)
  *  when the end lies on the other axis. A free end follows the start's
  *  axis. An elbow whose start side (or end side) faces away from the
  *  other end leaves (or enters) it by a stub of `margin` first: four or
- *  five segments (`bentConnector4`, `bentConnector5`).
+ *  five segments (`bentConnector4`, `bentConnector5`), the segments run
+ *  around the ends' elements (`box`) where they would cross one.
  *
  *  @param route - the path
  *  @param from - the start
@@ -465,15 +546,28 @@ export const routeConnector = (route: Route, from: RouteEnd, to: RouteEnd, margi
     const out = facing(from.dir, axis({ x: 1, y: 0 }), 1)
     const into = facing(to.dir, axis(startH === endH ? { x: 1, y: 0 } : { x: 0, y: 1 }), -1)
     const frac = (v: number): number => Math.round(v * 100000)
+
+    /*  the ends' elements in the box (before its flips and rotation)  */
+    const bounds = (): Bounds[] => [ from.box, to.box ].flatMap((b) => {
+        if (b === undefined)
+            return []
+        const corners = [ { x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x, y: b.y + b.h }, { x: b.x + b.w, y: b.y + b.h } ]
+            .map((p) => unorient(xf, p)).map((p) => ({ x: p.x - xf.x, y: p.y - xf.y }))
+        return [ { x0: Math.min(...corners.map((p) => p.x)), y0: Math.min(...corners.map((p) => p.y)),
+            x1: Math.max(...corners.map((p) => p.x)), y1: Math.max(...corners.map((p) => p.y)) } ]
+    })
     if (startH !== endH) {
         if (route !== "elbow" || (out > 0 && into < 0) || box.w === 0 || box.h === 0)
             return { prst: `${family}2`, ...box, adj: [] }
         /*  a stub out of the start (back along its side), down or beyond
-            the end, across to it, into its side  */
-        return { prst: "bentConnector4", ...box, adj: [ frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5) ] }
+            the end, across to it, into its side -- around the ends'
+            elements  */
+        return { prst: "bentConnector4", ...box, adj: detour("bentConnector4", box.w, box.h,
+            [ frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5) ], bounds(), margin) }
     }
     if (route === "elbow" && out < 0 && into > 0 && box.w > 0 && box.h > 0)
-        return { prst: "bentConnector5", ...box, adj: [ frac(-margin / box.w), 50000, frac(1 + margin / box.w) ] }
+        return { prst: "bentConnector5", ...box, adj: detour("bentConnector5", box.w, box.h,
+            [ frac(-margin / box.w), 50000, frac(1 + margin / box.w) ], bounds(), margin) }
     const mid = box.w === 0 || out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w
     return { prst: `${family}3`, ...box, adj: [ frac(mid) ] }
 }

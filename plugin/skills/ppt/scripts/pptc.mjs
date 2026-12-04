@@ -42168,6 +42168,46 @@ var routeOf = (preset) => {
   return /^curvedConnector\d$/.test(preset) ? "curved" : null;
 };
 var horizontal = (d) => Math.abs(d.x) >= Math.abs(d.y);
+var crosses = (path11, b, eps) => path11.slice(1).some((q, i) => {
+  const p2 = path11[i];
+  const inside2 = (v, lo, hi) => v > lo + eps && v < hi - eps;
+  const overlap = (u, v, lo, hi) => Math.min(Math.max(u, v), hi) - Math.max(Math.min(u, v), lo) > eps;
+  return p2.y === q.y ? inside2(p2.y, b.y0, b.y1) && overlap(p2.x, q.x, b.x0, b.x1) : inside2(p2.x, b.x0, b.x1) && overlap(p2.y, q.y, b.y0, b.y1);
+});
+var detour = (prst, w, h, adj, boxes, margin) => {
+  const five = prst === "bentConnector5";
+  const along = (k) => k % 2 === 0 ? w : h;
+  const corners = (v) => five ? [
+    { x: 0, y: 0 },
+    { x: v[0], y: 0 },
+    { x: v[0], y: v[1] },
+    { x: v[2], y: v[1] },
+    { x: v[2], y: h },
+    { x: w, y: h }
+  ] : [{ x: 0, y: 0 }, { x: v[0], y: 0 }, { x: v[0], y: v[1] }, { x: w, y: v[1] }, { x: w, y: h }];
+  const eps = margin / 1e3;
+  const given = adj.map((a, k) => a / 1e5 * along(k));
+  const last = adj.length - 1;
+  const clear = (v) => Math.sign(v[0]) === Math.sign(given[0]) && Math.sign(v[last] - along(last)) === Math.sign(given[last] - along(last)) && !boxes.some((b) => crosses(corners(v), b, eps));
+  if (boxes.length === 0 || clear(given))
+    return adj;
+  const places = given.map((v, k) => {
+    const spans = boxes.map((b) => k % 2 === 0 ? [b.x0, b.x1] : [b.y0, b.y1]);
+    const [p2, q] = spans;
+    const gap = p2 === void 0 || q === void 0 ? [] : q[0] - p2[1] >= 2 * margin ? [(p2[1] + q[0]) / 2] : p2[0] - q[1] >= 2 * margin ? [(q[1] + p2[0]) / 2] : [];
+    const around = [...gap, Math.min(...spans.map((r) => r[0])) - margin, Math.max(...spans.map((r) => r[1])) + margin];
+    return [v, ...around.filter((a) => a !== v).sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || a - b)];
+  });
+  let combos = [[]];
+  for (const options of places)
+    combos = combos.flatMap((c) => options.map((o) => [...c, o]));
+  const cost = (v) => [
+    v.filter((p2, k) => p2 !== given[k]).length,
+    v.reduce((sum, p2, k) => sum + Math.abs(p2 - given[k]), 0)
+  ];
+  const best = combos.map((v) => ({ v, c: cost(v) })).filter(({ v }) => clear(v)).sort((a, b) => a.c[0] - b.c[0] || a.c[1] - b.c[1])[0];
+  return best === void 0 ? adj : best.v.map((p2, k) => Math.round(p2 / along(k) * 1e5));
+};
 var routeConnector = (route, from, to, margin) => {
   const dx = to.point.x - from.point.x;
   const dy = to.point.y - from.point.y;
@@ -42202,13 +42242,38 @@ var routeConnector = (route, from, to, margin) => {
   const out = facing(from.dir, axis({ x: 1, y: 0 }), 1);
   const into = facing(to.dir, axis(startH === endH ? { x: 1, y: 0 } : { x: 0, y: 1 }), -1);
   const frac = (v) => Math.round(v * 1e5);
+  const bounds = () => [from.box, to.box].flatMap((b) => {
+    if (b === void 0)
+      return [];
+    const corners = [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x, y: b.y + b.h }, { x: b.x + b.w, y: b.y + b.h }].map((p2) => unorient(xf, p2)).map((p2) => ({ x: p2.x - xf.x, y: p2.y - xf.y }));
+    return [{
+      x0: Math.min(...corners.map((p2) => p2.x)),
+      y0: Math.min(...corners.map((p2) => p2.y)),
+      x1: Math.max(...corners.map((p2) => p2.x)),
+      y1: Math.max(...corners.map((p2) => p2.y))
+    }];
+  });
   if (startH !== endH) {
     if (route !== "elbow" || out > 0 && into < 0 || box.w === 0 || box.h === 0)
       return { prst: `${family2}2`, ...box, adj: [] };
-    return { prst: "bentConnector4", ...box, adj: [frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5)] };
+    return { prst: "bentConnector4", ...box, adj: detour(
+      "bentConnector4",
+      box.w,
+      box.h,
+      [frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5)],
+      bounds(),
+      margin
+    ) };
   }
   if (route === "elbow" && out < 0 && into > 0 && box.w > 0 && box.h > 0)
-    return { prst: "bentConnector5", ...box, adj: [frac(-margin / box.w), 5e4, frac(1 + margin / box.w)] };
+    return { prst: "bentConnector5", ...box, adj: detour(
+      "bentConnector5",
+      box.w,
+      box.h,
+      [frac(-margin / box.w), 5e4, frac(1 + margin / box.w)],
+      bounds(),
+      margin
+    ) };
   const mid = box.w === 0 || out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w;
   return { prst: `${family2}3`, ...box, adj: [frac(mid)] };
 };
@@ -47588,10 +47653,10 @@ var secondaryAxes = (doc, plotArea, primary) => {
       axis.insertBefore(make(doc, "c:delete", hidden), childOf(axis, ["c:axPos"]));
   }
   formatValAxis(doc, val, {});
-  const crosses = make(doc, "c:crosses", "max");
+  const crosses2 = make(doc, "c:crosses", "max");
   const old = childOf(val, ["c:crosses", "c:crossesAt"]);
   if (old !== null)
-    val.replaceChild(crosses, old);
+    val.replaceChild(crosses2, old);
   const last = axes.at(-1) ?? null;
   plotArea.insertBefore(val, last?.nextSibling ?? null);
   plotArea.insertBefore(cat, val.nextSibling);
@@ -54372,6 +54437,12 @@ var centerOf2 = (shape, inherited) => {
   const xf = frameOf2(shape, inherited);
   return xf === null ? null : toSlide(chainOf(shape), { x: xf.x + xf.w / 2, y: xf.y + xf.h / 2 });
 };
+var cornersOf = (b) => [{ x: b.x, y: b.y }, { x: b.x + b.w, y: b.y }, { x: b.x, y: b.y + b.h }, { x: b.x + b.w, y: b.y + b.h }];
+var boundsOf = (points) => {
+  const x = Math.min(...points.map((p2) => p2.x));
+  const y = Math.min(...points.map((p2) => p2.y));
+  return { x, y, w: Math.max(...points.map((p2) => p2.x)) - x, h: Math.max(...points.map((p2) => p2.y)) - y };
+};
 var siteOf = (shape, idx, inherited) => {
   const site = siteAt(sitePreset(shape), idx);
   const xf = frameOf2(shape, inherited);
@@ -54380,7 +54451,8 @@ var siteOf = (shape, idx, inherited) => {
   const chain = chainOf(shape);
   return {
     point: toSlide(chain, localToParent(xf, { x: site.x * xf.w, y: site.y * xf.h })),
-    dir: dirToSlide(chain, dirOfShape(xf, SIDE_DIRS[site.side]))
+    dir: dirToSlide(chain, dirOfShape(xf, SIDE_DIRS[site.side])),
+    box: boundsOf(cornersOf({ x: 0, y: 0, w: xf.w, h: xf.h }).map((p2) => toSlide(chain, localToParent(xf, p2))))
   };
 };
 var GLUE = ["a:stCxn", "a:endCxn"];
@@ -54404,7 +54476,8 @@ var writeRoute = (cxn, route, from, to) => {
   const chain = chainOf(cxn);
   const local = (end) => ({
     point: fromSlide(chain, end.point),
-    dir: end.dir === null ? null : dirFromSlide(chain, end.dir)
+    dir: end.dir === null ? null : dirFromSlide(chain, end.dir),
+    ...end.box !== void 0 && { box: boundsOf(cornersOf(end.box).map((p2) => fromSlide(chain, p2))) }
   });
   const o = fromSlide(chain, { x: 0, y: 0 });
   const m = fromSlide(chain, { x: MARGIN, y: 0 });
@@ -55382,8 +55455,26 @@ var REPLAY = {
     };
     const seqOf = (seq2) => seq2.kind === "main" ? seq2 : { kind: "trigger", spid: idOfShape(shapeOf3(seq2.el, `trigger element '${seq2.label}'`)) };
     if (anim.action === "clear") {
-      const spid = anim.target === null ? null : idOfShape(shapeOf3(anim.target, "element to clear the animations of"));
-      pass.cleared.push(...anim.nth !== void 0 && anim.seq !== null && spid !== null ? clearNth(pass.slide, pass.effects, seqOf(anim.seq), spid, anim.nth) : clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid));
+      const target = anim.target === null ? null : shapeOf3(anim.target, "element to clear the animations of");
+      const spid = target === null ? null : idOfShape(target);
+      if (anim.nth !== void 0 && anim.seq !== null && spid !== null) {
+        pass.cleared.push(...clearNth(pass.slide, pass.effects, seqOf(anim.seq), spid, anim.nth));
+        return;
+      }
+      pass.cleared.push(...clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid));
+      const key = anim.seq === null ? null : anim.seq.kind === "main" ? "main" : shapeOf3(anim.seq.el, "trigger element");
+      for (const [seq2, offsets] of pass.seqOffsets)
+        if (key === null || key === seq2) {
+          for (const shape of [...offsets.keys()])
+            if (target === null || target === shape)
+              offsets.delete(shape);
+        }
+      for (const [shape, along] of pass.along)
+        if (target === null || target === shape) {
+          for (const seq2 of along.seqs)
+            if (key === null || key === seq2)
+              along.seqs.delete(seq2);
+        }
       return;
     }
     const seq = seqOf(anim.seq);
@@ -55597,7 +55688,9 @@ var editSlide = async (pkg, work) => {
     const spid = idOfShape(shape);
     for (const seq of seqs) {
       const last = effectsOf2(seq).findLast((e) => e.target !== null && e.target.spid === spid && e.target.part === null);
-      const covers = last?.cls === "exit" ? [] : coveredAtEnd(shape, pass.seqOffsets.get(seq)?.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass));
+      if (last === void 0)
+        continue;
+      const covers = last.cls === "exit" ? [] : coveredAtEnd(shape, pass.seqOffsets.get(seq)?.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass));
       if (covers.length > 0) {
         endsOverText.push({ element: label, covers });
         break;
@@ -59028,8 +59121,8 @@ function makeValAxis(opts, valAxisId) {
     strXml += ' <c:crosses val="' + opts.catAxisCrossesAt + '"/>';
   } else {
     const isRight = axisPos === "r" || axisPos === "t";
-    const crosses = isRight ? "max" : "autoZero";
-    strXml += ' <c:crosses val="' + crosses + '"/>';
+    const crosses2 = isRight ? "max" : "autoZero";
+    strXml += ' <c:crosses val="' + crosses2 + '"/>';
   }
   strXml += ' <c:crossBetween val="' + (opts._type === CHART_TYPE.SCATTER || !!(Array.isArray(opts._type) && opts._type.filter((type) => type.type === CHART_TYPE.AREA).length > 0) ? "midCat" : "between") + '"/>';
   if (opts.valAxisMajorUnit)

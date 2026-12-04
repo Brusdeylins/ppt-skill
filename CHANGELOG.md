@@ -748,7 +748,13 @@
   by a quarter-inch stub now and runs around: four segments
   (`bentConnector4`) for sides on different axes, five
   (`bentConnector5`) for sides on one axis; the other routes keep their
-  two or three segments. Curved connectors keep their path.
+  two or three segments. Curved connectors keep their path. Where the
+  stubs' path would run through one of the glued boxes -- a middle
+  segment halfway between ends whose boxes overlap on that axis, say
+  from the left side of one box to the right side of a box beside it --
+  it runs around them: the segment beyond both boxes by a quarter inch
+  on the nearer side (or halfway in a gap between them), the fewest
+  segments moved.
 - **Guard: no regroup the plan does not make.** The content guard
   checked the groups the ops form and ungroup, but let an output pass
   that dissolved another group of the slide or formed a group no op
@@ -765,6 +771,13 @@
   circles on a `lineMarkers` chart only, and `el.set` `data` gives a
   series it turns into a line the markers of the chart's lines (none
   when it has none).
+- **Fix: a move along a connector a later op removed.** An
+  `anim.explain` move along a connector whose effects a later op of the
+  same document removed -- `anim.clear` of the slide, the element or the
+  sequence, `anim.set` `replace`, the trigger element removed -- was
+  still checked where it had ended: a `W_ANIM_STATIC` (under `--strict`
+  `E_LINT`) although the slide no longer animates the element. A
+  sequence that no longer animates it is skipped now.
 - **Build: `plugin:sync` on Windows.** The npm script copied the bundle
   into the skill with `cp`; `scripts/plugin-sync.mjs` copies it with
   node's own file functions now (keeping the file's mode) and writes

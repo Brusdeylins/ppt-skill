@@ -386,6 +386,32 @@ describe("anim.explain", () => {
             { move: { el: "Marke", along: "Zeiger" } }, { hide: [ "Marke" ] } ] } ]), "W_ANIM_STATIC")).toEqual([])
     })
 
+    it("takes no end picture of a move along a connector a later op of the document removed (no W_ANIM_STATIC)", async () => {
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "ellipse", name: "Marke",
+            frame: { x: 12, y: 1, w: 0.4, h: 0.4 }, fill: "accent2" }, { type: "connector", name: "Zeiger", from: { el: "Client", side: "bottom" },
+            to: [ 1.4, 5.2 ] } ] } ])
+        const strict = async (ops: unknown[]): Promise<unknown[]> =>
+            (await executeOps(deck, { ops } as never, { ...OPTS, strict: true })).warnings as unknown[]
+
+        /*  along Zeiger it ends over the text -- the slide's animations,
+            the marker's, the main sequence's or the button's sequence
+            (its button removed) go afterwards: nothing is left to end
+            there  */
+        const over = (on?: unknown): unknown => ({ op: "anim.explain", slide: "0", mode: "replace", ...on !== undefined && { on },
+            steps: [ { move: { el: "Marke", along: "Req" } }, { move: { el: "Marke", along: "Zeiger" } } ] })
+        expect(codes(await strict([ over(), { op: "anim.clear", slide: "0" } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(codes(await strict([ over(), { op: "anim.clear", slide: "0", target: "Marke" } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(codes(await strict([ over(), { op: "anim.set", slide: "0", mode: "replace", steps: [] } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(codes(await strict([ over({ click: "Knopf" }), { op: "el.rm", slide: "0", name: "Knopf" } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(short((await animsOf(0)).main)).toEqual([])
+
+        /*  a later move of the marker by an offset, ending beside the
+            text: the planner's end picture, none  */
+        expect(codes(await strict([ over(), { op: "anim.clear", slide: "0", target: "Marke" }, { op: "anim.explain", slide: "0",
+            mode: "append", steps: [ { move: { el: "Marke", to: { dx: 2 } } } ] } ]), "W_ANIM_STATIC")).toEqual([])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("counts a group's text by its elements' texts: a token beside a grouped box's label covers nothing", async () => {
         await apply(deck, [ { op: "el.group", slide: "0", els: [ "Client", "Server" ], name: "System" } ])
         /*  the headline case on grouped boxes, run twice (--strict
