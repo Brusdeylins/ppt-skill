@@ -46,7 +46,7 @@ import { resolveEntry } from "./fill-common.js"
 import { addressPath, addressText, allElements, editableShapes, nameMatches, plannedOf } from "./address.js"
 import { fileAdd, frameOf, planStep, sequenceOf } from "./anim.js"
 import { resolveAnim, sendsOf, sequenceEffects, type AnimResolved, type MoveEnd } from "./anim-seq.js"
-import { RIPPLE, adoptRippleHelper, dropRippleHelpers, rippleHelper, rippleName } from "./ripple.js"
+import { RIPPLE, adoptRippleHelper, claimRippleName, dropRippleHelpers, rippleHelper, rippleName } from "./ripple.js"
 import { coveredText } from "./elements.js"
 
 /**  the defaults of the actions: show and hide fade in 0.5 s, a
@@ -868,6 +868,7 @@ export const animExplain: OpHandler<AnimExplainOp> = {
         const entry = resolveEntry(ctx, op.slide)
         const seq = sequenceOf(ctx, entry, op.on)
         const name = rippleName(op.on)
+        claimRippleName(ctx, entry, seq, name)
         adoptRippleHelper(ctx, entry, seq, name)
         let ring: AnimResolved | null = null
         const planned = expand(ctx, entry, op, seq, { ripple: () => {

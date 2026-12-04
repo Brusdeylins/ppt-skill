@@ -214,7 +214,8 @@ The op
   drops it on the copy, and it goes once no ring is left (`anim.clear`,
   `anim.set replace`, `el.rm` of its trigger or packets); after a
   trigger is renamed, the next explainer on its new name renames the
-  helper along. Do not name your own elements `PptcRipple`.
+  helper along, and an explainer on a new element under the old name
+  gets a helper of its own. Do not name your own elements `PptcRipple`.
 - **`move`**: `{el, to: {dx, dy}}` (inches) or `{el, to: {x, y}}` (its
   top-left corner) from where its earlier moves left it (appended: also
   those of the existing timeline); `{el, along: "Connector", reverse?}`

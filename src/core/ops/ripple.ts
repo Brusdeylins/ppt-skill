@@ -158,6 +158,19 @@ export const dropRippleHelpers = (ctx: PlanContext, entry: SlidePlanEntry, names
 const slideEffects = (ctx: PlanContext, entry: SlidePlanEntry): SeqEffect[] =>
     sequenceEffects(ctx, entry, new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ])))
 
+/**  give a ring helper another name: a planned one as planned, an
+     existing one by an el.set rename  */
+const renameHelper = (entry: SlidePlanEntry, helper: AnimResolved, name: string): void => {
+    if (typeof helper.el !== "string") {
+        helper.el.name = name
+        helper.el.rename = name
+        return
+    }
+    const f = helper.found
+    entry.renamed.set(helper.el, name)
+    fileStep(entry, { kind: "edit", edit: { name: helper.el, ...f !== null && f.shape.id > 0 && { id: f.shape.id }, set: { rename: name } } })
+}
+
 /**
  *  Keep one ring helper per sequence: a trigger's helper named after
  *  another address of the trigger (the trigger renamed since, or named
@@ -175,16 +188,36 @@ export const adoptRippleHelper = (ctx: PlanContext, entry: SlidePlanEntry, seq: 
     const effects = slideEffects(ctx, entry)
     const helper = rippleHelpers(ctx, entry).find((h) => h.label !== RIPPLE_HELPER && h.label !== name
         && effects.some((e) => e.el === h.el && e.seq === seq.el))
+    if (helper !== undefined)
+        renameHelper(entry, helper, name)
+}
+
+/**
+ *  Keep each sequence its own ring helper: the helper of the name this
+ *  explainer gives that rings only in another trigger's sequence (that
+ *  trigger renamed, another element now under its old name) takes the
+ *  name of its own trigger as the document leaves it -- so this
+ *  explainer neither reuses nor removes it. A helper whose rings lie in
+ *  several sequences, or whose own name is taken, stays as it is.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param seq - the sequence
+ *  @param name - the helper's name for this explainer
+ */
+export const claimRippleName = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq, name: string): void => {
+    const helper = rippleHelpers(ctx, entry).find((h) => h.label === name)
     if (helper === undefined)
         return
-    if (typeof helper.el !== "string") {
-        helper.el.name = name
-        helper.el.rename = name
+    const seqs = [ ...new Set(slideEffects(ctx, entry).filter((e) => e.el === helper.el).map((e) => e.seq)) ]
+    const trigger = seqs[0]
+    if (seqs.length !== 1 || trigger === undefined || trigger === "main" || (seq.kind === "trigger" && seq.el === trigger))
         return
-    }
-    const f = helper.found
-    entry.renamed.set(helper.el, name)
-    fileStep(entry, { kind: "edit", edit: { name: helper.el, ...f !== null && f.shape.id > 0 && { id: f.shape.id }, set: { rename: name } } })
+    const label = typeof trigger !== "string" ? trigger.rename ?? trigger.name ?? trigger.spec.type
+        : allElements(entry, editableShapes(ctx, entry)).find((f) => f.key === trigger)?.label
+    const own = label === undefined ? null : `${RIPPLE_HELPER} ${label}`
+    if (own !== null && own !== name && helperOf(ctx, entry, own) === null)
+        renameHelper(entry, helper, own)
 }
 
 /**

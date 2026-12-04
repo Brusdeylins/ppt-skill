@@ -1293,7 +1293,10 @@ content area and guides); the op only says what happens per click.
   `anim.clear` or `anim.set` `replace` of its rings, after `el.rm` of
   its trigger (also in a later apply) or of the packets whose rings it
   plays. A trigger renamed since keeps one helper: the next explainer on
-  its new name renames `PptcRipple <old>` to `PptcRipple <new>`. Another
+  its new name renames `PptcRipple <old>` to `PptcRipple <new>`; an
+  explainer on another element now named `<old>` neither reuses nor
+  removes it -- the renamed trigger's helper takes its new name, the new
+  trigger gets a helper of its own. Another
   element named so fails with `E_SCHEMA` (rename it). `state` lists it
   like any element.
 - **`say`**: one paragraph of the speaker notes per step, `[n] text` for

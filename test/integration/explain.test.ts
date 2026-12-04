@@ -704,6 +704,37 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("gives a renamed trigger and a new trigger under its old name a ring helper each", async () => {
+        const helpers = async (): Promise<string[]> => (await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)
+        const rings = async (): Promise<[ unknown, string[] ][]> => (await animsOf(0)).triggers.map((t) => [ t.click,
+            [ ...new Set(t.steps.filter((x) => typeof x.target === "string" && x.target.startsWith("PptcRipple")).map((x) => x.target as string)) ] ])
+        const explain = (steps: unknown[]): unknown => ({ op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps })
+        const renamed = [ { op: "el.set", slide: "0", name: "Knopf", rename: "Start" }, { op: "el.add", slide: "0", elements: [
+            { type: "shape", shape: "rect", name: "Knopf", frame: { x: 11.5, y: 5.8, w: 1, h: 0.5 }, text: "Neu", fill: "accent3" } ] } ]
+        await apply(deck, [ packet, explain([ { send: { el: "Paket", along: "Req" } } ]) ])
+        expect(await helpers()).toEqual([ "PptcRipple Knopf" ])
+        /*  one document: the old trigger's helper follows its new name,
+            the new trigger gets its own  */
+        await apply(deck, [ ...renamed, explain([ { send: { el: "Token", along: "Query" } } ]) ])
+        expect((await helpers()).sort()).toEqual([ "PptcRipple Knopf", "PptcRipple Start" ])
+        expect(await rings()).toEqual([ [ "Start", [ "PptcRipple Start" ] ], [ "Knopf", [ "PptcRipple Knopf" ] ] ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("keeps a renamed trigger's ring helper when a new trigger under its old name is explained without rings", async () => {
+        const helpers = async (): Promise<string[]> => (await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [
+            { send: { el: "Paket", along: "Req" } } ] } ])
+        await apply(deck, [ { op: "el.set", slide: "0", name: "Knopf", rename: "Start" } ])
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "Knopf",
+            frame: { x: 11.5, y: 5.8, w: 1, h: 0.5 }, text: "Neu", fill: "accent3" } ] },
+        { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [ { show: [ "DB" ] } ] } ])
+        expect(await helpers()).toEqual([ "PptcRipple Start" ])
+        const start = (await animsOf(0)).triggers.find((t) => t.click === "Start")
+        expect(start?.steps.filter((x) => x.target === "PptcRipple Start")).toHaveLength(4)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("brings a reused ring helper to the front: a shape added since never covers its rings", async () => {
         const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
         const cover = (name: string): unknown => ({ op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name,

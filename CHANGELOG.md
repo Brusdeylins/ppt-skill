@@ -127,7 +127,8 @@
   without rings goes -- so after `anim.clear`, `anim.set` `replace` and
   `el.rm` of its trigger (also in a later apply); a trigger renamed
   since keeps its one helper (the next explainer on the new name renames
-  it). The content guard expects the helper: exactly
+  it), and a new element under the old name gets a helper of its own
+  (the renamed trigger's helper takes its new name). The content guard expects the helper: exactly
   one top-level shape of its name where the plan adds it, none where the
   plan removes it (a removal that keeps the slide's assets checked).
   `dim` / `undim` make elements 60 % transparent (`defaults.dim.amount`)

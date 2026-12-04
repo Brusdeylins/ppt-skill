@@ -42845,13 +42845,7 @@ var dropRippleHelpers = (ctx, entry, names) => {
     dropHelper(entry, helper);
 };
 var slideEffects = (ctx, entry) => sequenceEffects(ctx, entry, new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f])));
-var adoptRippleHelper = (ctx, entry, seq, name) => {
-  if (seq.kind === "main" || helperOf(ctx, entry, name) !== null)
-    return;
-  const effects = slideEffects(ctx, entry);
-  const helper = rippleHelpers(ctx, entry).find((h) => h.label !== RIPPLE_HELPER && h.label !== name && effects.some((e) => e.el === h.el && e.seq === seq.el));
-  if (helper === void 0)
-    return;
+var renameHelper = (entry, helper, name) => {
   if (typeof helper.el !== "string") {
     helper.el.name = name;
     helper.el.rename = name;
@@ -42860,6 +42854,27 @@ var adoptRippleHelper = (ctx, entry, seq, name) => {
   const f = helper.found;
   entry.renamed.set(helper.el, name);
   fileStep(entry, { kind: "edit", edit: { name: helper.el, ...f !== null && f.shape.id > 0 && { id: f.shape.id }, set: { rename: name } } });
+};
+var adoptRippleHelper = (ctx, entry, seq, name) => {
+  if (seq.kind === "main" || helperOf(ctx, entry, name) !== null)
+    return;
+  const effects = slideEffects(ctx, entry);
+  const helper = rippleHelpers(ctx, entry).find((h) => h.label !== RIPPLE_HELPER && h.label !== name && effects.some((e) => e.el === h.el && e.seq === seq.el));
+  if (helper !== void 0)
+    renameHelper(entry, helper, name);
+};
+var claimRippleName = (ctx, entry, seq, name) => {
+  const helper = rippleHelpers(ctx, entry).find((h) => h.label === name);
+  if (helper === void 0)
+    return;
+  const seqs = [...new Set(slideEffects(ctx, entry).filter((e) => e.el === helper.el).map((e) => e.seq))];
+  const trigger = seqs[0];
+  if (seqs.length !== 1 || trigger === void 0 || trigger === "main" || seq.kind === "trigger" && seq.el === trigger)
+    return;
+  const label = typeof trigger !== "string" ? trigger.rename ?? trigger.name ?? trigger.spec.type : allElements(entry, editableShapes(ctx, entry)).find((f) => f.key === trigger)?.label;
+  const own2 = label === void 0 ? null : `${RIPPLE_HELPER} ${label}`;
+  if (own2 !== null && own2 !== name && helperOf(ctx, entry, own2) === null)
+    renameHelper(entry, helper, own2);
 };
 var dropIdleRippleHelpers = (ctx, entry) => {
   const helpers = rippleHelpers(ctx, entry);
@@ -45604,6 +45619,7 @@ var animExplain = {
     const entry = resolveEntry(ctx, op.slide);
     const seq = sequenceOf(ctx, entry, op.on);
     const name = rippleName(op.on);
+    claimRippleName(ctx, entry, seq, name);
     adoptRippleHelper(ctx, entry, seq, name);
     let ring = null;
     const planned = expand(ctx, entry, op, seq, { ripple: () => {
