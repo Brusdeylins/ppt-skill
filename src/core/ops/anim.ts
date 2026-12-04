@@ -30,6 +30,7 @@ import { elementKey, fileStep, keyWithin, slideAddrOf, type AnimElement, type An
 import { entryLayout, resolveEntry } from "./fill-common.js"
 import { addressPath, allElements, editableShapes, resolveElement, type Found } from "./address.js"
 import { coveredText, plannedFrame, specFrame } from "./elements.js"
+import { dropIdleRippleHelpers } from "./explain.js"
 
 /**  an element an animation names, resolved  */
 export interface AnimResolved {
@@ -244,7 +245,8 @@ export const animAdd: OpHandler<AnimAddOp> = {
 }
 
 /**  op handler: anim.set -- a sequence's effects as one list, appended or
-     in place of every effect it has  */
+     in place of every effect it has (an explainer's ring helper left
+     without a ring goes)  */
 export const animSet: OpHandler<AnimSetOp> = {
     name: "anim.set",
     plan(ctx, op): void {
@@ -255,11 +257,13 @@ export const animSet: OpHandler<AnimSetOp> = {
             fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } })
         if (steps.length > 0)
             fileAdd(ctx, entry, seq, steps)
+        if (op.mode === "replace")
+            dropIdleRippleHelpers(ctx, entry)
     }
 }
 
 /**  op handler: anim.clear -- the effects of a slide, of one sequence, of
-     one element  */
+     one element (an explainer's ring helper left without a ring goes)  */
 export const animClear: OpHandler<AnimClearOp> = {
     name: "anim.clear",
     plan(ctx, op): void {
@@ -267,6 +271,7 @@ export const animClear: OpHandler<AnimClearOp> = {
         const seq = op.on === undefined ? null : sequenceOf(ctx, entry, op.on)
         const target = op.target === undefined ? null : resolveAnim(ctx, entry, op.target)
         fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: target?.el ?? null, ...idOf(target?.found ?? null) } })
+        dropIdleRippleHelpers(ctx, entry)
     }
 }
 
@@ -475,8 +480,9 @@ const beyond = (effect: SeqEffect, counts: Counts): boolean => {
 
 /**
  *  The effects of a slide's sequences as the document leaves them so
- *  far: the input's (those of removed elements gone), the cleared ones
- *  out, the planned ones in -- each sequence in its order.
+ *  far: the input's (those of removed elements gone, the sequences of
+ *  removed triggers along), the cleared ones out, the planned ones in --
+ *  each sequence in its order.
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
@@ -484,7 +490,8 @@ const beyond = (effect: SeqEffect, counts: Counts): boolean => {
  *  @returns the effects, one per paragraph a step animates
  */
 export const sequenceEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string, Found>): SeqEffect[] => {
-    let effects = inputEffects(ctx, entry, found).filter((e) => typeof e.el !== "string" || !entry.removed(e.el))
+    let effects = inputEffects(ctx, entry, found).filter((e) => (typeof e.el !== "string" || !entry.removed(e.el))
+        && (typeof e.seq !== "string" || e.seq === "main" || !entry.removed(e.seq)))
     const seqOf = (seq: PlannedAnimSeq): AnimElement | "main" => seq.kind === "main" ? "main" : seq.el
     for (const anim of entry.anims)
         if (anim.action === "clear")

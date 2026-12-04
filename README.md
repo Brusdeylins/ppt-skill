@@ -1287,8 +1287,13 @@ content area and guides); the op only says what happens per click.
   reuses it. A re-run reuses it (and brings it to the front again), an `anim.explain` `replace` without
   rings removes it, `slide.copy` keeps it, the copy `slide.morph` makes
   drops it (and Morph's pairing leaves it out), `el.rm PptcRipple`
-  removes it with its effects. Another element named so fails with
-  `E_SCHEMA` (rename it). `state` lists it like any element.
+  removes it with its effects. A helper left without rings goes: after
+  `anim.clear` or `anim.set` `replace` of its rings, after `el.rm` of
+  its trigger (also in a later apply) or of the packets whose rings it
+  plays. A trigger renamed since keeps one helper: the next explainer on
+  its new name renames `PptcRipple <old>` to `PptcRipple <new>`. Another
+  element named so fails with `E_SCHEMA` (rename it). `state` lists it
+  like any element.
 - **`say`**: one paragraph of the speaker notes per step, `[n] text` for
   step n (`[Button n] text` in the sequence a click on `Button` starts).
   `mode: "replace"` takes the place of every effect of the sequence and

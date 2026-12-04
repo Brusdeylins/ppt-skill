@@ -209,7 +209,10 @@ The op
   0.6 s and fades out in the second part of the grow -- a clear pulse.
   `state` lists it like any element; leave it alone -- a re-run reuses
   it (in front again), an explainer `replace` without rings removes it, `slide.morph`
-  drops it on the copy. Do not name your own elements `PptcRipple`.
+  drops it on the copy, and it goes once no ring is left (`anim.clear`,
+  `anim.set replace`, `el.rm` of its trigger or packets); after a
+  trigger is renamed, the next explainer on its new name renames the
+  helper along. Do not name your own elements `PptcRipple`.
 - **`move`**: `{el, to: {dx, dy}}` (inches) or `{el, to: {x, y}}` (its
   top-left corner) from where its earlier moves left it (appended: also
   those of the existing timeline); `{el, along: "Connector", reverse?}`

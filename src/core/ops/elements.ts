@@ -665,9 +665,8 @@ const removeElements = (ctx: PlanContext, entry: SlidePlanEntry, shapes: ShapeIn
     const gone = (m: string | PlannedElement): boolean => typeof m === "string" ? keys.some((k) => keyWithin(m, k)) : planned.includes(m)
     planUnglue(ctx, entry, { keys: [ ...keys, ...formed ], planned }, slideAddrOf(ctx, entry))
     /*  the effects of what goes, and the sequences it triggers -- a
-        packet's rings along, a ring helper left without rings too  */
+        packet's rings along  */
     dropAnimsOf(entry, removedBy([ ...keys, ...formed ], planned))
-    dropIdleRippleHelpers(ctx, entry)
     dropSteps(entry, (s) => (s.kind === "add" && planned.includes(s.element))
         || ((s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && planned.includes(s.target))
         || (s.kind === "group" && formed.includes(s.group.key))
@@ -691,6 +690,8 @@ const removeElements = (ctx: PlanContext, entry: SlidePlanEntry, shapes: ShapeIn
         fileStep(entry, { kind: "remove", name: f.key, ...band !== undefined && { band } })
         dropEdits(entry, f.key)
     }
+    /*  a ring helper left without rings goes too  */
+    dropIdleRippleHelpers(ctx, entry)
 }
 
 /**  op handler: el.rm  */

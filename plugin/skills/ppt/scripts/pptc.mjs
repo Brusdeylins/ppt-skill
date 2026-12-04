@@ -19580,8 +19580,11 @@ fill, a sent element in any other action, a "pulse" arrival at an end
 glued to nothing fail at plan time (E_SCHEMA); el.rm of a connector a
 planned move or send follows fails (an element a ring arrives at may
 go: the ring plays at the connector's end then; el.rm of a packet
-takes its ring and pulse along, an idle ring helper goes). 'state' reads the
-expansion back as the normal list (the ring helper's effects too).
+takes its ring and pulse along; a ring helper left without rings goes
+-- also after anim.clear, anim.set "replace" or el.rm of its trigger --,
+a renamed trigger's helper is renamed by its next explainer). 'state'
+reads the expansion back as the normal list (the ring helper's effects
+too).
 
 Restraint: animate only what explains -- one idea per click, the end
 picture complete (an element an exit effect hides -- a packet too --
@@ -42621,414 +42624,6 @@ var effectParams = (ref) => {
   };
 };
 
-// src/core/ops/anim.ts
-var resolveAnim = (ctx, entry, address) => {
-  const hit = resolveElement(entry, editableShapes(ctx, entry), address);
-  return hit.kind === "planned" ? { el: hit.element, found: null, label: hit.element.name ?? hit.element.spec.type } : { el: hit.found.key, found: hit.found, label: hit.found.label };
-};
-var idOf = (found) => found !== null && found.shape.id > 0 ? { id: found.shape.id } : {};
-var sequenceOf = (ctx, entry, on3) => {
-  if (on3 === void 0 || on3 === "main")
-    return { kind: "main" };
-  const trigger = resolveAnim(ctx, entry, on3.click);
-  return { kind: "trigger", el: trigger.el, ...idOf(trigger.found), label: trigger.label };
-};
-var paragraphsOf = (entry, target) => {
-  if (typeof target.el !== "string") {
-    const spec = target.el.spec;
-    return (spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0 ? richTextToPlain(spec.text) : null;
-  }
-  const key = target.el;
-  const edit = entry.edits.findLast((e) => e.name === key && e.set.text !== void 0);
-  if (edit?.set.text !== void 0)
-    return richTextToPlain(edit.set.text);
-  const fill = entry.fills.findLast((f) => f.phName === key && f.text !== void 0 && !f.append);
-  if (fill?.text !== void 0)
-    return richTextToPlain(fill.text);
-  const text = target.found?.shape.text ?? null;
-  return text === null ? null : text.split("\n");
-};
-var chartOf = (entry, target) => {
-  if (typeof target.el !== "string") {
-    const spec = target.el.spec;
-    if (spec.type !== "chart")
-      return null;
-    const data2 = spec.data;
-    return { series: data2.series?.length ?? 0, categories: data2.categories?.length ?? null };
-  }
-  const chart = target.found?.shape.chart;
-  if (target.found?.shape.type !== "chart")
-    return null;
-  const key = target.el;
-  const data = entry.edits.findLast((e) => e.name === key && e.set.data !== void 0)?.set.data;
-  return {
-    series: data?.series?.length ?? chart?.series.length ?? 0,
-    categories: data?.categories?.length ?? chart?.categories?.length ?? null
-  };
-};
-var partOf = (entry, target, address) => {
-  if (typeof address === "string" || Array.isArray(address))
-    return null;
-  if ("paragraph" in address) {
-    const paras = paragraphsOf(entry, target);
-    const kind = typeof target.el === "string" ? target.found?.shape.type : target.el.spec.type;
-    if (kind !== void 0 && !["placeholder", "textbox", "shape"].includes(kind))
-      throw new PptcError("E_SCHEMA", `'${target.label}' is a ${kind}: only text animates by paragraph`);
-    const last = address.paragraph === "each" ? null : typeof address.paragraph === "number" ? address.paragraph : address.paragraph[1];
-    if (paras !== null && last !== null && last >= paras.length)
-      throw new PptcError("E_SCHEMA", `'${target.label}' has ${paras.length} paragraph(s) -- paragraph ${last} does not exist`);
-    if (paras !== null && address.paragraph === "each" && paras.every((t) => t.trim() === ""))
-      throw new PptcError("E_SCHEMA", `'${target.label}' has no text to animate by paragraph`);
-    return { paragraph: address.paragraph };
-  }
-  const chart = chartOf(entry, target);
-  if (chart === null)
-    throw new PptcError("E_SCHEMA", `'${target.label}' is no chart: only a chart animates by series or category`);
-  if ("series" in address) {
-    if (address.series >= chart.series)
-      throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.series} series -- series ${address.series} does not exist`);
-    return { series: address.series };
-  }
-  if (chart.categories !== null && address.category >= chart.categories)
-    throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.categories} categories -- category ${address.category} does not exist`);
-  return { category: address.category };
-};
-var elementOf = (target) => typeof target === "string" || Array.isArray(target) ? target : target.el;
-var planStep = (ctx, entry, step, at, resolved) => {
-  const where = at === null ? "" : `step ${at}: `;
-  try {
-    const ref = findEffect(step.type, step.effect, step.dir);
-    if (typeof ref === "string")
-      throw new PptcError("E_SCHEMA", ref);
-    const params = effectParams(ref);
-    if (step.color !== void 0 && !params.color)
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'color' (changeFillColor, changeLineColor and changeFontColor do)`);
-    if (step.amount !== void 0 && params.amount === null)
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' (growShrink, spin and transparency do)`);
-    if (step.amount !== void 0 && params.amount === "opacity" && step.amount > 100)
-      throw new PptcError("E_SCHEMA", "the amount of transparency is a percentage (0-100)");
-    if (step.amount === 0 && params.amount !== "opacity")
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' 0 -- only transparency does (0: opaque again); leave 'amount' out for the effect's own`);
-    if (step.path !== void 0 && !params.path)
-      throw new PptcError("E_SCHEMA", "only a motion path (type 'path') takes a 'path'");
-    if (step.ease !== void 0 && !params.path)
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'ease' -- only a motion path (type 'path') does: leave it out`);
-    if (step.duration !== void 0 && !params.duration)
-      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' has no duration of its own`);
-    const target = resolved ?? resolveAnim(ctx, entry, elementOf(step.target));
-    const part = resolved === void 0 ? partOf(entry, target, step.target) : null;
-    return {
-      target: target.el,
-      ...idOf(target.found),
-      label: target.label,
-      part,
-      type: step.type,
-      effect: step.effect,
-      dir: ref.dir,
-      start: step.start ?? "click",
-      delay: step.delay ?? 0,
-      duration: step.duration ?? null,
-      repeat: step.repeat ?? null,
-      rewind: step.rewind ?? false,
-      autoReverse: step.autoReverse ?? false,
-      color: step.color ?? null,
-      amount: step.amount ?? null,
-      path: step.path ?? null,
-      ...step.ease !== void 0 && { ease: step.ease }
-    };
-  } catch (err) {
-    if (err instanceof PptcError && where !== "")
-      throw new PptcError(err.code, `${where}${err.message}`, err.details);
-    throw err;
-  }
-};
-var frameOf = (ctx, entry, step) => {
-  if (typeof step.target !== "string")
-    return specFrame(step.target.spec);
-  const key = step.target;
-  const shape = allElements(entry, editableShapes(ctx, entry)).find((f) => f.key === key)?.shape;
-  const inherited = shape?.placeholderIdx === null || shape === void 0 ? null : entryLayout(ctx, entry)?.placeholders.find((ph) => ph.idx === shape.placeholderIdx)?.frame ?? null;
-  return shape === void 0 ? null : plannedFrame(entry, key, shape.frame ?? inherited);
-};
-var lintStatic = (ctx, entry, step) => {
-  if (step.type !== "exit" || step.part !== null || typeof step.target === "string" && step.target.includes(""))
-    return null;
-  const frame = frameOf(ctx, entry, step);
-  const covered2 = frame === null ? [] : coveredText(ctx, entry, step.target, frame);
-  if (covered2.length === 0)
-    return null;
-  return {
-    code: "W_ANIM_STATIC",
-    slide: slideAddrOf(ctx, entry),
-    element: step.label,
-    covers: covered2[0],
-    message: `'${step.label}' leaves by an exit effect but lies over the text of '${covered2.join("', '")}': the static picture (print, PDF, no animations) shows it, not the text -- keep the end picture complete (move it off the text, or let the text enter instead)`
-  };
-};
-var fileAdd = (ctx, entry, seq, steps) => {
-  for (const step of steps) {
-    const warning = lintStatic(ctx, entry, step);
-    if (warning !== null)
-      ctx.plan.warnings.push(warning);
-  }
-  fileStep(entry, { kind: "anim", anim: { action: "add", seq, steps } });
-};
-var animAdd = {
-  name: "anim.add",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const step = Object.fromEntries(Object.entries(op).filter(([k]) => k !== "op" && k !== "slide" && k !== "on"));
-    fileAdd(ctx, entry, sequenceOf(ctx, entry, op.on), [planStep(ctx, entry, step, null)]);
-  }
-};
-var animSet = {
-  name: "anim.set",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const seq = sequenceOf(ctx, entry, op.on);
-    const steps = op.steps.map((step, i) => planStep(ctx, entry, step, i));
-    if (op.mode === "replace")
-      fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } });
-    if (steps.length > 0)
-      fileAdd(ctx, entry, seq, steps);
-  }
-};
-var animClear = {
-  name: "anim.clear",
-  plan(ctx, op) {
-    const entry = resolveEntry(ctx, op.slide);
-    const seq = op.on === void 0 ? null : sequenceOf(ctx, entry, op.on);
-    const target = op.target === void 0 ? null : resolveAnim(ctx, entry, op.target);
-    fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: target?.el ?? null, ...idOf(target?.found ?? null) } });
-  }
-};
-var GUIDED = { along: "move", send: "send", ripple: "arrival ring" };
-var dropAnimsOf = (entry, gone) => {
-  const goes = (st) => gone(st.target) || st.of !== void 0 && gone(st.of);
-  for (const anim of entry.anims)
-    for (const step of anim.action === "add" ? anim.steps : []) {
-      const motion = step.motion;
-      if (motion !== void 0 && motion.kind !== "by" && motion.kind !== "to" && gone(motion.connector) && !goes(step))
-        throw new PptcError("E_SCHEMA", `connector '${motion.label}' guides the ${GUIDED[motion.kind] ?? "move"} of '${step.label}' an anim.explain planned -- remove that step first (anim.explain again, mode replace), or keep the connector`);
-    }
-  entry.steps = entry.steps.flatMap((s) => {
-    if (s.kind !== "anim")
-      return [s];
-    const anim = s.anim;
-    if (anim.seq !== null && anim.seq.kind === "trigger" && gone(anim.seq.el))
-      return [];
-    if (anim.action === "clear")
-      return anim.target !== null && gone(anim.target) ? [] : [s];
-    const steps = anim.steps.filter((st) => !goes(st)).map((st) => st.motion?.kind === "ripple" && st.motion.target !== null && gone(st.motion.target) ? { ...st, motion: { ...st.motion, target: null } } : st);
-    return steps.length === 0 ? [] : [{ ...s, anim: { ...anim, steps } }];
-  });
-};
-var removedBy = (keys, planned) => (el) => typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el);
-var PATH_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
-var polylineEnds = (path11) => {
-  const tokens = path11.trim().split(/\s+/);
-  if (tokens.at(-1) === "E")
-    tokens.pop();
-  const points = [];
-  for (let i = 0; i < tokens.length; ) {
-    const cmd = tokens[i] ?? "";
-    const pairs = cmd === "C" ? 3 : 1;
-    if (cmd !== (i === 0 ? "M" : "L") && (i === 0 || cmd !== "C"))
-      return cmd === "c" ? "a relative curve" : `the command '${cmd}' (pptc follows absolute lines and curves: M, L, C, E)`;
-    const values = tokens.slice(i + 1, i + 1 + 2 * pairs);
-    if (values.length < 2 * pairs || values.some((v) => !PATH_NUMBER.test(v)))
-      return "a malformed path";
-    points.push({ x: Number(values.at(-2)), y: Number(values.at(-1)) });
-    i += 1 + 2 * pairs;
-  }
-  const [start, end] = [points[0], points.at(-1)];
-  return start === void 0 || end === void 0 ? "an empty path" : { start, end };
-};
-var moveEnd = (step) => {
-  if (step.rewind)
-    return void 0;
-  const ref = findEffect("path", step.effect, step.dir === "" ? void 0 : step.dir);
-  const path11 = step.path ?? (typeof ref === "string" ? null : /<p:animMotion [^>]*path="([^"]*)"/.exec(templateBody(ref.template))?.[1] ?? null);
-  if (path11 === null)
-    return { unknown: "a motion path pptc does not know" };
-  const ends = polylineEnds(path11);
-  if (typeof ends === "string")
-    return { unknown: `${ends} in its motion path` };
-  return step.autoReverse ? ends.start : ends.end;
-};
-var range = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
-var effectsOf = (effect, part, text) => {
-  if (part === null || !("paragraph" in part))
-    return [{ ...effect, part }];
-  const p2 = part.paragraph;
-  if (typeof p2 === "number")
-    return [{ ...effect, part: { paragraph: p2 } }];
-  if (Array.isArray(p2))
-    return range(p2[0], p2[1]).map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "with" }));
-  if (text === null)
-    return [{ ...effect, part: { paragraph: "each" } }];
-  return text.flatMap((t, n) => t.trim() === "" ? [] : [n]).map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "click" }));
-};
-var inputEffects = (ctx, entry, found) => {
-  const source = entry.source;
-  const anims = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations : void 0;
-  if (anims === void 0)
-    return [];
-  const sequences2 = [
-    { seq: "main", steps: anims.main },
-    ...anims.triggers.map((t) => ({ seq: elementKey(addressPath(t.click)), steps: t.steps }))
-  ];
-  return sequences2.flatMap(({ seq, steps }) => steps.flatMap((step) => {
-    const target = step.target;
-    const el = elementKey(addressPath(typeof target === "string" || Array.isArray(target) ? target : target.el));
-    const part = typeof target === "string" || Array.isArray(target) ? null : "paragraph" in target ? { paragraph: target.paragraph } : "series" in target ? { series: target.series } : { category: target.category };
-    const text = found.get(el)?.shape.text ?? null;
-    const move = step.type === "path" && part === null ? moveEnd({
-      effect: step.effect,
-      dir: step.dir ?? "",
-      path: step.path ?? null,
-      rewind: step.rewind === true,
-      autoReverse: step.autoReverse === true
-    }) : void 0;
-    const dim = step.type === "emphasis" && step.effect === "transparency" && part === null ? (step.amount ?? 50) > 0 : void 0;
-    return effectsOf({
-      seq,
-      el,
-      type: step.type,
-      start: step.start,
-      label: found.get(el)?.label ?? el,
-      ...move !== void 0 && { move },
-      ...dim !== void 0 && { dim }
-    }, part, text === null ? null : text.split("\n"));
-  }));
-};
-var beyond = (effect, counts) => {
-  const part = effect.part;
-  if (part === null)
-    return false;
-  if ("series" in part)
-    return counts.series !== void 0 && part.series >= counts.series;
-  if ("category" in part)
-    return counts.categories !== void 0 && part.category >= counts.categories;
-  return counts.paragraphs !== void 0 && part.paragraph !== "each" && part.paragraph >= counts.paragraphs;
-};
-var sequenceEffects = (ctx, entry, found) => {
-  let effects = inputEffects(ctx, entry, found).filter((e) => typeof e.el !== "string" || !entry.removed(e.el));
-  const seqOf = (seq) => seq.kind === "main" ? "main" : seq.el;
-  for (const anim of entry.anims)
-    if (anim.action === "clear")
-      effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)));
-    else {
-      const seq = seqOf(anim.seq);
-      const added = anim.steps.flatMap((st) => {
-        const move = st.type !== "path" || st.part !== null ? void 0 : st.motion !== void 0 ? "drawn" : moveEnd(st);
-        const dim = st.type === "emphasis" && st.effect === "transparency" && st.part === null ? (st.amount ?? 50) > 0 : void 0;
-        return effectsOf({
-          seq,
-          el: st.target,
-          type: st.type,
-          start: st.start,
-          label: st.label,
-          ...move !== void 0 && { move },
-          ...dim !== void 0 && { dim }
-        }, st.part, null);
-      });
-      const after = effects.findLastIndex((e) => e.seq === seq);
-      effects.splice(after < 0 ? effects.length : after + 1, 0, ...added);
-    }
-  return effects;
-};
-var promotedBy = (effects, gone) => {
-  const promoted = /* @__PURE__ */ new Map();
-  let click = null;
-  let open2 = false;
-  for (const [k, effect] of effects.entries()) {
-    if (effect.start === "click" || k > 0 && effect.seq !== effects[k - 1].seq) {
-      click = effect.start === "click" ? effect : null;
-      open2 = click !== null && gone.has(click);
-      continue;
-    }
-    if (open2 && click !== null && !gone.has(effect)) {
-      promoted.set(click, effect);
-      open2 = false;
-    }
-  }
-  return promoted;
-};
-var paragraphCount = (text) => richTextToPlain(text).length;
-var setCounts = (entry) => {
-  const counts = /* @__PURE__ */ new Map();
-  for (const s of entry.steps) {
-    if (s.kind === "fill" && s.fill.text !== void 0) {
-      const was = counts.get(s.fill.phName)?.paragraphs;
-      if (!s.fill.append)
-        counts.set(s.fill.phName, { paragraphs: paragraphCount(s.fill.text) });
-      else if (was !== void 0)
-        counts.set(s.fill.phName, { paragraphs: was + paragraphCount(s.fill.text) });
-    } else if (s.kind === "edit" && s.edit.band === void 0) {
-      const set2 = s.edit.set;
-      const data = set2.data;
-      if (set2.text !== void 0)
-        counts.set(s.edit.name, { ...counts.get(s.edit.name), paragraphs: paragraphCount(set2.text) });
-      if (data?.series !== void 0)
-        counts.set(s.edit.name, { ...counts.get(s.edit.name), series: data.series.length });
-      if (data?.categories !== void 0)
-        counts.set(s.edit.name, { ...counts.get(s.edit.name), categories: data.categories.length });
-    } else if (s.kind === "remove") {
-      for (const key of [...counts.keys()])
-        if (typeof key === "string" && keyWithin(key, s.name))
-          counts.delete(key);
-    }
-  }
-  for (const element of entry.elements) {
-    if (!entry.anims.some((a) => a.action === "add" && a.steps.some((st) => st.target === element && st.part !== null)))
-      continue;
-    const spec = element.spec;
-    const data = spec.type === "chart" ? spec.data : void 0;
-    if ((spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0)
-      counts.set(element, { paragraphs: paragraphCount(spec.text) });
-    else if (data !== void 0)
-      counts.set(element, {
-        ...data.series !== void 0 && { series: data.series.length },
-        ...data.categories !== void 0 && { categories: data.categories.length }
-      });
-  }
-  return counts;
-};
-var planTrims = (ctx) => {
-  for (const entry of ctx.plan.entries) {
-    const counts = setCounts(entry);
-    if (counts.size === 0)
-      continue;
-    const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
-    const effects = sequenceEffects(ctx, entry, found);
-    entry.trims = [...counts].map(([target, c]) => {
-      const id = typeof target === "string" ? found.get(target)?.shape.id ?? 0 : 0;
-      return { target, ...id > 0 && { id }, ...c };
-    });
-    const trimmed = new Set(effects.filter((e) => entry.trims.some((trim) => e.el === trim.target && beyond(e, trim))));
-    const promoted = promotedBy(effects, trimmed);
-    for (const trim of entry.trims) {
-      const gone = effects.filter((e) => e.el === trim.target && trimmed.has(e));
-      if (gone.length === 0)
-        continue;
-      const label = typeof trim.target === "string" ? found.get(trim.target)?.label ?? trim.target : trim.target.name ?? trim.target.spec.type;
-      const has = [
-        ...trim.paragraphs !== void 0 ? [`${trim.paragraphs} paragraph(s)`] : [],
-        ...trim.series !== void 0 ? [`${trim.series} series`] : [],
-        ...trim.categories !== void 0 ? [`${trim.categories} categories`] : []
-      ];
-      const clicks = [...new Set(gone.flatMap((e) => promoted.has(e) ? [promoted.get(e).label] : []))];
-      ctx.plan.warnings.push({
-        code: "W_ANIM_DROPPED",
-        slide: slideAddrOf(ctx, entry),
-        element: label,
-        message: `'${label}' has ${has.join(" and ")} now: ${gone.length} animation effect(s) on the parts it no longer has go -- animate it anew (anim.set) if it should still build` + (clicks.length === 0 ? "" : `; ${clicks.map((c) => `'${c}'`).join(", ")} played with a click that went and ${clicks.length === 1 ? "starts" : "start"} on click now (anim.set re-times the sequence if it should play with another click)`)
-      });
-    }
-  }
-};
-
 // src/core/text-replace.ts
 var matcher = (spec) => {
   const escaped = spec.find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -43255,7 +42850,7 @@ var expand = (ctx, entry, op, seq, helper) => {
         planned.push(done);
         if (fx.action === "show" || fx.action === "hide") {
           const part = done.part;
-          const paras = part === null || !("paragraph" in part) ? null : typeof part.paragraph === "number" ? [part.paragraph] : Array.isArray(part.paragraph) ? range2(part.paragraph[0], part.paragraph[1]) : null;
+          const paras = part === null || !("paragraph" in part) ? null : typeof part.paragraph === "number" ? [part.paragraph] : Array.isArray(part.paragraph) ? range(part.paragraph[0], part.paragraph[1]) : null;
           visible.push({ action: fx.action, el: done.target, label: done.label, paras });
         }
       });
@@ -43291,7 +42886,7 @@ var priorMoves = (ctx, entry, seq) => {
       moved.set(e.el, e.move);
   return moved;
 };
-var range2 = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
+var range = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
 var moverOf = (ctx, entry, address, what) => {
   const mover = resolveAnim(ctx, entry, address);
   const kind = typeof mover.el === "string" ? mover.found?.shape.type : mover.el.spec.type;
@@ -43461,6 +43056,30 @@ var dropRippleHelpers = (ctx, entry, names) => {
     dropAnimsOf(entry, (el) => el === found.found.key);
     dropEdits(entry, found.found.key);
     fileStep(entry, { kind: "remove", name: found.found.key, helper: true });
+  }
+};
+var adoptRippleHelper = (ctx, entry, seq, name) => {
+  if (seq.kind === "main" || helperOf(ctx, entry, name) !== null)
+    return;
+  const shapes = editableShapes(ctx, entry);
+  const names = [...topPlanned(entry, shapes).map((e) => e.rename ?? e.name ?? ""), ...siblings(entry, shapes, null).map((f) => f.name)];
+  const effects = sequenceEffects(ctx, entry, new Map(allElements(entry, shapes).map((f) => [f.key, f])));
+  for (const other of new Set(names.filter((n) => isRippleHelper(n) && n !== RIPPLE_HELPER && n !== name))) {
+    const found = helperOf(ctx, entry, other);
+    if (found === null || found === "foreign")
+      continue;
+    const el = "planned" in found ? found.planned : found.found.key;
+    if (!effects.some((e) => e.el === el && e.seq === seq.el))
+      continue;
+    if ("planned" in found) {
+      found.planned.name = name;
+      found.planned.rename = name;
+    } else {
+      const f = found.found;
+      entry.renamed.set(f.key, name);
+      fileStep(entry, { kind: "edit", edit: { name: f.key, ...f.shape.id > 0 && { id: f.shape.id }, set: { rename: name } } });
+    }
+    return;
   }
 };
 var dropIdleRippleHelpers = (ctx, entry) => {
@@ -43704,6 +43323,7 @@ var animExplain = {
     const entry = resolveEntry(ctx, op.slide);
     const seq = sequenceOf(ctx, entry, op.on);
     const name = op.on === void 0 || op.on === "main" ? RIPPLE_HELPER : `${RIPPLE_HELPER} ${addressText(op.on.click)}`;
+    adoptRippleHelper(ctx, entry, seq, name);
     let ring = null;
     const planned = expand(ctx, entry, op, seq, { ripple: () => {
       ring ??= rippleHelper(ctx, entry, name, op.defaults?.send?.ripple?.color);
@@ -43722,6 +43342,417 @@ var animExplain = {
     ctx.plan.warnings.push(...lintMoves(ctx, entry, planned));
     if (notes !== null)
       setNotes(entry, notes);
+  }
+};
+
+// src/core/ops/anim.ts
+var resolveAnim = (ctx, entry, address) => {
+  const hit = resolveElement(entry, editableShapes(ctx, entry), address);
+  return hit.kind === "planned" ? { el: hit.element, found: null, label: hit.element.name ?? hit.element.spec.type } : { el: hit.found.key, found: hit.found, label: hit.found.label };
+};
+var idOf = (found) => found !== null && found.shape.id > 0 ? { id: found.shape.id } : {};
+var sequenceOf = (ctx, entry, on3) => {
+  if (on3 === void 0 || on3 === "main")
+    return { kind: "main" };
+  const trigger = resolveAnim(ctx, entry, on3.click);
+  return { kind: "trigger", el: trigger.el, ...idOf(trigger.found), label: trigger.label };
+};
+var paragraphsOf = (entry, target) => {
+  if (typeof target.el !== "string") {
+    const spec = target.el.spec;
+    return (spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0 ? richTextToPlain(spec.text) : null;
+  }
+  const key = target.el;
+  const edit = entry.edits.findLast((e) => e.name === key && e.set.text !== void 0);
+  if (edit?.set.text !== void 0)
+    return richTextToPlain(edit.set.text);
+  const fill = entry.fills.findLast((f) => f.phName === key && f.text !== void 0 && !f.append);
+  if (fill?.text !== void 0)
+    return richTextToPlain(fill.text);
+  const text = target.found?.shape.text ?? null;
+  return text === null ? null : text.split("\n");
+};
+var chartOf = (entry, target) => {
+  if (typeof target.el !== "string") {
+    const spec = target.el.spec;
+    if (spec.type !== "chart")
+      return null;
+    const data2 = spec.data;
+    return { series: data2.series?.length ?? 0, categories: data2.categories?.length ?? null };
+  }
+  const chart = target.found?.shape.chart;
+  if (target.found?.shape.type !== "chart")
+    return null;
+  const key = target.el;
+  const data = entry.edits.findLast((e) => e.name === key && e.set.data !== void 0)?.set.data;
+  return {
+    series: data?.series?.length ?? chart?.series.length ?? 0,
+    categories: data?.categories?.length ?? chart?.categories?.length ?? null
+  };
+};
+var partOf = (entry, target, address) => {
+  if (typeof address === "string" || Array.isArray(address))
+    return null;
+  if ("paragraph" in address) {
+    const paras = paragraphsOf(entry, target);
+    const kind = typeof target.el === "string" ? target.found?.shape.type : target.el.spec.type;
+    if (kind !== void 0 && !["placeholder", "textbox", "shape"].includes(kind))
+      throw new PptcError("E_SCHEMA", `'${target.label}' is a ${kind}: only text animates by paragraph`);
+    const last = address.paragraph === "each" ? null : typeof address.paragraph === "number" ? address.paragraph : address.paragraph[1];
+    if (paras !== null && last !== null && last >= paras.length)
+      throw new PptcError("E_SCHEMA", `'${target.label}' has ${paras.length} paragraph(s) -- paragraph ${last} does not exist`);
+    if (paras !== null && address.paragraph === "each" && paras.every((t) => t.trim() === ""))
+      throw new PptcError("E_SCHEMA", `'${target.label}' has no text to animate by paragraph`);
+    return { paragraph: address.paragraph };
+  }
+  const chart = chartOf(entry, target);
+  if (chart === null)
+    throw new PptcError("E_SCHEMA", `'${target.label}' is no chart: only a chart animates by series or category`);
+  if ("series" in address) {
+    if (address.series >= chart.series)
+      throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.series} series -- series ${address.series} does not exist`);
+    return { series: address.series };
+  }
+  if (chart.categories !== null && address.category >= chart.categories)
+    throw new PptcError("E_SCHEMA", `chart '${target.label}' has ${chart.categories} categories -- category ${address.category} does not exist`);
+  return { category: address.category };
+};
+var elementOf = (target) => typeof target === "string" || Array.isArray(target) ? target : target.el;
+var planStep = (ctx, entry, step, at, resolved) => {
+  const where = at === null ? "" : `step ${at}: `;
+  try {
+    const ref = findEffect(step.type, step.effect, step.dir);
+    if (typeof ref === "string")
+      throw new PptcError("E_SCHEMA", ref);
+    const params = effectParams(ref);
+    if (step.color !== void 0 && !params.color)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'color' (changeFillColor, changeLineColor and changeFontColor do)`);
+    if (step.amount !== void 0 && params.amount === null)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' (growShrink, spin and transparency do)`);
+    if (step.amount !== void 0 && params.amount === "opacity" && step.amount > 100)
+      throw new PptcError("E_SCHEMA", "the amount of transparency is a percentage (0-100)");
+    if (step.amount === 0 && params.amount !== "opacity")
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' 0 -- only transparency does (0: opaque again); leave 'amount' out for the effect's own`);
+    if (step.path !== void 0 && !params.path)
+      throw new PptcError("E_SCHEMA", "only a motion path (type 'path') takes a 'path'");
+    if (step.ease !== void 0 && !params.path)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'ease' -- only a motion path (type 'path') does: leave it out`);
+    if (step.duration !== void 0 && !params.duration)
+      throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' has no duration of its own`);
+    const target = resolved ?? resolveAnim(ctx, entry, elementOf(step.target));
+    const part = resolved === void 0 ? partOf(entry, target, step.target) : null;
+    return {
+      target: target.el,
+      ...idOf(target.found),
+      label: target.label,
+      part,
+      type: step.type,
+      effect: step.effect,
+      dir: ref.dir,
+      start: step.start ?? "click",
+      delay: step.delay ?? 0,
+      duration: step.duration ?? null,
+      repeat: step.repeat ?? null,
+      rewind: step.rewind ?? false,
+      autoReverse: step.autoReverse ?? false,
+      color: step.color ?? null,
+      amount: step.amount ?? null,
+      path: step.path ?? null,
+      ...step.ease !== void 0 && { ease: step.ease }
+    };
+  } catch (err) {
+    if (err instanceof PptcError && where !== "")
+      throw new PptcError(err.code, `${where}${err.message}`, err.details);
+    throw err;
+  }
+};
+var frameOf = (ctx, entry, step) => {
+  if (typeof step.target !== "string")
+    return specFrame(step.target.spec);
+  const key = step.target;
+  const shape = allElements(entry, editableShapes(ctx, entry)).find((f) => f.key === key)?.shape;
+  const inherited = shape?.placeholderIdx === null || shape === void 0 ? null : entryLayout(ctx, entry)?.placeholders.find((ph) => ph.idx === shape.placeholderIdx)?.frame ?? null;
+  return shape === void 0 ? null : plannedFrame(entry, key, shape.frame ?? inherited);
+};
+var lintStatic = (ctx, entry, step) => {
+  if (step.type !== "exit" || step.part !== null || typeof step.target === "string" && step.target.includes(""))
+    return null;
+  const frame = frameOf(ctx, entry, step);
+  const covered2 = frame === null ? [] : coveredText(ctx, entry, step.target, frame);
+  if (covered2.length === 0)
+    return null;
+  return {
+    code: "W_ANIM_STATIC",
+    slide: slideAddrOf(ctx, entry),
+    element: step.label,
+    covers: covered2[0],
+    message: `'${step.label}' leaves by an exit effect but lies over the text of '${covered2.join("', '")}': the static picture (print, PDF, no animations) shows it, not the text -- keep the end picture complete (move it off the text, or let the text enter instead)`
+  };
+};
+var fileAdd = (ctx, entry, seq, steps) => {
+  for (const step of steps) {
+    const warning = lintStatic(ctx, entry, step);
+    if (warning !== null)
+      ctx.plan.warnings.push(warning);
+  }
+  fileStep(entry, { kind: "anim", anim: { action: "add", seq, steps } });
+};
+var animAdd = {
+  name: "anim.add",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const step = Object.fromEntries(Object.entries(op).filter(([k]) => k !== "op" && k !== "slide" && k !== "on"));
+    fileAdd(ctx, entry, sequenceOf(ctx, entry, op.on), [planStep(ctx, entry, step, null)]);
+  }
+};
+var animSet = {
+  name: "anim.set",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const seq = sequenceOf(ctx, entry, op.on);
+    const steps = op.steps.map((step, i) => planStep(ctx, entry, step, i));
+    if (op.mode === "replace")
+      fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: null } });
+    if (steps.length > 0)
+      fileAdd(ctx, entry, seq, steps);
+    if (op.mode === "replace")
+      dropIdleRippleHelpers(ctx, entry);
+  }
+};
+var animClear = {
+  name: "anim.clear",
+  plan(ctx, op) {
+    const entry = resolveEntry(ctx, op.slide);
+    const seq = op.on === void 0 ? null : sequenceOf(ctx, entry, op.on);
+    const target = op.target === void 0 ? null : resolveAnim(ctx, entry, op.target);
+    fileStep(entry, { kind: "anim", anim: { action: "clear", seq, target: target?.el ?? null, ...idOf(target?.found ?? null) } });
+    dropIdleRippleHelpers(ctx, entry);
+  }
+};
+var GUIDED = { along: "move", send: "send", ripple: "arrival ring" };
+var dropAnimsOf = (entry, gone) => {
+  const goes = (st) => gone(st.target) || st.of !== void 0 && gone(st.of);
+  for (const anim of entry.anims)
+    for (const step of anim.action === "add" ? anim.steps : []) {
+      const motion = step.motion;
+      if (motion !== void 0 && motion.kind !== "by" && motion.kind !== "to" && gone(motion.connector) && !goes(step))
+        throw new PptcError("E_SCHEMA", `connector '${motion.label}' guides the ${GUIDED[motion.kind] ?? "move"} of '${step.label}' an anim.explain planned -- remove that step first (anim.explain again, mode replace), or keep the connector`);
+    }
+  entry.steps = entry.steps.flatMap((s) => {
+    if (s.kind !== "anim")
+      return [s];
+    const anim = s.anim;
+    if (anim.seq !== null && anim.seq.kind === "trigger" && gone(anim.seq.el))
+      return [];
+    if (anim.action === "clear")
+      return anim.target !== null && gone(anim.target) ? [] : [s];
+    const steps = anim.steps.filter((st) => !goes(st)).map((st) => st.motion?.kind === "ripple" && st.motion.target !== null && gone(st.motion.target) ? { ...st, motion: { ...st.motion, target: null } } : st);
+    return steps.length === 0 ? [] : [{ ...s, anim: { ...anim, steps } }];
+  });
+};
+var removedBy = (keys, planned) => (el) => typeof el === "string" ? keys.some((k) => keyWithin(el, k)) : planned.includes(el);
+var PATH_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+var polylineEnds = (path11) => {
+  const tokens = path11.trim().split(/\s+/);
+  if (tokens.at(-1) === "E")
+    tokens.pop();
+  const points = [];
+  for (let i = 0; i < tokens.length; ) {
+    const cmd = tokens[i] ?? "";
+    const pairs = cmd === "C" ? 3 : 1;
+    if (cmd !== (i === 0 ? "M" : "L") && (i === 0 || cmd !== "C"))
+      return cmd === "c" ? "a relative curve" : `the command '${cmd}' (pptc follows absolute lines and curves: M, L, C, E)`;
+    const values = tokens.slice(i + 1, i + 1 + 2 * pairs);
+    if (values.length < 2 * pairs || values.some((v) => !PATH_NUMBER.test(v)))
+      return "a malformed path";
+    points.push({ x: Number(values.at(-2)), y: Number(values.at(-1)) });
+    i += 1 + 2 * pairs;
+  }
+  const [start, end] = [points[0], points.at(-1)];
+  return start === void 0 || end === void 0 ? "an empty path" : { start, end };
+};
+var moveEnd = (step) => {
+  if (step.rewind)
+    return void 0;
+  const ref = findEffect("path", step.effect, step.dir === "" ? void 0 : step.dir);
+  const path11 = step.path ?? (typeof ref === "string" ? null : /<p:animMotion [^>]*path="([^"]*)"/.exec(templateBody(ref.template))?.[1] ?? null);
+  if (path11 === null)
+    return { unknown: "a motion path pptc does not know" };
+  const ends = polylineEnds(path11);
+  if (typeof ends === "string")
+    return { unknown: `${ends} in its motion path` };
+  return step.autoReverse ? ends.start : ends.end;
+};
+var range2 = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
+var effectsOf = (effect, part, text) => {
+  if (part === null || !("paragraph" in part))
+    return [{ ...effect, part }];
+  const p2 = part.paragraph;
+  if (typeof p2 === "number")
+    return [{ ...effect, part: { paragraph: p2 } }];
+  if (Array.isArray(p2))
+    return range2(p2[0], p2[1]).map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "with" }));
+  if (text === null)
+    return [{ ...effect, part: { paragraph: "each" } }];
+  return text.flatMap((t, n) => t.trim() === "" ? [] : [n]).map((n, k) => ({ ...effect, part: { paragraph: n }, start: k === 0 ? effect.start : "click" }));
+};
+var inputEffects = (ctx, entry, found) => {
+  const source = entry.source;
+  const anims = source.kind === "self" ? ctx.deck.slides.find((s) => s.part === source.part)?.animations : void 0;
+  if (anims === void 0)
+    return [];
+  const sequences2 = [
+    { seq: "main", steps: anims.main },
+    ...anims.triggers.map((t) => ({ seq: elementKey(addressPath(t.click)), steps: t.steps }))
+  ];
+  return sequences2.flatMap(({ seq, steps }) => steps.flatMap((step) => {
+    const target = step.target;
+    const el = elementKey(addressPath(typeof target === "string" || Array.isArray(target) ? target : target.el));
+    const part = typeof target === "string" || Array.isArray(target) ? null : "paragraph" in target ? { paragraph: target.paragraph } : "series" in target ? { series: target.series } : { category: target.category };
+    const text = found.get(el)?.shape.text ?? null;
+    const move = step.type === "path" && part === null ? moveEnd({
+      effect: step.effect,
+      dir: step.dir ?? "",
+      path: step.path ?? null,
+      rewind: step.rewind === true,
+      autoReverse: step.autoReverse === true
+    }) : void 0;
+    const dim = step.type === "emphasis" && step.effect === "transparency" && part === null ? (step.amount ?? 50) > 0 : void 0;
+    return effectsOf({
+      seq,
+      el,
+      type: step.type,
+      start: step.start,
+      label: found.get(el)?.label ?? el,
+      ...move !== void 0 && { move },
+      ...dim !== void 0 && { dim }
+    }, part, text === null ? null : text.split("\n"));
+  }));
+};
+var beyond = (effect, counts) => {
+  const part = effect.part;
+  if (part === null)
+    return false;
+  if ("series" in part)
+    return counts.series !== void 0 && part.series >= counts.series;
+  if ("category" in part)
+    return counts.categories !== void 0 && part.category >= counts.categories;
+  return counts.paragraphs !== void 0 && part.paragraph !== "each" && part.paragraph >= counts.paragraphs;
+};
+var sequenceEffects = (ctx, entry, found) => {
+  let effects = inputEffects(ctx, entry, found).filter((e) => (typeof e.el !== "string" || !entry.removed(e.el)) && (typeof e.seq !== "string" || e.seq === "main" || !entry.removed(e.seq)));
+  const seqOf = (seq) => seq.kind === "main" ? "main" : seq.el;
+  for (const anim of entry.anims)
+    if (anim.action === "clear")
+      effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)));
+    else {
+      const seq = seqOf(anim.seq);
+      const added = anim.steps.flatMap((st) => {
+        const move = st.type !== "path" || st.part !== null ? void 0 : st.motion !== void 0 ? "drawn" : moveEnd(st);
+        const dim = st.type === "emphasis" && st.effect === "transparency" && st.part === null ? (st.amount ?? 50) > 0 : void 0;
+        return effectsOf({
+          seq,
+          el: st.target,
+          type: st.type,
+          start: st.start,
+          label: st.label,
+          ...move !== void 0 && { move },
+          ...dim !== void 0 && { dim }
+        }, st.part, null);
+      });
+      const after = effects.findLastIndex((e) => e.seq === seq);
+      effects.splice(after < 0 ? effects.length : after + 1, 0, ...added);
+    }
+  return effects;
+};
+var promotedBy = (effects, gone) => {
+  const promoted = /* @__PURE__ */ new Map();
+  let click = null;
+  let open2 = false;
+  for (const [k, effect] of effects.entries()) {
+    if (effect.start === "click" || k > 0 && effect.seq !== effects[k - 1].seq) {
+      click = effect.start === "click" ? effect : null;
+      open2 = click !== null && gone.has(click);
+      continue;
+    }
+    if (open2 && click !== null && !gone.has(effect)) {
+      promoted.set(click, effect);
+      open2 = false;
+    }
+  }
+  return promoted;
+};
+var paragraphCount = (text) => richTextToPlain(text).length;
+var setCounts = (entry) => {
+  const counts = /* @__PURE__ */ new Map();
+  for (const s of entry.steps) {
+    if (s.kind === "fill" && s.fill.text !== void 0) {
+      const was = counts.get(s.fill.phName)?.paragraphs;
+      if (!s.fill.append)
+        counts.set(s.fill.phName, { paragraphs: paragraphCount(s.fill.text) });
+      else if (was !== void 0)
+        counts.set(s.fill.phName, { paragraphs: was + paragraphCount(s.fill.text) });
+    } else if (s.kind === "edit" && s.edit.band === void 0) {
+      const set2 = s.edit.set;
+      const data = set2.data;
+      if (set2.text !== void 0)
+        counts.set(s.edit.name, { ...counts.get(s.edit.name), paragraphs: paragraphCount(set2.text) });
+      if (data?.series !== void 0)
+        counts.set(s.edit.name, { ...counts.get(s.edit.name), series: data.series.length });
+      if (data?.categories !== void 0)
+        counts.set(s.edit.name, { ...counts.get(s.edit.name), categories: data.categories.length });
+    } else if (s.kind === "remove") {
+      for (const key of [...counts.keys()])
+        if (typeof key === "string" && keyWithin(key, s.name))
+          counts.delete(key);
+    }
+  }
+  for (const element of entry.elements) {
+    if (!entry.anims.some((a) => a.action === "add" && a.steps.some((st) => st.target === element && st.part !== null)))
+      continue;
+    const spec = element.spec;
+    const data = spec.type === "chart" ? spec.data : void 0;
+    if ((spec.type === "textbox" || spec.type === "shape") && spec.text !== void 0)
+      counts.set(element, { paragraphs: paragraphCount(spec.text) });
+    else if (data !== void 0)
+      counts.set(element, {
+        ...data.series !== void 0 && { series: data.series.length },
+        ...data.categories !== void 0 && { categories: data.categories.length }
+      });
+  }
+  return counts;
+};
+var planTrims = (ctx) => {
+  for (const entry of ctx.plan.entries) {
+    const counts = setCounts(entry);
+    if (counts.size === 0)
+      continue;
+    const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
+    const effects = sequenceEffects(ctx, entry, found);
+    entry.trims = [...counts].map(([target, c]) => {
+      const id = typeof target === "string" ? found.get(target)?.shape.id ?? 0 : 0;
+      return { target, ...id > 0 && { id }, ...c };
+    });
+    const trimmed = new Set(effects.filter((e) => entry.trims.some((trim) => e.el === trim.target && beyond(e, trim))));
+    const promoted = promotedBy(effects, trimmed);
+    for (const trim of entry.trims) {
+      const gone = effects.filter((e) => e.el === trim.target && trimmed.has(e));
+      if (gone.length === 0)
+        continue;
+      const label = typeof trim.target === "string" ? found.get(trim.target)?.label ?? trim.target : trim.target.name ?? trim.target.spec.type;
+      const has = [
+        ...trim.paragraphs !== void 0 ? [`${trim.paragraphs} paragraph(s)`] : [],
+        ...trim.series !== void 0 ? [`${trim.series} series`] : [],
+        ...trim.categories !== void 0 ? [`${trim.categories} categories`] : []
+      ];
+      const clicks = [...new Set(gone.flatMap((e) => promoted.has(e) ? [promoted.get(e).label] : []))];
+      ctx.plan.warnings.push({
+        code: "W_ANIM_DROPPED",
+        slide: slideAddrOf(ctx, entry),
+        element: label,
+        message: `'${label}' has ${has.join(" and ")} now: ${gone.length} animation effect(s) on the parts it no longer has go -- animate it anew (anim.set) if it should still build` + (clicks.length === 0 ? "" : `; ${clicks.map((c) => `'${c}'`).join(", ")} played with a click that went and ${clicks.length === 1 ? "starts" : "start"} on click now (anim.set re-times the sequence if it should play with another click)`)
+      });
+    }
   }
 };
 
@@ -44360,7 +44391,6 @@ var removeElements = (ctx, entry, shapes, found, cancel, top) => {
   const gone = (m) => typeof m === "string" ? keys.some((k) => keyWithin(m, k)) : planned.includes(m);
   planUnglue(ctx, entry, { keys: [...keys, ...formed], planned }, slideAddrOf(ctx, entry));
   dropAnimsOf(entry, removedBy([...keys, ...formed], planned));
-  dropIdleRippleHelpers(ctx, entry);
   dropSteps(entry, (s) => s.kind === "add" && planned.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && planned.includes(s.target) || s.kind === "group" && formed.includes(s.group.key) || s.kind === "ungroup" && (gone(s.target) || formed.some((g) => liesIn(entry, shapes, s.target, g))));
   for (const key of formed)
     dropEdits(entry, key);
@@ -44376,6 +44406,7 @@ var removeElements = (ctx, entry, shapes, found, cancel, top) => {
     fileStep(entry, { kind: "remove", name: f.key, ...band !== void 0 && { band } });
     dropEdits(entry, f.key);
   }
+  dropIdleRippleHelpers(ctx, entry);
 };
 var elRm = {
   name: "el.rm",
@@ -55040,7 +55071,7 @@ var REPLAY = {
       that point  */
   add: async (pass, step) => {
     if (pass.placed === null)
-      pass.placed = pass.work.generated === null ? /* @__PURE__ */ new Map() : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part);
+      pass.placed = pass.work.generated === null ? /* @__PURE__ */ new Map() : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part, pass.gone);
     let shape = pass.placed.get(step.element);
     if (shape === void 0)
       return;
@@ -60797,7 +60828,7 @@ var generateElements = async (entries, lang, palettes = /* @__PURE__ */ new Map(
   const source = await Package.open(await gen.write({ outputType: "nodebuffer" }), []);
   await finishSource(source, withElements, placed, colors);
   return {
-    async transplant(pkg, entry, slide, rels, part) {
+    async transplant(pkg, entry, slide, rels, part, taken) {
       const info = placed.get(entry);
       const spTree = firstElement(slide, "p:spTree");
       const shapes = /* @__PURE__ */ new Map();
@@ -60805,7 +60836,13 @@ var generateElements = async (entries, lang, palettes = /* @__PURE__ */ new Map(
         return shapes;
       const genSlide = await source.xml(info.part);
       const genRels = new Map(source.targets(info.part, await source.rels(info.part)).map((t) => [t.id, t]));
-      const nextId = PartAllocator.shapeIds(slide);
+      const fresh = PartAllocator.shapeIds(slide);
+      const nextId = () => {
+        let id = fresh();
+        while (taken.has(String(id)))
+          id = fresh();
+        return id;
+      };
       const copies = /* @__PURE__ */ new Map();
       for (const name of info.names) {
         const cNvPr = elements(genSlide, "p:cNvPr").find((el) => el.getAttribute("name") === name);

@@ -934,7 +934,7 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
     add: async (pass, step) => {
         if (pass.placed === null)
             pass.placed = pass.work.generated === null ? new Map()
-                : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part)
+                : await pass.work.generated.transplant(pass.pkg, pass.work.entry, pass.slide, pass.rels, pass.part, pass.gone)
         let shape = pass.placed.get(step.element)
         if (shape === undefined)
             return

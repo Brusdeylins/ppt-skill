@@ -75,9 +75,13 @@ export interface Generated {
      *  @param slide - the target slide DOM
      *  @param rels - the target slide's relationships
      *  @param part - the target slide part
+     *  @param taken - the shape ids the slide's pass removed so far: no
+     *                 new element takes one (the effects of a removed
+     *                 shape go by its id at the end of the pass)
      *  @returns the shape each planned element became for the slide
      */
-    transplant(pkg: Package, entry: SlidePlanEntry, slide: Document, rels: Document, part: string): Promise<Map<PlannedElement, Element>>
+    transplant(pkg: Package, entry: SlidePlanEntry, slide: Document, rels: Document, part: string,
+        taken: Set<string>): Promise<Map<PlannedElement, Element>>
 }
 
 /**
@@ -159,7 +163,7 @@ export const generateElements = async (entries: SlidePlanEntry[], lang: string,
     await finishSource(source, withElements, placed, colors)
 
     return {
-        async transplant(pkg, entry, slide, rels, part): Promise<Map<PlannedElement, Element>> {
+        async transplant(pkg, entry, slide, rels, part, taken): Promise<Map<PlannedElement, Element>> {
             const info = placed.get(entry)
             const spTree = firstElement(slide, "p:spTree")
             const shapes = new Map<PlannedElement, Element>()
@@ -167,7 +171,13 @@ export const generateElements = async (entries: SlidePlanEntry[], lang: string,
                 return shapes
             const genSlide = await source.xml(info.part)
             const genRels = new Map(source.targets(info.part, await source.rels(info.part)).map((t) => [ t.id, t ]))
-            const nextId = PartAllocator.shapeIds(slide)
+            const fresh = PartAllocator.shapeIds(slide)
+            const nextId = (): number => {
+                let id = fresh()
+                while (taken.has(String(id)))
+                    id = fresh()
+                return id
+            }
             const copies = new Map<string, string>()
             for (const name of info.names) {
                 const cNvPr = elements(genSlide, "p:cNvPr").find((el) => el.getAttribute("name") === name)

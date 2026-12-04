@@ -653,6 +653,57 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("rings again when one document removes the slide's helper and adds a new one (its id not the removed one's)", async () => {
+        const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
+        await apply(deck, [ packet, send ])
+        for (const mode of [ "replace", "append" ]) {
+            await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "DB" ] } ] }, { ...send, mode } ])
+            expect(short((await animsOf(0)).main).filter((x) => x.includes("PptcRipple")))
+                .toEqual([ "with entrance:appear PptcRipple", "with path:lineRight PptcRipple", "with emphasis:growShrink PptcRipple",
+                    "with exit:fade PptcRipple" ])
+            expect((await shapesOf(0)).filter((sh) => sh.name === "PptcRipple")).toHaveLength(1)
+            expect(await verifyFile(deck)).toEqual([])
+        }
+    })
+
+    it("removes a ring helper left without rings: its trigger removed later, its rings cleared (anim.clear, anim.set replace)", async () => {
+        const helpers = async (): Promise<string[]> => (await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [
+            { send: { el: "Paket", along: "Req" } } ] } ])
+        expect(await helpers()).toEqual([ "PptcRipple Knopf" ])
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "Knopf" } ])
+        expect(await helpers()).toEqual([])
+        const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
+        await apply(deck, [ send ])
+        await apply(deck, [ { op: "anim.clear", slide: "0" } ])
+        expect(await helpers()).toEqual([])
+        await apply(deck, [ send ])
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: [ { target: "DB", type: "entrance", effect: "fade" } ] } ])
+        expect(await helpers()).toEqual([])
+        /*  a replace that animates the helper again keeps it  */
+        await apply(deck, [ send ])
+        const back = (await animsOf(0)).main
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: back.map((x) => ({ ...x,
+            target: x.target === "PptcRipple" ? x.target : "Paket" })) } ])
+        expect(await helpers()).toEqual([ "PptcRipple" ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("keeps one ring helper for a trigger renamed since: the explainer on its new name takes it over", async () => {
+        const helpers = async (): Promise<string[]> => (await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)
+        const explain = (click: string): unknown => ({ op: "anim.explain", slide: "0", on: { click }, mode: "replace", steps: [
+            { send: { el: "Paket", along: "Req" } } ] })
+        await apply(deck, [ packet, explain("Knopf") ])
+        await apply(deck, [ { op: "el.set", slide: "0", name: "Knopf", rename: "Start" }, explain("Start") ])
+        expect(await helpers()).toEqual([ "PptcRipple Start" ])
+        await apply(deck, [ { op: "el.set", slide: "0", name: "Start", rename: "Go" } ])
+        await apply(deck, [ explain("Go") ])
+        expect(await helpers()).toEqual([ "PptcRipple Go" ])
+        expect((await animsOf(0)).triggers.map((t) => [ t.click, t.steps.filter((x) => x.target === "PptcRipple Go").length ]))
+            .toEqual([ [ "Go", 4 ] ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("brings a reused ring helper to the front: a shape added since never covers its rings", async () => {
         const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
         const cover = (name: string): unknown => ({ op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name,

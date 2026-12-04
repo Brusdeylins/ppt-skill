@@ -157,8 +157,11 @@ fill, a sent element in any other action, a "pulse" arrival at an end
 glued to nothing fail at plan time (E_SCHEMA); el.rm of a connector a
 planned move or send follows fails (an element a ring arrives at may
 go: the ring plays at the connector's end then; el.rm of a packet
-takes its ring and pulse along, an idle ring helper goes). 'state' reads the
-expansion back as the normal list (the ring helper's effects too).
+takes its ring and pulse along; a ring helper left without rings goes
+-- also after anim.clear, anim.set "replace" or el.rm of its trigger --,
+a renamed trigger's helper is renamed by its next explainer). 'state'
+reads the expansion back as the normal list (the ring helper's effects
+too).
 
 Restraint: animate only what explains -- one idea per click, the end
 picture complete (an element an exit effect hides -- a packet too --

@@ -597,10 +597,48 @@ export const dropRippleHelpers = (ctx: PlanContext, entry: SlidePlanEntry, names
 }
 
 /**
+ *  Keep one ring helper per sequence: a trigger's helper named after
+ *  another address of the trigger (the trigger renamed since, or named
+ *  another way) -- the helper its sequence's rings animate -- takes the
+ *  name this explainer gives it.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param seq - the sequence
+ *  @param name - the helper's name for this explainer
+ */
+const adoptRippleHelper = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq, name: string): void => {
+    if (seq.kind === "main" || helperOf(ctx, entry, name) !== null)
+        return
+    const shapes = editableShapes(ctx, entry)
+    const names = [ ...topPlanned(entry, shapes).map((e) => e.rename ?? e.name ?? ""), ...siblings(entry, shapes, null).map((f) => f.name) ]
+    const effects = sequenceEffects(ctx, entry, new Map(allElements(entry, shapes).map((f) => [ f.key, f ])))
+    for (const other of new Set(names.filter((n) => isRippleHelper(n) && n !== RIPPLE_HELPER && n !== name))) {
+        const found = helperOf(ctx, entry, other)
+        if (found === null || found === "foreign")
+            continue
+        const el = "planned" in found ? found.planned : found.found.key
+        if (!effects.some((e) => e.el === el && e.seq === seq.el))
+            continue
+        if ("planned" in found) {
+            found.planned.name = name
+            found.planned.rename = name
+        }
+        else {
+            const f = found.found
+            entry.renamed.set(f.key, name)
+            fileStep(entry, { kind: "edit", edit: { name: f.key, ...f.shape.id > 0 && { id: f.shape.id }, set: { rename: name } } })
+        }
+        return
+    }
+}
+
+/**
  *  Remove the ring helpers no effect animates any more: an el.rm took
- *  the sends of a packet along -- their rings with them --, and a helper
- *  left without a ring goes, as a replacing explainer without rings
- *  removes it.
+ *  the sends of a packet along -- their rings with them -- or a trigger
+ *  with its sequence, an anim.clear or anim.set replace the rings, and
+ *  a helper left without a ring goes, as a replacing explainer without
+ *  rings removes it.
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
@@ -987,6 +1025,7 @@ export const animExplain: OpHandler<AnimExplainOp> = {
         const entry = resolveEntry(ctx, op.slide)
         const seq = sequenceOf(ctx, entry, op.on)
         const name = op.on === undefined || op.on === "main" ? RIPPLE_HELPER : `${RIPPLE_HELPER} ${addressText(op.on.click)}`
+        adoptRippleHelper(ctx, entry, seq, name)
         let ring: AnimResolved | null = null
         const planned = expand(ctx, entry, op, seq, { ripple: () => {
             ring ??= rippleHelper(ctx, entry, name, op.defaults?.send?.ripple?.color)

@@ -121,7 +121,16 @@
   at lets the ring play at the connector's end point. A send's arrival
   belongs to it: `el.rm` of the packet (or a group holding it) in the
   same document takes its ring and pulse along, and a ring helper left
-  without rings goes. The content guard expects it: exactly
+  without rings goes -- so after `anim.clear`, `anim.set` `replace` and
+  `el.rm` of its trigger (also in a later apply); a trigger renamed
+  since keeps its one helper (the next explainer on the new name renames
+  it).
+- **No shape id of a removed element reused in the same apply.** A
+  generated element never takes the id of an element the same apply
+  removed from its slide (as a formed group never does): the effects of
+  the removed one go by that id at the end of the slide's pass and took
+  the new element's along -- an `el.rm` of the top-most element, then
+  `el.add` and `anim.add` in one document lost the new effect. The content guard expects it: exactly
   one top-level shape of its name where the plan adds it, none where the
   plan removes it (a removal that keeps the slide's assets checked).
   `dim` / `undim` make elements 60 % transparent (`defaults.dim.amount`)

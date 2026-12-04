@@ -39,6 +39,13 @@ const animsOf = async (index: number): Promise<SlideAnimations | undefined> => (
 /**  a step's target name without the generated suffix  */
 const bare = (step: AnimStepInfo): unknown => JSON.parse(JSON.stringify(step.target).replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, ""))
 
+/**  a slide's XML  */
+const slideOf = async (index: number): Promise<Document> => await slideDoc(deck, index)
+
+/**  the `p:cNvPr` of a shape by its name's prefix  */
+const firstShape = (doc: Document, name: string): Element | undefined =>
+    elements(doc, "p:cNvPr").find((c) => (c.getAttribute("name") ?? "").startsWith(`${name}-`))
+
 /**  the timing of a slide as text  */
 const timingText = (doc: Document): string => {
     const t = elements(doc, "p:timing")[0]
@@ -133,6 +140,18 @@ describe("anim.add and anim.set", () => {
         await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: anims.main } ])
         expect(timingText(await slideDoc(deck, 0))).toBe(before)
         expect(await animsOf(0)).toEqual(anims)
+    })
+
+    it("keeps the effects of an element added where one was removed in the same document (no id of a removed shape reused)", async () => {
+        /*  the chart is the top-most element: its id would be the next one  */
+        const idOf = async (name: string): Promise<string> => (firstShape(await slideOf(0), name)?.getAttribute("id") ?? "")
+        const gone = await idOf("C")
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "C" },
+            { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "Neu", frame: { x: 1, y: 4, w: 2, h: 1 }, fill: "accent1" } ] },
+            { op: "anim.add", slide: "0", target: "Neu", type: "entrance", effect: "fade" } ])
+        expect((await animsOf(0))?.main.map(bare)).toEqual([ "Neu" ])
+        expect(await idOf("Neu")).not.toBe(gone)
+        expect(await verifyFile(deck)).toEqual([])
     })
 
     it("starts an interactive sequence on a click of its trigger element", async () => {
