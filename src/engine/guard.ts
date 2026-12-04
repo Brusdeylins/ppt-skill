@@ -16,7 +16,7 @@
 */
 
 import JSZip from "jszip"
-import type { Element } from "@xmldom/xmldom"
+import type { Document, Element } from "@xmldom/xmldom"
 import { createHash } from "node:crypto"
 import { RELS, bytesOf, optText, readRels, relIs, slideList } from "./parts.js"
 import { NS_R, childOf, childrenOf, decodeXml, elements, firstElement, parseXml, serializeElement, serializeXml } from "./xml.js"
@@ -95,10 +95,11 @@ export interface SlideExpect {
          keeps its XML (a comment may gain replies); absent: the slide's
          comment part does not change  */
     comments?: number
-    /**  whether a repair gave comments of the slide that carried an
-         earlier slide's GUIDs fresh ones (W_REPAIRED): its comments are
-         compared by their places, as a copy's  */
-    commentsRenewed?: boolean
+    /**  the GUIDs of the slide's comments and replies a repair renewed as
+         an earlier slide's comments carry them too (W_REPAIRED): its
+         comments are compared by their places, those ids left out (and
+         the fresh ones in their places), every other id kept  */
+    commentsRenewed?: string[]
     /**  the groups ops form (their name, the input shape ids of the
          existing members) and ungroup (the group's id, the ids of what
          lay in it): the members lie in one group of that name, an
@@ -604,29 +605,52 @@ const unlikeSmartArt = async (before: JSZip, source: string, after: JSZip, part:
     return findings
 }
 
+/**  the comment part of a slide parsed, null without one (undefined when
+     it does not parse)  */
+const commentDoc = async (zip: JSZip, slidePart: string): Promise<Document | null | undefined> => {
+    const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS)
+    const xml = rel === undefined || rel.target === null ? null : await canonText(zip, rel.target)
+    if (xml === null)
+        return null
+    try {
+        return parseXml(xml)
+    }
+    catch {
+        return undefined
+    }
+}
+
+/**  the ids of the modern review comments and replies of a slide by
+     their places, `comment <n>` and `reply <n>.<m>`  */
+const commentPlaces = async (zip: JSZip, slidePart: string): Promise<Map<string, string>> => {
+    const doc = await commentDoc(zip, slidePart)
+    const out = new Map<string, string>()
+    for (const [ n, cm ] of (doc === null || doc === undefined ? [] : elements(doc, "p188:cm")).entries()) {
+        out.set(`comment ${n}`, cm.getAttribute("id") ?? "")
+        for (const [ m, reply ] of elements(cm, "p188:reply").entries())
+            out.set(`reply ${n}.${m}`, reply.getAttribute("id") ?? "")
+    }
+    return out
+}
+
 /**  the modern review comments of a slide by id: a comment's XML
      without its replies and slide monikers, a reply's XML; null without
      a comment part. A slide copy's comments are its own (fresh ids, a
      reply's link to its comment along): by their places, `comment <n>`
      and `reply <n>.<m>`, every attribute naming an id of the part left
-     out.  */
-const commentPrints = async (zip: JSZip, slidePart: string, byPlace = false): Promise<Map<string, string> | null> => {
-    const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS)
-    const xml = rel === undefined || rel.target === null ? null : await canonText(zip, rel.target)
-    if (xml === null)
+     out -- or one of the `free` ids only (those a repair renewed).  */
+const commentPrints = async (zip: JSZip, slidePart: string, byPlace = false, free: Set<string> | null = null):
+    Promise<Map<string, string> | null> => {
+    const doc = await commentDoc(zip, slidePart)
+    if (doc === null)
         return null
     const out = new Map<string, string>()
-    let doc
-    try {
-        doc = parseXml(xml)
-    }
-    catch {
+    if (doc === undefined)
         return out
-    }
     /*  the slide monikers name the slide (a copy's its own)  */
     for (const monikers of elements(doc, "pc:sldMkLst"))
         monikers.parentNode?.removeChild(monikers)
-    const ids = new Set([ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ].map((c) => c.getAttribute("id") ?? ""))
+    const ids = free ?? new Set([ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ].map((c) => c.getAttribute("id") ?? ""))
     const print = (el: Element): string => {
         if (byPlace)
             for (const node of [ el, ...elements(el, "*") ])
@@ -649,22 +673,32 @@ const commentPrints = async (zip: JSZip, slidePart: string, byPlace = false): Pr
  *  The review comments of a touched slide that changed other than the
  *  plan says: every comment and reply of the source keeps its XML (a
  *  comment may gain replies; a copy's in its place, with ids of its
- *  own, as the comments a repair gave fresh GUIDs), exactly the planned
- *  number of comments and replies comes.
+ *  own; those a repair gave fresh GUIDs in their places, with ids of
+ *  their own, every other id kept), exactly the planned number of
+ *  comments and replies comes.
  *
  *  @param before - the input deck
  *  @param source - the source slide part
  *  @param after - the output deck
  *  @param part - the output slide part
  *  @param added - the comments and replies the plan adds
- *  @param renewed - whether a repair renewed GUIDs of the slide's comments
+ *  @param renewed - the GUIDs a repair renewed of the slide's comments
  *  @returns the findings
  */
 const changedComments = async (before: JSZip, source: string, after: JSZip, part: string, added: number,
-    renewed: boolean): Promise<string[]> => {
-    const copy = part !== source || renewed
-    const was = await commentPrints(before, source, copy) ?? new Map<string, string>()
-    const now = await commentPrints(after, part, copy) ?? new Map<string, string>()
+    renewed: string[] | undefined): Promise<string[]> => {
+    const copy = part !== source
+    let free: [ Set<string>, Set<string> ] | [ null, null ] = [ null, null ]
+    if (!copy && renewed !== undefined) {
+        /*  the renewed ids and the fresh ones in their places  */
+        const old = new Set(renewed)
+        const places = await commentPlaces(after, part)
+        free = [ old, new Set([ ...await commentPlaces(before, source) ].flatMap(([ place, id ]) =>
+            old.has(id) && places.has(place) ? [ places.get(place) as string ] : [])) ]
+    }
+    const byPlace = copy || renewed !== undefined
+    const was = await commentPrints(before, source, byPlace, free[0]) ?? new Map<string, string>()
+    const now = await commentPrints(after, part, byPlace, free[1]) ?? new Map<string, string>()
     const findings: string[] = []
     for (const [ id, xml ] of was)
         if (now.get(id) !== xml)
@@ -734,7 +768,7 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
 
         /*  comments an op adds: checked one by one, not by the part's hash  */
         if (exp.comments !== undefined) {
-            for (const finding of await changedComments(before, exp.source, after, outPart, exp.comments, exp.commentsRenewed === true))
+            for (const finding of await changedComments(before, exp.source, after, outPart, exp.comments, exp.commentsRenewed))
                 blocked.push(`slide ${exp.label}: ${finding}`)
             was.assets = was.assets.filter((a) => !a.startsWith("comments:"))
             now.assets = now.assets.filter((a) => !a.startsWith("comments:"))

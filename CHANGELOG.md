@@ -666,8 +666,12 @@
   `W_INPUT_DEFECT` (`comment-id`). An apply now gives the comments and
   replies whose GUID an earlier slide's comment carries fresh GUIDs (a
   reply's link to its comment along) and reports `W_REPAIRED` naming the
-  rule; the content guard compares that slide's comments by their
-  places, the parts of untouched slides keep the repaired bytes.
+  rule; such a copy gets a creation id of its own when it carries its
+  source's (PowerPoint takes two slides of one creation id for one), and
+  the slide monikers of its comments name it. The content guard compares
+  that slide's comments by their places -- exactly the renewed GUIDs may
+  change, every other comment and reply keeps its id --, the parts of
+  untouched slides keep the repaired bytes.
 - **Fix: an outer and its inner group ungrouped in one document.**
   `el.ungroup` of a group and then of a group that lay in it (now at
   its level, or regrouped by an `el.group` between) failed with

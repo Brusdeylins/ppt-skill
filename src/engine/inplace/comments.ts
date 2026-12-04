@@ -189,25 +189,46 @@ const retarget = async (pkg: Package, part: string, sldId: number): Promise<void
     pkg.write(cmPart, doc)
 }
 
+/**  what the repair of a slide's comment part renewed: the GUIDs that
+     an earlier slide's comments carry too, and whether the slide got a
+     creation id of its own (it carried an earlier slide's)  */
+export interface RenewedComments {
+    ids: string[]
+    creationId: boolean
+}
+
 /**
  *  Repair the review comments whose GUID a comment or reply of an earlier
  *  slide carries (a GUID names one comment in the deck; pptc 1.2's slide
  *  copies kept their source's): the later ones get fresh GUIDs, a reply's
- *  link to its comment along -- before the edits, so the parts of the
- *  slides no op touches keep the repaired bytes.
+ *  link to its comment along; such a copy's slide gets a creation id of
+ *  its own when it carries an earlier slide's, and the slide monikers of
+ *  its comments name it (its sldId and creation id) -- before the edits,
+ *  so the parts of the slides no op touches keep the repaired bytes.
  *
  *  @param pkg - the deck package
- *  @param slides - the input slide parts in slide list order
- *  @returns the comment parts repaired, with the GUIDs each renewed
+ *  @param slides - the input slides in slide list order: part and sldId
+ *  @returns the comment parts repaired, with what each repair renewed
  */
-export const renewDuplicateIds = async (pkg: Package, slides: string[]): Promise<Map<string, string[]>> => {
+export const renewDuplicateIds = async (pkg: Package, slides: { part: string, sldId: number }[]):
+    Promise<Map<string, RenewedComments>> => {
     const seen = new Set<string>()
     const parts = new Set<string>()
-    const repaired = new Map<string, string[]>()
+    const repaired = new Map<string, RenewedComments>()
     /*  a GUID twice takes two comment parts  */
     if (Object.keys(pkg.zip.files).filter((f) => /^ppt\/comments\/[^/]+\.xml$/.test(f)).length < 2)
         return repaired
-    for (const part of slides) {
+    /*  the creation ids of the slides, read once a part is repaired  */
+    let creations: (string | null)[] | null = null
+    const creationOf = async (part: string): Promise<string | null> => {
+        try {
+            return elements(await pkg.xml(part), "p14:creationId")[0]?.getAttribute("val") ?? null
+        }
+        catch {
+            return null
+        }
+    }
+    for (const [ i, { part, sldId } ] of slides.entries()) {
         /*  a part that does not parse is left as it is (verify names it)  */
         let doc: Document
         let cmPart: string | null
@@ -227,8 +248,24 @@ export const renewDuplicateIds = async (pkg: Package, slides: string[]): Promise
         const twice = [ ...new Set(ids.filter((id) => seen.has(id))) ]
         if (twice.length > 0) {
             renewIds(doc, new Set(twice))
+
+            /*  the copy's slide: a creation id of its own, its comments'
+                monikers naming it  */
+            creations ??= await Promise.all(slides.map(async (s) => await creationOf(s.part)))
+            const own = creations[i] ?? null
+            const earlier = own !== null && /^\d+$/.test(own) && creations.slice(0, i).includes(own)
+            if (earlier) {
+                const taken = new Set(creations.flatMap((c) => c === null ? [] : [ c ]))
+                await renewCreationId(pkg, part, sldId, taken)
+                creations[i] = await creationOf(part)
+            }
+            const slide = await pkg.xml(part)
+            const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null
+            retargetMonikers(doc, found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId), sldId)
+            if (found === null)
+                pkg.write(part, slide)
             pkg.write(cmPart, doc)
-            repaired.set(cmPart, twice)
+            repaired.set(cmPart, { ids: twice, creationId: earlier })
         }
         for (const c of [ ...elements(doc, "p188:cm"), ...elements(doc, "p188:reply") ])
             seen.add(c.getAttribute("id") ?? "")

@@ -421,7 +421,8 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   relationships, references to missing relationships, animations of
   missing shapes, a shared notes part, review comments with the GUID of
   an earlier slide's comment (as pptc 1.2's slide copies left them: they
-  get fresh GUIDs, rule `comment-id`) -- and pptc repaired it, naming what it removed; the deck is written,
+  get fresh GUIDs, the copy a creation id of its own when it carried its
+  source's, its comments' slide monikers naming it; rule `comment-id`) -- and pptc repaired it, naming what it removed; the deck is written,
   tell the user) and `W_INPUT_DEFECT` (the input deck carries repair
   triggers pptc cannot repair, e.g. a slide listed twice; they stay as
   they were, only triggers pptc itself would add block the write), and
@@ -1106,8 +1107,11 @@ comment names an author of the authors part, its id once in the deck,
 and that the slide's extension list names its comment part. An apply
 repairs a comment or reply whose GUID an earlier slide's comment
 carries (as pptc 1.2's slide copies left them): it gets a fresh GUID, a
-reply's link to its comment along (`W_REPAIRED`; the guard compares
-that slide's comments by their places).
+reply's link to its comment along; such a copy gets a creation id of
+its own when it carries its source's, and the slide monikers of its
+comments name it (`W_REPAIRED`; the guard compares that slide's
+comments by their places: exactly the renewed GUIDs may change, every
+other comment and reply keeps its id).
 
 ### Animations
 

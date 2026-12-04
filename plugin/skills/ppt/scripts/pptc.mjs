@@ -50628,21 +50628,37 @@ var unlikeSmartArt = async (before, source, after, part, ids) => {
       findings.push(`the SmartArt drawing shape ${shape} would no longer show its node's text`);
   return findings;
 };
-var commentPrints = async (zip, slidePart, byPlace = false) => {
+var commentDoc = async (zip, slidePart) => {
   const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS);
   const xml = rel === void 0 || rel.target === null ? null : await canonText(zip, rel.target);
   if (xml === null)
     return null;
-  const out = /* @__PURE__ */ new Map();
-  let doc;
   try {
-    doc = parseXml(xml);
+    return parseXml(xml);
   } catch {
-    return out;
+    return void 0;
   }
+};
+var commentPlaces = async (zip, slidePart) => {
+  const doc = await commentDoc(zip, slidePart);
+  const out = /* @__PURE__ */ new Map();
+  for (const [n, cm] of (doc === null || doc === void 0 ? [] : elements(doc, "p188:cm")).entries()) {
+    out.set(`comment ${n}`, cm.getAttribute("id") ?? "");
+    for (const [m, reply] of elements(cm, "p188:reply").entries())
+      out.set(`reply ${n}.${m}`, reply.getAttribute("id") ?? "");
+  }
+  return out;
+};
+var commentPrints = async (zip, slidePart, byPlace = false, free = null) => {
+  const doc = await commentDoc(zip, slidePart);
+  if (doc === null)
+    return null;
+  const out = /* @__PURE__ */ new Map();
+  if (doc === void 0)
+    return out;
   for (const monikers of elements(doc, "pc:sldMkLst"))
     monikers.parentNode?.removeChild(monikers);
-  const ids = new Set([...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")].map((c) => c.getAttribute("id") ?? ""));
+  const ids = free ?? new Set([...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")].map((c) => c.getAttribute("id") ?? ""));
   const print = (el) => {
     if (byPlace)
       for (const node2 of [el, ...elements(el, "*")])
@@ -50661,9 +50677,16 @@ var commentPrints = async (zip, slidePart, byPlace = false) => {
   return out;
 };
 var changedComments = async (before, source, after, part, added, renewed) => {
-  const copy = part !== source || renewed;
-  const was = await commentPrints(before, source, copy) ?? /* @__PURE__ */ new Map();
-  const now = await commentPrints(after, part, copy) ?? /* @__PURE__ */ new Map();
+  const copy = part !== source;
+  let free = [null, null];
+  if (!copy && renewed !== void 0) {
+    const old = new Set(renewed);
+    const places = await commentPlaces(after, part);
+    free = [old, new Set([...await commentPlaces(before, source)].flatMap(([place2, id]) => old.has(id) && places.has(place2) ? [places.get(place2)] : []))];
+  }
+  const byPlace = copy || renewed !== void 0;
+  const was = await commentPrints(before, source, byPlace, free[0]) ?? /* @__PURE__ */ new Map();
+  const now = await commentPrints(after, part, byPlace, free[1]) ?? /* @__PURE__ */ new Map();
   const findings = [];
   for (const [id, xml] of was)
     if (now.get(id) !== xml)
@@ -50715,7 +50738,7 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
     for (const finding2 of await unshownPictures(after, outPart, outXml, exp.pictures ?? []))
       blocked.push(`slide ${exp.label}: ${finding2}`);
     if (exp.comments !== void 0) {
-      for (const finding2 of await changedComments(before, exp.source, after, outPart, exp.comments, exp.commentsRenewed === true))
+      for (const finding2 of await changedComments(before, exp.source, after, outPart, exp.comments, exp.commentsRenewed))
         blocked.push(`slide ${exp.label}: ${finding2}`);
       was.assets = was.assets.filter((a) => !a.startsWith("comments:"));
       now.assets = now.assets.filter((a) => !a.startsWith("comments:"));
@@ -61063,7 +61086,15 @@ var renewDuplicateIds = async (pkg, slides) => {
   const repaired = /* @__PURE__ */ new Map();
   if (Object.keys(pkg.zip.files).filter((f) => /^ppt\/comments\/[^/]+\.xml$/.test(f)).length < 2)
     return repaired;
-  for (const part of slides) {
+  let creations = null;
+  const creationOf = async (part) => {
+    try {
+      return elements(await pkg.xml(part), "p14:creationId")[0]?.getAttribute("val") ?? null;
+    } catch {
+      return null;
+    }
+  };
+  for (const [i, { part, sldId }] of slides.entries()) {
     let doc;
     let cmPart;
     try {
@@ -61080,8 +61111,21 @@ var renewDuplicateIds = async (pkg, slides) => {
     const twice = [...new Set(ids.filter((id) => seen.has(id)))];
     if (twice.length > 0) {
       renewIds(doc, new Set(twice));
+      creations ??= await Promise.all(slides.map(async (s) => await creationOf(s.part)));
+      const own2 = creations[i] ?? null;
+      const earlier = own2 !== null && /^\d+$/.test(own2) && creations.slice(0, i).includes(own2);
+      if (earlier) {
+        const taken = new Set(creations.flatMap((c) => c === null ? [] : [c]));
+        await renewCreationId(pkg, part, sldId, taken);
+        creations[i] = await creationOf(part);
+      }
+      const slide = await pkg.xml(part);
+      const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null;
+      retargetMonikers(doc, found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId), sldId);
+      if (found === null)
+        pkg.write(part, slide);
       pkg.write(cmPart, doc);
-      repaired.set(cmPart, twice);
+      repaired.set(cmPart, { ids: twice, creationId: earlier });
     }
     for (const c of [...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")])
       seen.add(c.getAttribute("id") ?? "");
@@ -61297,10 +61341,10 @@ var renumberSlideIds = (pkg, deck, warnings) => {
   return renumbered;
 };
 var renewCommentIds = async (pkg, deck, warnings) => {
-  const repaired = await renewDuplicateIds(pkg, deck.input.map((s) => s.part));
-  for (const [part, ids] of repaired)
-    warnings.push(repairedWarning(DECK_WIDE, `the input deck carried PowerPoint repair triggers in ${part} (comment-id: comment id${ids.length === 1 ? ` ${ids.join(", ")} is` : `s ${ids.join(", ")} are`} used on an earlier slide too); pptc gave ${ids.length === 1 ? "it a fresh GUID" : "them fresh GUIDs"}, a reply's link to its comment along`));
-  return new Set(repaired.keys());
+  const repaired = await renewDuplicateIds(pkg, deck.input.map((s) => ({ part: s.part, sldId: Number(s.el.getAttribute("id") ?? "0") })));
+  for (const [part, { ids, creationId: creationId2 }] of repaired)
+    warnings.push(repairedWarning(DECK_WIDE, `the input deck carried PowerPoint repair triggers in ${part} (comment-id: comment id${ids.length === 1 ? ` ${ids.join(", ")} is` : `s ${ids.join(", ")} are`} used on an earlier slide too); pptc gave ${ids.length === 1 ? "it a fresh GUID" : "them fresh GUIDs"}, a reply's link to its comment along${creationId2 ? ", its slide a creation id of its own" : ""}, and the comments' slide monikers name their slide`));
+  return new Map([...repaired].map(([part, { ids }]) => [part, ids]));
 };
 var removedSlides = (pkg, deck, matched, warnings) => {
   const keptParts = new Set(matched.flatMap((s) => s === null ? [] : [s.part]));
@@ -61445,7 +61489,10 @@ var removeSlides = async (pkg, removed) => {
     }
   }
 };
-var commentsRenewed = (closure2, renewed) => (closure2[0]?.rels ?? []).some((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null && renewed.has(r.target));
+var commentsRenewed = (closure2, renewed) => {
+  const rel = (closure2[0]?.rels ?? []).find((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null && renewed.has(r.target));
+  return rel?.target === void 0 || rel.target === null ? null : renewed.get(rel.target) ?? null;
+};
 var helpersOf = (entry) => {
   const added = entry.elements.flatMap((e) => e.rename !== void 0 && isRippleHelper(e.rename) ? [e.rename] : []);
   const removed = entry.stepsOf("remove").flatMap((r) => r.helper === true && !added.includes(r.name) ? [r.name] : []);
@@ -61491,8 +61538,8 @@ var expectations = (states, renewed) => states.map(({
   replaced: replacedImages,
   /*  comments an op adds; a copy's comments name the copy; a
       repair renewed GUIDs of the slide's comments  */
-  ...(entry.comments.length > 0 || entry.source.kind === "self" && part !== entry.source.part || commentsRenewed(closure2, renewed)) && { comments: entry.comments.length },
-  ...commentsRenewed(closure2, renewed) && { commentsRenewed: true },
+  ...(entry.comments.length > 0 || entry.source.kind === "self" && part !== entry.source.part || commentsRenewed(closure2, renewed) !== null) && { comments: entry.comments.length },
+  ...commentsRenewed(closure2, renewed) !== null && { commentsRenewed: commentsRenewed(closure2, renewed) },
   pictures,
   charts,
   ...diagrams.length > 0 && { diagrams },
