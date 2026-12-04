@@ -103,7 +103,10 @@ export interface SlideExpect {
     /**  the groups ops form (their name, the input shape ids of the
          existing members) and ungroup (the group's id, the ids of what
          lay in it): the members lie in one group of that name, an
-         ungrouped group is gone, every element of it stays  */
+         ungrouped group is gone, every element of it stays. Absent or
+         not: a group of the source no op ungroups stays a group while an
+         element of it stays, a new group comes only by a name an op
+         forms  */
     regroups?: ({ kind: "group", name: string, ids: number[] } | { kind: "ungroup", id: number, ids: number[] })[]
     /**  the arrival-ring helpers of anim.explain (shapes off the slide,
          no content of their own) the plan adds (`present`) or removes:
@@ -340,16 +343,23 @@ const changedConnectors = (before: string, after: string, allowed: number[]): st
 /**
  *  The regroups of a touched slide that did not come out as planned:
  *  a formed group whose existing members do not lie in one group of its
- *  name, an ungrouped group still there, an element of it gone.
+ *  name, an ungrouped group still there, an element of it gone -- and
+ *  the ones no op makes: a group of the source dissolved (gone while an
+ *  element of it stays) that no op ungroups, a new group whose name no
+ *  op forms (not checked when a repair renumbered shape ids).
  *
+ *  @param before - the source slide's XML
  *  @param after - the output slide's XML
  *  @param regroups - the planned regroups
+ *  @param renumbered - whether a repair may have renumbered shape ids
  *  @returns the findings
  */
-const unlikeRegroups = (after: string, regroups: NonNullable<SlideExpect["regroups"]>): string[] => {
+const unlikeRegroups = (before: string, after: string, regroups: NonNullable<SlideExpect["regroups"]>, renumbered: boolean): string[] => {
     let doc
+    let src
     try {
         doc = parseXml(after)
+        src = parseXml(before)
     }
     catch {
         return []
@@ -359,6 +369,21 @@ const unlikeRegroups = (after: string, regroups: NonNullable<SlideExpect["regrou
         if (!byId.has(cNvPr.getAttribute("id") ?? ""))
             byId.set(cNvPr.getAttribute("id") ?? "", cNvPr.parentNode?.parentNode as Element)
     const findings: string[] = []
+    const idOf = (el: Element): string => firstElement(el, "p:cNvPr")?.getAttribute("id") ?? ""
+    const ungrouped = new Set(regroups.flatMap((r) => r.kind === "ungroup" ? [ String(r.id) ] : []))
+    const sourceGroups = new Set(elements(src, "p:grpSp").map(idOf))
+    for (const group of elements(src, "p:grpSp")) {
+        const id = idOf(group)
+        const kept = elements(group, "p:cNvPr").some((c) => c.parentNode?.parentNode !== group && byId.has(c.getAttribute("id") ?? ""))
+        if (!ungrouped.has(id) && !byId.has(id) && kept)
+            findings.push(`the group id ${id} would be dissolved although no op ungroups it`)
+    }
+    const formed = new Set(regroups.flatMap((r) => r.kind === "group" ? [ r.name ] : []))
+    for (const group of renumbered ? [] : elements(doc, "p:grpSp")) {
+        const name = firstElement(group, "p:cNvPr")?.getAttribute("name") ?? ""
+        if (!sourceGroups.has(idOf(group)) && !formed.has(name))
+            findings.push(`a group '${name}' would appear although no op forms it`)
+    }
     for (const r of regroups) {
         const shapes = r.ids.map((id) => byId.get(String(id)))
         if (shapes.some((sh) => sh === undefined))
@@ -755,7 +780,7 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
         }
         const sourceXml = await canonText(before, exp.source) ?? ""
         const outXml = await canonText(after, outPart) ?? ""
-        for (const finding of unlikeRegroups(outXml, exp.regroups ?? []))
+        for (const finding of unlikeRegroups(sourceXml, outXml, exp.regroups ?? [], exp.timingRepaired === true))
             blocked.push(`slide ${exp.label}: ${finding}`)
         for (const name of changedConnectors(sourceXml, outXml, exp.connectors ?? []))
             blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`)

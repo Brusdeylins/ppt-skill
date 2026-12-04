@@ -50458,10 +50458,12 @@ var changedConnectors = (before, after, allowed) => {
   }
   return changed;
 };
-var unlikeRegroups = (after, regroups) => {
+var unlikeRegroups = (before, after, regroups, renumbered) => {
   let doc;
+  let src;
   try {
     doc = parseXml(after);
+    src = parseXml(before);
   } catch {
     return [];
   }
@@ -50470,6 +50472,21 @@ var unlikeRegroups = (after, regroups) => {
     if (!byId.has(cNvPr.getAttribute("id") ?? ""))
       byId.set(cNvPr.getAttribute("id") ?? "", cNvPr.parentNode?.parentNode);
   const findings = [];
+  const idOf2 = (el) => firstElement(el, "p:cNvPr")?.getAttribute("id") ?? "";
+  const ungrouped = new Set(regroups.flatMap((r) => r.kind === "ungroup" ? [String(r.id)] : []));
+  const sourceGroups = new Set(elements(src, "p:grpSp").map(idOf2));
+  for (const group of elements(src, "p:grpSp")) {
+    const id = idOf2(group);
+    const kept = elements(group, "p:cNvPr").some((c) => c.parentNode?.parentNode !== group && byId.has(c.getAttribute("id") ?? ""));
+    if (!ungrouped.has(id) && !byId.has(id) && kept)
+      findings.push(`the group id ${id} would be dissolved although no op ungroups it`);
+  }
+  const formed = new Set(regroups.flatMap((r) => r.kind === "group" ? [r.name] : []));
+  for (const group of renumbered ? [] : elements(doc, "p:grpSp")) {
+    const name = firstElement(group, "p:cNvPr")?.getAttribute("name") ?? "";
+    if (!sourceGroups.has(idOf2(group)) && !formed.has(name))
+      findings.push(`a group '${name}' would appear although no op forms it`);
+  }
   for (const r of regroups) {
     const shapes = r.ids.map((id) => byId.get(String(id)));
     if (shapes.some((sh) => sh === void 0))
@@ -50727,7 +50744,7 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
     }
     const sourceXml = await canonText(before, exp.source) ?? "";
     const outXml = await canonText(after, outPart) ?? "";
-    for (const finding2 of unlikeRegroups(outXml, exp.regroups ?? []))
+    for (const finding2 of unlikeRegroups(sourceXml, outXml, exp.regroups ?? [], exp.timingRepaired === true))
       blocked.push(`slide ${exp.label}: ${finding2}`);
     for (const name of changedConnectors(sourceXml, outXml, exp.connectors ?? []))
       blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`);

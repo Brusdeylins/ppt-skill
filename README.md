@@ -1076,7 +1076,8 @@ set the group's frame (`E_SCHEMA`: set it before, or move the group).
 The content guard checks, as the document leaves the regroups, that the
 members lie in their group (under its last name; members that left by a
 later op aside), that an ungrouped group is gone and everything in it
-that no op removed stays, and lets exactly the connectors in an
+that no op removed stays, that no other group is dissolved and no group
+comes that no op forms, and lets exactly the connectors in an
 ungrouped group change their geometry.
 
 ### Review comments

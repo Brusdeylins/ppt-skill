@@ -450,4 +450,28 @@ describe("regroup guard", () => {
         expect((await verifyContent(before, after, [ { ...expect0, regroups: [ { kind: "ungroup", id: 900, ids: [ 901 ] } ] } ]))
             .blocked.some((f) => f.includes("still be there"))).toBe(true)
     })
+
+    it("blocks a group or an ungroup the plan does not make", async () => {
+        const before = await JSZip.loadAsync(readFileSync(deck))
+        const part = (await stateOf(deck)).slides[0]?.part as string
+        const expect0: SlideExpect = { source: part, label: "D", notes: false, assets: "any" }
+        const findings = async (ops: unknown[], expects: SlideExpect): Promise<string[]> => {
+            const copy = `${deck.replace(/\.pptx$/, "")}-${Math.random().toString(36).slice(2)}.pptx`
+            const { writeFileSync } = await import("node:fs")
+            writeFileSync(copy, readFileSync(deck))
+            await apply(copy, ops)
+            return (await verifyContent(before, await JSZip.loadAsync(readFileSync(copy)), [ expects ])).blocked
+        }
+        /*  an output that ungroups Gruppe, or groups Box and Kreis, where
+            the plan forms and dissolves no group (or another one)  */
+        const ungroup = [ { op: "el.ungroup", slide: "0", el: "Gruppe" } ]
+        const group = [ { op: "el.group", slide: "0", els: [ "Box", "Kreis" ], name: "Paar" } ]
+        expect(await findings(ungroup, expect0)).not.toEqual([])
+        expect(await findings(group, expect0)).not.toEqual([])
+        expect(await findings(ungroup, { ...expect0, regroups: [ { kind: "group", name: "Paar", ids: [ 910, 911 ] } ] })).not.toEqual([])
+        expect(await findings(group, { ...expect0, regroups: [ { kind: "ungroup", id: 903, ids: [ 904 ] } ] })).not.toEqual([])
+        /*  as planned: none  */
+        expect(await findings(ungroup, { ...expect0, regroups: [ { kind: "ungroup", id: 900, ids: [ 901, 902, 903 ] } ] })).toEqual([])
+        expect(await findings(group, { ...expect0, regroups: [ { kind: "group", name: "Paar", ids: [ 910, 911 ] } ] })).toEqual([])
+    })
 })

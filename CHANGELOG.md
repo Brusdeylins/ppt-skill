@@ -735,6 +735,16 @@
   (`bentConnector4`) for sides on different axes, five
   (`bentConnector5`) for sides on one axis; the other routes keep their
   two or three segments. Curved connectors keep their path.
+- **Guard: no regroup the plan does not make.** The content guard
+  checked the groups the ops form and ungroup, but let an output pass
+  that dissolved another group of the slide or formed a group no op
+  forms; it blocks both now (a group gone while an element of it stays,
+  a new group of a name no op gives). Tests: the guard's regroup check
+  on such outputs, and the engine's repairs end to end -- a dead
+  animation target or relationship repaired on a touched slide reports
+  `W_REPAIRED` and lets exactly that slide's animations (and, for a
+  relationship, its transition) change, while the guard still catches
+  an effect gone from a slide without a repair.
 - **Fix: a `line` chart without markers.** A `line` chart drew a circle
   on every point, as `lineMarkers` does (PptxGenJS' default symbol); it
   draws the lines alone now. A line series of a combination chart takes
