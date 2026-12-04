@@ -765,7 +765,8 @@ then one shape up/down) and -- except connectors -- a
   fontSize, labels, axes, stacked, smooth, holeSize}`. `type` is `bar`,
   `barStacked`, `column`, `columnStacked`, `line`, `lineMarkers`, `pie`,
   `doughnut`, `area`, `areaStacked`, `radar`, `scatter` or `bubble`
-  (scatter/bubble series give `x` and `y` -- the same `x` for every series
+  (`line` draws the lines alone, `lineMarkers` a circle on every point;
+  scatter/bubble series give `x` and `y` -- the same `x` for every series
   -- and bubble `size`). `legend`: `true`/`false` or `top`/`bottom`/
   `left`/`right`. `labels: {value, percent, format, position}` shows data
   labels (values unless only `percent` is asked; percentages on
@@ -795,7 +796,9 @@ then one shape up/down) and -- except connectors -- a
   least one series stays on the primary axis; `stacked: "percent"`,
   `axes.y2` without a secondary series and label positions a series type
   does not take fail with `E_SCHEMA`. A line series is drawn as pptc's
-  line charts are (2 pt, circle markers).
+  line charts are (2 pt), with circle markers on a `lineMarkers` chart
+  only; `el.set` `data` gives a series it turns into a line the markers
+  of the chart's lines (none when it has no lines yet).
 - **`image`**: `path`, `fit` (`stretch` -- the default --; `crop`:
   covers the frame, cut at the `focus` -- as for picture placeholders,
   default the centre --; `contain`: the frame stays and the whole image

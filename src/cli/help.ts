@@ -671,7 +671,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "labels": { "value", "percent", "format", "position" },
                  "axes": { "x": { "title", "min", "max", "format" }, "y",
                    "y2" (the secondary axis) },
-                 "stacked": "percent", "smooth", "holeSize" }; combination:
+                 "stacked": "percent", "smooth", "holeSize" } ("type"
+                 line draws no point markers, lineMarkers circles); combination:
                  a series of a column/line/area chart takes "type":
                  column|columnStacked|line|area|areaStacked and "axis":
                  primary|secondary (one group per type and axis, the

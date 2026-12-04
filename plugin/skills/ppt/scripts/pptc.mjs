@@ -20072,7 +20072,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "labels": { "value", "percent", "format", "position" },
                  "axes": { "x": { "title", "min", "max", "format" }, "y",
                    "y2" (the secondary axis) },
-                 "stacked": "percent", "smooth", "holeSize" }; combination:
+                 "stacked": "percent", "smooth", "holeSize" } ("type"
+                 line draws no point markers, lineMarkers circles); combination:
                  a series of a column/line/area chart takes "type":
                  column|columnStacked|line|area|areaStacked and "axis":
                  primary|secondary (one group per type and axis, the
@@ -47268,7 +47269,8 @@ var sanitizeLabels = (scope, tag2, grouping) => {
     if (!allowed.includes(pos.getAttribute("val") ?? ""))
       pos.parentNode?.removeChild(pos);
 };
-var convertSeries = (doc, ser, tag2, grouping, smooth) => {
+var linesMarked = (plotArea) => childrenOf(plotArea, ["c:lineChart"]).flatMap((g) => childrenOf(g, ["c:ser"])).some((ser) => valOf(childOf(ser, ["c:marker"]), "c:symbol") !== "none");
+var convertSeries = (doc, ser, tag2, grouping, smooth, markers) => {
   const color = seriesColor(ser);
   const out = make(doc, "c:ser");
   const parts = /* @__PURE__ */ new Map();
@@ -47286,13 +47288,15 @@ var convertSeries = (doc, ser, tag2, grouping, smooth) => {
     parts.set("c:invertIfNegative", [make(doc, "c:invertIfNegative", "0")]);
   if (tag2 === "c:lineChart") {
     const marker = make(doc, "c:marker");
-    marker.appendChild(make(doc, "c:symbol", "circle"));
-    marker.appendChild(make(doc, "c:size", "6"));
-    const markerPr = make(doc, "c:spPr");
-    if (color !== null)
-      markerPr.appendChild(solidFill(doc, color));
-    markerPr.appendChild(lineOf(doc, color, "9525"));
-    marker.appendChild(markerPr);
+    marker.appendChild(make(doc, "c:symbol", markers ? "circle" : "none"));
+    if (markers) {
+      marker.appendChild(make(doc, "c:size", "6"));
+      const markerPr = make(doc, "c:spPr");
+      if (color !== null)
+        markerPr.appendChild(solidFill(doc, color));
+      markerPr.appendChild(lineOf(doc, color, "9525"));
+      marker.appendChild(markerPr);
+    }
     parts.set("c:marker", [marker]);
     parts.set("c:smooth", [make(doc, "c:smooth", smooth ? "1" : "0")]);
   }
@@ -47456,6 +47460,7 @@ var placeSeries = (doc, series, placements, options = {}) => {
   const primary = primaryValAxis(plotArea);
   if (plotArea === null || primary === null)
     return false;
+  const markers = options.markers ?? linesMarked(plotArea);
   const primaryAxes = () => {
     const catAx = childrenOf(plotArea, AXES).find((a) => a.nodeName !== "c:valAx" && valOf(a, "c:crossAx") === primary);
     return [valOf(catAx ?? null, "c:axId") ?? "", primary];
@@ -47476,7 +47481,7 @@ var placeSeries = (doc, series, placements, options = {}) => {
       const after = groups.find((g) => (RANK[g.nodeName] ?? 1) > (RANK[tag2] ?? 1)) ?? groups.at(-1)?.nextSibling ?? null;
       plotArea.insertBefore(group, after);
     }
-    const moved = from.nodeName === tag2 ? ser : convertSeries(doc, ser, tag2, grouping, options.smooth === true);
+    const moved = from.nodeName === tag2 ? ser : convertSeries(doc, ser, tag2, grouping, options.smooth === true, markers);
     if (moved === ser)
       sanitizeLabels(ser, tag2, grouping);
     from.removeChild(ser);
@@ -52161,7 +52166,7 @@ var chartType = (gen, type) => {
     barStacked: ["bar", { barDir: "bar", barGrouping: "stacked" }],
     column: ["bar", { barDir: "col" }],
     columnStacked: ["bar", { barDir: "col", barGrouping: "stacked" }],
-    line: ["line", {}],
+    line: ["line", { lineDataSymbol: "none" }],
     lineMarkers: ["line", { lineDataSymbol: "circle" }],
     pie: ["pie", {}],
     doughnut: ["doughnut", {}],
@@ -52363,7 +52368,7 @@ var finishChart = (doc, chart) => {
     changed = placeSeries(doc, seriesOf(doc), chart.series.map((s) => ({
       type: s.type ?? seriesTypeOf(chart.type),
       axis: s.axis ?? "primary"
-    })), { smooth: chart.smooth, y2: chart.axes?.y2 }) || changed;
+    })), { smooth: chart.smooth, markers: chart.type === "lineMarkers", y2: chart.axes?.y2 }) || changed;
   if (chart.labels !== void 0 && chart.labels.format === void 0)
     for (const ser of seriesOf(doc).filter(seriesOnSecondary))
       for (const numFmt2 of [...elements(ser, "c:dLbls"), ...elements(ser.parentNode, "c:dLbls").filter((d) => d.parentNode === ser.parentNode)].flatMap((d) => elements(d, "c:numFmt"))) {

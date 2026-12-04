@@ -293,7 +293,8 @@ table     frame, data {headers, rows, style}, colWidths [in], colAlign
 chart     frame, data {type, categories, series, title, colors, fontSize,
           legend true|top|bottom|left|right, labels {value, percent,
           format, position}, axes {x, y: {title, min, max, format}},
-          stacked "percent", smooth (line), holeSize (doughnut)};
+          stacked "percent", smooth (line), holeSize (doughnut)}; type
+          line draws no point markers, lineMarkers circles;
           scatter/bubble series share the same x; combination (see
           "Combination charts"): a series' type column|columnStacked|
           line|area|areaStacked and axis primary|secondary, axes.y2

@@ -702,6 +702,12 @@
   `anim.explain` `replace` and `slide.morph` manage them; README,
   `SKILL.md`, `references/explainer-animations.md` and `pptc help anim`
   say so.
+- **Fix: a `line` chart without markers.** A `line` chart drew a circle
+  on every point, as `lineMarkers` does (PptxGenJS' default symbol); it
+  draws the lines alone now. A line series of a combination chart takes
+  circles on a `lineMarkers` chart only, and `el.set` `data` gives a
+  series it turns into a line the markers of the chart's lines (none
+  when it has none).
 - **Build: `plugin:sync` on Windows.** The npm script copied the bundle
   into the skill with `cp`; `scripts/plugin-sync.mjs` copies it with
   node's own file functions now (keeping the file's mode) and writes

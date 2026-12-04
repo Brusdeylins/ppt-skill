@@ -104,6 +104,38 @@ describe("el.add combination charts", () => {
         expect(groups(await chartOf(deck, "Typed"))).toEqual(groups(await chartOf(deck, "Plain")))
         expect(await readBack("Typed")).toEqual(await readBack("Plain"))
     })
+
+    it("draws markers on lineMarkers charts only, a line series of a combination as its chart", async () => {
+        const two = { categories: [ "a", "b" ], series: [ { name: "S", values: [ 1, 2 ] }, { name: "T", values: [ 2, 1 ], type: "column" } ] }
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [
+            { type: "chart", name: "Line", frame: { x: 0.5, y: 0.5, w: 4, h: 3 }, data: { type: "line", ...two, series: two.series.slice(0, 1) } },
+            { type: "chart", name: "Marked", frame: { x: 5, y: 0.5, w: 4, h: 3 },
+                data: { type: "lineMarkers", ...two, series: two.series.slice(0, 1) } },
+            { type: "chart", name: "Combo", frame: { x: 0.5, y: 4, w: 4, h: 3 }, data: { ...COLUMNS,
+                series: [ COLUMNS.series[0], { ...COLUMNS.series[1], type: "line" } ] } },
+            { type: "chart", name: "LineCombo", frame: { x: 5, y: 4, w: 4, h: 3 }, data: { type: "line", ...two } },
+            { type: "chart", name: "MarkedCombo", frame: { x: 9.5, y: 4, w: 3.5, h: 3 }, data: { type: "lineMarkers", ...two } } ] } ])
+        const symbols = async (name: string): Promise<string[]> =>
+            elements(firstElement(await chartOf(deck, name), "c:lineChart") as Element, "c:ser")
+                .map((ser) => firstElement(firstElement(ser, "c:marker") as Element, "c:symbol")?.getAttribute("val") ?? "-")
+        expect(await symbols("Line")).toEqual([ "none" ])
+        expect(await symbols("Marked")).toEqual([ "circle" ])
+        expect(await symbols("Combo")).toEqual([ "none" ])
+        expect(await symbols("LineCombo")).toEqual([ "none" ])
+        expect(await symbols("MarkedCombo")).toEqual([ "circle" ])
+
+        /*  in place: a series turned into a line takes the markers of the
+            chart's lines, none without lines  */
+        await apply(deck, [ { op: "el.set", slide: "0", name: "LineCombo", data: { series: [ { name: "S", values: [ 1, 2 ] },
+            { name: "T", values: [ 2, 1 ], type: "line" } ] } },
+        { op: "el.set", slide: "0", name: "MarkedCombo", data: { series: [ { name: "S", values: [ 1, 2 ] },
+            { name: "T", values: [ 2, 1 ], type: "line" } ] } },
+        { op: "el.set", slide: "0", name: "Combo", data: { series: [ { name: "Revenue", values: [ 1, 2, 3 ], type: "line" },
+            { name: "Margin", values: [ 0.1, 0.15, 0.2 ] } ] } } ])
+        expect(await symbols("LineCombo")).toEqual([ "none", "none" ])
+        expect(await symbols("MarkedCombo")).toEqual([ "circle", "circle" ])
+        expect(await symbols("Combo")).toEqual([ "none", "none" ])
+    })
 })
 
 describe("el.set data with series types and axes", () => {
