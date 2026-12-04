@@ -845,6 +845,23 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("takes no element of the user's for a ring helper: one on the slide or filled is no helper, whatever its name", async () => {
+        await apply(deck, [ packet, { op: "el.add", slide: "0", elements: [
+            { type: "shape", shape: "rect", name: "PptcRipple Deko", frame: { x: 11, y: 0.2, w: 1, h: 0.5 } },
+            { type: "shape", shape: "ellipse", name: "PptcRipple Punkt", frame: { x: 14, y: 0.5, w: 0.3, h: 0.3 }, fill: "accent1" } ] } ])
+        /*  an el.rm and a replace without rings leave them alone (no idle
+            helper to remove)  */
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "Token" },
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "DB" ] } ] } ])
+        expect((await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)).toEqual([ "PptcRipple Deko",
+            "PptcRipple Punkt" ])
+        /*  one of the helper's exact name on the slide is no ring of pptc  */
+        await apply(deck, [ { op: "el.set", slide: "0", name: "PptcRipple Deko", rename: "PptcRipple" } ])
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("'PptcRipple' that is no arrival ring of pptc") })
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("brings a reused ring helper to the front: a shape added since never covers its rings", async () => {
         const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
         const cover = (name: string): unknown => ({ op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name,

@@ -222,7 +222,11 @@ The op
   `anim.set replace`, `el.rm` of its trigger or packets); after a
   trigger is renamed, the next explainer on its new name renames the
   helper along, and an explainer on a new element under the old name
-  gets a helper of its own. Do not name your own elements `PptcRipple`.
+  gets a helper of its own. pptc knows its helper by name AND make (no
+  text, no fill, wholly off the slide): an element of yours named so on
+  the slide is never taken for it nor removed, but a send of that
+  sequence fails until you rename it -- do not name your own elements
+  `PptcRipple`, and leave the helper off the slide.
 - **`move`**: `{el, to: {dx, dy}}` (inches) or `{el, to: {x, y}}` (its
   top-left corner) from where its earlier moves left it (appended: also
   those of the existing timeline); `{el, along: "Connector", reverse?}`

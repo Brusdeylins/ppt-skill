@@ -121,7 +121,9 @@
   of the grow on), reused by every ring of
   its sequence and by a re-run, removed by a `replace` explainer without
   rings, dropped on a `slide.morph` copy (and left out of Morph's
-  pairing), kept by `slide.copy`, brought to the front again when
+  pairing), kept by `slide.copy`, known by name and make (no text, no
+  fill, off the slide: a user's element of such a name is never taken
+  for it or removed), brought to the front again when
   reused. `el.rm` of a connector a planned send follows fails at plan
   time (`E_SCHEMA`, as for a move); one of the element a ring arrives
   at lets the ring play at the connector's end point. A send's arrival

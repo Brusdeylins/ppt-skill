@@ -6,11 +6,12 @@
 **  core/ops/ripple: the lifecycle of anim.explain's arrival-ring helpers
 **  -- one per sequence (`PptcRipple`, a trigger's `PptcRipple <trigger>`),
 **  a circle pptc adds off the slide whose effects ring where a sent packet
-**  arrives. A helper is found by its name (a shape without text), reused
-**  (to the front again, recoloured on request), renamed along with its
-**  trigger, and removed with the timeline that animated it: a slide.morph
-**  copy, a replacing explainer without rings, an el.rm, anim.clear or
-**  anim.set replace that leaves it without a ring.
+**  arrives. A helper is found by its name and its make (a shape without
+**  text and fill, wholly off the slide -- a user's element of such a name
+**  is none), reused (to the front again, recoloured on request), renamed
+**  along with its trigger, and removed with the timeline that animated
+**  it: a slide.morph copy, a replacing explainer without rings, an el.rm,
+**  anim.clear or anim.set replace that leaves it without a ring.
 */
 
 import { PptcError } from "../../infra/errors.js"
@@ -48,20 +49,34 @@ export const isRippleName = (name: string): boolean => name === RIPPLE_HELPER ||
 export const rippleName = (on: AnimSequence | undefined): string =>
     on === undefined || on === "main" ? RIPPLE_HELPER : `${RIPPLE_HELPER} ${addressText(on.click)}`
 
+/**  whether a frame lies wholly off a slide (the size in inches; a
+     frame without a size as a point)  */
+const offSlide = (frame: { x: number, y: number, w?: number | undefined, h?: number | undefined } | null | undefined,
+    size: { w: number, h: number }): boolean =>
+    frame !== null && frame !== undefined && (frame.x >= size.w || frame.y >= size.h || frame.x + (frame.w ?? 0) <= 0
+        || frame.y + (frame.h ?? 0) <= 0)
+
 /**  the slide's top-level element of a ring helper's name as the
      document leaves it: the helper -- planned by an explainer under its
-     exact name, or an existing shape without text --, `foreign` for
-     another element of that name, null for none  */
+     exact name, or an existing one --, a shape as pptc adds it: no text,
+     no fill, wholly off the slide (a user's element of such a name on
+     the slide, or with text or a fill, is none); `foreign` for another
+     element of that name, null for none  */
 const helperOf = (ctx: PlanContext, entry: SlidePlanEntry, name: string): AnimResolved | "foreign" | null => {
     const shapes = editableShapes(ctx, entry)
+    const size = ctx.deck.slideSize
     const planned = topPlanned(entry, shapes).find((e) => (e.rename ?? e.name) === name)
-    if (planned !== undefined)
-        return planned.rename === name && planned.spec.type === "shape" && planned.spec.text === undefined
-            ? { el: planned, found: null, label: name } : "foreign"
+    if (planned !== undefined) {
+        const spec = planned.spec
+        return planned.rename === name && spec.type === "shape" && spec.text === undefined && spec.fill === undefined
+            && offSlide(spec.frame, size) ? { el: planned, found: null, label: name } : "foreign"
+    }
     const found = siblings(entry, shapes, null).find((f) => f.name === name && plannedOf(f) === null)
     if (found === undefined)
         return null
-    return found.shape.type === "shape" && (found.shape.text ?? "") === "" ? { el: found.key, found, label: found.label } : "foreign"
+    const shape = found.shape
+    return shape.type === "shape" && (shape.text ?? "") === "" && shape.fill === undefined && offSlide(shape.frame, size)
+        ? { el: found.key, found, label: found.label } : "foreign"
 }
 
 /**

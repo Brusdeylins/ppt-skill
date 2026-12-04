@@ -42796,15 +42796,20 @@ var RIPPLE = { color: "accent2", size: 0.3, line: 3, jump: 0.01, grow: 400, dura
 var RIPPLE_HELPER = "PptcRipple";
 var isRippleName = (name) => name === RIPPLE_HELPER || name.startsWith(`${RIPPLE_HELPER} `);
 var rippleName = (on3) => on3 === void 0 || on3 === "main" ? RIPPLE_HELPER : `${RIPPLE_HELPER} ${addressText(on3.click)}`;
+var offSlide = (frame, size) => frame !== null && frame !== void 0 && (frame.x >= size.w || frame.y >= size.h || frame.x + (frame.w ?? 0) <= 0 || frame.y + (frame.h ?? 0) <= 0);
 var helperOf = (ctx, entry, name) => {
   const shapes = editableShapes(ctx, entry);
+  const size = ctx.deck.slideSize;
   const planned = topPlanned(entry, shapes).find((e) => (e.rename ?? e.name) === name);
-  if (planned !== void 0)
-    return planned.rename === name && planned.spec.type === "shape" && planned.spec.text === void 0 ? { el: planned, found: null, label: name } : "foreign";
+  if (planned !== void 0) {
+    const spec = planned.spec;
+    return planned.rename === name && spec.type === "shape" && spec.text === void 0 && spec.fill === void 0 && offSlide(spec.frame, size) ? { el: planned, found: null, label: name } : "foreign";
+  }
   const found = siblings(entry, shapes, null).find((f) => f.name === name && plannedOf(f) === null);
   if (found === void 0)
     return null;
-  return found.shape.type === "shape" && (found.shape.text ?? "") === "" ? { el: found.key, found, label: found.label } : "foreign";
+  const shape = found.shape;
+  return shape.type === "shape" && (shape.text ?? "") === "" && shape.fill === void 0 && offSlide(shape.frame, size) ? { el: found.key, found, label: found.label } : "foreign";
 };
 var rippleHelpers = (ctx, entry) => {
   const shapes = editableShapes(ctx, entry);

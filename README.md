@@ -1308,8 +1308,11 @@ content area and guides); the op only says what happens per click.
   its new name renames `PptcRipple <old>` to `PptcRipple <new>`; an
   explainer on another element now named `<old>` neither reuses nor
   removes it -- the renamed trigger's helper takes its new name, the new
-  trigger gets a helper of its own. Another
-  element named so fails with `E_SCHEMA` (rename it). `state` lists it
+  trigger gets a helper of its own. pptc knows a helper by its name and
+  its make -- a shape without text and fill, wholly off the slide --: an
+  element of the user's under such a name (on the slide, with text or a
+  fill) is never taken for one, reused or removed as idle; a send of
+  that sequence then fails with `E_SCHEMA` (rename it). `state` lists it
   like any element.
 - **`say`**: one paragraph of the speaker notes per step, `[n] text` for
   step n (`[Button n] text` in the sequence a click on `Button` starts).
