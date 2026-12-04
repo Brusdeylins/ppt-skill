@@ -259,7 +259,7 @@ const chartType = (gen: GenRoot, type: ChartData["type"]): { type: unknown, extr
         barStacked: ["bar", { barDir: "bar", barGrouping: "stacked" }],
         column: ["bar", { barDir: "col" }],
         columnStacked: ["bar", { barDir: "col", barGrouping: "stacked" }],
-        line: ["line", {}],
+        line: ["line", { lineDataSymbol: "none" }],
         lineMarkers: ["line", { lineDataSymbol: "circle" }],
         pie: ["pie", {}],
         doughnut: ["doughnut", {}],
@@ -514,7 +514,7 @@ export const finishChart = (doc: Document, chart: ChartData): boolean => {
         changed = placeSeries(doc, seriesOf(doc), chart.series.map((s) => ({
             type: (s.type ?? seriesTypeOf(chart.type)) as SeriesKind,
             axis: s.axis ?? "primary"
-        })), { smooth: chart.smooth, y2: chart.axes?.y2 }) || changed
+        })), { smooth: chart.smooth, markers: chart.type === "lineMarkers", y2: chart.axes?.y2 }) || changed
     /*  the labels of the secondary axis' series in its format (else their
         own): the chart's label format of PptxGenJS (#,##0) suits the
         primary axis' numbers only  */

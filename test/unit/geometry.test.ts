@@ -13,7 +13,7 @@
 */
 
 import { describe, expect, it } from "vitest"
-import { SIDE_DIRS, childToParent, connectorCurve, connectorEnds, connectorPath, facingSide, fromSlide, localToParent, parentToChild, routeConnector,
+import { SIDE_DIRS, childToParent, connectorCurve, connectorEnds, connectorPath, facingSide, fromSlide, parentToChild, routeConnector,
     routeOf, sideOfSite, siteAt, siteIndex, slideFrame, toSlide, type Point, type Side, type Xfrm } from "../../src/core/geometry.js"
 
 /**  a transform  */
@@ -24,14 +24,11 @@ const xf = (x: number, y: number, w: number, h: number, more: Partial<Xfrm> = {}
 const r = (p: Point): Point => ({ x: Math.round(p.x * 1000) / 1000 + 0, y: Math.round(p.y * 1000) / 1000 + 0 })
 
 /**  the points of a routed connector's path on the slide: a straight
-     line, an elbow of two or three segments  */
+     line, an elbow of two to five segments (a curve by the corners of
+     the elbow of its segments)  */
 const pathOf = (geo: ReturnType<typeof routeConnector>): Point[] => {
     const box = xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV })
-    const local: Point[] = geo.prst.endsWith("1") ? [ { x: 0, y: 0 }, { x: geo.w, y: geo.h } ]
-        : geo.prst.endsWith("2") ? [ { x: 0, y: 0 }, { x: geo.w, y: 0 }, { x: geo.w, y: geo.h } ]
-            : [ { x: 0, y: 0 }, { x: (geo.adj ?? 50000) / 100000 * geo.w, y: 0 }, { x: (geo.adj ?? 50000) / 100000 * geo.w, y: geo.h },
-                { x: geo.w, y: geo.h } ]
-    return local.map((p) => r(localToParent(box, p)))
+    return (connectorPath(box, geo.prst.replace(/^curved/, "bent"), geo.adj) ?? []).map(r)
 }
 
 /**  the unit direction from one point to another  */
@@ -111,19 +108,44 @@ describe("routes", () => {
                         expect(path[0]).toEqual(r(a))
                         expect(path.at(-1)).toEqual(r(b))
                         const horizontal = (s: Side): boolean => s === "left" || s === "right"
-                        expect(geo.prst).toBe(horizontal(sa) === horizontal(sb) ? "bentConnector3" : "bentConnector2")
-                        /*  the first segment runs along the start's axis, away
-                            from the shape when the path faces that way  */
-                        const first = dir(path[0] as Point, path[1] as Point)
-                        expect(Math.abs(first.x * SIDE_DIRS[sa].x + first.y * SIDE_DIRS[sa].y)).toBe(1)
-                        if (geo.prst === "bentConnector3" && sa === sb)
-                            expect(first).toEqual(r(SIDE_DIRS[sa]))
+                        /*  two or three segments where the sides allow, a stub
+                            out of (or into) a side facing away  */
+                        const toward = (s: Side, from: Point, to: Point): boolean =>
+                            SIDE_DIRS[s].x * (to.x - from.x) + SIDE_DIRS[s].y * (to.y - from.y) > 0
+                        const plain = horizontal(sa) === horizontal(sb) ? toward(sa, a, b) || toward(sb, b, a)
+                            : toward(sa, a, b) && toward(sb, b, a)
+                        expect(geo.prst).toBe(horizontal(sa) === horizontal(sb)
+                            ? plain ? "bentConnector3" : "bentConnector5" : plain ? "bentConnector2" : "bentConnector4")
+                        /*  the first segment leaves the start's side, the last
+                            one enters the end's side; every one runs along an
+                            axis  */
+                        expect(dir(path[0] as Point, path[1] as Point)).toEqual(r(SIDE_DIRS[sa]))
+                        expect(dir(path.at(-2) as Point, path.at(-1) as Point)).toEqual(r({ x: -SIDE_DIRS[sb].x, y: -SIDE_DIRS[sb].y }))
+                        for (let i = 1; i < path.length; i++)
+                            expect(Math.min(Math.abs((path[i] as Point).x - (path[i - 1] as Point).x),
+                                Math.abs((path[i] as Point).y - (path[i - 1] as Point).y))).toBeLessThan(0.01)
                     }
+    })
+
+    it("leaves a side facing away from the other end by a stub of the margin", () => {
+        /*  the start's right side faces away from an end on the left:
+            out by 25, down halfway, across beyond the end, into its right
+            side  */
+        const away = routeConnector("elbow", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.left },
+            { point: { x: 400, y: 200 }, dir: SIDE_DIRS.right }, 25)
+        expect(pathOf(away)).toEqual([ { x: 0, y: 0 }, { x: -25, y: 0 }, { x: -25, y: 100 }, { x: 425, y: 100 }, { x: 425, y: 200 },
+            { x: 400, y: 200 } ])
+        const down = routeConnector("elbow", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.left },
+            { point: { x: 400, y: 200 }, dir: SIDE_DIRS.top }, 25)
+        expect(pathOf(down)).toEqual([ { x: 0, y: 0 }, { x: -25, y: 0 }, { x: -25, y: 100 }, { x: 400, y: 100 }, { x: 400, y: 200 } ])
+        /*  a curve keeps its two or three segments  */
+        expect(routeConnector("curved", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.left },
+            { point: { x: 400, y: 200 }, dir: SIDE_DIRS.right }, 25).prst).toBe("curvedConnector3")
     })
 
     it("puts a facing elbow's middle segment halfway, a same-way one beyond both ends", () => {
         const facing = routeConnector("elbow", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.right }, { point: { x: 400, y: 200 }, dir: SIDE_DIRS.left }, 25)
-        expect([ facing.prst, facing.adj, facing.rot ]).toEqual([ "bentConnector3", 50000, 0 ])
+        expect([ facing.prst, facing.adj, facing.rot ]).toEqual([ "bentConnector3", [ 50000 ], 0 ])
         const same = routeConnector("elbow", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.right }, { point: { x: 400, y: 200 }, dir: SIDE_DIRS.right }, 100)
         expect(pathOf(same)[1]).toEqual({ x: 500, y: 0 })
         const down = routeConnector("curved", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.bottom }, { point: { x: -300, y: 400 }, dir: SIDE_DIRS.top }, 25)
@@ -140,7 +162,7 @@ describe("routes", () => {
     it("draws a connector's path through the corners of its geometry", () => {
         const corners = (geo: ReturnType<typeof routeConnector>): Point[] =>
             (connectorPath(xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV }), geo.prst,
-                [ geo.adj ?? undefined ]) ?? []).map(r)
+                geo.adj) ?? []).map(r)
         const ends = [ [ "right", "left" ], [ "bottom", "top" ], [ "top", "left" ], [ "right", "right" ], [ "left", "bottom" ] ] as const
         for (const [ a, b ] of ends)
             for (const to of [ { x: 400, y: 300 }, { x: -250, y: 180 }, { x: 320, y: -260 } ]) {
@@ -172,7 +194,7 @@ describe("routes", () => {
         /*  the routes' ends as routed, through the curve's end  */
         const geo = routeConnector("curved", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.bottom }, { point: { x: -300, y: 400 }, dir: SIDE_DIRS.top }, 25)
         const curve = connectorCurve(xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV }), geo.prst,
-            [ geo.adj ?? undefined ])
+            geo.adj)
         expect([ curve?.start, curve?.curves.at(-1)?.[2] ].map((p) => p === undefined ? p : r(p))).toEqual([ { x: 0, y: 0 }, { x: -300, y: 400 } ])
         expect(connectorCurve(xf(0, 0, 100, 200), "curvedConnector4", [])).toBeNull()
     })

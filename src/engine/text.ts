@@ -14,7 +14,8 @@
 import type { Document, Element, Node } from "@xmldom/xmldom"
 import { PptcError } from "../infra/errors.js"
 import { inchToEmu } from "../core/model.js"
-import { NS_A, childrenOf, colorElement, elements, firstElement } from "./xml.js"
+import { NS_A, childrenOf, colorElement, elements, firstElement, paragraphText } from "./xml.js"
+import type { TextLayout } from "../core/geometry.js"
 import type { Paragraph, RichText, Run } from "../schema/payloads.js"
 import { replaceRuns, type ReplaceSpec } from "../core/text-replace.js"
 import type { DateSetting } from "../core/ops/registry.js"
@@ -708,4 +709,44 @@ export const replaceInBody = (txBody: Element, spec: ReplaceSpec): { count: numb
         }
     }
     return { count, dropped }
+}
+
+/**  the alignments of a paragraph (`algn`) the text box estimate knows  */
+const ALIGNS: Readonly<Record<string, TextLayout["align"]>> = { l: "left", ctr: "center", r: "right" }
+
+/**
+ *  How the text of a shape lies in its frame (EMU) as its XML says: its
+ *  paragraphs, its largest font size (18 pt when it inherits one), the
+ *  body's anchoring and inner margins, the paragraphs' alignment (left
+ *  when a paragraph inherits one) -- the text box estimate (`textBox`)
+ *  of the engine's lint and of the planner's (`state` keeps the size and
+ *  alignment of every such shape).
+ *
+ *  @param shape - the shape element
+ *  @returns the layout, null when the estimate would not hold -- a
+ *           placeholder (its text formats inherited), vertical text, text
+ *           columns: its whole frame counts
+ */
+export const textLayoutOf = (shape: Element): TextLayout | null => {
+    const body = childrenOf(shape, [ "p:txBody" ])[0]
+    const pr = body === undefined ? undefined : childrenOf(body, [ "a:bodyPr" ])[0]
+    if (body === undefined || pr === undefined || firstElement(shape, "p:ph") !== null
+        || ![ "", "horz" ].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
+        return null
+    const paras = childrenOf(body, [ "a:p" ])
+    const sizes = [ ...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr") ].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100)
+        .filter((sz) => Number.isFinite(sz) && sz > 0)
+    const aligns = new Set(paras.map((para) => childrenOf(para, [ "a:pPr" ])[0]?.getAttribute("algn") ?? "l"))
+    const anchor = pr.getAttribute("anchor")
+    const inset = (name: string, def: number): number => {
+        const v = Number(pr.getAttribute(name) ?? "NaN")
+        return Number.isFinite(v) ? v : def
+    }
+    return {
+        lines: paras.map(paragraphText),
+        sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
+        anchor: anchor === "ctr" ? "middle" : anchor === "b" ? "bottom" : "top",
+        align: aligns.size === 1 ? ALIGNS[[ ...aligns ][0] as string] ?? null : null,
+        inset: [ inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720) ]
+    }
 }

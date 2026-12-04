@@ -675,7 +675,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "labels": { "value", "percent", "format", "position" },
                  "axes": { "x": { "title", "min", "max", "format" }, "y",
                    "y2" (the secondary axis) },
-                 "stacked": "percent", "smooth", "holeSize" }; combination:
+                 "stacked": "percent", "smooth", "holeSize" } ("type"
+                 line draws no point markers, lineMarkers circles); combination:
                  a series of a column/line/area chart takes "type":
                  column|columnStacked|line|area|areaStacked and "axis":
                  primary|secondary (one group per type and axis, the
@@ -699,7 +700,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  elbow/curved connector is a real connector (p:cxnSp),
                  follows its ends when an el.set frame moves them (also
                  in later applies, also one glued in PowerPoint), and
-                 sides on different axes give a two-segment path;
+                 sides on different axes give a two-segment path (an
+                 elbow from or into a side facing away: a stub first);
                  "color", "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval
@@ -711,7 +713,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                W_ELEMENT_OVERLAP obstacles: text placeholders, the footer
                  band, textboxes/shapes with text, tables, charts and
                  groups (by their elements with text; as the document's
-                 el.group/el.ungroup leave them) -- never pictures,
+                 el.group/el.ungroup leave them; a group's element moved
+                 by el.set: its group's other elements) -- never pictures,
                  picture placeholders, lines, prompt boxes or
                  textboxes/shapes without text (a panel, also in later
                  applies); a panel el.set gives text (not at the back)

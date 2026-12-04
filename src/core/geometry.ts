@@ -397,8 +397,9 @@ export interface RouteEnd {
 
 /**  A routed connector: its preset geometry, the box in its parent's
      coordinates (before rotation), the rotation (0 or 90 degrees) and the
-     flips, and the adjustment of a three-segment path (`adj1`, 1/100000
-     of the box's length along the start's axis).  */
+     flips, and the adjustments of a path of three or more segments
+     (`adj1`, `adj2`, ...: 1/100000 of the box's width or height, as
+     the preset reads them; none for one or two segments).  */
 export interface ConnectorGeometry {
     prst: string
     x: number
@@ -408,7 +409,7 @@ export interface ConnectorGeometry {
     rot: 0 | 90
     flipH: boolean
     flipV: boolean
-    adj: number | null
+    adj: number[]
 }
 
 /**  whether a direction runs rather horizontally  */
@@ -425,7 +426,9 @@ const horizontal = (d: Point): boolean => Math.abs(d.x) >= Math.abs(d.y)
  *  the middle one halfway between them, or beyond both by `margin` when
  *  they face the same way; two (`bentConnector2`, `curvedConnector2`)
  *  when the end lies on the other axis. A free end follows the start's
- *  axis.
+ *  axis. An elbow whose start side (or end side) faces away from the
+ *  other end leaves (or enters) it by a stub of `margin` first: four or
+ *  five segments (`bentConnector4`, `bentConnector5`).
  *
  *  @param route - the path
  *  @param from - the start
@@ -440,7 +443,7 @@ export const routeConnector = (route: Route, from: RouteEnd, to: RouteEnd, margi
     const straight = { x: Math.min(from.point.x, to.point.x), y: Math.min(from.point.y, to.point.y), w: Math.abs(dx), h: Math.abs(dy),
         rot: 0 as const, flipH: dx < 0, flipV: dy < 0 }
     if (route === "straight")
-        return { prst: "straightConnector1", ...straight, adj: null }
+        return { prst: "straightConnector1", ...straight, adj: [] }
     const startH = from.dir !== null ? horizontal(from.dir) : to.dir !== null ? horizontal(to.dir) : Math.abs(dx) >= Math.abs(dy)
     const endH = to.dir !== null ? horizontal(to.dir) : startH
     const family = route === "elbow" ? "bentConnector" : "curvedConnector"
@@ -449,16 +452,30 @@ export const routeConnector = (route: Route, from: RouteEnd, to: RouteEnd, margi
         the ends, its x axis running down  */
     const box = startH ? straight : { x: (from.point.x + to.point.x - Math.abs(dy)) / 2, y: (from.point.y + to.point.y - Math.abs(dx)) / 2,
         w: Math.abs(dy), h: Math.abs(dx), rot: 90 as const, flipH: dy < 0, flipV: dx > 0 }
-    if (startH !== endH)
-        return { prst: `${family}2`, ...box, adj: null }
-    const along = startH ? "x" : "y"
-    const s = from.point[along]
-    const e = to.point[along]
     const sign = (v: number): number => v < 0 ? -1 : 1
-    const out = from.dir !== null ? sign(from.dir[along]) : sign(e - s)
-    const back = to.dir !== null ? sign(to.dir[along]) : -sign(e - s)
-    const mid = out !== back ? (s + e) / 2 : out > 0 ? Math.max(s, e) + margin : Math.min(s, e) - margin
-    return { prst: `${family}3`, ...box, adj: e === s ? 50000 : Math.round((mid - s) / (e - s) * 100000) }
+
+    /*  an elbow in its box (the start at its top-left, the end at its
+        bottom-right): where the start side faces along the box's x axis
+        (+1: toward the end) and the end side along the axis it lies on
+        (+1: away from the start)  */
+    const xf = { ...box, rot: box.rot as number }
+    const at = (p: Point): Point => localToParent(xf, p)
+    const axis = (p: Point): Point => ({ x: at(p).x - at({ x: 0, y: 0 }).x, y: at(p).y - at({ x: 0, y: 0 }).y })
+    const facing = (d: Point | null, of: Point, none: number): number => d === null ? none : sign(d.x * of.x + d.y * of.y)
+    const out = facing(from.dir, axis({ x: 1, y: 0 }), 1)
+    const into = facing(to.dir, axis(startH === endH ? { x: 1, y: 0 } : { x: 0, y: 1 }), -1)
+    const frac = (v: number): number => Math.round(v * 100000)
+    if (startH !== endH) {
+        if (route !== "elbow" || (out > 0 && into < 0) || box.w === 0 || box.h === 0)
+            return { prst: `${family}2`, ...box, adj: [] }
+        /*  a stub out of the start (back along its side), down or beyond
+            the end, across to it, into its side  */
+        return { prst: "bentConnector4", ...box, adj: [ frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5) ] }
+    }
+    if (route === "elbow" && out < 0 && into > 0 && box.w > 0 && box.h > 0)
+        return { prst: "bentConnector5", ...box, adj: [ frac(-margin / box.w), 50000, frac(1 + margin / box.w) ] }
+    const mid = box.w === 0 || out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w
+    return { prst: `${family}3`, ...box, adj: [ frac(mid) ] }
 }
 
 /**

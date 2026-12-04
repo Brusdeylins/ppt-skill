@@ -345,13 +345,20 @@ export class PartAllocator {
      *  A counter of fresh shape ids for one slide.
      *
      *  @param slide - the slide document
+     *  @param taken - ids never handed out (those of shapes the pass
+     *                 removed: their effects go at its end)
      *  @returns a function returning the next free `p:cNvPr` id
      */
-    static shapeIds(slide: Document): () => number {
+    static shapeIds(slide: Document, taken: ReadonlySet<string> = new Set()): () => number {
         let max = 0
         for (const el of elements(slide, "p:cNvPr"))
             max = Math.max(max, Number(el.getAttribute("id") ?? "0") || 0)
-        return () => ++max
+        return () => {
+            max++
+            while (taken.has(String(max)))
+                max++
+            return max
+        }
     }
 }
 

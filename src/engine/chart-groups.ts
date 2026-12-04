@@ -179,9 +179,17 @@ const sanitizeLabels = (scope: Element, tag: string, grouping: string): void => 
             pos.parentNode?.removeChild(pos)
 }
 
+/**  whether the line series of a plot area show markers: one of them
+     has a marker symbol other than none (a line without `c:marker`
+     takes PowerPoint's automatic one)  */
+const linesMarked = (plotArea: Element): boolean =>
+    childrenOf(plotArea, [ "c:lineChart" ]).flatMap((g) => childrenOf(g, [ "c:ser" ]))
+        .some((ser) => valOf(childOf(ser, [ "c:marker" ]), "c:symbol") !== "none")
+
 /**  a series rebuilt for another group kind: what every kind takes kept,
-     the format of the new kind in the series' colour  */
-const convertSeries = (doc: Document, ser: Element, tag: string, grouping: string, smooth: boolean): Element => {
+     the format of the new kind in the series' colour; a line with
+     circle markers (`markers`) or none  */
+const convertSeries = (doc: Document, ser: Element, tag: string, grouping: string, smooth: boolean, markers: boolean): Element => {
     const color = seriesColor(ser)
     const out = make(doc, "c:ser")
     const parts = new Map<string, Element[]>()
@@ -200,13 +208,15 @@ const convertSeries = (doc: Document, ser: Element, tag: string, grouping: strin
         parts.set("c:invertIfNegative", [ make(doc, "c:invertIfNegative", "0") ])
     if (tag === "c:lineChart") {
         const marker = make(doc, "c:marker")
-        marker.appendChild(make(doc, "c:symbol", "circle"))
-        marker.appendChild(make(doc, "c:size", "6"))
-        const markerPr = make(doc, "c:spPr")
-        if (color !== null)
-            markerPr.appendChild(solidFill(doc, color))
-        markerPr.appendChild(lineOf(doc, color, "9525"))
-        marker.appendChild(markerPr)
+        marker.appendChild(make(doc, "c:symbol", markers ? "circle" : "none"))
+        if (markers) {
+            marker.appendChild(make(doc, "c:size", "6"))
+            const markerPr = make(doc, "c:spPr")
+            if (color !== null)
+                markerPr.appendChild(solidFill(doc, color))
+            markerPr.appendChild(lineOf(doc, color, "9525"))
+            marker.appendChild(markerPr)
+        }
         parts.set("c:marker", [ marker ])
         parts.set("c:smooth", [ make(doc, "c:smooth", smooth ? "1" : "0") ])
     }
@@ -381,15 +391,18 @@ export const placementOf = (ser: Element): SeriesPlacement | null => {
  *  @param series - the series in plot order
  *  @param placements - where each series goes (by plot order; null:
  *                      it stays)
- *  @param options - a line series' smoothing, the secondary axis' format
+ *  @param options - a line series' smoothing and markers (by default
+ *                  those of the chart's lines as they were, none without
+ *                  lines), the secondary axis' format
  *  @returns true when the part changed
  */
 export const placeSeries = (doc: Document, series: Element[], placements: (SeriesPlacement | null)[],
-    options: { smooth?: boolean | undefined, y2?: AxisOptions | undefined } = {}): boolean => {
+    options: { smooth?: boolean | undefined, markers?: boolean | undefined, y2?: AxisOptions | undefined } = {}): boolean => {
     const plotArea = plotAreaOf(doc)
     const primary = primaryValAxis(plotArea)
     if (plotArea === null || primary === null)
         return false
+    const markers = options.markers ?? linesMarked(plotArea)
     const primaryAxes = (): [ string, string ] => {
         const catAx = childrenOf(plotArea, AXES).find((a) => a.nodeName !== "c:valAx" && valOf(a, "c:crossAx") === primary)
         return [ valOf(catAx ?? null, "c:axId") ?? "", primary ]
@@ -410,7 +423,7 @@ export const placeSeries = (doc: Document, series: Element[], placements: (Serie
             const after = groups.find((g) => (RANK[g.nodeName] ?? 1) > (RANK[tag] ?? 1)) ?? groups.at(-1)?.nextSibling ?? null
             plotArea.insertBefore(group, after)
         }
-        const moved = from.nodeName === tag ? ser : convertSeries(doc, ser, tag, grouping, options.smooth === true)
+        const moved = from.nodeName === tag ? ser : convertSeries(doc, ser, tag, grouping, options.smooth === true, markers)
         if (moved === ser)
             sanitizeLabels(ser, tag, grouping)
         from.removeChild(ser)

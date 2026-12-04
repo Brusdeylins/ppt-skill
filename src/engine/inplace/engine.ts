@@ -292,15 +292,17 @@ const renumberSlideIds = (pkg: Package, deck: Deck, warnings: LintWarning[]): bo
 }
 
 /**  comments with a GUID an earlier slide's comment carries get fresh
-     ones (engine/inplace/comments)
-     @returns the comment parts repaired  */
-const renewCommentIds = async (pkg: Package, deck: Deck, warnings: LintWarning[]): Promise<Set<string>> => {
-    const repaired = await renewDuplicateIds(pkg, deck.input.map((s) => s.part))
-    for (const [ part, ids ] of repaired)
+     ones, such a copy's slide a creation id of its own (engine/inplace/
+     comments)
+     @returns the GUIDs renewed by comment part  */
+const renewCommentIds = async (pkg: Package, deck: Deck, warnings: LintWarning[]): Promise<Map<string, string[]>> => {
+    const repaired = await renewDuplicateIds(pkg, deck.input.map((s) => ({ part: s.part, sldId: Number(s.el.getAttribute("id") ?? "0") })))
+    for (const [ part, { ids, creationId } ] of repaired)
         warnings.push(repairedWarning(DECK_WIDE, `the input deck carried PowerPoint repair triggers in ${part} (comment-id: `
             + `comment id${ids.length === 1 ? ` ${ids.join(", ")} is` : `s ${ids.join(", ")} are`} used on an earlier slide too); `
-            + `pptc gave ${ids.length === 1 ? "it a fresh GUID" : "them fresh GUIDs"}, a reply's link to its comment along`))
-    return new Set(repaired.keys())
+            + `pptc gave ${ids.length === 1 ? "it a fresh GUID" : "them fresh GUIDs"}, a reply's link to its comment along`
+            + `${creationId ? ", its slide a creation id of its own" : ""}, and the comments' slide monikers name their slide`))
+    return new Map([ ...repaired ].map(([ part, { ids } ]) => [ part, ids ]))
 }
 
 /**  the slide parts that go: those of removed entries (a part another,
@@ -457,10 +459,13 @@ const removeSlides = async (pkg: Package, removed: Set<string>): Promise<void> =
     }
 }
 
-/**  whether a repair renewed GUIDs in the comment part of a slide (its
-     closure)  */
-const commentsRenewed = (closure: PartView[], renewed: Set<string>): boolean =>
-    (closure[0]?.rels ?? []).some((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null && renewed.has(r.target))
+/**  the GUIDs a repair renewed in the comment part of a slide (its
+     closure), null when it renewed none  */
+const commentsRenewed = (closure: PartView[], renewed: Map<string, string[]>): string[] | null => {
+    const rel = (closure[0]?.rels ?? []).find((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null
+        && renewed.has(r.target))
+    return rel?.target === undefined || rel.target === null ? null : renewed.get(rel.target) ?? null
+}
 
 /**  the ring helpers of anim.explain a slide gains (an element planned
      under a helper's exact name) and loses (a helper removal not undone
@@ -473,7 +478,7 @@ const helpersOf = (entry: SlidePlanEntry): Pick<SlideExpect, "helpers"> => {
 }
 
 /**  what the content guard allows to change on each output slide  */
-const expectations = (states: SlideState[], renewed: Set<string>): SlideExpect[] =>
+const expectations = (states: SlideState[], renewed: Map<string, string[]>): SlideExpect[] =>
     states.map(({ entry, part, touched, defects, released, repairs, sourceRepairs, partReleased, replacedImages, pictures, charts,
         diagrams, runImages, closure }, i) => ({
         source: entry.source.kind === "self" && touched ? entry.source.part : null,
@@ -503,9 +508,9 @@ const expectations = (states: SlideState[], renewed: Set<string>): SlideExpect[]
         replaced: replacedImages,
         /*  comments an op adds; a copy's comments name the copy; a
             repair renewed GUIDs of the slide's comments  */
-        ...(entry.comments.length > 0 || (entry.source.kind === "self" && part !== entry.source.part) || commentsRenewed(closure, renewed))
-            && { comments: entry.comments.length },
-        ...commentsRenewed(closure, renewed) && { commentsRenewed: true },
+        ...(entry.comments.length > 0 || (entry.source.kind === "self" && part !== entry.source.part)
+            || commentsRenewed(closure, renewed) !== null) && { comments: entry.comments.length },
+        ...commentsRenewed(closure, renewed) !== null && { commentsRenewed: commentsRenewed(closure, renewed) as string[] },
         pictures,
         charts,
         ...diagrams.length > 0 && { diagrams },

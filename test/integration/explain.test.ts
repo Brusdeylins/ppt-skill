@@ -274,10 +274,11 @@ describe("anim.explain", () => {
             { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "Deckel", frame: { x: 5.2, y: 2.2, w: 1.5, h: 0.6 },
                 fill: "accent4" }, { type: "shape", shape: "ellipse", name: "Marke", frame: { x: 12, y: 1, w: 0.4, h: 0.4 }, fill: "accent2" } ] },
             { op: "anim.explain", slide: "0", mode: "replace", steps: [
-                { hide: [ "Deckel" ] }, { move: [ { el: "Marke", to: { x: 1.5, y: 5.2 } }, { el: "Token", to: { x: 1.5, y: 5.2 } } ] },
+                { hide: [ "Deckel" ] }, { move: [ { el: "Marke", to: { x: 1.3, y: 5.2 } }, { el: "Token", to: { x: 1.5, y: 5.2 } } ] },
                 { move: { el: "Marke", to: { dx: 0.2 } } } ] }
         ])
-        /*  the token lies below the text: the text stays on top  */
+        /*  the token lies below the text: the text stays on top; the mark
+            ends over its first line ("eins")  */
         expect(codes(warnings, "W_ANIM_STATIC").map((w) => w.message)).toEqual([
             expect.stringContaining("'Deckel' leaves"), expect.stringMatching(/'Marke' ends its moves over the text of 'Text-/) ])
     })

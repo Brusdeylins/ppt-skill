@@ -154,6 +154,39 @@ describe("anim.add and anim.set", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("keeps the effects of a placeholder a layout change creates where one was removed in the same document", async () => {
+        const ids = async (): Promise<Map<string, string>> => new Map(elements(await slideOf(1), "p:cNvPr")
+            .map((c) => [ c.getAttribute("name") ?? "", c.getAttribute("id") ?? "" ]))
+        /*  without its footer band, the empty body is the top-most shape  */
+        await apply(deck, [ "Date Placeholder 3", "Footer Placeholder 4", "Slide Number Placeholder 5" ]
+            .map((name) => ({ op: "el.rm", slide: "1", name })))
+        const body = (await ids()).get("PptcPh-1")
+        expect([ ...(await ids()).values() ].map(Number).every((id) => id <= Number(body))).toBe(true)
+        /*  the first layout change removes it, the second creates two
+            placeholders: neither takes its id  */
+        await apply(deck, [ { op: "slide.fill", slide: "1", layout: "Title Only" }, { op: "slide.fill", slide: "1", layout: "TWO_COLUMN" },
+            { op: "anim.add", slide: "1", target: "PptcPh-1", type: "entrance", effect: "fade" },
+            { op: "anim.add", slide: "1", target: "PptcPh-2", type: "entrance", effect: "fade" } ])
+        expect((await animsOf(1))?.main.map(bare)).toEqual([ "PptcPh-1", "PptcPh-2" ])
+        expect([ (await ids()).get("PptcPh-1"), (await ids()).get("PptcPh-2") ]).not.toContain(body)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("gives the footer band's copy no id the document removed, nor the one of the placeholder it replaces", async () => {
+        const ids = async (): Promise<Map<string, string>> => new Map(elements(await slideOf(1), "p:cNvPr")
+            .map((c) => [ c.getAttribute("name") ?? "", c.getAttribute("id") ?? "" ]))
+        await apply(deck, [ { op: "el.add", slide: "1", elements: [ { type: "shape", shape: "rect", name: "Oben",
+            frame: { x: 1, y: 4, w: 2, h: 1 } } ] } ])
+        const before = await ids()
+        const top = [ ...before ].find(([ name ]) => name.startsWith("Oben-"))?.[1]
+        await apply(deck, [ { op: "el.rm", slide: "1", name: "Oben" }, { op: "slide.fill", slide: "1", footer: "Fuß" },
+            { op: "slide.fill", slide: "1", slideNumber: true } ])
+        const after = await ids()
+        for (const band of [ "Footer Placeholder 4", "Slide Number Placeholder 5" ])
+            expect([ top, before.get(band) ], band).not.toContain(after.get(band))
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("starts an interactive sequence on a click of its trigger element", async () => {
         await apply(deck, [
             { op: "anim.add", slide: "0", target: "A", type: "entrance", effect: "appear" },
@@ -315,6 +348,19 @@ describe("plan-time checks", () => {
         ])
         expect(codes(warnings, "W_ANIM_STATIC").map((w) => w.message)).toEqual([ expect.stringContaining("'Deckel' leaves") ])
         expect(await failure(deck, [ { op: "anim.add", slide: "0", target: "Deckel", type: "exit", effect: "fade" } ])).toBeNull()
+    })
+
+    it("estimates an existing text by its largest font size and its paragraphs' alignment (W_ANIM_STATIC)", async () => {
+        /*  a small first line over a large one; a short line on the right  */
+        await apply(deck, [ { op: "el.add", slide: "1", elements: [
+            { type: "textbox", name: "Gross", frame: { x: 0.5, y: 1.5, w: 6, h: 4 },
+                text: [ { runs: [ { text: "klein", size: 10 } ] }, { runs: [ { text: "eine sehr große Zeile", size: 40 } ] } ] },
+            { type: "textbox", name: "Rechts", frame: { x: 7, y: 1.5, w: 5.5, h: 1 }, text: [ { text: "rechts", alignment: "right" } ] },
+            { type: "shape", shape: "rect", name: "Unten", frame: { x: 0.6, y: 2.3, w: 1, h: 0.5 } },
+            { type: "shape", shape: "rect", name: "Links", frame: { x: 7.1, y: 1.6, w: 1.5, h: 0.5 } } ] } ])
+        const warnings = await apply(deck, [ { op: "anim.add", slide: "1", target: "Unten", type: "exit", effect: "fade" },
+            { op: "anim.add", slide: "1", target: "Links", type: "exit", effect: "fade" } ])
+        expect(codes(warnings, "W_ANIM_STATIC").map((w) => w.message)).toEqual([ expect.stringMatching(/'Unten-[^']*' leaves .* 'Gross-/) ])
     })
 })
 

@@ -24,7 +24,8 @@ calls and process spawns from a skill trip the Claude app security scan; a contr
 test guards this). Updates reach users via the marketplace or a new ZIP.
 
 - `package.json` is the single source of the **skill version**.
-- `scripts/sync-versions.mjs` (run by `plugin:sync`) writes it into
+- `scripts/sync-versions.mjs` (run by `plugin:sync` via `scripts/plugin-sync.mjs`, which
+  first copies the built bundle into the ppt skill) writes it into
   `plugin/skills/ppt/VERSION` and `plugin/skills/ppt-prepare/VERSION` only.
 - The **plugin version** (`plugin.json` of the company plugin `common`) belongs to
   the marketplace owner and is bumped by hand; it is not derived from the skills.

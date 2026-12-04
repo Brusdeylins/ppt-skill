@@ -217,11 +217,57 @@ const plannedShowsText = (planned: PlannedElement): boolean =>
         && !(planned.name ?? "").startsWith(PROMPT_BOX_PREFIX)
 
 /**  one element of a group that shows text: the element (an existing
-     one as read, its name its key; a planned one's spec) and its frame
-     on the slide as the document leaves it  */
+     one as read, its name its key; a planned one's spec), which one it
+     is (an existing one's key, a planned one), its address as messages
+     show it and its frame on the slide as the document leaves it  */
 interface TextPart {
     element: ShapeInfo | ElementSpec
+    of: string | PlannedElement
+    label: string
     frame: Frame
+}
+
+/**  one element of a chain of groups and their child: its key (null for
+     a planned one, which no el.set edit names) and its frame as read  */
+interface Link {
+    key: string | null
+    frame: Frame | null
+}
+
+/**
+ *  The frame an element has on the slide after the frame edits planned so
+ *  far for it and for the groups it lies in, in op order: each edit sets
+ *  its element's frame and takes what lies in it along -- a child placed
+ *  after its group moved keeps its place, one placed before moves with
+ *  the group.
+ *
+ *  @param entry - the plan entry
+ *  @param chain - the groups, outermost first, then the element
+ *  @returns its frame (rotated: its axis-aligned box), null when it has
+ *           none or a flat one
+ */
+const frameInGroups = (entry: SlidePlanEntry, chain: Link[]): Frame | null => {
+    const now: ((Frame & { rotation?: number }) | null)[] = chain.map((link) => link.frame)
+    for (const edit of entry.edits) {
+        const at = chain.findIndex((link) => link.key !== null && link.key === edit.name)
+        const patch = edit.set.frame
+        if (at < 0 || patch === undefined)
+            continue
+        const from = now[at] ?? null
+        const base = from ?? { x: patch.x ?? 0, y: patch.y ?? 0, w: patch.w ?? 0, h: patch.h ?? 0 }
+        const to = { x: patch.x ?? base.x, y: patch.y ?? base.y, w: patch.w ?? base.w, h: patch.h ?? base.h,
+            ...(patch.rotation ?? base.rotation) !== undefined && { rotation: patch.rotation ?? base.rotation } }
+        if (from !== null && from.w !== 0 && from.h !== 0)
+            for (let k = at + 1; k < now.length; k++) {
+                const f = now[k] ?? null
+                if (f !== null)
+                    now[k] = { ...f, x: to.x + (f.x - from.x) * to.w / from.w, y: to.y + (f.y - from.y) * to.h / from.h,
+                        w: f.w * to.w / from.w, h: f.h * to.h / from.h }
+            }
+        now[at] = to
+    }
+    const f = now.at(-1) ?? null
+    return f === null || f.w === 0 || f.h === 0 ? null : f.rotation === undefined ? f : rotatedBox(f)
 }
 
 /**
@@ -229,46 +275,40 @@ interface TextPart {
  *  frames on the slide as the document leaves them -- as the regroups of
  *  the document leave the group (a group it forms holds the planned
  *  elements it took), the removed ones left out. A group whose frame an
- *  el.set moved or resized takes its children along; a turned or
- *  mirrored one does not map them plainly: null, its whole frame counts.
+ *  el.set moved or resized takes its children along (those placed before
+ *  it moved: `frameInGroups`); a turned or mirrored one does not map them
+ *  plainly: null, its whole frame counts.
  *
  *  @param entry - the plan entry
  *  @param shapes - the slide's top-level shapes
  *  @param group - the group
  *  @param frame - its frame as the document leaves it
+ *  @param outer - the groups it lies in, outermost first
  *  @returns the elements, null when the whole frame counts
  */
-const textParts = (entry: SlidePlanEntry, shapes: ShapeInfo[], group: Found, frame: Frame): TextPart[] | null => {
+const textParts = (entry: SlidePlanEntry, shapes: ShapeInfo[], group: Found, frame: Frame, outer: Link[] = []): TextPart[] | null => {
     const read = group.shape.frame
     const moved = read !== null && (read.x !== frame.x || read.y !== frame.y || read.w !== frame.w || read.h !== frame.h)
     if (moved && ((group.shape.rotation ?? 0) !== 0 || group.shape.flipH === true || group.shape.flipV === true || read.w === 0
         || read.h === 0))
         return null
-    /*  a child's frame where the group's el.set puts the group  */
-    const map = (f: Frame): Frame => read === null || !moved ? f : {
-        x: frame.x + (f.x - read.x) * frame.w / read.w, y: frame.y + (f.y - read.y) * frame.h / read.h,
-        w: f.w * frame.w / read.w, h: f.h * frame.h / read.h }
+    const chain = [ ...outer, { key: group.key, frame: read } ]
     const parts: TextPart[] = []
     for (const child of siblings(entry, shapes, group)) {
         const planned = plannedOf(child)
         if (planned !== null) {
             const f = specFrame(planned.spec)
-            if (f !== null && plannedShowsText(planned))
-                parts.push({ element: planned.spec, frame: map(f) })
+            const at = f === null ? null : frameInGroups(entry, [ ...chain, { key: null, frame: f } ])
+            if (at !== null && plannedShowsText(planned))
+                parts.push({ element: planned.spec, of: planned, label: child.label, frame: at })
             continue
         }
-        const f = plannedFrame(entry, child.key, child.shape.frame)
+        const f = frameInGroups(entry, [ ...chain, { key: child.key, frame: child.shape.frame } ])
         if (f === null || !showsText(entry, child))
             continue
-        if (child.shape.type !== "group") {
-            parts.push({ element: { ...child.shape, name: child.key }, frame: map(f) })
-            continue
-        }
-        const inner = textParts(entry, shapes, child, f)
-        if (inner === null)
-            parts.push({ element: { ...child.shape, name: child.key }, frame: map(f) })
-        else
-            parts.push(...inner.map((p) => ({ ...p, frame: map(p.frame) })))
+        const whole = { element: { ...child.shape, name: child.key }, of: child.key, label: child.label, frame: f }
+        const inner = child.shape.type === "group" ? textParts(entry, shapes, child, f, chain) : null
+        parts.push(...inner === null ? [ whole ] : inner)
     }
     return parts
 }
@@ -283,8 +323,12 @@ const textParts = (entry: SlidePlanEntry, shapes: ShapeInfo[], group: Found, fra
      leaves it) and an element placed or moved to the back so far in the
      document (a background panel lies behind every shape, text on it
      covers nothing). Frames planned by el.set count; `self` (the key of a
-     top-level element, the name of a planned one) is left out.  */
-export const overlapObstacles = (ctx: PlanContext, entry: SlidePlanEntry, self: string | null = null): Obstacle[] => {
+     top-level element, the name of a planned one) is left out -- for an
+     element in the group `self` (`inner`: its key, or the planned
+     element) the texts of the group's other elements count, by their
+     addresses, not those of the element itself or what lies in it.  */
+export const overlapObstacles = (ctx: PlanContext, entry: SlidePlanEntry, self: string | null = null,
+    inner: string | PlannedElement | null = null): Obstacle[] => {
     const obstacles: Obstacle[] = []
     const layout = entryLayout(ctx, entry)
     const shapes = existingShapes(ctx, entry)
@@ -303,6 +347,13 @@ export const overlapObstacles = (ctx: PlanContext, entry: SlidePlanEntry, self: 
         ones left out  */
     for (const f of siblings(entry, shapes, null)) {
         const frame = plannedFrame(entry, f.key, f.shape.frame)
+        if (frame !== null && f.key === self && inner !== null && f.shape.type === "group" && !plannedAtBack(entry, f.key)) {
+            /*  the element's siblings in its group, at every depth  */
+            const others = (textParts(entry, shapes, f, frame) ?? [])
+                .filter((p) => typeof inner === "string" ? typeof p.of !== "string" || !keyWithin(p.of, inner) : p.of !== inner)
+            obstacles.push(...others.map((p) => ({ name: p.label, frame: p.frame })))
+            continue
+        }
         if (frame === null || f.key === self || plannedOf(f) !== null || !showsText(entry, f) || plannedAtBack(entry, f.key))
             continue
         const parts = f.shape.type === "group" ? textParts(entry, shapes, f, frame) : null
@@ -471,26 +522,31 @@ const sizeOf = (text: RichText, size: number | undefined): number => Math.max(si
 /**
  *  The box the text of an element takes in its frame (inches), estimated
  *  as the engine estimates it (`textBox`): a textbox's or autoshape's text
- *  by its paragraphs (an existing one's as an el.set planned so far sets
- *  them), font size, anchoring, alignment (an existing one's unknown: the
- *  whole inner width) and margins. The whole frame counts for anything
- *  else -- a placeholder (its formats inherited), a table or chart,
- *  vertical text, text columns (a group's elements count each by its
- *  own: `textParts`).
+ *  by its paragraphs, font size, anchoring, alignment and margins -- an
+ *  existing one's largest font size and its paragraphs' alignment as the
+ *  engine reads them (`textFacts`), its text as an el.set planned so far
+ *  sets it (then its alignment unknown: the whole inner width). The whole
+ *  frame counts for anything else -- a placeholder (its formats
+ *  inherited), a table or chart, vertical text, text columns (a group's
+ *  elements count each by its own: `textParts`).
  *
+ *  @param ctx - the plan context
  *  @param entry - the plan entry
  *  @param below - the element: an existing shape or a planned spec
  *  @param box - its frame
  *  @returns the box of its text, null when it shows none
  */
-const textArea = (entry: SlidePlanEntry, below: ShapeInfo | ElementSpec, box: Frame): Frame | null => {
+const textArea = (ctx: PlanContext, entry: SlidePlanEntry, below: ShapeInfo | ElementSpec, box: Frame): Frame | null => {
     if ("id" in below) {
         if (below.placeholderIdx !== null || (below.type !== "shape" && below.type !== "textbox") || below.textDirection !== undefined
             || (below.columns ?? 1) > 1)
             return box
-        const text = entry.edits.findLast((e) => e.name === below.name && e.set.text !== undefined)?.set.text ?? below.text ?? ""
-        return textBox(box, { lines: richTextToPlain(text), sizePt: sizeOf(text, below.fontSize), anchor: below.valign ?? "top", align: null,
-            inset: insetOf(below.margin) }, 1 / 72)
+        const set = entry.edits.findLast((e) => e.name === below.name && e.set.text !== undefined)?.set.text
+        const part = entry.source.kind === "self" ? entry.source.part : null
+        const facts = set !== undefined ? undefined : ctx.deck.slides.find((s) => s.part === part)?.textFacts?.[below.id]
+        const text = set ?? below.text ?? ""
+        return textBox(box, { lines: richTextToPlain(text), sizePt: facts?.sizePt ?? sizeOf(text, below.fontSize),
+            anchor: below.valign ?? "top", align: facts?.align ?? null, inset: insetOf(below.margin) }, 1 / 72)
     }
     if ((below.type !== "shape" && below.type !== "textbox") || below.text === undefined || below.textDirection !== undefined
         || (below.columns ?? 1) > 1)
@@ -541,8 +597,9 @@ export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: str
             const frame = plannedFrame(entry, below, sh.frame ?? inherited)
             /*  a group's text: the boxes of its elements' texts  */
             const parts = frame === null || sh.type !== "group" ? null : textParts(entry, existingShapes(ctx, entry), found, frame)
-            boxes = frame === null ? [] : parts === null ? [ textArea(entry, sh, frame) ]
-                : parts.filter((p) => !("id" in p.element) || p.element.type !== "other").map((p) => textArea(entry, p.element, p.frame))
+            boxes = frame === null ? [] : parts === null ? [ textArea(ctx, entry, sh, frame) ]
+                : parts.filter((p) => !("id" in p.element) || p.element.type !== "other")
+                    .map((p) => textArea(ctx, entry, p.element, p.frame))
         }
         else if ("band" in below) {
             name = below.name
@@ -553,7 +610,7 @@ export const coveredText = (ctx: PlanContext, entry: SlidePlanEntry, target: str
                 continue
             name = below.name ?? below.spec.type
             const frame = specFrame(below.spec)
-            boxes = frame === null ? [] : [ textArea(entry, below.spec, frame) ]
+            boxes = frame === null ? [] : [ textArea(ctx, entry, below.spec, frame) ]
         }
         if (boxes.some((box) => box !== null
             && lintElementOverlap("", frame, [ { name, frame: box } ], { id: null, index: 0, title: null }) !== null))

@@ -166,7 +166,13 @@
   removed from its slide (as a formed group never does): the effects of
   the removed one go by that id at the end of the slide's pass and took
   the new element's along -- an `el.rm` of the top-most element, then
-  `el.add` and `anim.add` in one document lost the new effect.
+  `el.add` and `anim.add` in one document lost the new effect. The same
+  holds for the placeholders a layout change (`slide.fill` `layout`)
+  clones and the footer band's copies of the layout's placeholders: two
+  layout changes in one document, the first removing an empty
+  placeholder, lost the effects planned on the placeholder the second
+  cloned into its id; a cloned placeholder takes no id of one the same
+  change removed either.
 - **Chains of `after` effects.** Three or more effects after each other
   in one click group now play one after the other: each new time group
   starts at the end of the previous one counted from the click group's
@@ -674,8 +680,12 @@
   `W_INPUT_DEFECT` (`comment-id`). An apply now gives the comments and
   replies whose GUID an earlier slide's comment carries fresh GUIDs (a
   reply's link to its comment along) and reports `W_REPAIRED` naming the
-  rule; the content guard compares that slide's comments by their
-  places, the parts of untouched slides keep the repaired bytes.
+  rule; such a copy gets a creation id of its own when it carries its
+  source's (PowerPoint takes two slides of one creation id for one), and
+  the slide monikers of its comments name it. The content guard compares
+  that slide's comments by their places -- exactly the renewed GUIDs may
+  change, every other comment and reply keeps its id --, the parts of
+  untouched slides keep the repaired bytes.
 - **Fix: an outer and its inner group ungrouped in one document.**
   `el.ungroup` of a group and then of a group that lay in it (now at
   its level, or regrouped by an `el.group` between) failed with
@@ -716,6 +726,49 @@
   `anim.explain` `replace` and `slide.morph` manage them; README,
   `SKILL.md`, `references/explainer-animations.md` and `pptc help anim`
   say so.
+- **Fix: the text of an existing element as the engine estimates it.**
+  `W_ANIM_STATIC` at plan time estimated the box of an existing
+  textbox's or autoshape's text with the size of its first run and its
+  whole inner width: a large second line was missed, a short line on the
+  right warned on the left. It takes the largest font size of its runs
+  and its paragraphs' alignment (left where a paragraph inherits one)
+  now, as the engine's check of moves along a connector does.
+- **Fix: a group's elements in the overlap lints.** An element of a
+  group given a frame after the group moved was moved along with the
+  group once more in `W_ELEMENT_OVERLAP` and `W_ANIM_STATIC` (it lies
+  where its frame says; one given a frame before the group moved moves
+  with it). And an element of a group moved onto the text of another
+  element of its group was not checked at all (its whole group was left
+  out); it is checked against the texts of its group's other elements
+  now (`covers` names them by their path), never against its own place.
+- **Fix: an elbow from a side facing away.** An elbow connector whose
+  explicit side faced away from the other end ran back through that
+  side (its first segment pointed into its own shape), and one whose end
+  side faced away entered against it. It leaves (or enters) such a side
+  by a quarter-inch stub now and runs around: four segments
+  (`bentConnector4`) for sides on different axes, five
+  (`bentConnector5`) for sides on one axis; the other routes keep their
+  two or three segments. Curved connectors keep their path.
+- **Guard: no regroup the plan does not make.** The content guard
+  checked the groups the ops form and ungroup, but let an output pass
+  that dissolved another group of the slide or formed a group no op
+  forms; it blocks both now (a group gone while an element of it stays,
+  a new group of a name no op gives). Tests: the guard's regroup check
+  on such outputs, and the engine's repairs end to end -- a dead
+  animation target or relationship repaired on a touched slide reports
+  `W_REPAIRED` and lets exactly that slide's animations (and, for a
+  relationship, its transition) change, while the guard still catches
+  an effect gone from a slide without a repair.
+- **Fix: a `line` chart without markers.** A `line` chart drew a circle
+  on every point, as `lineMarkers` does (PptxGenJS' default symbol); it
+  draws the lines alone now. A line series of a combination chart takes
+  circles on a `lineMarkers` chart only, and `el.set` `data` gives a
+  series it turns into a line the markers of the chart's lines (none
+  when it has none).
+- **Build: `plugin:sync` on Windows.** The npm script copied the bundle
+  into the skill with `cp`; `scripts/plugin-sync.mjs` copies it with
+  node's own file functions now (keeping the file's mode) and writes
+  the `VERSION` files, on Windows as on macOS and Linux.
 
 ## 1.2.0
 

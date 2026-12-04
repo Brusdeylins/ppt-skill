@@ -128,12 +128,12 @@ const writeRoute = (cxn: Element, route: Route, from: RouteEnd, to: RouteEnd): v
     const prstGeom = doc.createElementNS(NS_A, "a:prstGeom")
     prstGeom.setAttribute("prst", geo.prst)
     const avLst = doc.createElementNS(NS_A, "a:avLst")
-    if (geo.adj !== null) {
+    geo.adj.forEach((val, i) => {
         const gd = doc.createElementNS(NS_A, "a:gd")
-        gd.setAttribute("name", "adj1")
-        gd.setAttribute("fmla", `val ${geo.adj}`)
+        gd.setAttribute("name", `adj${i + 1}`)
+        gd.setAttribute("fmla", `val ${val}`)
         avLst.appendChild(gd)
-    }
+    })
     prstGeom.appendChild(avLst)
     if (old !== null)
         spPr?.replaceChild(prstGeom, old)

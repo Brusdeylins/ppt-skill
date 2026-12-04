@@ -421,7 +421,8 @@ atomic write -- or nothing (`failedAt` in the error tells which op failed).
   relationships, references to missing relationships, animations of
   missing shapes, a shared notes part, review comments with the GUID of
   an earlier slide's comment (as pptc 1.2's slide copies left them: they
-  get fresh GUIDs, rule `comment-id`) -- and pptc repaired it, naming what it removed; the deck is written,
+  get fresh GUIDs, the copy a creation id of its own when it carried its
+  source's, its comments' slide monikers naming it; rule `comment-id`) -- and pptc repaired it, naming what it removed; the deck is written,
   tell the user) and `W_INPUT_DEFECT` (the input deck carries repair
   triggers pptc cannot repair, e.g. a slide listed twice; they stay as
   they were, only triggers pptc itself would add block the write), and
@@ -765,7 +766,8 @@ then one shape up/down) and -- except connectors -- a
   fontSize, labels, axes, stacked, smooth, holeSize}`. `type` is `bar`,
   `barStacked`, `column`, `columnStacked`, `line`, `lineMarkers`, `pie`,
   `doughnut`, `area`, `areaStacked`, `radar`, `scatter` or `bubble`
-  (scatter/bubble series give `x` and `y` -- the same `x` for every series
+  (`line` draws the lines alone, `lineMarkers` a circle on every point;
+  scatter/bubble series give `x` and `y` -- the same `x` for every series
   -- and bubble `size`). `legend`: `true`/`false` or `top`/`bottom`/
   `left`/`right`. `labels: {value, percent, format, position}` shows data
   labels (values unless only `percent` is asked; percentages on
@@ -795,7 +797,9 @@ then one shape up/down) and -- except connectors -- a
   least one series stays on the primary axis; `stacked: "percent"`,
   `axes.y2` without a secondary series and label positions a series type
   does not take fail with `E_SCHEMA`. A line series is drawn as pptc's
-  line charts are (2 pt, circle markers).
+  line charts are (2 pt), with circle markers on a `lineMarkers` chart
+  only; `el.set` `data` gives a series it turns into a line the markers
+  of the chart's lines (none when it has no lines yet).
 - **`image`**: `path`, `fit` (`stretch` -- the default --; `crop`:
   covers the frame, cut at the `focus` -- as for picture placeholders,
   default the centre --; `contain`: the frame stays and the whole image
@@ -822,12 +826,15 @@ then one shape up/down) and -- except connectors -- a
   segments (`bentConnector3`, `curvedConnector3`) when both sides lie on
   one axis (the middle one halfway, or a quarter inch beyond both ends
   when they face the same way), two (`bentConnector2`, `curvedConnector2`)
-  when they lie on different axes; a free end lies where it is. When an
+  when they lie on different axes; an elbow whose side faces away from
+  the other end leaves (or enters) it by a quarter-inch stub first --
+  four or five segments (`bentConnector4`, `bentConnector5`); a free end
+  lies where it is. When an
   `el.set` frame moves an element -- in the same apply or a later one --
   every connector glued to it (or to an element in a moved group, or lying
   in it) is routed anew, a connector glued in PowerPoint too (its path
-  stays: straight, elbow or curved; a five-segment elbow becomes a
-  three-segment one); the apply reports them (`result.rerouted`). A
+  stays: straight, elbow or curved; an elbow takes as many segments as
+  its sides need); the apply reports them (`result.rerouted`). A
   connector glued to a geometry pptc knows no sites of keeps its place
   (`W_CONNECTOR_UNROUTED`). A glued connector takes no `el.set` frame (it
   follows its ends: `E_SCHEMA`); an `el.rm` of an element unglues the
@@ -841,8 +848,12 @@ covers. Its obstacles are text placeholders and the footer/slide-number/
 date area, textboxes and shapes with text (as the document leaves it),
 tables, charts and groups -- existing or added earlier in the document,
 as the document's `el.group` and `el.ungroup` leave them; a group
-counts by its elements that show text (each with its own frame), not
-its whole frame.
+counts by its elements that show text (each with its own frame, where
+the document's `el.set` frames leave it: a child given a frame after its
+group moved lies where that frame says, one given before moves with the
+group), not its whole frame. A group's element moved by `el.set` is
+checked against the texts of the other elements of its group (named by
+their path, e.g. `Gruppe / Kind B`), not against its own group.
 Pictures, picture placeholders, lines and connectors, prompt boxes and
 textboxes or shapes without text (a plain panel -- in this apply and in
 later ones) never count; a panel that `el.set` gives text (not at the
@@ -1065,7 +1076,8 @@ set the group's frame (`E_SCHEMA`: set it before, or move the group).
 The content guard checks, as the document leaves the regroups, that the
 members lie in their group (under its last name; members that left by a
 later op aside), that an ungrouped group is gone and everything in it
-that no op removed stays, and lets exactly the connectors in an
+that no op removed stays, that no other group is dissolved and no group
+comes that no op forms, and lets exactly the connectors in an
 ungrouped group change their geometry.
 
 ### Review comments
@@ -1096,8 +1108,11 @@ comment names an author of the authors part, its id once in the deck,
 and that the slide's extension list names its comment part. An apply
 repairs a comment or reply whose GUID an earlier slide's comment
 carries (as pptc 1.2's slide copies left them): it gets a fresh GUID, a
-reply's link to its comment along (`W_REPAIRED`; the guard compares
-that slide's comments by their places).
+reply's link to its comment along; such a copy gets a creation id of
+its own when it carries its source's, and the slide monikers of its
+comments name it (`W_REPAIRED`; the guard compares that slide's
+comments by their places: exactly the renewed GUIDs may change, every
+other comment and reply keeps its id).
 
 ### Animations
 
@@ -1361,8 +1376,9 @@ content area and guides); the op only says what happens per click.
   that may never be clicked, does not count); where moves along a
   connector end the apply checks (the engine
   routes the connector: not under `--dry-run`). Text counts by the box
-  it takes in its frame (estimated from its lines, font size, anchoring,
-  alignment and margins; a placeholder's whole frame; a group's text by
+  it takes in its frame (estimated from its lines, largest font size,
+  anchoring, paragraph alignment -- left where a paragraph inherits
+  one -- and margins; a placeholder's whole frame; a group's text by
   the boxes of its elements' texts), so a token on a box's edge beside
   its label does not warn, also when the boxes are grouped.
 - **Read back.** `state --level full` reads the expansion as the normal

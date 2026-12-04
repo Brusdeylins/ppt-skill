@@ -20076,7 +20076,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "labels": { "value", "percent", "format", "position" },
                  "axes": { "x": { "title", "min", "max", "format" }, "y",
                    "y2" (the secondary axis) },
-                 "stacked": "percent", "smooth", "holeSize" }; combination:
+                 "stacked": "percent", "smooth", "holeSize" } ("type"
+                 line draws no point markers, lineMarkers circles); combination:
                  a series of a column/line/area chart takes "type":
                  column|columnStacked|line|area|areaStacked and "axis":
                  primary|secondary (one group per type and axis, the
@@ -20100,7 +20101,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  elbow/curved connector is a real connector (p:cxnSp),
                  follows its ends when an el.set frame moves them (also
                  in later applies, also one glued in PowerPoint), and
-                 sides on different axes give a two-segment path;
+                 sides on different axes give a two-segment path (an
+                 elbow from or into a side facing away: a stub first);
                  "color", "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval
@@ -20112,7 +20114,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                W_ELEMENT_OVERLAP obstacles: text placeholders, the footer
                  band, textboxes/shapes with text, tables, charts and
                  groups (by their elements with text; as the document's
-                 el.group/el.ungroup leave them) -- never pictures,
+                 el.group/el.ungroup leave them; a group's element moved
+                 by el.set: its group's other elements) -- never pictures,
                  picture placeholders, lines, prompt boxes or
                  textboxes/shapes without text (a panel, also in later
                  applies); a panel el.set gives text (not at the back)
@@ -42178,7 +42181,7 @@ var routeConnector = (route, from, to, margin) => {
     flipV: dy < 0
   };
   if (route === "straight")
-    return { prst: "straightConnector1", ...straight, adj: null };
+    return { prst: "straightConnector1", ...straight, adj: [] };
   const startH = from.dir !== null ? horizontal(from.dir) : to.dir !== null ? horizontal(to.dir) : Math.abs(dx) >= Math.abs(dy);
   const endH = to.dir !== null ? horizontal(to.dir) : startH;
   const family2 = route === "elbow" ? "bentConnector" : "curvedConnector";
@@ -42191,16 +42194,23 @@ var routeConnector = (route, from, to, margin) => {
     flipH: dy < 0,
     flipV: dx > 0
   };
-  if (startH !== endH)
-    return { prst: `${family2}2`, ...box, adj: null };
-  const along = startH ? "x" : "y";
-  const s = from.point[along];
-  const e = to.point[along];
   const sign = (v) => v < 0 ? -1 : 1;
-  const out = from.dir !== null ? sign(from.dir[along]) : sign(e - s);
-  const back = to.dir !== null ? sign(to.dir[along]) : -sign(e - s);
-  const mid = out !== back ? (s + e) / 2 : out > 0 ? Math.max(s, e) + margin : Math.min(s, e) - margin;
-  return { prst: `${family2}3`, ...box, adj: e === s ? 5e4 : Math.round((mid - s) / (e - s) * 1e5) };
+  const xf = { ...box, rot: box.rot };
+  const at = (p2) => localToParent(xf, p2);
+  const axis = (p2) => ({ x: at(p2).x - at({ x: 0, y: 0 }).x, y: at(p2).y - at({ x: 0, y: 0 }).y });
+  const facing = (d, of, none) => d === null ? none : sign(d.x * of.x + d.y * of.y);
+  const out = facing(from.dir, axis({ x: 1, y: 0 }), 1);
+  const into = facing(to.dir, axis(startH === endH ? { x: 1, y: 0 } : { x: 0, y: 1 }), -1);
+  const frac = (v) => Math.round(v * 1e5);
+  if (startH !== endH) {
+    if (route !== "elbow" || out > 0 && into < 0 || box.w === 0 || box.h === 0)
+      return { prst: `${family2}2`, ...box, adj: [] };
+    return { prst: "bentConnector4", ...box, adj: [frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5)] };
+  }
+  if (route === "elbow" && out < 0 && into > 0 && box.w > 0 && box.h > 0)
+    return { prst: "bentConnector5", ...box, adj: [frac(-margin / box.w), 5e4, frac(1 + margin / box.w)] };
+  const mid = box.w === 0 || out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w;
+  return { prst: `${family2}3`, ...box, adj: [frac(mid)] };
 };
 var connectorEnds = (xf) => ({
   from: localToParent(xf, { x: 0, y: 0 }),
@@ -43276,42 +43286,65 @@ var showsText = (entry, found) => {
   return sh.placeholderKind !== "picture" && sh.type !== "picture" && sh.type !== "connector" && !found.name.startsWith(PROMPT_BOX_PREFIX) && !textless(entry, { ...sh, name: found.key });
 };
 var plannedShowsText = (planned) => !plainPanel(planned.spec) && planned.spec.type !== "image" && planned.spec.type !== "connector" && !(planned.name ?? "").startsWith(PROMPT_BOX_PREFIX);
-var textParts = (entry, shapes, group, frame) => {
+var frameInGroups = (entry, chain) => {
+  const now = chain.map((link) => link.frame);
+  for (const edit of entry.edits) {
+    const at = chain.findIndex((link) => link.key !== null && link.key === edit.name);
+    const patch = edit.set.frame;
+    if (at < 0 || patch === void 0)
+      continue;
+    const from = now[at] ?? null;
+    const base = from ?? { x: patch.x ?? 0, y: patch.y ?? 0, w: patch.w ?? 0, h: patch.h ?? 0 };
+    const to = {
+      x: patch.x ?? base.x,
+      y: patch.y ?? base.y,
+      w: patch.w ?? base.w,
+      h: patch.h ?? base.h,
+      ...(patch.rotation ?? base.rotation) !== void 0 && { rotation: patch.rotation ?? base.rotation }
+    };
+    if (from !== null && from.w !== 0 && from.h !== 0)
+      for (let k = at + 1; k < now.length; k++) {
+        const f2 = now[k] ?? null;
+        if (f2 !== null)
+          now[k] = {
+            ...f2,
+            x: to.x + (f2.x - from.x) * to.w / from.w,
+            y: to.y + (f2.y - from.y) * to.h / from.h,
+            w: f2.w * to.w / from.w,
+            h: f2.h * to.h / from.h
+          };
+      }
+    now[at] = to;
+  }
+  const f = now.at(-1) ?? null;
+  return f === null || f.w === 0 || f.h === 0 ? null : f.rotation === void 0 ? f : rotatedBox(f);
+};
+var textParts = (entry, shapes, group, frame, outer = []) => {
   const read = group.shape.frame;
   const moved = read !== null && (read.x !== frame.x || read.y !== frame.y || read.w !== frame.w || read.h !== frame.h);
   if (moved && ((group.shape.rotation ?? 0) !== 0 || group.shape.flipH === true || group.shape.flipV === true || read.w === 0 || read.h === 0))
     return null;
-  const map2 = (f) => read === null || !moved ? f : {
-    x: frame.x + (f.x - read.x) * frame.w / read.w,
-    y: frame.y + (f.y - read.y) * frame.h / read.h,
-    w: f.w * frame.w / read.w,
-    h: f.h * frame.h / read.h
-  };
+  const chain = [...outer, { key: group.key, frame: read }];
   const parts = [];
   for (const child of siblings(entry, shapes, group)) {
     const planned = plannedOf(child);
     if (planned !== null) {
       const f2 = specFrame(planned.spec);
-      if (f2 !== null && plannedShowsText(planned))
-        parts.push({ element: planned.spec, frame: map2(f2) });
+      const at = f2 === null ? null : frameInGroups(entry, [...chain, { key: null, frame: f2 }]);
+      if (at !== null && plannedShowsText(planned))
+        parts.push({ element: planned.spec, of: planned, label: child.label, frame: at });
       continue;
     }
-    const f = plannedFrame(entry, child.key, child.shape.frame);
+    const f = frameInGroups(entry, [...chain, { key: child.key, frame: child.shape.frame }]);
     if (f === null || !showsText(entry, child))
       continue;
-    if (child.shape.type !== "group") {
-      parts.push({ element: { ...child.shape, name: child.key }, frame: map2(f) });
-      continue;
-    }
-    const inner = textParts(entry, shapes, child, f);
-    if (inner === null)
-      parts.push({ element: { ...child.shape, name: child.key }, frame: map2(f) });
-    else
-      parts.push(...inner.map((p2) => ({ ...p2, frame: map2(p2.frame) })));
+    const whole = { element: { ...child.shape, name: child.key }, of: child.key, label: child.label, frame: f };
+    const inner = child.shape.type === "group" ? textParts(entry, shapes, child, f, chain) : null;
+    parts.push(...inner === null ? [whole] : inner);
   }
   return parts;
 };
-var overlapObstacles = (ctx, entry, self2 = null) => {
+var overlapObstacles = (ctx, entry, self2 = null, inner = null) => {
   const obstacles = [];
   const layout = entryLayout(ctx, entry);
   const shapes = existingShapes(ctx, entry);
@@ -43327,6 +43360,11 @@ var overlapObstacles = (ctx, entry, self2 = null) => {
   }
   for (const f of siblings(entry, shapes, null)) {
     const frame = plannedFrame(entry, f.key, f.shape.frame);
+    if (frame !== null && f.key === self2 && inner !== null && f.shape.type === "group" && !plannedAtBack(entry, f.key)) {
+      const others = (textParts(entry, shapes, f, frame) ?? []).filter((p2) => typeof inner === "string" ? typeof p2.of !== "string" || !keyWithin(p2.of, inner) : p2.of !== inner);
+      obstacles.push(...others.map((p2) => ({ name: p2.label, frame: p2.frame })));
+      continue;
+    }
     if (frame === null || f.key === self2 || plannedOf(f) !== null || !showsText(entry, f) || plannedAtBack(entry, f.key))
       continue;
     const parts = f.shape.type === "group" ? textParts(entry, shapes, f, frame) : null;
@@ -43431,16 +43469,19 @@ var emptyPlaceholder = (entry, sh) => {
 };
 var insetOf = (margin) => margin === void 0 ? [0.1, 0.05, 0.1, 0.05] : typeof margin === "number" ? [margin, margin, margin, margin] : margin;
 var sizeOf = (text, size) => Math.max(size ?? 18, ...richTextSizes(text));
-var textArea = (entry, below, box) => {
+var textArea = (ctx, entry, below, box) => {
   if ("id" in below) {
     if (below.placeholderIdx !== null || below.type !== "shape" && below.type !== "textbox" || below.textDirection !== void 0 || (below.columns ?? 1) > 1)
       return box;
-    const text = entry.edits.findLast((e) => e.name === below.name && e.set.text !== void 0)?.set.text ?? below.text ?? "";
+    const set2 = entry.edits.findLast((e) => e.name === below.name && e.set.text !== void 0)?.set.text;
+    const part = entry.source.kind === "self" ? entry.source.part : null;
+    const facts = set2 !== void 0 ? void 0 : ctx.deck.slides.find((s) => s.part === part)?.textFacts?.[below.id];
+    const text = set2 ?? below.text ?? "";
     return textBox(box, {
       lines: richTextToPlain(text),
-      sizePt: sizeOf(text, below.fontSize),
+      sizePt: facts?.sizePt ?? sizeOf(text, below.fontSize),
       anchor: below.valign ?? "top",
-      align: null,
+      align: facts?.align ?? null,
       inset: insetOf(below.margin)
     }, 1 / 72);
   }
@@ -43475,7 +43516,7 @@ var coveredText = (ctx, entry, target, frame) => {
       name = found.name;
       const frame2 = plannedFrame(entry, below, sh.frame ?? inherited);
       const parts = frame2 === null || sh.type !== "group" ? null : textParts(entry, existingShapes(ctx, entry), found, frame2);
-      boxes = frame2 === null ? [] : parts === null ? [textArea(entry, sh, frame2)] : parts.filter((p2) => !("id" in p2.element) || p2.element.type !== "other").map((p2) => textArea(entry, p2.element, p2.frame));
+      boxes = frame2 === null ? [] : parts === null ? [textArea(ctx, entry, sh, frame2)] : parts.filter((p2) => !("id" in p2.element) || p2.element.type !== "other").map((p2) => textArea(ctx, entry, p2.element, p2.frame));
     } else if ("band" in below) {
       name = below.name;
       boxes = [below.frame];
@@ -43484,7 +43525,7 @@ var coveredText = (ctx, entry, target, frame) => {
         continue;
       name = below.name ?? below.spec.type;
       const frame2 = specFrame(below.spec);
-      boxes = frame2 === null ? [] : [textArea(entry, below.spec, frame2)];
+      boxes = frame2 === null ? [] : [textArea(ctx, entry, below.spec, frame2)];
     }
     if (boxes.some((box) => box !== null && lintElementOverlap("", frame, [{ name, frame: box }], { id: null, index: 0, title: null }) !== null))
       covered2.push(name);
@@ -44556,7 +44597,8 @@ var elSet = {
       const frame = specFrame(planned.spec);
       if (set2.frame !== void 0 && !prompt && frame !== null && set2.zOrder !== "back") {
         const self3 = resolved.parent === null ? planned.name : outermost(resolved.parent).key;
-        const overlap = lintElementOverlap(label2, frame, overlapObstacles(ctx, entry, self3), slideAddr);
+        const inner2 = resolved.parent === null ? null : planned;
+        const overlap = lintElementOverlap(label2, frame, overlapObstacles(ctx, entry, self3, inner2), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
@@ -44599,6 +44641,7 @@ var elSet = {
     }
     const resized = type === "table" && [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
     const self2 = outermost(found).key;
+    const inner = found.parent === null ? null : key;
     if (set2.frame !== void 0) {
       set2.frame = completeFrame(ctx, entry, target, label, set2.frame);
       const before = plannedFrame(entry, key, target.frame);
@@ -44609,7 +44652,7 @@ var elSet = {
         throw new PptcError("E_SCHEMA", `element '${label}' is a line -- its frame would have no length ('w' and 'h' both 0); give it a width or a height`);
       const frame = rotatedBox(f);
       if (!prompt && frame !== null && set2.zOrder !== "back" && !resized) {
-        const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2), slideAddr);
+        const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2, inner), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
@@ -44627,7 +44670,7 @@ var elSet = {
         const frame = { x: set2.frame?.x ?? at.x, y: set2.frame?.y ?? at.y, w: sum(model.widths), h: sum(model.heights) };
         const back = set2.zOrder === "back" || set2.zOrder === void 0 && plannedAtBack(entry, key);
         if (!back) {
-          const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2), slideAddr);
+          const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2, inner), slideAddr);
           if (overlap !== null)
             ctx.plan.warnings.push(overlap);
           lintPlacement(ctx, label, frame, slideAddr);
@@ -46861,13 +46904,20 @@ var PartAllocator = class _PartAllocator {
    *  A counter of fresh shape ids for one slide.
    *
    *  @param slide - the slide document
+   *  @param taken - ids never handed out (those of shapes the pass
+   *                 removed: their effects go at its end)
    *  @returns a function returning the next free `p:cNvPr` id
    */
-  static shapeIds(slide) {
+  static shapeIds(slide, taken = /* @__PURE__ */ new Set()) {
     let max = 0;
     for (const el of elements(slide, "p:cNvPr"))
       max = Math.max(max, Number(el.getAttribute("id") ?? "0") || 0);
-    return () => ++max;
+    return () => {
+      max++;
+      while (taken.has(String(max)))
+        max++;
+      return max;
+    };
   }
 };
 var partText = async (zip, part) => {
@@ -47366,7 +47416,8 @@ var sanitizeLabels = (scope, tag2, grouping) => {
     if (!allowed.includes(pos.getAttribute("val") ?? ""))
       pos.parentNode?.removeChild(pos);
 };
-var convertSeries = (doc, ser, tag2, grouping, smooth) => {
+var linesMarked = (plotArea) => childrenOf(plotArea, ["c:lineChart"]).flatMap((g) => childrenOf(g, ["c:ser"])).some((ser) => valOf(childOf(ser, ["c:marker"]), "c:symbol") !== "none");
+var convertSeries = (doc, ser, tag2, grouping, smooth, markers) => {
   const color = seriesColor(ser);
   const out = make(doc, "c:ser");
   const parts = /* @__PURE__ */ new Map();
@@ -47384,13 +47435,15 @@ var convertSeries = (doc, ser, tag2, grouping, smooth) => {
     parts.set("c:invertIfNegative", [make(doc, "c:invertIfNegative", "0")]);
   if (tag2 === "c:lineChart") {
     const marker = make(doc, "c:marker");
-    marker.appendChild(make(doc, "c:symbol", "circle"));
-    marker.appendChild(make(doc, "c:size", "6"));
-    const markerPr = make(doc, "c:spPr");
-    if (color !== null)
-      markerPr.appendChild(solidFill(doc, color));
-    markerPr.appendChild(lineOf(doc, color, "9525"));
-    marker.appendChild(markerPr);
+    marker.appendChild(make(doc, "c:symbol", markers ? "circle" : "none"));
+    if (markers) {
+      marker.appendChild(make(doc, "c:size", "6"));
+      const markerPr = make(doc, "c:spPr");
+      if (color !== null)
+        markerPr.appendChild(solidFill(doc, color));
+      markerPr.appendChild(lineOf(doc, color, "9525"));
+      marker.appendChild(markerPr);
+    }
     parts.set("c:marker", [marker]);
     parts.set("c:smooth", [make(doc, "c:smooth", smooth ? "1" : "0")]);
   }
@@ -47554,6 +47607,7 @@ var placeSeries = (doc, series, placements, options = {}) => {
   const primary = primaryValAxis(plotArea);
   if (plotArea === null || primary === null)
     return false;
+  const markers = options.markers ?? linesMarked(plotArea);
   const primaryAxes = () => {
     const catAx = childrenOf(plotArea, AXES).find((a) => a.nodeName !== "c:valAx" && valOf(a, "c:crossAx") === primary);
     return [valOf(catAx ?? null, "c:axId") ?? "", primary];
@@ -47574,7 +47628,7 @@ var placeSeries = (doc, series, placements, options = {}) => {
       const after = groups.find((g) => (RANK[g.nodeName] ?? 1) > (RANK[tag2] ?? 1)) ?? groups.at(-1)?.nextSibling ?? null;
       plotArea.insertBefore(group, after);
     }
-    const moved = from.nodeName === tag2 ? ser : convertSeries(doc, ser, tag2, grouping, options.smooth === true);
+    const moved = from.nodeName === tag2 ? ser : convertSeries(doc, ser, tag2, grouping, options.smooth === true, markers);
     if (moved === ser)
       sanitizeLabels(ser, tag2, grouping);
     from.removeChild(ser);
@@ -48795,6 +48849,517 @@ var focusOf = (crop) => {
   return focus.x === 0.5 && focus.y === 0.5 ? null : focus;
 };
 
+// src/engine/text.ts
+var HLINK_ATTR = "pptc-hlink";
+var setClickLink = (shape, target) => {
+  const cNvPr = firstElement(shape, "p:cNvPr");
+  if (cNvPr === null)
+    return;
+  for (const old of childrenOf(cNvPr, ["a:hlinkClick"]))
+    cNvPr.removeChild(old);
+  if (target === null || target === "")
+    return;
+  const hlink = shape.ownerDocument.createElementNS(NS_A, "a:hlinkClick");
+  hlink.setAttribute(HLINK_ATTR, target);
+  cNvPr.insertBefore(hlink, cNvPr.firstChild);
+};
+var toParagraphs = (text) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
+var BASELINE = { superscript: 3e4, subscript: -25e3 };
+var RPR_ORDER = [
+  "a:ln",
+  "a:noFill",
+  "a:solidFill",
+  "a:gradFill",
+  "a:blipFill",
+  "a:pattFill",
+  "a:grpFill",
+  "a:effectLst",
+  "a:effectDag",
+  "a:highlight",
+  "a:uLnTx",
+  "a:uLn",
+  "a:uFillTx",
+  "a:uFill",
+  "a:latin",
+  "a:ea",
+  "a:cs",
+  "a:sym",
+  "a:hlinkClick",
+  "a:hlinkMouseOver",
+  "a:rtl",
+  "a:extLst"
+];
+var PPR_ORDER = [
+  "a:lnSpc",
+  "a:spcBef",
+  "a:spcAft",
+  "a:buClrTx",
+  "a:buClr",
+  "a:buSzTx",
+  "a:buSzPct",
+  "a:buSzPts",
+  "a:buFontTx",
+  "a:buFont",
+  "a:buNone",
+  "a:buAutoNum",
+  "a:buChar",
+  "a:buBlip",
+  "a:tabLst",
+  "a:defRPr",
+  "a:extLst"
+];
+var RUN_FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
+var BULLETS = ["a:buNone", "a:buAutoNum", "a:buChar", "a:buBlip"];
+var BULLET_INDENT = 342900;
+var place = (parent, child, order, replaces) => {
+  for (const old of childrenOf(parent, replaces))
+    parent.removeChild(old);
+  const rank = order.indexOf(child.nodeName);
+  parent.insertBefore(child, childrenOf(parent, order.slice(rank + 1))[0] ?? null);
+};
+var applyRunFormat = (doc, rPr, run, merge2) => {
+  if (run.bold !== void 0)
+    rPr.setAttribute("b", run.bold ? "1" : "0");
+  if (run.italic !== void 0)
+    rPr.setAttribute("i", run.italic ? "1" : "0");
+  if (run.underline === true)
+    rPr.setAttribute("u", "sng");
+  else if (run.underline === false && merge2)
+    rPr.setAttribute("u", "none");
+  if (run.strike !== void 0)
+    rPr.setAttribute("strike", run.strike ? "sngStrike" : "noStrike");
+  const baseline = Number(rPr.getAttribute("baseline") ?? "0");
+  if (run.superscript === true)
+    rPr.setAttribute("baseline", String(BASELINE.superscript));
+  else if (run.subscript === true)
+    rPr.setAttribute("baseline", String(BASELINE.subscript));
+  else if (run.superscript === false && baseline > 0 || run.subscript === false && baseline < 0)
+    rPr.removeAttribute("baseline");
+  if (run.size !== void 0)
+    rPr.setAttribute("sz", String(Math.round(run.size * 100)));
+  if (run.charSpacing !== void 0)
+    rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)));
+  if (run.caps !== void 0)
+    rPr.setAttribute("cap", run.caps);
+  if (run.color !== void 0) {
+    const fill = doc.createElementNS(NS_A, "a:solidFill");
+    fill.appendChild(colorElement(doc, run.color));
+    place(rPr, fill, RPR_ORDER, RUN_FILLS);
+  }
+  if (run.highlight !== void 0) {
+    const highlight = doc.createElementNS(NS_A, "a:highlight");
+    highlight.appendChild(colorElement(doc, run.highlight));
+    place(rPr, highlight, RPR_ORDER, ["a:highlight"]);
+  }
+  if (run.font !== void 0) {
+    const latin = doc.createElementNS(NS_A, "a:latin");
+    latin.setAttribute("typeface", run.font);
+    place(rPr, latin, RPR_ORDER, ["a:latin"]);
+  }
+  if (run.hyperlink !== void 0) {
+    const hlink = doc.createElementNS(NS_A, "a:hlinkClick");
+    hlink.setAttribute(HLINK_ATTR, run.hyperlink);
+    place(rPr, hlink, RPR_ORDER, ["a:hlinkClick"]);
+  }
+  return rPr;
+};
+var buildRunProps = (doc, run, lang) => {
+  const rPr = doc.createElementNS(NS_A, "a:rPr");
+  rPr.setAttribute("lang", run.lang ?? lang);
+  return applyRunFormat(doc, rPr, run, false);
+};
+var runFormatted = (run) => [
+  run.bold,
+  run.italic,
+  run.underline,
+  run.strike,
+  run.superscript,
+  run.subscript,
+  run.size,
+  run.font,
+  run.color,
+  run.highlight,
+  run.hyperlink,
+  run.charSpacing,
+  run.caps
+].some((v) => v !== void 0);
+var keptRunProps = (doc, kept, lang, deckLang2) => {
+  const rPr = doc.createElementNS(NS_A, "a:rPr");
+  for (let i = 0; i < kept.attributes.length; i++) {
+    const attr = kept.attributes.item(i);
+    if (attr !== null && attr.name !== "err")
+      rPr.setAttribute(attr.name, attr.value);
+  }
+  for (const child of childrenOf(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
+    rPr.appendChild(doc.importNode(child, true));
+  rPr.setAttribute("lang", lang ?? kept.getAttribute("lang") ?? deckLang2);
+  return rPr;
+};
+var breakProps = (rPr) => {
+  const props = rPr.cloneNode(true);
+  for (const link of childrenOf(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
+    props.removeChild(link);
+  return props;
+};
+var buildRun = (doc, run, lang, kept = null, own2) => {
+  const rPr = kept?.rPr === null || kept?.rPr === void 0 ? buildRunProps(doc, run, run.lang ?? own2 ?? lang) : runFormatted(run) ? applyRunFormat(doc, keptRunProps(doc, kept.rPr, run.lang ?? own2, lang), run, true) : keptRunProps(doc, kept.rPr, run.lang ?? own2, lang);
+  const pieces = run.text.split("\v");
+  const out = [];
+  pieces.forEach((piece, i) => {
+    if (i > 0) {
+      const br = doc.createElementNS(NS_A, "a:br");
+      br.appendChild(breakProps(rPr));
+      out.push(br);
+    }
+    if (piece === "" && pieces.length > 1)
+      return;
+    const r = doc.createElementNS(NS_A, "a:r");
+    r.appendChild(rPr.cloneNode(true));
+    const t = doc.createElementNS(NS_A, "a:t");
+    t.appendChild(doc.createTextNode(piece));
+    r.appendChild(t);
+    out.push(r);
+  });
+  return out;
+};
+var spacing = (doc, tag2, unit2, val) => {
+  const el = doc.createElementNS(NS_A, tag2);
+  const v = doc.createElementNS(NS_A, unit2);
+  v.setAttribute("val", String(Math.round(val)));
+  el.appendChild(v);
+  return el;
+};
+var paragraphRun = (p2) => ({
+  text: p2.text ?? "",
+  ...p2.bold !== void 0 && { bold: p2.bold },
+  ...p2.italic !== void 0 && { italic: p2.italic },
+  ...p2.underline !== void 0 && { underline: p2.underline },
+  ...p2.strike !== void 0 && { strike: p2.strike },
+  ...p2.superscript !== void 0 && { superscript: p2.superscript },
+  ...p2.subscript !== void 0 && { subscript: p2.subscript },
+  ...p2.size !== void 0 && { size: p2.size },
+  ...p2.font !== void 0 && { font: p2.font },
+  ...p2.color !== void 0 && { color: p2.color },
+  ...p2.highlight !== void 0 && { highlight: p2.highlight },
+  ...p2.charSpacing !== void 0 && { charSpacing: p2.charSpacing },
+  ...p2.caps !== void 0 && { caps: p2.caps }
+});
+var runsOf = (p2) => p2.runs?.map((r) => ({ ...paragraphRun(p2), ...r })) ?? [paragraphRun(p2)];
+var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
+var ownListStyle = (shape) => {
+  const txBody = shape === null ? null : childrenOf(shape, ["p:txBody"])[0] ?? null;
+  return txBody === null ? null : childrenOf(txBody, ["a:lstStyle"])[0] ?? null;
+};
+var placeholdersOf = (doc) => {
+  const tree = doc === null ? null : firstElement(doc, "p:spTree");
+  return (tree === null ? [] : childrenOf(tree, ["p:sp"])).flatMap((sp) => {
+    const ph = firstElement(sp, "p:ph");
+    return ph === null ? [] : [{ sp, ph }];
+  });
+};
+var placeholderListStyle = (shape, layout, master) => {
+  const ph = firstElement(shape, "p:ph");
+  const type = ph?.getAttribute("type") ?? "obj";
+  const idx = ph?.getAttribute("idx") ?? "0";
+  const typeOf = (el) => el.getAttribute("type") ?? "obj";
+  const inLayout = placeholdersOf(layout);
+  const layoutSp = (inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx && typeOf(p2.ph) === type) ?? inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx) ?? inLayout.find((p2) => typeOf(p2.ph) === type))?.sp ?? null;
+  const kind = ["title", "ctrTitle"].includes(type) ? "title" : ["dt", "ftr", "sldNum", "hdr"].includes(type) ? type : "body";
+  const masterSp = placeholdersOf(master).find((p2) => typeOf(p2.ph) === kind)?.sp ?? null;
+  const txStyles = master === null ? null : firstElement(master, "p:txStyles");
+  const textStyle = txStyles === null ? null : childrenOf(txStyles, [
+    kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
+  ])[0] ?? null;
+  return chainedListStyle([ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle]);
+};
+var notesListStyle = (shape, master) => {
+  const masterSp = placeholdersOf(master).find((p2) => p2.ph.getAttribute("type") === "body")?.sp ?? null;
+  return chainedListStyle([ownListStyle(shape), ownListStyle(masterSp), master === null ? null : firstElement(master, "p:notesStyle")]);
+};
+var chainedListStyle = (chain) => (lvl) => {
+  const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
+  const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== void 0);
+  const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
+  return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
+};
+var applyBullet = (doc, pPr, bullet, style) => {
+  if (bullet === false) {
+    place(pPr, doc.createElementNS(NS_A, "a:buNone"), PPR_ORDER, BULLETS);
+    return;
+  }
+  if (pPr.hasAttribute("indent") ? Number(pPr.getAttribute("indent")) >= 0 : !style.hanging) {
+    if (style.hanging) {
+      pPr.removeAttribute("marL");
+      pPr.removeAttribute("indent");
+    } else if (!style.bullet) {
+      pPr.setAttribute("marL", String(BULLET_INDENT * (Number(pPr.getAttribute("lvl") ?? "0") + 1)));
+      pPr.setAttribute("indent", String(-BULLET_INDENT));
+    }
+  }
+  if (bullet === "number") {
+    const num = doc.createElementNS(NS_A, "a:buAutoNum");
+    num.setAttribute("type", "arabicPeriod");
+    place(pPr, num, PPR_ORDER, BULLETS);
+    return;
+  }
+  for (const old of childrenOf(pPr, ["a:buNone", "a:buAutoNum"]))
+    pPr.removeChild(old);
+  if (style.bullet)
+    return;
+  if (childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+    return;
+  if (childrenOf(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
+    const size = doc.createElementNS(NS_A, "a:buSzPct");
+    size.setAttribute("val", "100000");
+    place(pPr, size, PPR_ORDER, []);
+  }
+  const char = doc.createElementNS(NS_A, "a:buChar");
+  char.setAttribute("char", "\u2022");
+  place(pPr, char, PPR_ORDER, []);
+};
+var TAB_ALIGN = { left: "l", center: "ctr", right: "r", decimal: "dec" };
+var applyParagraphLayout = (pPr, p2) => {
+  const doc = pPr.ownerDocument;
+  if (p2.indent !== void 0)
+    pPr.setAttribute("marL", String(inchToEmu(p2.indent)));
+  if (p2.firstLine !== void 0)
+    pPr.setAttribute("indent", String(inchToEmu(p2.firstLine)));
+  if (p2.tabs !== void 0) {
+    const list = doc.createElementNS(NS_A, "a:tabLst");
+    for (const stop of p2.tabs) {
+      const tab = doc.createElementNS(NS_A, "a:tab");
+      tab.setAttribute("pos", String(inchToEmu(stop.pos)));
+      tab.setAttribute("algn", TAB_ALIGN[stop.align ?? "left"]);
+      list.appendChild(tab);
+    }
+    place(pPr, list, PPR_ORDER, ["a:tabLst"]);
+  }
+};
+var setColumns = (txBody, columns, gap) => {
+  const bodyPr = childrenOf(txBody, ["a:bodyPr"])[0];
+  if (bodyPr === void 0)
+    return;
+  if (columns !== void 0) {
+    if (columns === 1)
+      bodyPr.removeAttribute("numCol");
+    else
+      bodyPr.setAttribute("numCol", String(columns));
+  }
+  if (gap !== void 0) {
+    if (gap === 0)
+      bodyPr.removeAttribute("spcCol");
+    else
+      bodyPr.setAttribute("spcCol", String(inchToEmu(gap)));
+  }
+};
+var finishText = (txBody, text) => {
+  const doc = txBody.ownerDocument;
+  const paragraphs2 = toParagraphs(text);
+  const ps = childrenOf(txBody, ["a:p"]);
+  if (ps.length !== paragraphs2.length)
+    return;
+  paragraphs2.forEach((p2, i) => {
+    const el = ps[i];
+    if (p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0) {
+      let pPr = childrenOf(el, ["a:pPr"])[0];
+      if (pPr === void 0) {
+        pPr = doc.createElementNS(NS_A, "a:pPr");
+        el.insertBefore(pPr, el.firstChild);
+      }
+      applyParagraphLayout(pPr, p2);
+    }
+    const pieces = runsOf(p2).flatMap((run) => run.text.split("\v").filter((piece) => piece !== "").map(() => run));
+    const rs = childrenOf(el, ["a:r"]);
+    if (rs.length !== pieces.length)
+      return;
+    pieces.forEach((run, k) => {
+      if (run.charSpacing === void 0 && run.caps === void 0)
+        return;
+      const rPr = childrenOf(rs[k], ["a:rPr"])[0];
+      if (rPr === void 0)
+        return;
+      applyRunFormat(doc, rPr, {
+        ...run.charSpacing !== void 0 && { charSpacing: run.charSpacing },
+        ...run.caps !== void 0 && { caps: run.caps }
+      }, false);
+    });
+  });
+};
+var buildParagraph = (doc, p2, lang, kept, styleAt) => {
+  const el = doc.createElementNS(NS_A, "a:p");
+  const keptLevel = Number(kept?.pPr?.getAttribute("lvl") ?? "0");
+  const style = styleAt(p2.level ?? keptLevel);
+  const needsPPr = p2.level !== void 0 || p2.alignment !== void 0 || p2.bullet === false || p2.bullet === "number" || p2.bullet === true && !style.bullet || p2.lineSpacing !== void 0 || p2.spaceBefore !== void 0 || p2.spaceAfter !== void 0 || p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0;
+  const pPr = kept?.pPr !== null && kept?.pPr !== void 0 ? doc.importNode(kept.pPr, true) : needsPPr ? doc.createElementNS(NS_A, "a:pPr") : null;
+  if (pPr !== null) {
+    const relevel = p2.level !== void 0 && kept?.pPr !== null && kept?.pPr !== void 0 && p2.level !== keptLevel;
+    if (relevel) {
+      pPr.removeAttribute("marL");
+      pPr.removeAttribute("indent");
+    }
+    if (p2.level !== void 0)
+      pPr.setAttribute("lvl", String(p2.level));
+    if (relevel && p2.bullet === void 0 && childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
+      applyBullet(doc, pPr, true, style);
+    if (p2.alignment !== void 0)
+      pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p2.alignment]);
+    if (p2.lineSpacing !== void 0)
+      place(pPr, spacing(doc, "a:lnSpc", "a:spcPct", p2.lineSpacing * 1e5), PPR_ORDER, ["a:lnSpc"]);
+    if (p2.spaceBefore !== void 0)
+      place(pPr, spacing(doc, "a:spcBef", "a:spcPts", p2.spaceBefore * 100), PPR_ORDER, ["a:spcBef"]);
+    if (p2.spaceAfter !== void 0)
+      place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p2.spaceAfter * 100), PPR_ORDER, ["a:spcAft"]);
+    if (p2.bullet !== void 0)
+      applyBullet(doc, pPr, p2.bullet, style);
+    applyParagraphLayout(pPr, p2);
+    el.appendChild(pPr);
+  }
+  const runs = runsOf(p2);
+  for (const run of runs)
+    for (const node2 of kept === null ? buildRun(doc, run, p2.lang ?? lang) : buildRun(doc, run, lang, kept, p2.lang))
+      el.appendChild(node2);
+  return el;
+};
+var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = false) => {
+  const doc = txBody.ownerDocument;
+  const styleAt = typeof styleBullets === "function" ? styleBullets : () => ({ bullet: styleBullets, hanging: false });
+  const first = childrenOf(txBody, ["a:p"])[0];
+  const kept = !keep || first === void 0 ? null : {
+    pPr: childrenOf(first, ["a:pPr"])[0] ?? null,
+    rPr: childrenOf(txBody, ["a:p"]).flatMap((p2) => childrenOf(p2, ["a:r"])).map((r) => childrenOf(r, ["a:rPr"])[0] ?? null)[0] ?? childrenOf(first, ["a:endParaRPr"])[0] ?? null
+  };
+  if (!append) {
+    for (const p2 of childrenOf(txBody, ["a:p"]))
+      txBody.removeChild(p2);
+    for (const fit of childrenOf(txBody, ["a:bodyPr"]).flatMap((bodyPr) => childrenOf(bodyPr, ["a:normAutofit"]))) {
+      fit.removeAttribute("fontScale");
+      fit.removeAttribute("lnSpcReduction");
+    }
+  }
+  for (const paragraph of toParagraphs(text))
+    txBody.appendChild(buildParagraph(doc, paragraph, lang, kept, styleAt));
+};
+var textBodyOf = (shape, paragraph) => {
+  let txBody = firstElement(shape, "p:txBody");
+  if (txBody === null && shape.nodeName === "p:sp") {
+    const doc = shape.ownerDocument;
+    txBody = doc.createElementNS(shape.namespaceURI, "p:txBody");
+    txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
+    txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
+    if (paragraph)
+      txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
+    let anchor2 = shape.firstChild;
+    while (anchor2 !== null && !(anchor2.nodeType === 1 && anchor2.nodeName === "p:extLst"))
+      anchor2 = anchor2.nextSibling;
+    shape.insertBefore(txBody, anchor2);
+  }
+  return txBody;
+};
+var DATE_FIELD_ID = "{0C7E3A51-2B6D-4F18-9E42-7D5A1C3B8F60}";
+var dateFields = (scope) => elements(scope, "a:fld").filter((f) => /^datetime\d*$/.test(f.getAttribute("type") ?? ""));
+var setDateField = (shape, date5, lang) => {
+  const txBody = textBodyOf(shape, true);
+  if (txBody === null)
+    return;
+  const doc = txBody.ownerDocument;
+  const fields = dateFields(txBody);
+  if ("fixed" in date5) {
+    if (fields.length === 0) {
+      setBodyText(txBody, date5.fixed, false, lang, true, true);
+      return;
+    }
+    const [first, ...rest] = fields;
+    const r = doc.createElementNS(NS_A, "a:r");
+    const rPr = childrenOf(first, ["a:rPr"])[0];
+    r.appendChild(rPr !== void 0 ? rPr.cloneNode(true) : buildRunProps(doc, {}, lang));
+    const t = doc.createElementNS(NS_A, "a:t");
+    t.appendChild(doc.createTextNode(date5.fixed));
+    r.appendChild(t);
+    first.parentNode?.replaceChild(r, first);
+    for (const field2 of rest)
+      field2.parentNode?.removeChild(field2);
+    return;
+  }
+  if (fields.length > 0) {
+    for (const field2 of fields)
+      field2.setAttribute("type", date5.format);
+    return;
+  }
+  const ps = childrenOf(txBody, ["a:p"]);
+  const p2 = ps[0] ?? txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
+  for (const other of ps.slice(1))
+    txBody.removeChild(other);
+  const kept = childrenOf(p2, ["a:r"]).map((run) => childrenOf(run, ["a:rPr"])[0])[0];
+  for (const old of childrenOf(p2, ["a:r", "a:br", "a:fld"]))
+    p2.removeChild(old);
+  const field = doc.createElementNS(NS_A, "a:fld");
+  field.setAttribute("id", DATE_FIELD_ID);
+  field.setAttribute("type", date5.format);
+  field.appendChild(kept !== void 0 ? kept.cloneNode(true) : buildRunProps(doc, {}, lang));
+  field.appendChild(doc.createElementNS(NS_A, "a:t"));
+  p2.insertBefore(field, childrenOf(p2, ["a:endParaRPr"])[0] ?? null);
+};
+var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) => {
+  const txBody = textBodyOf(shape, false);
+  if (txBody === null)
+    throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' (${shape.nodeName}) has no text body to take text`);
+  setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true);
+};
+var replaceInBody = (txBody, spec) => {
+  let count = 0;
+  const dropped = [];
+  for (const p2 of childrenOf(txBody, ["a:p"])) {
+    const segments = [[]];
+    for (let n = p2.firstChild; n !== null; n = n.nextSibling)
+      if (n.nodeType === 1 && n.nodeName === "a:r")
+        segments[segments.length - 1].push(n);
+      else if (n.nodeType === 1)
+        segments.push([]);
+    for (const runs of segments.filter((seg) => seg.length > 0)) {
+      const ts = runs.map((r) => childrenOf(r, ["a:t"])[0] ?? null);
+      const done = replaceRuns(ts.map((t) => t?.textContent ?? ""), spec);
+      if (done.count === 0)
+        continue;
+      count += done.count;
+      runs.forEach((r, i) => {
+        const text = done.texts[i];
+        const t = ts[i] ?? null;
+        if (text === null || text === void 0) {
+          p2.removeChild(r);
+          dropped.push(r);
+        } else if (t !== null && text !== t.textContent) {
+          while (t.firstChild !== null)
+            t.removeChild(t.firstChild);
+          t.appendChild(r.ownerDocument.createTextNode(text));
+        }
+      });
+    }
+  }
+  return { count, dropped };
+};
+var ALIGNS = { l: "left", ctr: "center", r: "right" };
+var textLayoutOf = (shape) => {
+  const body = childrenOf(shape, ["p:txBody"])[0];
+  const pr = body === void 0 ? void 0 : childrenOf(body, ["a:bodyPr"])[0];
+  if (body === void 0 || pr === void 0 || firstElement(shape, "p:ph") !== null || !["", "horz"].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
+    return null;
+  const paras = childrenOf(body, ["a:p"]);
+  const sizes = [...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr")].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100).filter((sz) => Number.isFinite(sz) && sz > 0);
+  const aligns = new Set(paras.map((para) => childrenOf(para, ["a:pPr"])[0]?.getAttribute("algn") ?? "l"));
+  const anchor2 = pr.getAttribute("anchor");
+  const inset = (name, def) => {
+    const v = Number(pr.getAttribute(name) ?? "NaN");
+    return Number.isFinite(v) ? v : def;
+  };
+  return {
+    lines: paras.map(paragraphText2),
+    sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
+    anchor: anchor2 === "ctr" ? "middle" : anchor2 === "b" ? "bottom" : "top",
+    align: aligns.size === 1 ? ALIGNS[[...aligns][0]] ?? null : null,
+    inset: [inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720)]
+  };
+};
+
 // src/engine/reader.ts
 var DeckArchive = class _DeckArchive {
   constructor(zip, file2, normalized, bytes) {
@@ -49570,6 +50135,7 @@ var readDeckState = async (archive) => {
     const colors = await themes.palette(part, doc, layoutPart);
     const shapes = [];
     const slots = [];
+    const textFacts = {};
     let title = null;
     const addresses = /* @__PURE__ */ new Map();
     const connectors = [];
@@ -49602,6 +50168,9 @@ var readDeckState = async (archive) => {
         shape.hyperlink = hyperlink;
       if (node2.nodeName === "p:sp")
         Object.assign(shape, shapeStyle(node2, colors));
+      const layout = node2.nodeName === "p:sp" ? textLayoutOf(node2) : null;
+      if (layout !== null)
+        textFacts[shape.id] = { sizePt: layout.sizePt, align: layout.align };
       if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp")
         Object.assign(shape, lineEnds(node2));
       if (node2.nodeName === "p:sp" || node2.nodeName === "p:cxnSp" || node2.nodeName === "p:pic")
@@ -49646,9 +50215,9 @@ var readDeckState = async (archive) => {
       const relIds = node2.nodeName === "p:graphicFrame" ? firstElement(node2, "dgm:relIds") : null;
       if (relIds !== null) {
         const data = await optXml(slideRelMap.get(relIds.getAttribute("r:dm") ?? "")?.target ?? null);
-        const layout = smartArtLayout(await optXml(slideRelMap.get(relIds.getAttribute("r:lo") ?? "")?.target ?? null));
+        const layout2 = smartArtLayout(await optXml(slideRelMap.get(relIds.getAttribute("r:lo") ?? "")?.target ?? null));
         if (data !== null)
-          shape.smartArt = { ...layout !== null && { layout }, nodes: smartArtNodes(data) };
+          shape.smartArt = { ...layout2 !== null && { layout: layout2 }, nodes: smartArtNodes(data) };
       }
       if (shape.type === "chart") {
         const rid = firstElement(node2, "c:chart")?.getAttribute("r:id") ?? "";
@@ -49742,6 +50311,7 @@ var readDeckState = async (archive) => {
       part,
       section: sectionOf.get(id) ?? null,
       slots,
+      textFacts,
       ...animations !== null && { animations },
       ...transition !== null && { transition },
       ...background !== void 0 && { background },
@@ -49985,10 +50555,12 @@ var changedConnectors = (before, after, allowed) => {
   }
   return changed;
 };
-var unlikeRegroups = (after, regroups) => {
+var unlikeRegroups = (before, after, regroups, renumbered) => {
   let doc;
+  let src;
   try {
     doc = parseXml(after);
+    src = parseXml(before);
   } catch {
     return [];
   }
@@ -49997,6 +50569,21 @@ var unlikeRegroups = (after, regroups) => {
     if (!byId.has(cNvPr.getAttribute("id") ?? ""))
       byId.set(cNvPr.getAttribute("id") ?? "", cNvPr.parentNode?.parentNode);
   const findings = [];
+  const idOf2 = (el) => firstElement(el, "p:cNvPr")?.getAttribute("id") ?? "";
+  const ungrouped = new Set(regroups.flatMap((r) => r.kind === "ungroup" ? [String(r.id)] : []));
+  const sourceGroups = new Set(elements(src, "p:grpSp").map(idOf2));
+  for (const group of elements(src, "p:grpSp")) {
+    const id = idOf2(group);
+    const kept = elements(group, "p:cNvPr").some((c) => c.parentNode?.parentNode !== group && byId.has(c.getAttribute("id") ?? ""));
+    if (!ungrouped.has(id) && !byId.has(id) && kept)
+      findings.push(`the group id ${id} would be dissolved although no op ungroups it`);
+  }
+  const formed = new Set(regroups.flatMap((r) => r.kind === "group" ? [r.name] : []));
+  for (const group of renumbered ? [] : elements(doc, "p:grpSp")) {
+    const name = firstElement(group, "p:cNvPr")?.getAttribute("name") ?? "";
+    if (!sourceGroups.has(idOf2(group)) && !formed.has(name))
+      findings.push(`a group '${name}' would appear although no op forms it`);
+  }
   for (const r of regroups) {
     const shapes = r.ids.map((id) => byId.get(String(id)));
     if (shapes.some((sh) => sh === void 0))
@@ -50156,21 +50743,37 @@ var unlikeSmartArt = async (before, source, after, part, ids) => {
       findings.push(`the SmartArt drawing shape ${shape} would no longer show its node's text`);
   return findings;
 };
-var commentPrints = async (zip, slidePart, byPlace = false) => {
+var commentDoc = async (zip, slidePart) => {
   const rel = (await readRels(zip, slidePart)).find((r) => r.el.getAttribute("Type") === REL_COMMENTS);
   const xml = rel === void 0 || rel.target === null ? null : await canonText(zip, rel.target);
   if (xml === null)
     return null;
-  const out = /* @__PURE__ */ new Map();
-  let doc;
   try {
-    doc = parseXml(xml);
+    return parseXml(xml);
   } catch {
-    return out;
+    return void 0;
   }
+};
+var commentPlaces = async (zip, slidePart) => {
+  const doc = await commentDoc(zip, slidePart);
+  const out = /* @__PURE__ */ new Map();
+  for (const [n, cm] of (doc === null || doc === void 0 ? [] : elements(doc, "p188:cm")).entries()) {
+    out.set(`comment ${n}`, cm.getAttribute("id") ?? "");
+    for (const [m, reply] of elements(cm, "p188:reply").entries())
+      out.set(`reply ${n}.${m}`, reply.getAttribute("id") ?? "");
+  }
+  return out;
+};
+var commentPrints = async (zip, slidePart, byPlace = false, free = null) => {
+  const doc = await commentDoc(zip, slidePart);
+  if (doc === null)
+    return null;
+  const out = /* @__PURE__ */ new Map();
+  if (doc === void 0)
+    return out;
   for (const monikers of elements(doc, "pc:sldMkLst"))
     monikers.parentNode?.removeChild(monikers);
-  const ids = new Set([...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")].map((c) => c.getAttribute("id") ?? ""));
+  const ids = free ?? new Set([...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")].map((c) => c.getAttribute("id") ?? ""));
   const print = (el) => {
     if (byPlace)
       for (const node2 of [el, ...elements(el, "*")])
@@ -50189,9 +50792,16 @@ var commentPrints = async (zip, slidePart, byPlace = false) => {
   return out;
 };
 var changedComments = async (before, source, after, part, added, renewed) => {
-  const copy = part !== source || renewed;
-  const was = await commentPrints(before, source, copy) ?? /* @__PURE__ */ new Map();
-  const now = await commentPrints(after, part, copy) ?? /* @__PURE__ */ new Map();
+  const copy = part !== source;
+  let free = [null, null];
+  if (!copy && renewed !== void 0) {
+    const old = new Set(renewed);
+    const places = await commentPlaces(after, part);
+    free = [old, new Set([...await commentPlaces(before, source)].flatMap(([place2, id]) => old.has(id) && places.has(place2) ? [places.get(place2)] : []))];
+  }
+  const byPlace = copy || renewed !== void 0;
+  const was = await commentPrints(before, source, byPlace, free[0]) ?? /* @__PURE__ */ new Map();
+  const now = await commentPrints(after, part, byPlace, free[1]) ?? /* @__PURE__ */ new Map();
   const findings = [];
   for (const [id, xml] of was)
     if (now.get(id) !== xml)
@@ -50232,7 +50842,7 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
     }
     const sourceXml = await canonText(before, exp.source) ?? "";
     const outXml = await canonText(after, outPart) ?? "";
-    for (const finding2 of unlikeRegroups(outXml, exp.regroups ?? []))
+    for (const finding2 of unlikeRegroups(sourceXml, outXml, exp.regroups ?? [], exp.timingRepaired === true))
       blocked.push(`slide ${exp.label}: ${finding2}`);
     for (const name of changedConnectors(sourceXml, outXml, exp.connectors ?? []))
       blocked.push(`slide ${exp.label}: connector '${name}' would change although no op moved it or an element it is glued to`);
@@ -50243,7 +50853,7 @@ var verifyContent = async (before, after, expects, repaired = /* @__PURE__ */ ne
     for (const finding2 of await unshownPictures(after, outPart, outXml, exp.pictures ?? []))
       blocked.push(`slide ${exp.label}: ${finding2}`);
     if (exp.comments !== void 0) {
-      for (const finding2 of await changedComments(before, exp.source, after, outPart, exp.comments, exp.commentsRenewed === true))
+      for (const finding2 of await changedComments(before, exp.source, after, outPart, exp.comments, exp.commentsRenewed))
         blocked.push(`slide ${exp.label}: ${finding2}`);
       was.assets = was.assets.filter((a) => !a.startsWith("comments:"));
       now.assets = now.assets.filter((a) => !a.startsWith("comments:"));
@@ -51623,495 +52233,6 @@ var buildEmptyDeck = async (template) => {
   return await zip.generateAsync({ type: "nodebuffer" });
 };
 
-// src/engine/text.ts
-var HLINK_ATTR = "pptc-hlink";
-var setClickLink = (shape, target) => {
-  const cNvPr = firstElement(shape, "p:cNvPr");
-  if (cNvPr === null)
-    return;
-  for (const old of childrenOf(cNvPr, ["a:hlinkClick"]))
-    cNvPr.removeChild(old);
-  if (target === null || target === "")
-    return;
-  const hlink = shape.ownerDocument.createElementNS(NS_A, "a:hlinkClick");
-  hlink.setAttribute(HLINK_ATTR, target);
-  cNvPr.insertBefore(hlink, cNvPr.firstChild);
-};
-var toParagraphs = (text) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line })) : text;
-var BASELINE = { superscript: 3e4, subscript: -25e3 };
-var RPR_ORDER = [
-  "a:ln",
-  "a:noFill",
-  "a:solidFill",
-  "a:gradFill",
-  "a:blipFill",
-  "a:pattFill",
-  "a:grpFill",
-  "a:effectLst",
-  "a:effectDag",
-  "a:highlight",
-  "a:uLnTx",
-  "a:uLn",
-  "a:uFillTx",
-  "a:uFill",
-  "a:latin",
-  "a:ea",
-  "a:cs",
-  "a:sym",
-  "a:hlinkClick",
-  "a:hlinkMouseOver",
-  "a:rtl",
-  "a:extLst"
-];
-var PPR_ORDER = [
-  "a:lnSpc",
-  "a:spcBef",
-  "a:spcAft",
-  "a:buClrTx",
-  "a:buClr",
-  "a:buSzTx",
-  "a:buSzPct",
-  "a:buSzPts",
-  "a:buFontTx",
-  "a:buFont",
-  "a:buNone",
-  "a:buAutoNum",
-  "a:buChar",
-  "a:buBlip",
-  "a:tabLst",
-  "a:defRPr",
-  "a:extLst"
-];
-var RUN_FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
-var BULLETS = ["a:buNone", "a:buAutoNum", "a:buChar", "a:buBlip"];
-var BULLET_INDENT = 342900;
-var place = (parent, child, order, replaces) => {
-  for (const old of childrenOf(parent, replaces))
-    parent.removeChild(old);
-  const rank = order.indexOf(child.nodeName);
-  parent.insertBefore(child, childrenOf(parent, order.slice(rank + 1))[0] ?? null);
-};
-var applyRunFormat = (doc, rPr, run, merge2) => {
-  if (run.bold !== void 0)
-    rPr.setAttribute("b", run.bold ? "1" : "0");
-  if (run.italic !== void 0)
-    rPr.setAttribute("i", run.italic ? "1" : "0");
-  if (run.underline === true)
-    rPr.setAttribute("u", "sng");
-  else if (run.underline === false && merge2)
-    rPr.setAttribute("u", "none");
-  if (run.strike !== void 0)
-    rPr.setAttribute("strike", run.strike ? "sngStrike" : "noStrike");
-  const baseline = Number(rPr.getAttribute("baseline") ?? "0");
-  if (run.superscript === true)
-    rPr.setAttribute("baseline", String(BASELINE.superscript));
-  else if (run.subscript === true)
-    rPr.setAttribute("baseline", String(BASELINE.subscript));
-  else if (run.superscript === false && baseline > 0 || run.subscript === false && baseline < 0)
-    rPr.removeAttribute("baseline");
-  if (run.size !== void 0)
-    rPr.setAttribute("sz", String(Math.round(run.size * 100)));
-  if (run.charSpacing !== void 0)
-    rPr.setAttribute("spc", String(Math.round(run.charSpacing * 100)));
-  if (run.caps !== void 0)
-    rPr.setAttribute("cap", run.caps);
-  if (run.color !== void 0) {
-    const fill = doc.createElementNS(NS_A, "a:solidFill");
-    fill.appendChild(colorElement(doc, run.color));
-    place(rPr, fill, RPR_ORDER, RUN_FILLS);
-  }
-  if (run.highlight !== void 0) {
-    const highlight = doc.createElementNS(NS_A, "a:highlight");
-    highlight.appendChild(colorElement(doc, run.highlight));
-    place(rPr, highlight, RPR_ORDER, ["a:highlight"]);
-  }
-  if (run.font !== void 0) {
-    const latin = doc.createElementNS(NS_A, "a:latin");
-    latin.setAttribute("typeface", run.font);
-    place(rPr, latin, RPR_ORDER, ["a:latin"]);
-  }
-  if (run.hyperlink !== void 0) {
-    const hlink = doc.createElementNS(NS_A, "a:hlinkClick");
-    hlink.setAttribute(HLINK_ATTR, run.hyperlink);
-    place(rPr, hlink, RPR_ORDER, ["a:hlinkClick"]);
-  }
-  return rPr;
-};
-var buildRunProps = (doc, run, lang) => {
-  const rPr = doc.createElementNS(NS_A, "a:rPr");
-  rPr.setAttribute("lang", run.lang ?? lang);
-  return applyRunFormat(doc, rPr, run, false);
-};
-var runFormatted = (run) => [
-  run.bold,
-  run.italic,
-  run.underline,
-  run.strike,
-  run.superscript,
-  run.subscript,
-  run.size,
-  run.font,
-  run.color,
-  run.highlight,
-  run.hyperlink,
-  run.charSpacing,
-  run.caps
-].some((v) => v !== void 0);
-var keptRunProps = (doc, kept, lang, deckLang2) => {
-  const rPr = doc.createElementNS(NS_A, "a:rPr");
-  for (let i = 0; i < kept.attributes.length; i++) {
-    const attr = kept.attributes.item(i);
-    if (attr !== null && attr.name !== "err")
-      rPr.setAttribute(attr.name, attr.value);
-  }
-  for (const child of childrenOf(kept, RPR_ORDER.filter((name) => !["a:hlinkClick", "a:hlinkMouseOver", "a:extLst"].includes(name))))
-    rPr.appendChild(doc.importNode(child, true));
-  rPr.setAttribute("lang", lang ?? kept.getAttribute("lang") ?? deckLang2);
-  return rPr;
-};
-var breakProps = (rPr) => {
-  const props = rPr.cloneNode(true);
-  for (const link of childrenOf(props, ["a:hlinkClick", "a:hlinkMouseOver"]))
-    props.removeChild(link);
-  return props;
-};
-var buildRun = (doc, run, lang, kept = null, own2) => {
-  const rPr = kept?.rPr === null || kept?.rPr === void 0 ? buildRunProps(doc, run, run.lang ?? own2 ?? lang) : runFormatted(run) ? applyRunFormat(doc, keptRunProps(doc, kept.rPr, run.lang ?? own2, lang), run, true) : keptRunProps(doc, kept.rPr, run.lang ?? own2, lang);
-  const pieces = run.text.split("\v");
-  const out = [];
-  pieces.forEach((piece, i) => {
-    if (i > 0) {
-      const br = doc.createElementNS(NS_A, "a:br");
-      br.appendChild(breakProps(rPr));
-      out.push(br);
-    }
-    if (piece === "" && pieces.length > 1)
-      return;
-    const r = doc.createElementNS(NS_A, "a:r");
-    r.appendChild(rPr.cloneNode(true));
-    const t = doc.createElementNS(NS_A, "a:t");
-    t.appendChild(doc.createTextNode(piece));
-    r.appendChild(t);
-    out.push(r);
-  });
-  return out;
-};
-var spacing = (doc, tag2, unit2, val) => {
-  const el = doc.createElementNS(NS_A, tag2);
-  const v = doc.createElementNS(NS_A, unit2);
-  v.setAttribute("val", String(Math.round(val)));
-  el.appendChild(v);
-  return el;
-};
-var paragraphRun = (p2) => ({
-  text: p2.text ?? "",
-  ...p2.bold !== void 0 && { bold: p2.bold },
-  ...p2.italic !== void 0 && { italic: p2.italic },
-  ...p2.underline !== void 0 && { underline: p2.underline },
-  ...p2.strike !== void 0 && { strike: p2.strike },
-  ...p2.superscript !== void 0 && { superscript: p2.superscript },
-  ...p2.subscript !== void 0 && { subscript: p2.subscript },
-  ...p2.size !== void 0 && { size: p2.size },
-  ...p2.font !== void 0 && { font: p2.font },
-  ...p2.color !== void 0 && { color: p2.color },
-  ...p2.highlight !== void 0 && { highlight: p2.highlight },
-  ...p2.charSpacing !== void 0 && { charSpacing: p2.charSpacing },
-  ...p2.caps !== void 0 && { caps: p2.caps }
-});
-var runsOf = (p2) => p2.runs?.map((r) => ({ ...paragraphRun(p2), ...r })) ?? [paragraphRun(p2)];
-var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
-var ownListStyle = (shape) => {
-  const txBody = shape === null ? null : childrenOf(shape, ["p:txBody"])[0] ?? null;
-  return txBody === null ? null : childrenOf(txBody, ["a:lstStyle"])[0] ?? null;
-};
-var placeholdersOf = (doc) => {
-  const tree = doc === null ? null : firstElement(doc, "p:spTree");
-  return (tree === null ? [] : childrenOf(tree, ["p:sp"])).flatMap((sp) => {
-    const ph = firstElement(sp, "p:ph");
-    return ph === null ? [] : [{ sp, ph }];
-  });
-};
-var placeholderListStyle = (shape, layout, master) => {
-  const ph = firstElement(shape, "p:ph");
-  const type = ph?.getAttribute("type") ?? "obj";
-  const idx = ph?.getAttribute("idx") ?? "0";
-  const typeOf = (el) => el.getAttribute("type") ?? "obj";
-  const inLayout = placeholdersOf(layout);
-  const layoutSp = (inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx && typeOf(p2.ph) === type) ?? inLayout.find((p2) => (p2.ph.getAttribute("idx") ?? "0") === idx) ?? inLayout.find((p2) => typeOf(p2.ph) === type))?.sp ?? null;
-  const kind = ["title", "ctrTitle"].includes(type) ? "title" : ["dt", "ftr", "sldNum", "hdr"].includes(type) ? type : "body";
-  const masterSp = placeholdersOf(master).find((p2) => typeOf(p2.ph) === kind)?.sp ?? null;
-  const txStyles = master === null ? null : firstElement(master, "p:txStyles");
-  const textStyle = txStyles === null ? null : childrenOf(txStyles, [
-    kind === "title" ? "p:titleStyle" : kind === "body" ? "p:bodyStyle" : "p:otherStyle"
-  ])[0] ?? null;
-  return chainedListStyle([ownListStyle(shape), ownListStyle(layoutSp), ownListStyle(masterSp), textStyle]);
-};
-var notesListStyle = (shape, master) => {
-  const masterSp = placeholdersOf(master).find((p2) => p2.ph.getAttribute("type") === "body")?.sp ?? null;
-  return chainedListStyle([ownListStyle(shape), ownListStyle(masterSp), master === null ? null : firstElement(master, "p:notesStyle")]);
-};
-var chainedListStyle = (chain) => (lvl) => {
-  const levels = chain.map((style) => levelProps(style, lvl)).filter((l) => l !== null);
-  const bullet = levels.map((l) => childrenOf(l, BULLETS)[0]).find((b) => b !== void 0);
-  const indent = levels.find((l) => l.hasAttribute("indent"))?.getAttribute("indent") ?? "0";
-  return { bullet: bullet !== void 0 && bullet.nodeName !== "a:buNone", hanging: Number(indent) < 0 };
-};
-var applyBullet = (doc, pPr, bullet, style) => {
-  if (bullet === false) {
-    place(pPr, doc.createElementNS(NS_A, "a:buNone"), PPR_ORDER, BULLETS);
-    return;
-  }
-  if (pPr.hasAttribute("indent") ? Number(pPr.getAttribute("indent")) >= 0 : !style.hanging) {
-    if (style.hanging) {
-      pPr.removeAttribute("marL");
-      pPr.removeAttribute("indent");
-    } else if (!style.bullet) {
-      pPr.setAttribute("marL", String(BULLET_INDENT * (Number(pPr.getAttribute("lvl") ?? "0") + 1)));
-      pPr.setAttribute("indent", String(-BULLET_INDENT));
-    }
-  }
-  if (bullet === "number") {
-    const num = doc.createElementNS(NS_A, "a:buAutoNum");
-    num.setAttribute("type", "arabicPeriod");
-    place(pPr, num, PPR_ORDER, BULLETS);
-    return;
-  }
-  for (const old of childrenOf(pPr, ["a:buNone", "a:buAutoNum"]))
-    pPr.removeChild(old);
-  if (style.bullet)
-    return;
-  if (childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
-    return;
-  if (childrenOf(pPr, ["a:buSzTx", "a:buSzPct", "a:buSzPts"]).length === 0) {
-    const size = doc.createElementNS(NS_A, "a:buSzPct");
-    size.setAttribute("val", "100000");
-    place(pPr, size, PPR_ORDER, []);
-  }
-  const char = doc.createElementNS(NS_A, "a:buChar");
-  char.setAttribute("char", "\u2022");
-  place(pPr, char, PPR_ORDER, []);
-};
-var TAB_ALIGN = { left: "l", center: "ctr", right: "r", decimal: "dec" };
-var applyParagraphLayout = (pPr, p2) => {
-  const doc = pPr.ownerDocument;
-  if (p2.indent !== void 0)
-    pPr.setAttribute("marL", String(inchToEmu(p2.indent)));
-  if (p2.firstLine !== void 0)
-    pPr.setAttribute("indent", String(inchToEmu(p2.firstLine)));
-  if (p2.tabs !== void 0) {
-    const list = doc.createElementNS(NS_A, "a:tabLst");
-    for (const stop of p2.tabs) {
-      const tab = doc.createElementNS(NS_A, "a:tab");
-      tab.setAttribute("pos", String(inchToEmu(stop.pos)));
-      tab.setAttribute("algn", TAB_ALIGN[stop.align ?? "left"]);
-      list.appendChild(tab);
-    }
-    place(pPr, list, PPR_ORDER, ["a:tabLst"]);
-  }
-};
-var setColumns = (txBody, columns, gap) => {
-  const bodyPr = childrenOf(txBody, ["a:bodyPr"])[0];
-  if (bodyPr === void 0)
-    return;
-  if (columns !== void 0) {
-    if (columns === 1)
-      bodyPr.removeAttribute("numCol");
-    else
-      bodyPr.setAttribute("numCol", String(columns));
-  }
-  if (gap !== void 0) {
-    if (gap === 0)
-      bodyPr.removeAttribute("spcCol");
-    else
-      bodyPr.setAttribute("spcCol", String(inchToEmu(gap)));
-  }
-};
-var finishText = (txBody, text) => {
-  const doc = txBody.ownerDocument;
-  const paragraphs2 = toParagraphs(text);
-  const ps = childrenOf(txBody, ["a:p"]);
-  if (ps.length !== paragraphs2.length)
-    return;
-  paragraphs2.forEach((p2, i) => {
-    const el = ps[i];
-    if (p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0) {
-      let pPr = childrenOf(el, ["a:pPr"])[0];
-      if (pPr === void 0) {
-        pPr = doc.createElementNS(NS_A, "a:pPr");
-        el.insertBefore(pPr, el.firstChild);
-      }
-      applyParagraphLayout(pPr, p2);
-    }
-    const pieces = runsOf(p2).flatMap((run) => run.text.split("\v").filter((piece) => piece !== "").map(() => run));
-    const rs = childrenOf(el, ["a:r"]);
-    if (rs.length !== pieces.length)
-      return;
-    pieces.forEach((run, k) => {
-      if (run.charSpacing === void 0 && run.caps === void 0)
-        return;
-      const rPr = childrenOf(rs[k], ["a:rPr"])[0];
-      if (rPr === void 0)
-        return;
-      applyRunFormat(doc, rPr, {
-        ...run.charSpacing !== void 0 && { charSpacing: run.charSpacing },
-        ...run.caps !== void 0 && { caps: run.caps }
-      }, false);
-    });
-  });
-};
-var buildParagraph = (doc, p2, lang, kept, styleAt) => {
-  const el = doc.createElementNS(NS_A, "a:p");
-  const keptLevel = Number(kept?.pPr?.getAttribute("lvl") ?? "0");
-  const style = styleAt(p2.level ?? keptLevel);
-  const needsPPr = p2.level !== void 0 || p2.alignment !== void 0 || p2.bullet === false || p2.bullet === "number" || p2.bullet === true && !style.bullet || p2.lineSpacing !== void 0 || p2.spaceBefore !== void 0 || p2.spaceAfter !== void 0 || p2.indent !== void 0 || p2.firstLine !== void 0 || p2.tabs !== void 0;
-  const pPr = kept?.pPr !== null && kept?.pPr !== void 0 ? doc.importNode(kept.pPr, true) : needsPPr ? doc.createElementNS(NS_A, "a:pPr") : null;
-  if (pPr !== null) {
-    const relevel = p2.level !== void 0 && kept?.pPr !== null && kept?.pPr !== void 0 && p2.level !== keptLevel;
-    if (relevel) {
-      pPr.removeAttribute("marL");
-      pPr.removeAttribute("indent");
-    }
-    if (p2.level !== void 0)
-      pPr.setAttribute("lvl", String(p2.level));
-    if (relevel && p2.bullet === void 0 && childrenOf(pPr, ["a:buChar", "a:buBlip"]).length > 0)
-      applyBullet(doc, pPr, true, style);
-    if (p2.alignment !== void 0)
-      pPr.setAttribute("algn", { left: "l", center: "ctr", right: "r", justify: "just" }[p2.alignment]);
-    if (p2.lineSpacing !== void 0)
-      place(pPr, spacing(doc, "a:lnSpc", "a:spcPct", p2.lineSpacing * 1e5), PPR_ORDER, ["a:lnSpc"]);
-    if (p2.spaceBefore !== void 0)
-      place(pPr, spacing(doc, "a:spcBef", "a:spcPts", p2.spaceBefore * 100), PPR_ORDER, ["a:spcBef"]);
-    if (p2.spaceAfter !== void 0)
-      place(pPr, spacing(doc, "a:spcAft", "a:spcPts", p2.spaceAfter * 100), PPR_ORDER, ["a:spcAft"]);
-    if (p2.bullet !== void 0)
-      applyBullet(doc, pPr, p2.bullet, style);
-    applyParagraphLayout(pPr, p2);
-    el.appendChild(pPr);
-  }
-  const runs = runsOf(p2);
-  for (const run of runs)
-    for (const node2 of kept === null ? buildRun(doc, run, p2.lang ?? lang) : buildRun(doc, run, lang, kept, p2.lang))
-      el.appendChild(node2);
-  return el;
-};
-var setBodyText = (txBody, text, append, lang, keep = false, styleBullets = false) => {
-  const doc = txBody.ownerDocument;
-  const styleAt = typeof styleBullets === "function" ? styleBullets : () => ({ bullet: styleBullets, hanging: false });
-  const first = childrenOf(txBody, ["a:p"])[0];
-  const kept = !keep || first === void 0 ? null : {
-    pPr: childrenOf(first, ["a:pPr"])[0] ?? null,
-    rPr: childrenOf(txBody, ["a:p"]).flatMap((p2) => childrenOf(p2, ["a:r"])).map((r) => childrenOf(r, ["a:rPr"])[0] ?? null)[0] ?? childrenOf(first, ["a:endParaRPr"])[0] ?? null
-  };
-  if (!append) {
-    for (const p2 of childrenOf(txBody, ["a:p"]))
-      txBody.removeChild(p2);
-    for (const fit of childrenOf(txBody, ["a:bodyPr"]).flatMap((bodyPr) => childrenOf(bodyPr, ["a:normAutofit"]))) {
-      fit.removeAttribute("fontScale");
-      fit.removeAttribute("lnSpcReduction");
-    }
-  }
-  for (const paragraph of toParagraphs(text))
-    txBody.appendChild(buildParagraph(doc, paragraph, lang, kept, styleAt));
-};
-var textBodyOf = (shape, paragraph) => {
-  let txBody = firstElement(shape, "p:txBody");
-  if (txBody === null && shape.nodeName === "p:sp") {
-    const doc = shape.ownerDocument;
-    txBody = doc.createElementNS(shape.namespaceURI, "p:txBody");
-    txBody.appendChild(doc.createElementNS(NS_A, "a:bodyPr"));
-    txBody.appendChild(doc.createElementNS(NS_A, "a:lstStyle"));
-    if (paragraph)
-      txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
-    let anchor2 = shape.firstChild;
-    while (anchor2 !== null && !(anchor2.nodeType === 1 && anchor2.nodeName === "p:extLst"))
-      anchor2 = anchor2.nextSibling;
-    shape.insertBefore(txBody, anchor2);
-  }
-  return txBody;
-};
-var DATE_FIELD_ID = "{0C7E3A51-2B6D-4F18-9E42-7D5A1C3B8F60}";
-var dateFields = (scope) => elements(scope, "a:fld").filter((f) => /^datetime\d*$/.test(f.getAttribute("type") ?? ""));
-var setDateField = (shape, date5, lang) => {
-  const txBody = textBodyOf(shape, true);
-  if (txBody === null)
-    return;
-  const doc = txBody.ownerDocument;
-  const fields = dateFields(txBody);
-  if ("fixed" in date5) {
-    if (fields.length === 0) {
-      setBodyText(txBody, date5.fixed, false, lang, true, true);
-      return;
-    }
-    const [first, ...rest] = fields;
-    const r = doc.createElementNS(NS_A, "a:r");
-    const rPr = childrenOf(first, ["a:rPr"])[0];
-    r.appendChild(rPr !== void 0 ? rPr.cloneNode(true) : buildRunProps(doc, {}, lang));
-    const t = doc.createElementNS(NS_A, "a:t");
-    t.appendChild(doc.createTextNode(date5.fixed));
-    r.appendChild(t);
-    first.parentNode?.replaceChild(r, first);
-    for (const field2 of rest)
-      field2.parentNode?.removeChild(field2);
-    return;
-  }
-  if (fields.length > 0) {
-    for (const field2 of fields)
-      field2.setAttribute("type", date5.format);
-    return;
-  }
-  const ps = childrenOf(txBody, ["a:p"]);
-  const p2 = ps[0] ?? txBody.appendChild(doc.createElementNS(NS_A, "a:p"));
-  for (const other of ps.slice(1))
-    txBody.removeChild(other);
-  const kept = childrenOf(p2, ["a:r"]).map((run) => childrenOf(run, ["a:rPr"])[0])[0];
-  for (const old of childrenOf(p2, ["a:r", "a:br", "a:fld"]))
-    p2.removeChild(old);
-  const field = doc.createElementNS(NS_A, "a:fld");
-  field.setAttribute("id", DATE_FIELD_ID);
-  field.setAttribute("type", date5.format);
-  field.appendChild(kept !== void 0 ? kept.cloneNode(true) : buildRunProps(doc, {}, lang));
-  field.appendChild(doc.createElementNS(NS_A, "a:t"));
-  p2.insertBefore(field, childrenOf(p2, ["a:endParaRPr"])[0] ?? null);
-};
-var setShapeText = (shape, text, append, lang, keep = false, listStyle = null) => {
-  const txBody = textBodyOf(shape, false);
-  if (txBody === null)
-    throw new PptcError("E_ENGINE", `shape '${firstElement(shape, "p:cNvPr")?.getAttribute("name") ?? ""}' (${shape.nodeName}) has no text body to take text`);
-  setBodyText(txBody, text, append, lang, keep, firstElement(shape, "p:ph") === null ? false : listStyle ?? true);
-};
-var replaceInBody = (txBody, spec) => {
-  let count = 0;
-  const dropped = [];
-  for (const p2 of childrenOf(txBody, ["a:p"])) {
-    const segments = [[]];
-    for (let n = p2.firstChild; n !== null; n = n.nextSibling)
-      if (n.nodeType === 1 && n.nodeName === "a:r")
-        segments[segments.length - 1].push(n);
-      else if (n.nodeType === 1)
-        segments.push([]);
-    for (const runs of segments.filter((seg) => seg.length > 0)) {
-      const ts = runs.map((r) => childrenOf(r, ["a:t"])[0] ?? null);
-      const done = replaceRuns(ts.map((t) => t?.textContent ?? ""), spec);
-      if (done.count === 0)
-        continue;
-      count += done.count;
-      runs.forEach((r, i) => {
-        const text = done.texts[i];
-        const t = ts[i] ?? null;
-        if (text === null || text === void 0) {
-          p2.removeChild(r);
-          dropped.push(r);
-        } else if (t !== null && text !== t.textContent) {
-          while (t.firstChild !== null)
-            t.removeChild(t.firstChild);
-          t.appendChild(r.ownerDocument.createTextNode(text));
-        }
-      });
-    }
-  }
-  return { count, dropped };
-};
-
 // src/engine/inplace/edits.ts
 import { readFileSync as readFileSync6 } from "node:fs";
 import path5 from "node:path";
@@ -52270,7 +52391,7 @@ var chartType = (gen, type) => {
     barStacked: ["bar", { barDir: "bar", barGrouping: "stacked" }],
     column: ["bar", { barDir: "col" }],
     columnStacked: ["bar", { barDir: "col", barGrouping: "stacked" }],
-    line: ["line", {}],
+    line: ["line", { lineDataSymbol: "none" }],
     lineMarkers: ["line", { lineDataSymbol: "circle" }],
     pie: ["pie", {}],
     doughnut: ["doughnut", {}],
@@ -52472,7 +52593,7 @@ var finishChart = (doc, chart) => {
     changed = placeSeries(doc, seriesOf(doc), chart.series.map((s) => ({
       type: s.type ?? seriesTypeOf(chart.type),
       axis: s.axis ?? "primary"
-    })), { smooth: chart.smooth, y2: chart.axes?.y2 }) || changed;
+    })), { smooth: chart.smooth, markers: chart.type === "lineMarkers", y2: chart.axes?.y2 }) || changed;
   if (chart.labels !== void 0 && chart.labels.format === void 0)
     for (const ser of seriesOf(doc).filter(seriesOnSecondary))
       for (const numFmt2 of [...elements(ser, "c:dLbls"), ...elements(ser.parentNode, "c:dLbls").filter((d) => d.parentNode === ser.parentNode)].flatMap((d) => elements(d, "c:numFmt"))) {
@@ -53344,7 +53465,7 @@ var setPlaceholder = (shape, action, source) => {
   }
   ph.removeAttribute("hasCustomPrompt");
 };
-var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
+var applyRelayout = async (pkg, part, slide, rels, steps, layouts, taken) => {
   const removed = [];
   const created = [];
   let layoutPart = null;
@@ -53391,7 +53512,8 @@ var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
       const xfrm = transformOf(clone2);
       if (xfrm !== null)
         xfrm.parentNode?.removeChild(xfrm);
-      firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()));
+      const gone = /* @__PURE__ */ new Set([...taken, ...removed.flatMap((r) => elements(r, "p:cNvPr").map((c) => c.getAttribute("id") ?? ""))]);
+      firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide, gone)()));
       spTree.insertBefore(clone2, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
       created.push({ shape: clone2, layout: layoutPart });
     }
@@ -54310,12 +54432,12 @@ var writeRoute = (cxn, route, from, to) => {
   const prstGeom = doc.createElementNS(NS_A, "a:prstGeom");
   prstGeom.setAttribute("prst", geo.prst);
   const avLst = doc.createElementNS(NS_A, "a:avLst");
-  if (geo.adj !== null) {
+  geo.adj.forEach((val, i) => {
     const gd = doc.createElementNS(NS_A, "a:gd");
-    gd.setAttribute("name", "adj1");
-    gd.setAttribute("fmla", `val ${geo.adj}`);
+    gd.setAttribute("name", `adj${i + 1}`);
+    gd.setAttribute("fmla", `val ${val}`);
     avLst.appendChild(gd);
-  }
+  });
   prstGeom.appendChild(avLst);
   if (old !== null)
     spPr?.replaceChild(prstGeom, old);
@@ -54693,7 +54815,7 @@ var goneIds = (slide, removed) => {
   return removed.flatMap((shape) => elements(shape, "p:cNvPr")).map((el) => el.getAttribute("id") ?? "").filter((id) => !present.has(id));
 };
 var bandShapes = (slide, type) => elements(slide, "p:sp").filter((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === type);
-var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, content, lang, copies) => {
+var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, content, lang, copies, taken) => {
   const refs = [];
   const spTree = firstElement(slide, "p:spTree");
   if (spTree === null)
@@ -54717,7 +54839,7 @@ var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, conten
   if (source === void 0 || layoutPart === null)
     return { images: [], removed, refs, gone, clone: null };
   const clone2 = slide.importNode(source, true);
-  firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()));
+  firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide, /* @__PURE__ */ new Set([...taken, ...gone]))()));
   const txBody = firstElement(clone2, "p:txBody");
   if (typeof content === "string" && txBody !== null)
     setBodyText(txBody, content, false, lang, false, true);
@@ -55011,7 +55133,7 @@ var REPLAY = {
       references along, those it cloned get relationships of their own  */
   relayout: async (pass, step) => {
     const { pkg, part, slide, rels } = pass;
-    const done = await applyRelayout(pkg, part, slide, rels, [step.relayout], pass.work.layouts);
+    const done = await applyRelayout(pkg, part, slide, rels, [step.relayout], pass.work.layouts, pass.gone);
     pass.context = null;
     pass.relaid ??= { images: [], refs: /* @__PURE__ */ new Set() };
     for (const shape of done.removed) {
@@ -55155,7 +55277,8 @@ var REPLAY = {
       step.band,
       step.content,
       pass.work.lang,
-      pass.copies
+      pass.copies,
+      pass.gone
     );
     pass.bands.push(band);
     for (const id of band.refs)
@@ -55293,28 +55416,6 @@ var REPLAY = {
   }
 };
 var COVERED_AREA = 0.05 * 914400 * 914400;
-var ALIGNS = { l: "left", ctr: "center", r: "right" };
-var textLayoutOf = (shape) => {
-  const body = childrenOf(shape, ["p:txBody"])[0];
-  const pr = body === void 0 ? void 0 : childrenOf(body, ["a:bodyPr"])[0];
-  if (body === void 0 || pr === void 0 || firstElement(shape, "p:ph") !== null || !["", "horz"].includes(pr.getAttribute("vert") ?? "") || Number(pr.getAttribute("numCol") ?? "1") > 1)
-    return null;
-  const paras = childrenOf(body, ["a:p"]);
-  const sizes = [...elements(body, "a:rPr"), ...elements(body, "a:endParaRPr")].map((r) => Number(r.getAttribute("sz") ?? "NaN") / 100).filter((sz) => Number.isFinite(sz) && sz > 0);
-  const aligns = new Set(paras.map((para) => childrenOf(para, ["a:pPr"])[0]?.getAttribute("algn") ?? "l"));
-  const anchor2 = pr.getAttribute("anchor");
-  const inset = (name, def) => {
-    const v = Number(pr.getAttribute(name) ?? "NaN");
-    return Number.isFinite(v) ? v : def;
-  };
-  return {
-    lines: paras.map(paragraphText2),
-    sizePt: sizes.length === 0 ? 18 : Math.max(...sizes),
-    anchor: anchor2 === "ctr" ? "middle" : anchor2 === "b" ? "bottom" : "top",
-    align: aligns.size === 1 ? ALIGNS[[...aligns][0]] ?? null : null,
-    inset: [inset("lIns", 91440), inset("tIns", 45720), inset("rIns", 91440), inset("bIns", 45720)]
-  };
-};
 var coveredAtEnd = (shape, offset, inherited) => {
   const box = slideBoxOf(shape);
   if (box === null)
@@ -61119,7 +61220,15 @@ var renewDuplicateIds = async (pkg, slides) => {
   const repaired = /* @__PURE__ */ new Map();
   if (Object.keys(pkg.zip.files).filter((f) => /^ppt\/comments\/[^/]+\.xml$/.test(f)).length < 2)
     return repaired;
-  for (const part of slides) {
+  let creations = null;
+  const creationOf = async (part) => {
+    try {
+      return elements(await pkg.xml(part), "p14:creationId")[0]?.getAttribute("val") ?? null;
+    } catch {
+      return null;
+    }
+  };
+  for (const [i, { part, sldId }] of slides.entries()) {
     let doc;
     let cmPart;
     try {
@@ -61136,8 +61245,21 @@ var renewDuplicateIds = async (pkg, slides) => {
     const twice = [...new Set(ids.filter((id) => seen.has(id)))];
     if (twice.length > 0) {
       renewIds(doc, new Set(twice));
+      creations ??= await Promise.all(slides.map(async (s) => await creationOf(s.part)));
+      const own2 = creations[i] ?? null;
+      const earlier = own2 !== null && /^\d+$/.test(own2) && creations.slice(0, i).includes(own2);
+      if (earlier) {
+        const taken = new Set(creations.flatMap((c) => c === null ? [] : [c]));
+        await renewCreationId(pkg, part, sldId, taken);
+        creations[i] = await creationOf(part);
+      }
+      const slide = await pkg.xml(part);
+      const found = elements(slide, "p14:creationId")[0]?.getAttribute("val") ?? null;
+      retargetMonikers(doc, found !== null && /^\d+$/.test(found) ? found : creationId(slide, part, sldId), sldId);
+      if (found === null)
+        pkg.write(part, slide);
       pkg.write(cmPart, doc);
-      repaired.set(cmPart, twice);
+      repaired.set(cmPart, { ids: twice, creationId: earlier });
     }
     for (const c of [...elements(doc, "p188:cm"), ...elements(doc, "p188:reply")])
       seen.add(c.getAttribute("id") ?? "");
@@ -61353,10 +61475,10 @@ var renumberSlideIds = (pkg, deck, warnings) => {
   return renumbered;
 };
 var renewCommentIds = async (pkg, deck, warnings) => {
-  const repaired = await renewDuplicateIds(pkg, deck.input.map((s) => s.part));
-  for (const [part, ids] of repaired)
-    warnings.push(repairedWarning(DECK_WIDE, `the input deck carried PowerPoint repair triggers in ${part} (comment-id: comment id${ids.length === 1 ? ` ${ids.join(", ")} is` : `s ${ids.join(", ")} are`} used on an earlier slide too); pptc gave ${ids.length === 1 ? "it a fresh GUID" : "them fresh GUIDs"}, a reply's link to its comment along`));
-  return new Set(repaired.keys());
+  const repaired = await renewDuplicateIds(pkg, deck.input.map((s) => ({ part: s.part, sldId: Number(s.el.getAttribute("id") ?? "0") })));
+  for (const [part, { ids, creationId: creationId2 }] of repaired)
+    warnings.push(repairedWarning(DECK_WIDE, `the input deck carried PowerPoint repair triggers in ${part} (comment-id: comment id${ids.length === 1 ? ` ${ids.join(", ")} is` : `s ${ids.join(", ")} are`} used on an earlier slide too); pptc gave ${ids.length === 1 ? "it a fresh GUID" : "them fresh GUIDs"}, a reply's link to its comment along${creationId2 ? ", its slide a creation id of its own" : ""}, and the comments' slide monikers name their slide`));
+  return new Map([...repaired].map(([part, { ids }]) => [part, ids]));
 };
 var removedSlides = (pkg, deck, matched, warnings) => {
   const keptParts = new Set(matched.flatMap((s) => s === null ? [] : [s.part]));
@@ -61501,7 +61623,10 @@ var removeSlides = async (pkg, removed) => {
     }
   }
 };
-var commentsRenewed = (closure2, renewed) => (closure2[0]?.rels ?? []).some((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null && renewed.has(r.target));
+var commentsRenewed = (closure2, renewed) => {
+  const rel = (closure2[0]?.rels ?? []).find((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null && renewed.has(r.target));
+  return rel?.target === void 0 || rel.target === null ? null : renewed.get(rel.target) ?? null;
+};
 var helpersOf = (entry) => {
   const added = entry.elements.flatMap((e) => e.rename !== void 0 && isRippleName(e.rename) ? [e.rename] : []);
   const removed = entry.stepsOf("remove").flatMap((r) => r.helper === true && !added.includes(r.name) ? [r.name] : []);
@@ -61547,8 +61672,8 @@ var expectations = (states, renewed) => states.map(({
   replaced: replacedImages,
   /*  comments an op adds; a copy's comments name the copy; a
       repair renewed GUIDs of the slide's comments  */
-  ...(entry.comments.length > 0 || entry.source.kind === "self" && part !== entry.source.part || commentsRenewed(closure2, renewed)) && { comments: entry.comments.length },
-  ...commentsRenewed(closure2, renewed) && { commentsRenewed: true },
+  ...(entry.comments.length > 0 || entry.source.kind === "self" && part !== entry.source.part || commentsRenewed(closure2, renewed) !== null) && { comments: entry.comments.length },
+  ...commentsRenewed(closure2, renewed) !== null && { commentsRenewed: commentsRenewed(closure2, renewed) },
   pictures,
   charts,
   ...diagrams.length > 0 && { diagrams },

@@ -293,7 +293,8 @@ table     frame, data {headers, rows, style}, colWidths [in], colAlign
 chart     frame, data {type, categories, series, title, colors, fontSize,
           legend true|top|bottom|left|right, labels {value, percent,
           format, position}, axes {x, y: {title, min, max, format}},
-          stacked "percent", smooth (line), holeSize (doughnut)};
+          stacked "percent", smooth (line), holeSize (doughnut)}; type
+          line draws no point markers, lineMarkers circles;
           scatter/bubble series share the same x; combination (see
           "Combination charts"): a series' type column|columnStacked|
           line|area|areaStacked and axis primary|secondary, axes.y2
@@ -313,7 +314,8 @@ W_ELEMENT_OVERLAP obstacles: text placeholders and the footer band,
 textboxes and shapes WITH text, tables, charts, groups (by their
 elements that show text, not the whole group frame; as el.group and
 el.ungroup of the document leave them -- existing or added earlier in
-the document). Never obstacles: pictures, picture placeholders,
+the document; a group's element moved by el.set against the texts of
+its group's other elements). Never obstacles: pictures, picture placeholders,
 lines/connectors, prompt boxes, textboxes and shapes WITHOUT text (a panel
 -- also in later applies), and elements placed or moved to the back in the
 SAME document (a panel that gets text later counts again). A panel that
@@ -406,7 +408,8 @@ them names, then the connectors. Choose the `route` by the diagram:
 `straight` for a simple chain, `elbow` for orthogonal flowcharts and org
 charts, `curved` sparingly (cycles). `side: "auto"` picks the side facing
 the other box -- give the side explicitly when the flow must leave at a
-fixed side (a decision's yes/no branches). Glue works on rectangles and
+fixed side (a decision's yes/no branches; an elbow from a side facing
+away leaves it by a short stub and runs around). Glue works on rectangles and
 their kin, ellipses, diamonds, triangles, the common flowchart shapes,
 textboxes, pictures and placeholders; for other shapes give a point. A
 glued connector cannot be moved by itself (E_SCHEMA): move its boxes, or
