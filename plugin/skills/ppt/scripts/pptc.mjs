@@ -19551,8 +19551,8 @@ the step it zooms in at the connector's start, travels, zooms out at
 the end, and the arrival plays: "ripple" (default) a ring at the element
 the end is glued to (its end point when glued to nothing), "pulse" that
 element pulses, "none". The step's highlights play on arrival. A sent
-element is only ever sent (no show, hide, move, highlight or dim of it);
-one ring per step. The ring is a helper pptc adds off the slide, right
+element is only ever sent (no show, hide, move, highlight or dim of it,
+also against the timeline an "append" continues); one ring per step. The ring is a helper pptc adds off the slide, right
 of it -- "PptcRipple" (a trigger's "PptcRipple <trigger>"), no fill,
 reused by every ring of its sequence; a "replace" explainer without
 rings removes it, slide.morph drops it on the copy. Moves and sends
@@ -42722,6 +42722,7 @@ var inputEffects = (ctx, entry, found) => {
       seq,
       el,
       type: step.type,
+      effect: step.effect,
       start: step.start,
       label: found.get(el)?.label ?? el,
       ...move !== void 0 && { move },
@@ -42744,6 +42745,7 @@ var sequenceEffects = (ctx, entry, found) => {
           seq,
           el: st.target,
           type: st.type,
+          effect: st.effect,
           start: st.start,
           label: st.label,
           ...move !== void 0 && { move },
@@ -42754,6 +42756,26 @@ var sequenceEffects = (ctx, entry, found) => {
       effects.splice(after < 0 ? effects.length : after + 1, 0, ...added);
     }
   return effects;
+};
+var SEND = ["entrance", "path", "exit"];
+var RING = ["entrance:appear", "path:lineRight", "emphasis:growShrink", "exit:fade"];
+var sendsOf = (effects) => {
+  const sends = /* @__PURE__ */ new Map();
+  for (let i = 0; i + SEND.length <= effects.length; i++) {
+    const send = effects.slice(i, i + SEND.length);
+    const packet = send[0].el;
+    if (!send.every((e, k) => e.el === packet && e.part === null && e.type === SEND[k] && (k === 0 || e.start === "with")))
+      continue;
+    send.forEach((e) => sends.set(e, { packet, ring: false }));
+    const ring = effects.slice(i + SEND.length, i + SEND.length + RING.length);
+    const helper = ring[0]?.el;
+    if (ring.length === RING.length && helper !== packet && ring.every((e, k) => e.el === helper && e.part === null && e.start === "with" && `${e.type}:${e.effect}` === RING[k])) {
+      ring.forEach((e) => sends.set(e, { packet, ring: true }));
+      i += RING.length;
+    }
+    i += SEND.length - 1;
+  }
+  return sends;
 };
 
 // src/core/ops/ripple.ts
@@ -45342,12 +45364,19 @@ var planSend = (ctx, entry, x, fx, step, sent, actors, helper) => {
   return out;
 };
 var priorOf = (ctx, entry, seq) => {
-  const prior = { moves: /* @__PURE__ */ new Map(), whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map(), dimmed: /* @__PURE__ */ new Map() };
+  const prior = { moves: /* @__PURE__ */ new Map(), whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map(), dimmed: /* @__PURE__ */ new Map(), sent: /* @__PURE__ */ new Set(), other: /* @__PURE__ */ new Map() };
   if (seq === null)
     return prior;
   const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
   const key = seq.kind === "main" ? "main" : seq.el;
-  for (const e of sequenceEffects(ctx, entry, found).filter((x) => x.seq === key)) {
+  const effects = sequenceEffects(ctx, entry, found).filter((x) => x.seq === key);
+  const sends = sendsOf(effects);
+  for (const e of effects) {
+    const send = sends.get(e);
+    if (send !== void 0 && !send.ring)
+      prior.sent.add(e.el);
+    else if (send === void 0 && !prior.other.has(e.el))
+      prior.other.set(e.el, e.type);
     if (e.part === null && e.move !== void 0)
       prior.moves.set(e.el, e.move);
     if (e.dim !== void 0)
@@ -45434,17 +45463,20 @@ var VERBS = {
   undim: "undims it",
   arrive: "pulses it on arrival"
 };
+var KINDS = { entrance: "an entrance", exit: "an exit", emphasis: "an emphasis", path: "a motion path" };
 var checkSent = (sent, shows2, actors, prior) => {
   const sends = new Map(sent.map((s) => [s.el, s]));
   const others = [...shows2.flatMap((step, i) => step.map((v) => ({ step: i, el: v.el, label: v.label, what: v.action }))), ...actors].sort((a, b) => a.step - b.step);
   for (const o of others) {
     const s = sends.get(o.el);
-    if (s !== void 0)
-      throw new PptcError("E_SCHEMA", `steps[${o.step}]: '${o.label}' is sent in steps[${s.step}] -- an element that is sent is only ever sent (its send shows it, carries it and hides it): leave it out of '${o.what}', or send a copy of it`);
+    if (s !== void 0 || prior.sent.has(o.el))
+      throw new PptcError("E_SCHEMA", `steps[${o.step}]: '${o.label}' is sent in ${s === void 0 ? "the sequence appended to" : `steps[${s.step}]`} -- an element that is sent is only ever sent (its send shows it, carries it and hides it): leave it out of '${o.what}', or send a copy of it`);
   }
-  for (const s of sent)
-    if (prior.whole.get(s.el) === true)
-      throw new PptcError("E_SCHEMA", `steps[${s.step}]: '${s.label}' is visible at this step -- a packet is hidden until its send: hide it in the sequence before, or send another element`);
+  for (const s of sent) {
+    const other = prior.other.get(s.el);
+    if (other !== void 0)
+      throw new PptcError("E_SCHEMA", `steps[${s.step}]: '${s.label}' is animated otherwise in the sequence appended to (${KINDS[other] ?? other}) -- an element that is sent is only ever sent: send another element (a copy of it), or explain the sequence anew without its other effects (mode 'replace')`);
+  }
 };
 var checkDims = (actions, prior) => {
   const dimmed = new Map(prior.dimmed);

@@ -128,8 +128,8 @@ the step it zooms in at the connector's start, travels, zooms out at
 the end, and the arrival plays: "ripple" (default) a ring at the element
 the end is glued to (its end point when glued to nothing), "pulse" that
 element pulses, "none". The step's highlights play on arrival. A sent
-element is only ever sent (no show, hide, move, highlight or dim of it);
-one ring per step. The ring is a helper pptc adds off the slide, right
+element is only ever sent (no show, hide, move, highlight or dim of it,
+also against the timeline an "append" continues); one ring per step. The ring is a helper pptc adds off the slide, right
 of it -- "PptcRipple" (a trigger's "PptcRipple <trigger>"), no fill,
 reused by every ring of its sequence; a "replace" explainer without
 rings removes it, slide.morph drops it on the copy. Moves and sends

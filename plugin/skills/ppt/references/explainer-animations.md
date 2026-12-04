@@ -197,8 +197,10 @@ The op
   packet arrives. A packet is hidden until its send and after it, and
   may be sent again later (from its connector's start each time). An
   element that is sent is ONLY sent: no `show`, `hide`, `move`,
-  `highlight` or `dim` of it in the same explainer (send a copy
-  instead). One ring per step (`arrive: "pulse"` or `"none"` for the
+  `highlight` or `dim` of it in the same explainer, nor in the timeline
+  an `append` continues -- no appended send of an element it shows,
+  moves or highlights, no appended other action on a packet it sends
+  (send a copy instead). One ring per step (`arrive: "pulse"` or `"none"` for the
   other sends of that step).
 - **The ring helper.** PowerPoint cannot animate a ring out of nothing:
   pptc adds ONE helper element per sequence -- `PptcRipple` (a
@@ -284,8 +286,9 @@ Errors
   with pptc), an appended move of an element the timeline moved on a
   relative path, a sent element in another action (send a copy), a
   packet sent twice in one step, two rings in one step, `arrive:
-  "pulse"` at an end glued to nothing, an appended send of a packet the
-  timeline leaves visible, another element named `PptcRipple` (rename
+  "pulse"` at an end glued to nothing, an appended send of an element
+  the timeline animates otherwise or an appended other action on a
+  packet it sends, another element named `PptcRipple` (rename
   it), an unknown default or item effect (the valid ones are listed), a
   step with only `say`/`wait`, a `say` with a line break; `el.rm` of a
   connector an explainer of the same document moves or sends along

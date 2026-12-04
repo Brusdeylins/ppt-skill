@@ -1261,9 +1261,11 @@ content area and guides); the op only says what happens per click.
   at the step's start. A packet starts hidden (its first effect is the
   send's entrance) and is hidden after each send; it may be sent again.
   An element that is sent is only ever sent -- a show, hide, move,
-  highlight or dim of it in the same explainer, a packet sent twice in
-  one step, two rings in one step, an appended send of a packet the
-  sequence leaves visible fail with `E_SCHEMA`. A waited step after a
+  highlight or dim of it in the same explainer, an appended send of an
+  element the sequence appended to animates otherwise (its first
+  entrance would hide it from the slide's start), an appended other
+  action on a packet that sequence sends, a packet sent twice in one
+  step, two rings in one step fail with `E_SCHEMA`. A waited step after a
   send step starts when the whole step ends (the ring included).
   `el.rm` of a connector a planned send follows fails (`E_SCHEMA`, as
   for a move); `el.rm` of the element a ring arrives at lets the ring

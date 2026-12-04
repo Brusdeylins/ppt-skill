@@ -45,7 +45,7 @@ import { elementKey, fileStep, slideAddrOf, type AnimElement, type PlanContext, 
 import { resolveEntry } from "./fill-common.js"
 import { addressPath, addressText, allElements, editableShapes, nameMatches, plannedOf } from "./address.js"
 import { fileAdd, frameOf, planStep, sequenceOf } from "./anim.js"
-import { resolveAnim, sequenceEffects, type AnimResolved, type MoveEnd } from "./anim-seq.js"
+import { resolveAnim, sendsOf, sequenceEffects, type AnimResolved, type MoveEnd } from "./anim-seq.js"
 import { RIPPLE, adoptRippleHelper, dropRippleHelpers, rippleHelper, rippleName } from "./ripple.js"
 import { coveredText } from "./elements.js"
 
@@ -476,12 +476,15 @@ const planSend = (ctx: PlanContext, entry: SlidePlanEntry, x: ExplainSend, fx: {
      leave the elements it moves (by the last motion path of each whole
      element), the elements and paragraphs by whether its last show or
      hide of them is a show, the elements by whether its last
-     transparency of them dims them  */
+     transparency of them dims them; the elements it sends and those it
+     animates otherwise (by the type of the first such effect)  */
 interface Prior {
     moves: Map<AnimElement, MoveEnd>
     whole: Map<AnimElement, boolean>
     paras: Map<AnimElement, Map<number, boolean>>
     dimmed: Map<AnimElement, boolean>
+    sent: Set<AnimElement>
+    other: Map<AnimElement, string>
 }
 
 /**
@@ -490,8 +493,10 @@ interface Prior {
  *  its effects: where its motion paths leave the elements, what it
  *  leaves visible (the elements and paragraphs it shows or hides, by its
  *  last entrance or exit of them) and dimmed (by its last transparency
- *  of them). The paragraphs a planned `each` builds are left out (they
- *  are known when the text is written).
+ *  of them), the elements it sends (as anim.explain writes a send: the
+ *  packet's entrance, path and exit, a ring after them) and those it
+ *  animates otherwise. The paragraphs a planned `each` builds are left
+ *  out (they are known when the text is written).
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
@@ -499,12 +504,19 @@ interface Prior {
  *  @returns what it leaves
  */
 const priorOf = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq | null): Prior => {
-    const prior: Prior = { moves: new Map(), whole: new Map(), paras: new Map(), dimmed: new Map() }
+    const prior: Prior = { moves: new Map(), whole: new Map(), paras: new Map(), dimmed: new Map(), sent: new Set(), other: new Map() }
     if (seq === null)
         return prior
     const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
     const key = seq.kind === "main" ? "main" : seq.el
-    for (const e of sequenceEffects(ctx, entry, found).filter((x) => x.seq === key)) {
+    const effects = sequenceEffects(ctx, entry, found).filter((x) => x.seq === key)
+    const sends = sendsOf(effects)
+    for (const e of effects) {
+        const send = sends.get(e)
+        if (send !== undefined && !send.ring)
+            prior.sent.add(e.el)
+        else if (send === undefined && !prior.other.has(e.el))
+            prior.other.set(e.el, e.type)
         if (e.part === null && e.move !== undefined)
             prior.moves.set(e.el, e.move)
         if (e.dim !== undefined)
@@ -607,16 +619,22 @@ const checkVisibility = (steps: Visibility[][], actors: Actor[], prior: Prior): 
 const VERBS: Readonly<Record<Actor["what"], string>> = { move: "moves it", highlight: "highlights it", dim: "dims it",
     undim: "undims it", arrive: "pulses it on arrival" }
 
+/**  an effect type as messages say it  */
+const KINDS: Readonly<Record<string, string>> = { entrance: "an entrance", exit: "an exit", emphasis: "an emphasis", path: "a motion path" }
+
 /**
  *  Check the sends: an element that is sent is only ever sent -- its send
  *  shows it, carries it and hides it again, so a show, hide, move,
- *  highlight or dim of it would clash --, and it is hidden before each
- *  send (appended: the sequence leaves it hidden).
+ *  highlight or dim of it would clash (its first entrance would hide it
+ *  from the slide's start) --, in the steps and against the sequence
+ *  they append to: no send of an element it animates otherwise, no other
+ *  action on an element it sends.
  *
  *  @param sent - the sends with their steps
  *  @param shows - the shows and hides per step
  *  @param actors - the other actions with their steps
- *  @param prior - what the sequence the steps append to leaves visible
+ *  @param prior - what the sequence the steps append to sends and
+ *                 animates otherwise
  *  @throws PptcError E_SCHEMA naming the step and the element
  */
 const checkSent = (sent: { step: number, el: AnimElement, label: string }[], shows: Visibility[][], actors: Actor[], prior: Prior): void => {
@@ -625,15 +643,19 @@ const checkSent = (sent: { step: number, el: AnimElement, label: string }[], sho
         .sort((a, b) => a.step - b.step)
     for (const o of others) {
         const s = sends.get(o.el)
-        if (s !== undefined)
-            throw new PptcError("E_SCHEMA", `steps[${o.step}]: '${o.label}' is sent in steps[${s.step}] -- an element that is sent is only `
+        if (s !== undefined || prior.sent.has(o.el))
+            throw new PptcError("E_SCHEMA", `steps[${o.step}]: '${o.label}' is sent in `
+                + `${s === undefined ? "the sequence appended to" : `steps[${s.step}]`} -- an element that is sent is only `
                 + `ever sent (its send shows it, carries it and hides it): leave it out of '${o.what}', `
                 + "or send a copy of it")
     }
-    for (const s of sent)
-        if (prior.whole.get(s.el) === true)
-            throw new PptcError("E_SCHEMA", `steps[${s.step}]: '${s.label}' is visible at this step -- a packet is hidden until its send: `
-                + "hide it in the sequence before, or send another element")
+    for (const s of sent) {
+        const other = prior.other.get(s.el)
+        if (other !== undefined)
+            throw new PptcError("E_SCHEMA", `steps[${s.step}]: '${s.label}' is animated otherwise in the sequence appended to `
+                + `(${KINDS[other] ?? other}) -- an element that is sent is only ever sent: send another element (a copy of it), or `
+                + "explain the sequence anew without its other effects (mode 'replace')")
+    }
 }
 
 /**

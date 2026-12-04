@@ -105,8 +105,11 @@
   the end, and the arrival plays: a ring at the element the end is
   glued to (at the end point when glued to nothing), a pulse of that
   element, or nothing; the step's highlights play on arrival. A sent
-  element is only ever sent; a packet sent twice in one step, two rings
-  in one step, a pulse at an end glued to nothing fail with `E_SCHEMA`.
+  element is only ever sent -- also against the sequence an `append`
+  continues (no appended send of an element it shows, moves or
+  highlights, no appended other action on a packet it sends); a packet
+  sent twice in one step, two rings in one step, a pulse at an end
+  glued to nothing fail with `E_SCHEMA`.
   The ring is ONE helper element per sequence pptc adds -- `PptcRipple`
   (`PptcRipple <trigger>`), a 0.3 in circle without fill in
   `defaults.send.ripple.color` (`accent2`), off the slide, right of it

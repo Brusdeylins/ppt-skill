@@ -908,14 +908,42 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         expect(await fail([ { send: { el: "Paket", along: "Req" } } ], [ { op: "el.add", slide: "0", elements: [
             { type: "textbox", name: "PptcRipple", frame: { x: 11, y: 1, w: 1, h: 0.5 }, text: "mein" } ] } ]))
             .toMatchObject({ message: expect.stringContaining("is no arrival ring of pptc") })
-        /*  appended: a packet the sequence leaves visible  */
+        /*  appended: a packet the sequence shows  */
         await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Paket" ] } ] } ])
         expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps: [ { send: { el: "Paket", along: "Req" } } ] } ]))
-            .toMatchObject({ message: expect.stringMatching(/'Paket-[^']*' is visible at this step -- a packet is hidden until its send/) })
+            .toMatchObject({ message: expect.stringMatching(/steps\[0\]: 'Paket-[^']*' is animated otherwise in the sequence appended to \(an entrance\) -- an element that is sent is only ever sent/) })
         /*  a curve PowerPoint drew another way: no path pptc can follow  */
         await craftSlide(deck, 0, (xml) => xml.replace(/prst="curvedConnector\d"/, "prst=\"curvedConnector4\""))
         expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Bogen" } } ] } ]))
             .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("is neither straight, elbow nor curved as pptc routes it") })
+    })
+
+    it("keeps a sent element only ever sent against the sequence appended to (an earlier apply and the same document)", async () => {
+        const append = async (steps: unknown[]): Promise<{ code: string, message: string } | null> =>
+            await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps } ])
+        /*  the sequence only moved or highlighted the packet: no send of
+            it appended (its entrance would hide it from the start)  */
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Paket", to: { dx: 1 } } } ] } ])
+        expect(await append([ { show: [ "DB" ] }, { send: { el: "Paket", along: "Req" } } ])).toMatchObject({ code: "E_SCHEMA",
+            message: expect.stringMatching(/steps\[1\]: 'Paket-[^']*' is animated otherwise in the sequence appended to \(a motion path\) -- an element that is sent is only ever sent: send another element .*mode 'replace'/) })
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { highlight: { el: "Paket", style: "pulse" } } ] } ])
+        expect(await append([ { send: { el: "Paket", along: "Req" } } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("in the sequence appended to (an emphasis)") })
+        /*  the sequence sent it: sent again, never shown, hidden, moved,
+            highlighted, dimmed or pulsed on arrival  */
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] } ])
+        for (const step of [ { show: [ "Paket" ] }, { hide: [ "Paket" ] }, { move: { el: "Paket", to: { dx: 1 } } },
+            { highlight: { el: "Paket", style: "pulse" } }, { dim: [ "Paket" ] } ])
+            expect(await append([ { show: [ "DB" ] }, step ])).toMatchObject({ code: "E_SCHEMA",
+                message: expect.stringMatching(/steps\[1\]: 'Paket-[^']*' is sent in the sequence appended to -- an element that is sent is only ever sent .*leave it out of '(show|hide|move|highlight|dim)'/) })
+        expect(await append([ { send: { el: "Paket", along: "Query", arrive: "pulse" } } ])).toBeNull()
+        /*  so in one document  */
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] },
+            { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "Paket" ] } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("is sent in the sequence appended to") })
+        /*  another sequence's send does not count  */
+        expect(await errorOf([ { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "append", steps: [ { show: [ "Paket" ] } ] } ]))
+            .toBeNull()
     })
 
     it("sends a group -- a dot and its label -- as one packet from its centre", async () => {

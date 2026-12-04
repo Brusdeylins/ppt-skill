@@ -91,13 +91,14 @@ export const removedBy = (keys: string[], planned: PlannedElement[]) => (el: Ani
      animations so far: its sequence (`main`, the trigger element), its
      element, the part of it (one paragraph -- `each`: the paragraphs a
      planned step builds as its text is written; null: the whole
-     element), its type and start, its element's address as messages
-     show it  */
+     element), its type, catalogue effect and start, its element's
+     address as messages show it  */
 export interface SeqEffect {
     seq: AnimElement | "main"
     el: AnimElement
     part: { paragraph: number | "each" } | { series: number } | { category: number } | null
     type: string
+    effect: string
     start: "click" | "with" | "after"
     label: string
     /**  where a motion path leaves its element (absent: it is none, or it
@@ -217,8 +218,8 @@ const inputEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string
         const move = step.type === "path" && part === null ? moveEnd({ effect: step.effect, dir: step.dir ?? "", path: step.path ?? null,
             rewind: step.rewind === true, autoReverse: step.autoReverse === true }) : undefined
         const dim = step.type === "emphasis" && step.effect === "transparency" && part === null ? (step.amount ?? 50) > 0 : undefined
-        return effectsOf({ seq, el, type: step.type, start: step.start, label: found.get(el)?.label ?? el, ...move !== undefined && { move },
-            ...dim !== undefined && { dim } }, part, text === null ? null : text.split("\n"))
+        return effectsOf({ seq, el, type: step.type, effect: step.effect, start: step.start, label: found.get(el)?.label ?? el,
+            ...move !== undefined && { move }, ...dim !== undefined && { dim } }, part, text === null ? null : text.split("\n"))
     }))
 }
 
@@ -245,8 +246,8 @@ export const sequenceEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: 
             const added = anim.steps.flatMap((st) => {
                 const move = st.type !== "path" || st.part !== null ? undefined : st.motion !== undefined ? "drawn" as const : moveEnd(st)
                 const dim = st.type === "emphasis" && st.effect === "transparency" && st.part === null ? (st.amount ?? 50) > 0 : undefined
-                return effectsOf({ seq, el: st.target, type: st.type, start: st.start, label: st.label, ...move !== undefined && { move },
-                    ...dim !== undefined && { dim } }, st.part, null)
+                return effectsOf({ seq, el: st.target, type: st.type, effect: st.effect, start: st.start, label: st.label,
+                    ...move !== undefined && { move }, ...dim !== undefined && { dim } }, st.part, null)
             })
             const after = effects.findLastIndex((e) => e.seq === seq)
             effects.splice(after < 0 ? effects.length : after + 1, 0, ...added)
@@ -254,3 +255,40 @@ export const sequenceEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: 
     return effects
 }
 
+/**  the effect types of a send as pptc writes it -- the packet's
+     entrance, motion path and exit --, and the effects of the arrival
+     ring that may follow it: the helper's appearance, jump, growth and
+     fade  */
+const SEND = [ "entrance", "path", "exit" ]
+const RING = [ "entrance:appear", "path:lineRight", "emphasis:growShrink", "exit:fade" ]
+
+/**
+ *  The sends among the effects of one sequence, as anim.explain writes
+ *  them: a packet's entrance, motion path and exit one after the other
+ *  (the path and the exit with the entrance), each on the whole element;
+ *  and the arrival ring that directly follows a send (an element's
+ *  appearance, jump, growth and fade, with them, on the whole element).
+ *
+ *  @param effects - the effects of one sequence, in order
+ *  @returns the effects of the sends and their rings, each with the
+ *           packet it belongs to and whether it is its ring's
+ */
+export const sendsOf = (effects: SeqEffect[]): Map<SeqEffect, { packet: AnimElement, ring: boolean }> => {
+    const sends = new Map<SeqEffect, { packet: AnimElement, ring: boolean }>()
+    for (let i = 0; i + SEND.length <= effects.length; i++) {
+        const send = effects.slice(i, i + SEND.length)
+        const packet = (send[0] as SeqEffect).el
+        if (!send.every((e, k) => e.el === packet && e.part === null && e.type === SEND[k] && (k === 0 || e.start === "with")))
+            continue
+        send.forEach((e) => sends.set(e, { packet, ring: false }))
+        const ring = effects.slice(i + SEND.length, i + SEND.length + RING.length)
+        const helper = ring[0]?.el
+        if (ring.length === RING.length && helper !== packet && ring.every((e, k) => e.el === helper && e.part === null && e.start === "with"
+            && `${e.type}:${e.effect}` === RING[k])) {
+            ring.forEach((e) => sends.set(e, { packet, ring: true }))
+            i += RING.length
+        }
+        i += SEND.length - 1
+    }
+    return sends
+}

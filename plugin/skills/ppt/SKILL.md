@@ -670,7 +670,8 @@ back), `send` `{el, along: "Connector", reverse?, arrive?: "ripple" |
 "pulse" | "none"}` (the packet zooms in at the connector's start,
 travels, zooms out at its end; a ring -- or a pulse -- at the element
 it arrives at; the step's highlights play on arrival; a sent element is
-only ever sent, one ring per step), `move` `{el, to: {dx, dy}|{x, y}}`
+only ever sent -- also against the timeline an `append` continues --,
+one ring per step), `move` `{el, to: {dx, dy}|{x, y}}`
 or `{el, along: "Connector", reverse?}` (straight, elbow, curved),
 motion smooth (`ease: "linear"` for one speed), `say` the speaker's
 sentence of that step (notes paragraph `[n] ...`; other notes paragraphs
