@@ -96,12 +96,15 @@ export interface Relayouted {
  *  @param rels - the slide's relationships (changed in place)
  *  @param steps - the planned layout changes in op order
  *  @param layouts - the deck's layout parts by layout index
+ *  @param taken - the shape ids the pass removed so far: a cloned
+ *                 placeholder takes none of them, nor one of a placeholder
+ *                 removed here (their effects go at the end of the pass)
  *  @returns the removed placeholders and the cloned ones
  *  @throws PptcError E_TEMPLATE for a missing layout, E_ENGINE when the
  *          slide's placeholders differ from the plan's
  */
 export const applyRelayout = async (pkg: Package, part: string, slide: Document, rels: Document,
-    steps: PlannedRelayout[], layouts: string[]): Promise<Relayouted> => {
+    steps: PlannedRelayout[], layouts: string[], taken: ReadonlySet<string>): Promise<Relayouted> => {
     const removed: Element[] = []
     const created: { shape: Element, layout: string }[] = []
     let layoutPart: string | null = null
@@ -154,7 +157,8 @@ export const applyRelayout = async (pkg: Package, part: string, slide: Document,
             const xfrm = transformOf(clone)
             if (xfrm !== null)
                 xfrm.parentNode?.removeChild(xfrm)
-            firstElement(clone, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()))
+            const gone = new Set([ ...taken, ...removed.flatMap((r) => elements(r, "p:cNvPr").map((c) => c.getAttribute("id") ?? "")) ])
+            firstElement(clone, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide, gone)()))
             spTree.insertBefore(clone, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null)
             created.push({ shape: clone, layout: layoutPart })
         }

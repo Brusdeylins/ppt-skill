@@ -187,14 +187,17 @@ const bandShapes = (slide: Document, type: BandType): Element[] =>
  *                   false to remove the placeholder
  *  @param lang - the language of the footer text
  *  @param copies - the layout's copies the pass put in so far, by type
+ *  @param taken - the shape ids the pass removed so far (the copy takes
+ *                 none of them, nor the id of the placeholder it replaces)
  *  @returns the image parts the slide now relates to (layout content), the
  *           image parts the removed placeholder showed, the relationship
  *           ids it referenced, the shape ids that left the slide with it
  *           and the layout's copy (null when none came)
  */
 const setBandPlaceholder = async (pkg: Package, part: string, slide: Document, rels: Document, layoutPart: string | null,
-    type: BandType, content: string | boolean, lang: string, copies: Map<BandType, Element>): Promise<{ images: string[],
-    removed: string[], refs: string[], gone: string[], clone: Element | null }> => {
+    type: BandType, content: string | boolean, lang: string, copies: Map<BandType, Element>,
+    taken: ReadonlySet<string>): Promise<{ images: string[], removed: string[], refs: string[], gone: string[],
+    clone: Element | null }> => {
     const refs: string[] = []
     const spTree = firstElement(slide, "p:spTree")
     if (spTree === null)
@@ -216,14 +219,15 @@ const setBandPlaceholder = async (pkg: Package, part: string, slide: Document, r
         sp.parentNode?.removeChild(sp)
     }
 
-    /*  before the layout's copy takes a fresh id, which may be the old one  */
+    /*  before the layout's copy takes a fresh id: never one of them (their
+        effects go at the end of the pass)  */
     const gone = goneIds(slide, old)
     const removed = pkg.targets(part, rels).filter((t) => t.kind === "image" && t.target !== null && refs.includes(t.id))
         .map((t) => t.target as string)
     if (source === undefined || layoutPart === null)
         return { images: [], removed, refs, gone, clone: null }
     const clone = slide.importNode(source, true) as Element
-    firstElement(clone, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()))
+    firstElement(clone, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide, new Set([ ...taken, ...gone ]))()))
     const txBody = firstElement(clone, "p:txBody")
 
     /*  the footer text as the deck's text; the layout's own content (the
@@ -763,7 +767,7 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
         references along, those it cloned get relationships of their own  */
     relayout: async (pass, step) => {
         const { pkg, part, slide, rels } = pass
-        const done = await applyRelayout(pkg, part, slide, rels, [ step.relayout ], pass.work.layouts)
+        const done = await applyRelayout(pkg, part, slide, rels, [ step.relayout ], pass.work.layouts, pass.gone)
         /*  what the slide inherits comes from the new layout now  */
         pass.context = null
         pass.relaid ??= { images: [], refs: new Set() }
@@ -904,7 +908,7 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
     band: async (pass, step) => {
         const { layoutPart } = await contextOf(pass)
         const band = await setBandPlaceholder(pass.pkg, pass.part, pass.slide, pass.rels, layoutPart, step.band, step.content,
-            pass.work.lang, pass.copies)
+            pass.work.lang, pass.copies, pass.gone)
         pass.bands.push(band)
         for (const id of band.refs)
             pass.unused.add(id)

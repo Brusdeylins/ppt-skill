@@ -154,7 +154,13 @@
   removed from its slide (as a formed group never does): the effects of
   the removed one go by that id at the end of the slide's pass and took
   the new element's along -- an `el.rm` of the top-most element, then
-  `el.add` and `anim.add` in one document lost the new effect.
+  `el.add` and `anim.add` in one document lost the new effect. The same
+  holds for the placeholders a layout change (`slide.fill` `layout`)
+  clones and the footer band's copies of the layout's placeholders: two
+  layout changes in one document, the first removing an empty
+  placeholder, lost the effects planned on the placeholder the second
+  cloned into its id; a cloned placeholder takes no id of one the same
+  change removed either.
 - **Chains of `after` effects.** Three or more effects after each other
   in one click group now play one after the other: each new time group
   starts at the end of the previous one counted from the click group's

@@ -46764,13 +46764,20 @@ var PartAllocator = class _PartAllocator {
    *  A counter of fresh shape ids for one slide.
    *
    *  @param slide - the slide document
+   *  @param taken - ids never handed out (those of shapes the pass
+   *                 removed: their effects go at its end)
    *  @returns a function returning the next free `p:cNvPr` id
    */
-  static shapeIds(slide) {
+  static shapeIds(slide, taken = /* @__PURE__ */ new Set()) {
     let max = 0;
     for (const el of elements(slide, "p:cNvPr"))
       max = Math.max(max, Number(el.getAttribute("id") ?? "0") || 0);
-    return () => ++max;
+    return () => {
+      max++;
+      while (taken.has(String(max)))
+        max++;
+      return max;
+    };
   }
 };
 var partText = async (zip, part) => {
@@ -53240,7 +53247,7 @@ var setPlaceholder = (shape, action, source) => {
   }
   ph.removeAttribute("hasCustomPrompt");
 };
-var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
+var applyRelayout = async (pkg, part, slide, rels, steps, layouts, taken) => {
   const removed = [];
   const created = [];
   let layoutPart = null;
@@ -53287,7 +53294,8 @@ var applyRelayout = async (pkg, part, slide, rels, steps, layouts) => {
       const xfrm = transformOf(clone2);
       if (xfrm !== null)
         xfrm.parentNode?.removeChild(xfrm);
-      firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()));
+      const gone = /* @__PURE__ */ new Set([...taken, ...removed.flatMap((r) => elements(r, "p:cNvPr").map((c) => c.getAttribute("id") ?? ""))]);
+      firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide, gone)()));
       spTree.insertBefore(clone2, elements(spTree, "p:extLst").find((el) => el.parentNode === spTree) ?? null);
       created.push({ shape: clone2, layout: layoutPart });
     }
@@ -54589,7 +54597,7 @@ var goneIds = (slide, removed) => {
   return removed.flatMap((shape) => elements(shape, "p:cNvPr")).map((el) => el.getAttribute("id") ?? "").filter((id) => !present.has(id));
 };
 var bandShapes = (slide, type) => elements(slide, "p:sp").filter((sp) => firstElement(sp, "p:ph")?.getAttribute("type") === type);
-var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, content, lang, copies) => {
+var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, content, lang, copies, taken) => {
   const refs = [];
   const spTree = firstElement(slide, "p:spTree");
   if (spTree === null)
@@ -54613,7 +54621,7 @@ var setBandPlaceholder = async (pkg, part, slide, rels, layoutPart, type, conten
   if (source === void 0 || layoutPart === null)
     return { images: [], removed, refs, gone, clone: null };
   const clone2 = slide.importNode(source, true);
-  firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide)()));
+  firstElement(clone2, "p:cNvPr")?.setAttribute("id", String(PartAllocator.shapeIds(slide, /* @__PURE__ */ new Set([...taken, ...gone]))()));
   const txBody = firstElement(clone2, "p:txBody");
   if (typeof content === "string" && txBody !== null)
     setBodyText(txBody, content, false, lang, false, true);
@@ -54907,7 +54915,7 @@ var REPLAY = {
       references along, those it cloned get relationships of their own  */
   relayout: async (pass, step) => {
     const { pkg, part, slide, rels } = pass;
-    const done = await applyRelayout(pkg, part, slide, rels, [step.relayout], pass.work.layouts);
+    const done = await applyRelayout(pkg, part, slide, rels, [step.relayout], pass.work.layouts, pass.gone);
     pass.context = null;
     pass.relaid ??= { images: [], refs: /* @__PURE__ */ new Set() };
     for (const shape of done.removed) {
@@ -55051,7 +55059,8 @@ var REPLAY = {
       step.band,
       step.content,
       pass.work.lang,
-      pass.copies
+      pass.copies,
+      pass.gone
     );
     pass.bands.push(band);
     for (const id of band.refs)
