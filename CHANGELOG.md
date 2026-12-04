@@ -599,7 +599,9 @@
   headline explainer case -- a token moved along a connector to a box's
   edge, over the box's frame but beside its label, also when a later
   step hid it -- and `--strict` failed the apply. A move counts only when
-  the element stays (its last effect is no exit), and only over the text
+  the element stays (its last effect in the sequence that moves it is no
+  exit: another sequence's exit -- a button may never be clicked --
+  does not count), and only over the text
   itself: the box the text takes in its frame, estimated from its lines,
   font size, anchoring, alignment and margins (a placeholder's whole
   frame, its formats being inherited) -- the same in the plan-time check

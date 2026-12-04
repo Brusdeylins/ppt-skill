@@ -1244,8 +1244,10 @@ content area and guides); the op only says what happens per click.
   relative to the frame -- keep playing from the right place; a later
   one first crosses to the connector's start. The
   path follows the connector as it lies when the op applies -- place and
-  route first, explain last; `el.rm` of a connector a planned move
-  follows fails. A move is a motion path (`lineRight` with its own path).
+  route first, explain last; after moving a packet, a box or a
+  connector of a hop in a later apply, run the explainer again (`mode:
+  "replace"`: the paths an earlier apply drew do not follow); `el.rm`
+  of a connector a planned move follows fails. A move is a motion path (`lineRight` with its own path).
 - **`send`** (one or a list): `{ "el", "along": "Connector", "reverse"?,
   "arrive"?: "ripple" | "pulse" | "none", "ease"? }` carries a packet
   -- a pill with its text, a dot and its label grouped, any top-level
@@ -1351,8 +1353,10 @@ content area and guides); the op only says what happens per click.
   the send checks above, a step that animates nothing fail with
   `E_SCHEMA`. `W_ANIM_STATIC`
   warns when a hidden element (a packet too: its place) covers text or a move (by offsets or to
-  places) ends over text and the element stays (its last effect no
-  exit); where moves along a connector end the apply checks (the engine
+  places) ends over text and the element stays (its last effect in the
+  sequence that moves it no exit -- another sequence's exit, a button's
+  that may never be clicked, does not count); where moves along a
+  connector end the apply checks (the engine
   routes the connector: not under `--dry-run`). Text counts by the box
   it takes in its frame (estimated from its lines, font size, anchoring,
   alignment and margins; a placeholder's whole frame; a group's text by

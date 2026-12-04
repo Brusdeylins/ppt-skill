@@ -399,7 +399,8 @@ Options:
                     along a connector is checked by the apply, not on
                     --dry-run; under --strict it fails unwritten; over
                     the text itself, not a box's edge beside it, and
-                    not for an element a later step hides),
+                    not for an element a later step of its sequence
+                    hides),
                     W_ANIM_DROPPED (el.set text, slide.fill text or
                     el.set data left an element fewer paragraphs,
                     series or categories than its effects animate: the

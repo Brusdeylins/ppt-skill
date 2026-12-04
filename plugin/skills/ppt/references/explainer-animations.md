@@ -140,11 +140,15 @@ the box around it: a token ending on a box's edge beside its label (the
 end of a connector glued to the box) is fine -- also when the boxes are
 grouped (a group's text is its elements' texts) --, and a token a later step
 hides (`hide`, its last effect an exit) is not in the end picture at
-all. A move `along` a connector is checked when the apply runs (the
+all. The end picture is that of the sequence that moves the token: a
+`hide` in another sequence (a button's) does not take it out -- the
+button may never be clicked. A move `along` a connector is checked when the apply runs (the
 connector as routed), not under `--dry-run`; with `--strict` that apply
 fails and writes nothing -- let the token end beside the text (a last
 `to` move, a connector ending at a box's edge) or hide it in a later
-step.
+step. The check (and every path) holds for the slide as the explainer
+drew it: after moving a packet, a box or a connector of a hop in a
+later apply, run the explainer again with `mode: "replace"`.
 
 The op
 ------
@@ -193,7 +197,10 @@ The op
   element that end is glued to (at the end point when glued to
   nothing), `"pulse"` that element pulses (the end must be glued),
   `"none"`. The packet's frame never changes -- it is the label of its
-  hop in the static picture. The step's `highlight`s play when the
+  hop in the static picture. Its path is drawn from the slide as the
+  explainer finds it: after moving a packet, a box or a connector of a
+  hop in a later apply, run the explainer again with `mode: "replace"`
+  (the paths an earlier apply drew do not follow). The step's `highlight`s play when the
   packet arrives. A packet is hidden until its send and after it, and
   may be sent again later (from its connector's start each time). An
   element that is sent is ONLY sent: no `show`, `hide`, `move`,
@@ -226,8 +233,9 @@ The op
   it crosses from where it is to the start, its frame stays, so the
   other paths still play from the right place; a later one first crosses to the connector's start
   (through the box between two connectors). The path follows the connector as it lies when the op
-  applies: place and route first, explain last -- after moving boxes,
-  run the explainer again (`mode: "replace"`). One element or a list.
+  applies: place and route first, explain last -- after moving a packet,
+  a box or a connector of a hop in a later apply, run the explainer
+  again (`mode: "replace"`). One element or a list.
 - **`ease`** (on a move or a send, or `defaults.move.ease`): `"smooth"`
   -- the default, PowerPoint's smooth start and smooth end -- or
   `"linear"` (one speed, e.g. a conveyor).

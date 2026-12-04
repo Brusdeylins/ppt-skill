@@ -19812,7 +19812,8 @@ Options:
                     along a connector is checked by the apply, not on
                     --dry-run; under --strict it fails unwritten; over
                     the text itself, not a box's edge beside it, and
-                    not for an element a later step hides),
+                    not for an element a later step of its sequence
+                    hides),
                     W_ANIM_DROPPED (el.set text, slide.fill text or
                     el.set data left an element fewer paragraphs,
                     series or categories than its effects animate: the
@@ -55276,10 +55277,11 @@ var REPLAY = {
         offsets,
         step.label
       );
-      if (motion !== void 0)
-        pass.offsets.set(shape, offsets.get(shape));
-      if (motion?.kind === "along")
-        pass.along.set(shape, step.label);
+      if (motion?.kind === "along") {
+        const along = pass.along.get(shape) ?? { label: step.label, seqs: /* @__PURE__ */ new Set() };
+        pass.along.set(shape, along);
+        along.seqs.add(trigger ?? "main");
+      }
       for (const node2 of appendEffects(pass.slide, seq, effectSpecs(pass, { ...step, path: path11 }, shape, spid).map((spec) => ({ spec, group: 1 }))))
         pass.animRefs.push({ node: node2, shape: trigger !== null && node2.parentNode?.parentNode?.nodeName === "p:cond" ? trigger : shape });
     }
@@ -55445,7 +55447,6 @@ var editSlide = async (pkg, work) => {
     animRefs: [],
     cleared: [],
     effects: effectList(slide),
-    offsets: /* @__PURE__ */ new Map(),
     seqOffsets: /* @__PURE__ */ new Map(),
     along: /* @__PURE__ */ new Map()
   };
@@ -55483,12 +55484,19 @@ var editSlide = async (pkg, work) => {
     enter(slide, shape);
   const endsOverText = [];
   const timing = pass.along.size === 0 ? null : readTiming(slide);
-  const lastEffects = new Map((timing === null ? [] : [...timing.main, ...timing.triggers.flatMap((t) => t.effects)]).flatMap((e) => e.target === null || e.target.part !== null ? [] : [[e.target.spid, e.cls]]));
-  for (const [shape, element] of pass.along) {
-    const leaves = lastEffects.get(idOfShape(shape)) === "exit";
-    const covers = onSlide(slide, shape) && !leaves ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : [];
-    if (covers.length > 0)
-      endsOverText.push({ element, covers });
+  const effectsOf2 = (seq) => timing === null ? [] : seq === "main" ? timing.main : timing.triggers.find((t) => t.spid === idOfShape(seq))?.effects ?? [];
+  for (const [shape, { label, seqs }] of pass.along) {
+    if (!onSlide(slide, shape))
+      continue;
+    const spid = idOfShape(shape);
+    for (const seq of seqs) {
+      const last = effectsOf2(seq).findLast((e) => e.target !== null && e.target.spid === spid && e.target.part === null);
+      const covers = last?.cls === "exit" ? [] : coveredAtEnd(shape, pass.seqOffsets.get(seq)?.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass));
+      if (covers.length > 0) {
+        endsOverText.push({ element: label, covers });
+        break;
+      }
+    }
   }
   wireHyperlinks(pkg, part, slide, rels, work.links);
   setSlideVisibility(slide, entry.hidden);

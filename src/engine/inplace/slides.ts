@@ -21,7 +21,7 @@ import { inchToEmu, type Frame } from "../../core/model.js"
 import { BAND_TYPES, elementKey, keyPath, type AnimElement, type BandType, type PlannedAnimSeq, type PlannedAnimStep, type PlannedElement,
     type PlannedReplace, type SlidePlanEntry, type SlideStep, type StepOf } from "../../core/ops/registry.js"
 import { findEffect } from "../../core/anim/effects.js"
-import { appendEffects, readTiming, type EffectSpec, type SequenceRef } from "../timing.js"
+import { appendEffects, readTiming, type EffectSpec, type ReadEffect, type SequenceRef } from "../timing.js"
 import { writeTransition } from "../transition.js"
 import type { RichText, SchemeColor, ZOrder } from "../../schema/payloads.js"
 import { notesOwner, shapeIdsOf } from "../defects.js"
@@ -670,14 +670,13 @@ interface Pass {
     /**  the slide's effects before its steps (what a removal by position
          counts from)  */
     effects: EffectAt[]
-    /**  where the moves of anim.explain left the elements so far: the
-         last move of each (the end picture) and per sequence (the main
-         one, a trigger element's) -- a move continues its sequence's  */
-    offsets: Offsets
+    /**  where the moves of anim.explain left the elements so far, per
+         sequence (the main one, a trigger element's) -- a move continues
+         its sequence's; the end picture of each  */
     seqOffsets: Map<Element | "main", Offsets>
     /**  the elements a move took along a connector, with the move's
-         address of them  */
-    along: Map<Element, string>
+         address of them and the sequences it moved them in  */
+    along: Map<Element, { label: string, seqs: Set<Element | "main"> }>
 }
 
 /**  the error of an addressed shape the slide lacks  */
@@ -1046,10 +1045,11 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             const arrival = motion?.kind === "ripple" && motion.target !== null ? shapeOf(motion.target, "element a packet arrives at") : null
             const path = motion === undefined ? step.path : motionPath(motion, shape, connector, arrival, await slideSizeOf(pass.pkg),
                 offsets, step.label)
-            if (motion !== undefined)
-                pass.offsets.set(shape, offsets.get(shape) as Point)
-            if (motion?.kind === "along")
-                pass.along.set(shape, step.label)
+            if (motion?.kind === "along") {
+                const along = pass.along.get(shape) ?? { label: step.label, seqs: new Set<Element | "main">() }
+                pass.along.set(shape, along)
+                along.seqs.add(trigger ?? "main")
+            }
             /*  one step at a time: each written id belongs to its step's
                 shape, or to the trigger (a new sequence's condition)  */
             for (const node of appendEffects(pass.slide, seq, effectSpecs(pass, { ...step, path }, shape, spid)
@@ -1244,7 +1244,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
         swaps: [], charts: [], diagrams: [], shown: new Map(), relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
         notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
-        cleared: [], effects: effectList(slide), offsets: new Map(), seqOffsets: new Map(), along: new Map()
+        cleared: [], effects: effectList(slide), seqOffsets: new Map(), along: new Map()
     }
     for (const step of entry.steps)
         await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)
@@ -1293,18 +1293,28 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         enter(slide, shape)
 
     /*  the moves along connectors: where the element ends, by the routed
-        geometry the planner does not know -- unless it leaves the end
-        picture (its last effect is an exit)  */
+        geometry the planner does not know -- in the end picture of each
+        sequence that moved it (where that sequence's moves leave it),
+        unless it leaves that picture (the sequence's last effect of it is
+        an exit; another sequence's exit does not count: a button may
+        never be clicked)  */
     const endsOverText: SlideEdited["endsOverText"] = []
     const timing = pass.along.size === 0 ? null : readTiming(slide)
-    const lastEffects = new Map((timing === null ? [] : [ ...timing.main, ...timing.triggers.flatMap((t) => t.effects) ])
-        .flatMap((e) => e.target === null || e.target.part !== null ? [] : [ [ e.target.spid, e.cls ] as const ]))
-    for (const [ shape, element ] of pass.along) {
-        const leaves = lastEffects.get(idOfShape(shape)) === "exit"
-        const covers = onSlide(slide, shape) && !leaves
-            ? coveredAtEnd(shape, pass.offsets.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass)) : []
-        if (covers.length > 0)
-            endsOverText.push({ element, covers })
+    const effectsOf = (seq: Element | "main"): ReadEffect[] => timing === null ? [] : seq === "main" ? timing.main
+        : timing.triggers.find((t) => t.spid === idOfShape(seq))?.effects ?? []
+    for (const [ shape, { label, seqs } ] of pass.along) {
+        if (!onSlide(slide, shape))
+            continue
+        const spid = idOfShape(shape)
+        for (const seq of seqs) {
+            const last = effectsOf(seq).findLast((e) => e.target !== null && e.target.spid === spid && e.target.part === null)
+            const covers = last?.cls === "exit" ? []
+                : coveredAtEnd(shape, pass.seqOffsets.get(seq)?.get(shape) ?? { x: 0, y: 0 }, await inheritedOf(pass))
+            if (covers.length > 0) {
+                endsOverText.push({ element: label, covers })
+                break
+            }
+        }
     }
     wireHyperlinks(pkg, part, slide, rels, work.links)
     setSlideVisibility(slide, entry.hidden)

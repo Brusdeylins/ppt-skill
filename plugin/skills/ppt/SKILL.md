@@ -679,9 +679,10 @@ stay -- set an intro with `notes` before the op), `wait: s` continues
 without a click. The ring is a helper pptc adds off the slide
 (`PptcRipple`, `state` lists it): leave it alone; a `replace` explainer
 without rings removes it.
-Build elements first, the explainer last; after moving boxes run it
-again (`mode: "replace"` replaces its own expansion and its `[n]`
-paragraphs). Timeline vs Morph: `anim.explain` for things that appear,
+Build elements first, the explainer last; after moving a packet, a box
+or a connector of a hop in a later apply run it again (`mode:
+"replace"` replaces its own expansion and its `[n]` paragraphs; the
+paths an earlier apply drew do not follow). Timeline vs Morph: `anim.explain` for things that appear,
 light up, travel or leave on ONE picture; `slide.morph` when the picture
 itself changes (re-arrange, state change, zoom) -- a shape whose text
 changes morphs only as a `!!` pair. The STATIC picture (PDF, print) must
@@ -689,7 +690,8 @@ tell the story: every element that matters stays, `hide` only helpers
 (the token), the packets stand as labels of their hops, the explanation
 text holds every sentence; W_ANIM_STATIC flags a hidden element (a
 packet) over text or a move ending over text that stays (a token ending
-on a box's edge beside its label, or hidden later, is fine). Report per
+on a box's edge beside its label, or hidden later in its own sequence,
+is fine). Report per
 click what happens ("click 1: the request GET /product/42 travels from
 the browser to the load balancer, a ring marks its arrival; ...") and
 that it plays only in the slide show.
