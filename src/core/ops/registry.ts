@@ -166,10 +166,12 @@ export type PlannedAnimSeq = { kind: "main" } | { kind: "trigger", el: AnimEleme
 /**  one animation change of a slide, in op order: effects appended to a
      sequence (anim.add, anim.set), or effects removed -- a sequence's
      (all sequences' when `seq` is null), an element's (all when `target`
-     is null)  */
+     is null); with `nth` only the target's effects of the sequence at
+     these positions among its effects in the slide's input (0-based, in
+     sequence order: the rings of a packet an el.rm removes)  */
 export type PlannedAnim =
     | { action: "add", seq: PlannedAnimSeq, steps: PlannedAnimStep[] }
-    | { action: "clear", seq: PlannedAnimSeq | null, target: AnimElement | null, id?: number }
+    | { action: "clear", seq: PlannedAnimSeq | null, target: AnimElement | null, id?: number, nth?: number[] }
 
 /**  an element whose text or chart data an op sets, with the paragraphs,
      series and categories the document leaves it: at the end of the

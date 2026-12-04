@@ -534,7 +534,7 @@ const expectations = (states: SlideState[], renewed: Set<string>): SlideExpect[]
                 const seq = a.seq === null ? null : a.seq.kind === "main" ? "main" as const : a.seq.id ?? undefined
                 const target = a.target === null ? null : a.id ?? undefined
                 /*  a planned trigger or target has no effects of the source  */
-                return seq === undefined || target === undefined ? [] : [ { seq, target } ]
+                return seq === undefined || target === undefined ? [] : [ { seq, target, ...a.nth !== undefined && { nth: a.nth } } ]
             }), ...entry.trims.flatMap(({ target: _, id, ...beyond }) => id === undefined ? [] : [ { seq: null, target: id, beyond } ]) ]
         } },
         /*  the animations a repair of a dead or missing reference (an

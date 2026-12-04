@@ -644,6 +644,60 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("drops the rings an earlier apply wrote with their packet: the other packets' rings and the steps stay", async () => {
+        await apply(deck, [ packet, { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "roundRect", name: "Antwort",
+            frame: { x: 7.2, y: 3.4, w: 1.4, h: 0.3 }, text: "200 OK", fill: "accent3" } ] },
+        { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" }, highlight: { el: "Server" } },
+            { send: { el: "Antwort", along: "Query" } }, { send: { el: "Paket", along: "Req", reverse: true } }, { show: [ "DB" ] } ] },
+        { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [ { send: { el: "Paket", along: "Query" } } ] } ])
+        const rings = (steps: AnimStepInfo[]): number => steps.filter((s) => typeof s.target === "string" && s.target.startsWith("PptcRipple")).length
+        expect(rings((await animsOf(0)).main)).toBe(12)
+        /*  a later apply removes one packet: its sends and their rings
+            go, the other packet's ring and every other effect stay  */
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "Paket" } ])
+        const anims = await animsOf(0)
+        expect(short(anims.main)).toEqual([
+            "click emphasis:changeFillColor Server",
+            "click entrance:zoom Antwort", "with path:lineRight Antwort", "with exit:zoom Antwort",
+            "with entrance:appear PptcRipple", "with path:lineRight PptcRipple", "with emphasis:growShrink PptcRipple",
+            "with exit:fade PptcRipple", "with emphasis:changeFillColor Server",
+            "click entrance:fade DB" ])
+        /*  the trigger's sequence went with its only packet, its helper
+            with it; the main helper rings for the other packet  */
+        expect(anims.triggers).toEqual([])
+        expect((await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)).toEqual([ "PptcRipple" ])
+        expect(await verifyFile(deck)).toEqual([])
+        /*  the last packet goes: the helper goes with its last ring  */
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "Antwort" } ])
+        expect(short((await animsOf(0)).main)).toEqual([ "click emphasis:changeFillColor Server", "click emphasis:changeFillColor Server",
+            "click entrance:fade DB" ])
+        expect((await shapesOf(0)).some((sh) => sh.name.startsWith("PptcRipple"))).toBe(false)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("the content guard lets exactly the rings of a removed packet go", async () => {
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { send: { el: "Paket", along: "Req" } }, { send: { el: "Token", along: "Query" } } ] } ])
+        const part = (await stateOf(deck)).slides[0]?.part as string
+        const before = await JSZip.loadAsync(readFileSync(deck))
+        const source = await before.file(part)?.async("string") as string
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "Paket" } ])
+        const out = await (await JSZip.loadAsync(readFileSync(deck))).file(part)?.async("string") as string
+        const ringId = /<p:cNvPr id="(\d+)" name="PptcRipple"/.exec(source)?.[1] as string
+        const paketId = /<p:cNvPr id="(\d+)" name="Paket-/.exec(source)?.[1] as string
+        const check = async (xml: string, nth: number[]): Promise<string> => {
+            const zip = await JSZip.loadAsync(readFileSync(deck))
+            zip.file(part, xml)
+            return (await verifyContent(before, await JSZip.loadAsync(await zip.generateAsync({ type: "nodebuffer" })), [ { source: part,
+                label: "#0", notes: false, assets: "any", grow: { images: [], fallbacks: 0, charts: 0 },
+                timing: { adds: false, clears: [ { seq: "main", target: Number(ringId), nth } ] } } ])).blocked.join(" ")
+        }
+        expect(out).not.toContain(`spid="${paketId}"`)
+        expect(await check(out, [ 0, 1, 2, 3 ])).toBe("")
+        /*  the other packet's ring must stay  */
+        expect(await check(out, [ 0, 1, 2 ])).toMatch(/would change or go although no op removed it/)
+    })
+
     it("drops a send's ring with a group that holds its packet and its connector", async () => {
         expect(await errorOf([ packet, { op: "el.group", slide: "0", els: [ "Paket", "Req" ], name: "Hop" },
             { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: [ "Hop", "Paket" ], along: [ "Hop", "Req" ] } } ] },

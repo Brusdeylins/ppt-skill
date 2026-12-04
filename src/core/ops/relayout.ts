@@ -22,7 +22,7 @@ import { seedPlaceholderName, type Frame, type Layout, type Placeholder, type Pl
 import { blank, overlapObstacles } from "./elements.js"
 import { entryLayout } from "./fill-common.js"
 import { dropAnimsOf, removedBy } from "./anim-seq.js"
-import { dropIdleRippleHelpers } from "./ripple.js"
+import { dropIdleRippleHelpers, dropRingsOf } from "./ripple.js"
 import { planReroutes } from "./connectors.js"
 import { dropEdits, dropSteps, fileStep, slideAddrOf, type PlanContext, type PlannedRelayout, type RelayoutAction,
     type RelayoutPlan, type SlidePlanEntry } from "./registry.js"
@@ -270,6 +270,7 @@ export const planRelayout = (ctx: PlanContext, entry: SlidePlanEntry, layoutInde
             dropEdits(entry, slot.name)
             dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name)
             dropAnimsOf(entry, removedBy([ slot.name ], []))
+            dropRingsOf(ctx, entry, removedBy([ slot.name ], []))
             dropIdleRippleHelpers(ctx, entry)
             continue
         }

@@ -75,11 +75,13 @@ export interface SlideExpect {
          of a target shape id (null: every target), as anim.clear and
          anim.set replace name them; with `beyond` only its effects on
          the paragraphs, series and categories the target no longer has
-         (an op set its text or chart data). Absent: no animation op
+         (an op set its text or chart data), with `nth` only its effects
+         of the sequence at these positions among them (0-based, by their
+         first target: the rings of a removed packet). Absent: no animation op
          touches the slide -- no effect may appear or change. Either way
          an effect may go with its target or trigger shape, and every
          other effect keeps its XML, its sequence and its order  */
-    timing?: { adds: boolean, clears: { seq: "main" | number | null, target: number | null, beyond?: PartCounts }[] }
+    timing?: { adds: boolean, clears: { seq: "main" | number | null, target: number | null, beyond?: PartCounts, nth?: number[] }[] }
     /**  whether a repair of the slide's content (a reference to a missing
          relationship, a dead animation target, a duplicate shape id) may
          have changed its animations -- they are not compared then  */
@@ -457,9 +459,13 @@ export const changedTiming = (before: string, after: string, timing: SlideExpect
     if (was === null || now === null)
         return []
     const findings: string[] = []
+    /*  an effect's position among the effects of its sequence whose
+        first target is a shape  */
+    const nthOf = (e: EffectPrint, spid: string): number => was.effects.filter((x) => x.seq === e.seq && x.targets[0] === spid).indexOf(e)
     const cleared = (e: EffectPrint): boolean => (timing?.clears ?? []).some((c) =>
         (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target)))
-        && (c.beyond === undefined || e.parts.some((t) => t.spid === String(c.target) && partBeyond(t.part, c.beyond as PartCounts))))
+        && (c.beyond === undefined || e.parts.some((t) => t.spid === String(c.target) && partBeyond(t.part, c.beyond as PartCounts)))
+        && (c.nth === undefined || c.nth.includes(nthOf(e, String(c.target)))))
     const stays = (e: EffectPrint): boolean => e.targets.every((id) => now.ids.has(id)) && (e.seq === "main" || now.ids.has(e.seq))
         && !cleared(e)
     const kept = was.effects.filter(stays)

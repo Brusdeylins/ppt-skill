@@ -21,7 +21,7 @@ import { addressPath, addressText, candidates, descendantsOf, editableShapes, li
     type Found } from "./address.js"
 import { planGlue, planUnglue } from "./connectors.js"
 import { dropAnimsOf, removedBy } from "./anim-seq.js"
-import { dropIdleRippleHelpers } from "./ripple.js"
+import { dropIdleRippleHelpers, dropRingsOf } from "./ripple.js"
 
 export { existingShapes }
 import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
@@ -667,6 +667,7 @@ const removeElements = (ctx: PlanContext, entry: SlidePlanEntry, shapes: ShapeIn
     /*  the effects of what goes, and the sequences it triggers -- a
         packet's rings along  */
     dropAnimsOf(entry, removedBy([ ...keys, ...formed ], planned))
+    dropRingsOf(ctx, entry, removedBy([ ...keys, ...formed ], planned))
     dropSteps(entry, (s) => (s.kind === "add" && planned.includes(s.element))
         || ((s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && planned.includes(s.target))
         || (s.kind === "group" && formed.includes(s.group.key))

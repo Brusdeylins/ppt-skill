@@ -122,9 +122,12 @@
   reused. `el.rm` of a connector a planned send follows fails at plan
   time (`E_SCHEMA`, as for a move); one of the element a ring arrives
   at lets the ring play at the connector's end point. A send's arrival
-  belongs to it: `el.rm` of the packet (or a group holding it) in the
-  same document takes its ring and pulse along, and a ring helper left
-  without rings goes -- so after `anim.clear`, `anim.set` `replace` and
+  belongs to it: `el.rm` of the packet (or a group holding it) takes
+  its rings along -- also those an earlier apply wrote, read back as the
+  ring directly after its send, removed by their positions among the
+  helper's effects (content guard `nth`) -- and its pulse arrivals of
+  the same document, and a ring helper left without rings goes -- so
+  after `anim.clear`, `anim.set` `replace` and
   `el.rm` of its trigger (also in a later apply); a trigger renamed
   since keeps its one helper (the next explainer on the new name renames
   it), and a new element under the old name gets a helper of its own

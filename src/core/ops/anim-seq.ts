@@ -107,6 +107,9 @@ export interface SeqEffect {
     /**  a transparency emphasis: whether it dims its element (an amount
          above 0) or makes it opaque again (0)  */
     dim?: boolean
+    /**  an effect of the slide's input: its position among its element's
+         effects of its sequence there (0-based)  */
+    input?: number
 }
 
 /**  where a motion path leaves its element: the end of its path, an
@@ -209,6 +212,13 @@ const inputEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string
         return []
     const sequences = [ { seq: "main" as const, steps: anims.main },
         ...anims.triggers.map((t) => ({ seq: elementKey(addressPath(t.click)), steps: t.steps })) ]
+    const positions = new Map<string, number>()
+    const position = (e: SeqEffect): SeqEffect => {
+        const key = `${String(e.seq)}\u0000${String(e.el)}`
+        const n = positions.get(key) ?? 0
+        positions.set(key, n + 1)
+        return { ...e, input: n }
+    }
     return sequences.flatMap(({ seq, steps }) => steps.flatMap((step): SeqEffect[] => {
         const target = step.target
         const el = elementKey(addressPath(typeof target === "string" || Array.isArray(target) ? target : target.el))
@@ -219,7 +229,7 @@ const inputEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string
             rewind: step.rewind === true, autoReverse: step.autoReverse === true }) : undefined
         const dim = step.type === "emphasis" && step.effect === "transparency" && part === null ? (step.amount ?? 50) > 0 : undefined
         return effectsOf({ seq, el, type: step.type, effect: step.effect, start: step.start, label: found.get(el)?.label ?? el,
-            ...move !== undefined && { move }, ...dim !== undefined && { dim } }, part, text === null ? null : text.split("\n"))
+            ...move !== undefined && { move }, ...dim !== undefined && { dim } }, part, text === null ? null : text.split("\n")).map(position)
     }))
 }
 
@@ -239,8 +249,11 @@ export const sequenceEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: 
         && (typeof e.seq !== "string" || e.seq === "main" || !entry.removed(e.seq)))
     const seqOf = (seq: PlannedAnimSeq): AnimElement | "main" => seq.kind === "main" ? "main" : seq.el
     for (const anim of entry.anims)
-        if (anim.action === "clear")
-            effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)))
+        if (anim.action === "clear") {
+            const nth = anim.nth
+            effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)
+                && (nth === undefined || (e.input !== undefined && nth.includes(e.input)))))
+        }
         else {
             const seq = seqOf(anim.seq)
             const added = anim.steps.flatMap((st) => {

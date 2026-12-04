@@ -1270,12 +1270,18 @@ content area and guides); the op only says what happens per click.
   `el.rm` of a connector a planned send follows fails (`E_SCHEMA`, as
   for a move); `el.rm` of the element a ring arrives at lets the ring
   play at the connector's end point. A send's arrival belongs to it:
-  `el.rm` of the packet (or of a group holding it) takes its ring and
-  pulse along, and a ring helper left without rings goes too (as with a
-  `replace` explainer without rings) -- in the same document; the rings
-  of an explainer an earlier apply wrote are not tied to their packet
-  in the file: after `el.rm` of such a packet run the explainer again
-  (`replace`).
+  `el.rm` of the packet (or of a group holding it) takes its rings
+  along, and a ring helper left without rings goes too (as with a
+  `replace` explainer without rings). The rings an earlier apply wrote
+  go too: read back, a ring belongs to the send it directly follows in
+  its click group (the packet's entrance, path and exit, then the
+  helper's appearance, jump, growth and fade -- as pptc writes them),
+  and exactly those effects of the helper go (the content guard lets
+  them go by their positions among the helper's effects). A `pulse`
+  arrival goes with its packet in the same document; one an earlier
+  apply wrote stays (read back it is a highlight pulse of that step:
+  the box still pulses -- run the explainer again with `replace` to
+  drop it).
 - **The ring helper.** PowerPoint cannot draw a ring out of nothing, so
   pptc adds ONE helper element per sequence that needs it: a circle of
   0.3 in, no fill, a 3 pt line in the full `defaults.send.ripple.color`

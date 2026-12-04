@@ -32,7 +32,8 @@ import { digestBytes, type PictureShown } from "../guard.js"
 import { HLINK_ATTR, notesListStyle, placeholderListStyle, setBodyText, setDateField, setShapeText, type ListStyle } from "../text.js"
 import { NS_A, NS_P, NS_R, childrenOf, elements, firstElement, paragraphText, parseXml, relRefs, xmlEscape } from "../xml.js"
 import type { Package } from "./package.js"
-import { clearAnimations, dropAnimations, removeShape, repairContent, repairRels, trimAnimations, type Repair } from "./repair.js"
+import { clearAnimations, clearNth, dropAnimations, effectList, removeShape, repairContent, repairRels, trimAnimations, type EffectAt,
+    type Repair } from "./repair.js"
 import type { Generated } from "./transplant.js"
 import { applyEdit, replaceExisting, replaceInSmartArt, replaceNotes, type ImageSwap } from "./edits.js"
 import { applyRelayout } from "./relayout.js"
@@ -666,6 +667,9 @@ interface Pass {
     /**  relationship ids the effects an animation step removed referenced
          (a sound): they go unless still referenced  */
     cleared: string[]
+    /**  the slide's effects before its steps (what a removal by position
+         counts from)  */
+    effects: EffectAt[]
     /**  where the moves of anim.explain left the elements so far: the
          last move of each (the end picture) and per sequence (the main
          one, a trigger element's) -- a move continues its sequence's  */
@@ -1023,7 +1027,9 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             : { kind: "trigger", spid: idOfShape(shapeOf(seq.el, `trigger element '${seq.label}'`)) }
         if (anim.action === "clear") {
             const spid = anim.target === null ? null : idOfShape(shapeOf(anim.target, "element to clear the animations of"))
-            pass.cleared.push(...clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid))
+            pass.cleared.push(...anim.nth !== undefined && anim.seq !== null && spid !== null
+                ? clearNth(pass.slide, pass.effects, seqOf(anim.seq), spid, anim.nth)
+                : clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid))
             return
         }
         const seq = seqOf(anim.seq)
@@ -1238,7 +1244,7 @@ export const editSlide = async (pkg: Package, work: SlideWork): Promise<SlideEdi
         images: new Set(pkg.targets(part, rels).filter((t) => t.kind === "image").map((t) => t.id)),
         swaps: [], charts: [], diagrams: [], shown: new Map(), relaid: null, bands: [], copies: new Map(), replaced: [], runImages: false,
         notesReplaces: [], notesSet: false, placed: null, context: null, renamed: new Map(), animRefs: [],
-        cleared: [], offsets: new Map(), seqOffsets: new Map(), along: new Map()
+        cleared: [], effects: effectList(slide), offsets: new Map(), seqOffsets: new Map(), along: new Map()
     }
     for (const step of entry.steps)
         await (REPLAY[step.kind] as StepHandler<SlideStep["kind"]>)(pass, step)

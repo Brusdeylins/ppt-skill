@@ -19580,7 +19580,8 @@ fill, a sent element in any other action, a "pulse" arrival at an end
 glued to nothing fail at plan time (E_SCHEMA); el.rm of a connector a
 planned move or send follows fails (an element a ring arrives at may
 go: the ring plays at the connector's end then; el.rm of a packet
-takes its ring and pulse along; a ring helper left without rings goes
+takes its rings along -- an earlier apply's too -- and its pulse
+arrivals of the same document; a ring helper left without rings goes
 -- also after anim.clear, anim.set "replace" or el.rm of its trigger --,
 a renamed trigger's helper is renamed by its next explainer). 'state'
 reads the expansion back as the normal list (the ring helper's effects
@@ -42705,6 +42706,13 @@ var inputEffects = (ctx, entry, found) => {
     { seq: "main", steps: anims.main },
     ...anims.triggers.map((t) => ({ seq: elementKey(addressPath(t.click)), steps: t.steps }))
   ];
+  const positions = /* @__PURE__ */ new Map();
+  const position = (e) => {
+    const key = `${String(e.seq)}\0${String(e.el)}`;
+    const n = positions.get(key) ?? 0;
+    positions.set(key, n + 1);
+    return { ...e, input: n };
+  };
   return sequences2.flatMap(({ seq, steps }) => steps.flatMap((step) => {
     const target = step.target;
     const el = elementKey(addressPath(typeof target === "string" || Array.isArray(target) ? target : target.el));
@@ -42727,16 +42735,17 @@ var inputEffects = (ctx, entry, found) => {
       label: found.get(el)?.label ?? el,
       ...move !== void 0 && { move },
       ...dim !== void 0 && { dim }
-    }, part, text === null ? null : text.split("\n"));
+    }, part, text === null ? null : text.split("\n")).map(position);
   }));
 };
 var sequenceEffects = (ctx, entry, found) => {
   let effects = inputEffects(ctx, entry, found).filter((e) => (typeof e.el !== "string" || !entry.removed(e.el)) && (typeof e.seq !== "string" || e.seq === "main" || !entry.removed(e.seq)));
   const seqOf = (seq) => seq.kind === "main" ? "main" : seq.el;
   for (const anim of entry.anims)
-    if (anim.action === "clear")
-      effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el)));
-    else {
+    if (anim.action === "clear") {
+      const nth = anim.nth;
+      effects = effects.filter((e) => !((anim.seq === null || seqOf(anim.seq) === e.seq) && (anim.target === null || anim.target === e.el) && (nth === void 0 || e.input !== void 0 && nth.includes(e.input))));
+    } else {
       const seq = seqOf(anim.seq);
       const added = anim.steps.flatMap((st) => {
         const move = st.type !== "path" || st.part !== null ? void 0 : st.motion !== void 0 ? "drawn" : moveEnd(st);
@@ -42883,6 +42892,29 @@ var dropIdleRippleHelpers = (ctx, entry) => {
   const effects = slideEffects(ctx, entry);
   for (const helper of helpers.filter((h) => !effects.some((e) => e.el === h.el)))
     dropHelper(entry, helper);
+};
+var dropRingsOf = (ctx, entry, gone) => {
+  const helpers = rippleHelpers(ctx, entry).filter((h) => typeof h.el === "string");
+  if (helpers.length === 0)
+    return;
+  const effects = slideEffects(ctx, entry);
+  const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
+  for (const seq of [...new Set(effects.map((e) => e.seq))]) {
+    const sends = sendsOf(effects.filter((e) => e.seq === seq));
+    for (const helper of helpers) {
+      const nth = [...sends].flatMap(([e, send]) => send.ring && e.el === helper.el && e.input !== void 0 && gone(send.packet) ? [e.input] : []);
+      const trigger = typeof seq === "string" && seq !== "main" ? found.get(seq) : void 0;
+      if (nth.length === 0 || seq !== "main" && trigger === void 0)
+        continue;
+      const id = helper.found !== null && helper.found.shape.id > 0 ? { id: helper.found.shape.id } : {};
+      fileStep(entry, { kind: "anim", anim: { action: "clear", seq: trigger === void 0 ? { kind: "main" } : {
+        kind: "trigger",
+        el: trigger.key,
+        ...trigger.shape.id > 0 && { id: trigger.shape.id },
+        label: trigger.label
+      }, target: helper.el, ...id, nth } });
+    }
+  }
 };
 
 // src/core/describe/position.ts
@@ -43520,6 +43552,7 @@ var removeElements = (ctx, entry, shapes, found, cancel, top) => {
   const gone = (m) => typeof m === "string" ? keys.some((k) => keyWithin(m, k)) : planned.includes(m);
   planUnglue(ctx, entry, { keys: [...keys, ...formed], planned }, slideAddrOf(ctx, entry));
   dropAnimsOf(entry, removedBy([...keys, ...formed], planned));
+  dropRingsOf(ctx, entry, removedBy([...keys, ...formed], planned));
   dropSteps(entry, (s) => s.kind === "add" && planned.includes(s.element) || (s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && planned.includes(s.target) || s.kind === "group" && formed.includes(s.group.key) || s.kind === "ungroup" && (gone(s.target) || formed.some((g) => liesIn(entry, shapes, s.target, g))));
   for (const key of formed)
     dropEdits(entry, key);
@@ -43805,6 +43838,7 @@ var planRelayout = (ctx, entry, layoutIndex) => {
       dropEdits(entry, slot.name);
       dropSteps(entry, (s) => s.kind === "fill" && s.fill.phName === slot.name);
       dropAnimsOf(entry, removedBy([slot.name], []));
+      dropRingsOf(ctx, entry, removedBy([slot.name], []));
       dropIdleRippleHelpers(ctx, entry);
       continue;
     }
@@ -50003,7 +50037,8 @@ var changedTiming = (before, after, timing) => {
   if (was === null || now === null)
     return [];
   const findings = [];
-  const cleared = (e) => (timing?.clears ?? []).some((c) => (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target))) && (c.beyond === void 0 || e.parts.some((t) => t.spid === String(c.target) && partBeyond(t.part, c.beyond))));
+  const nthOf = (e, spid) => was.effects.filter((x) => x.seq === e.seq && x.targets[0] === spid).indexOf(e);
+  const cleared = (e) => (timing?.clears ?? []).some((c) => (c.seq === null || String(c.seq) === e.seq) && (c.target === null || e.targets.includes(String(c.target))) && (c.beyond === void 0 || e.parts.some((t) => t.spid === String(c.target) && partBeyond(t.part, c.beyond))) && (c.nth === void 0 || c.nth.includes(nthOf(e, String(c.target)))));
   const stays = (e) => e.targets.every((id) => now.ids.has(id)) && (e.seq === "main" || now.ids.has(e.seq)) && !cleared(e);
   const kept = was.effects.filter(stays);
   for (const seq of [...new Set(kept.map((e) => e.seq))]) {
@@ -51276,6 +51311,17 @@ var clearAnimations = (slide, seq, spid) => {
     else
       units.push(...elements(s.cTn, "p:par").filter((par) => isEffect(par) && (spid === null || elements(par, "p:spTgt").some((t) => t.getAttribute("spid") === spid))));
   }
+  return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value));
+};
+var effectList = (slide) => {
+  const timing = timingOf(slide);
+  return timing === null ? [] : sequences(timing).flatMap(({ cTn, trigger }) => elements(cTn, "p:par").filter(isEffect).map((par) => ({ seq: trigger, spid: elements(par, "p:spTgt")[0]?.getAttribute("spid") ?? null, par })));
+};
+var clearNth = (slide, list, seq, spid, nth) => {
+  const timing = timingOf(slide);
+  if (timing === null)
+    return [];
+  const units = list.filter((e) => e.spid === spid && (seq.kind === "main" ? e.seq === null : e.seq === seq.spid)).filter((_, k) => nth.includes(k)).map((e) => e.par);
   return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value));
 };
 var trimAnimations = (slide, spid, counts) => {
@@ -55193,7 +55239,7 @@ var REPLAY = {
     const seqOf = (seq2) => seq2.kind === "main" ? seq2 : { kind: "trigger", spid: idOfShape(shapeOf3(seq2.el, `trigger element '${seq2.label}'`)) };
     if (anim.action === "clear") {
       const spid = anim.target === null ? null : idOfShape(shapeOf3(anim.target, "element to clear the animations of"));
-      pass.cleared.push(...clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid));
+      pass.cleared.push(...anim.nth !== void 0 && anim.seq !== null && spid !== null ? clearNth(pass.slide, pass.effects, seqOf(anim.seq), spid, anim.nth) : clearAnimations(pass.slide, anim.seq === null ? null : seqOf(anim.seq), spid));
       return;
     }
     const seq = seqOf(anim.seq);
@@ -55383,6 +55429,7 @@ var editSlide = async (pkg, work) => {
     renamed: /* @__PURE__ */ new Map(),
     animRefs: [],
     cleared: [],
+    effects: effectList(slide),
     offsets: /* @__PURE__ */ new Map(),
     seqOffsets: /* @__PURE__ */ new Map(),
     along: /* @__PURE__ */ new Map()
@@ -61499,7 +61546,7 @@ var expectations = (states, renewed) => states.map(({
         return [];
       const seq = a.seq === null ? null : a.seq.kind === "main" ? "main" : a.seq.id ?? void 0;
       const target = a.target === null ? null : a.id ?? void 0;
-      return seq === void 0 || target === void 0 ? [] : [{ seq, target }];
+      return seq === void 0 || target === void 0 ? [] : [{ seq, target, ...a.nth !== void 0 && { nth: a.nth } }];
     }), ...entry.trims.flatMap(({ target: _, id, ...beyond2 }) => id === void 0 ? [] : [{ seq: null, target: id, beyond: beyond2 }])]
   } },
   /*  the animations a repair of a dead or missing reference (an

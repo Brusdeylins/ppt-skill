@@ -15,10 +15,10 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { AnimSequence } from "../../schema/payloads.js"
-import { dropEdits, dropSteps, fileStep, type PlanContext, type PlannedAnimSeq, type PlannedElement,
+import { dropEdits, dropSteps, fileStep, type AnimElement, type PlanContext, type PlannedAnimSeq, type PlannedElement,
     type SlidePlanEntry } from "./registry.js"
 import { addressText, allElements, editableShapes, plannedOf, siblings, topPlanned } from "./address.js"
-import { dropAnimsOf, sequenceEffects, type AnimResolved, type SeqEffect } from "./anim-seq.js"
+import { dropAnimsOf, sendsOf, sequenceEffects, type AnimResolved, type SeqEffect } from "./anim-seq.js"
 
 /**  the arrival ring: a circle of 0.3 in with a 3 pt line (accent2, no
      tint) that jumps to the arrival in 0.01 s, then grows to 400 % in
@@ -237,4 +237,39 @@ export const dropIdleRippleHelpers = (ctx: PlanContext, entry: SlidePlanEntry): 
     const effects = slideEffects(ctx, entry)
     for (const helper of helpers.filter((h) => !effects.some((e) => e.el === h.el)))
         dropHelper(entry, helper)
+}
+
+/**
+ *  Remove the arrival rings an earlier apply wrote of the packets an
+ *  el.rm removes: in the slide's input a ring belongs to the send it
+ *  directly follows (anim-seq `sendsOf`), so the helper's effects of
+ *  those rings go by their positions among its effects of the sequence
+ *  (the packets' own effects go with them; the rings planned in the
+ *  document go with their packet by `PlannedAnimStep.of`). Call it
+ *  before the removals are filed: the sends are read from the effects
+ *  as the document leaves them so far.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ *  @param gone - whether an element is removed
+ */
+export const dropRingsOf = (ctx: PlanContext, entry: SlidePlanEntry, gone: (el: AnimElement) => boolean): void => {
+    const helpers = rippleHelpers(ctx, entry).filter((h) => typeof h.el === "string")
+    if (helpers.length === 0)
+        return
+    const effects = slideEffects(ctx, entry)
+    const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
+    for (const seq of [ ...new Set(effects.map((e) => e.seq)) ]) {
+        const sends = sendsOf(effects.filter((e) => e.seq === seq))
+        for (const helper of helpers) {
+            const nth = [ ...sends ].flatMap(([ e, send ]) => send.ring && e.el === helper.el && e.input !== undefined && gone(send.packet)
+                ? [ e.input ] : [])
+            const trigger = typeof seq === "string" && seq !== "main" ? found.get(seq) : undefined
+            if (nth.length === 0 || (seq !== "main" && trigger === undefined))
+                continue
+            const id = helper.found !== null && helper.found.shape.id > 0 ? { id: helper.found.shape.id } : {}
+            fileStep(entry, { kind: "anim", anim: { action: "clear", seq: trigger === undefined ? { kind: "main" } : { kind: "trigger",
+                el: trigger.key, ...trigger.shape.id > 0 && { id: trigger.shape.id }, label: trigger.label }, target: helper.el, ...id, nth } })
+        }
+    }
 }

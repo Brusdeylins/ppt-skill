@@ -295,9 +295,10 @@ Errors
   connector an explainer of the same document moves or sends along
   (remove that step first). An `el.rm` of the element a ring arrives at
   keeps the ring: it plays at the connector's end point then. An `el.rm`
-  of a packet in the same document takes its ring and pulse along (and
-  the ring helper when no ring is left); after removing a packet an
-  earlier apply sent, run the explainer again (`replace`).
+  of a packet takes its rings along -- those an earlier apply wrote too
+  -- and the ring helper when no ring is left; its `pulse` arrivals go
+  along in the same document (one an earlier apply wrote stays: the box
+  still pulses -- run the explainer again with `replace` to drop it).
 - `W_ANIM_STATIC` -- see above. `W_MORPH_UNMATCHED` (with `slide.morph`)
   -- an element meant to morph has no partner on the slide before: it
   fades instead; give both the same `!!name` (`el.set rename`).

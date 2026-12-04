@@ -232,6 +232,52 @@ export const clearAnimations = (slide: Document, seq: SequenceRef | null, spid: 
     return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value))
 }
 
+/**  one effect of a slide's timing: its sequence (the trigger's shape
+     id, null: the main sequence), the shape id of its first target, its
+     `p:par`  */
+export interface EffectAt {
+    seq: string | null
+    spid: string | null
+    par: Element
+}
+
+/**
+ *  The effects of a slide's sequences in order (as the content guard
+ *  lists them), for removals by position among a shape's effects of a
+ *  sequence (`clearNth`): taken before the slide's steps change them.
+ *
+ *  @param slide - the slide DOM
+ *  @returns the effects
+ */
+export const effectList = (slide: Document): EffectAt[] => {
+    const timing = timingOf(slide)
+    return timing === null ? [] : sequences(timing).flatMap(({ cTn, trigger }) => elements(cTn, "p:par").filter(isEffect)
+        .map((par) => ({ seq: trigger, spid: elements(par, "p:spTgt")[0]?.getAttribute("spid") ?? null, par })))
+}
+
+/**
+ *  Remove effects of a shape in one sequence by their positions among its
+ *  effects there in a list taken before (`effectList`: the slide's input)
+ *  -- those still on the slide; the groups and sequences left empty go,
+ *  the build entries no effect keeps, the timing when nothing is left of
+ *  it; every other node keeps its bytes.
+ *
+ *  @param slide - the slide DOM (edited in place)
+ *  @param list - the effects as listed before
+ *  @param seq - the sequence
+ *  @param spid - the shape id of the effects' (first) target
+ *  @param nth - the positions (0-based)
+ *  @returns the relationship ids the removed effects referenced (a sound)
+ */
+export const clearNth = (slide: Document, list: EffectAt[], seq: SequenceRef, spid: string, nth: number[]): string[] => {
+    const timing = timingOf(slide)
+    if (timing === null)
+        return []
+    const units = list.filter((e) => e.spid === spid && (seq.kind === "main" ? e.seq === null : e.seq === seq.spid))
+        .filter((_, k) => nth.includes(k)).map((e) => e.par)
+    return removeAnimations(timing, units, () => false).flatMap((el) => relRefs(el).map((ref) => ref.attr.value))
+}
+
 /**
  *  Remove the effects on parts of a shape it no longer has (an op set its
  *  text or chart data): an effect on a paragraph range reaching past its
