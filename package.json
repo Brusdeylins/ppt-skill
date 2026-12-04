@@ -37,7 +37,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "plugin:sync": "npm run build && cp dst/pptc.mjs plugin/skills/ppt/scripts/pptc.mjs && node scripts/sync-versions.mjs",
+    "plugin:sync": "npm run build && node scripts/plugin-sync.mjs",
     "skill:zip": "npm run plugin:sync && node scripts/skill-zip.mjs",
     "test": "vitest run",
     "lint": "eslint src test && tsc --noEmit",

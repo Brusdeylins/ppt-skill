@@ -702,6 +702,10 @@
   `anim.explain` `replace` and `slide.morph` manage them; README,
   `SKILL.md`, `references/explainer-animations.md` and `pptc help anim`
   say so.
+- **Build: `plugin:sync` on Windows.** The npm script copied the bundle
+  into the skill with `cp`; `scripts/plugin-sync.mjs` copies it with
+  node's own file functions now (keeping the file's mode) and writes
+  the `VERSION` files, on Windows as on macOS and Linux.
 
 ## 1.2.0
 
