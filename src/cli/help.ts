@@ -708,7 +708,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                W_ELEMENT_OVERLAP obstacles: text placeholders, the footer
                  band, textboxes/shapes with text, tables, charts and
                  groups (by their elements with text; as the document's
-                 el.group/el.ungroup leave them) -- never pictures,
+                 el.group/el.ungroup leave them; a group's element moved
+                 by el.set: its group's other elements) -- never pictures,
                  picture placeholders, lines, prompt boxes or
                  textboxes/shapes without text (a panel, also in later
                  applies); a panel el.set gives text (not at the back)

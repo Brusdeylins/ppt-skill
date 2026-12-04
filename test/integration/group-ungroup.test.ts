@@ -362,6 +362,28 @@ describe("the overlap lint on groups (W_ELEMENT_OVERLAP)", () => {
         await apply(deck, [ ungroup("0") ])
         expect(covers(await apply(deck, [ lower("0") ]))).toEqual([])
     })
+
+    it("places a child given a frame after its group moved where the frame says, one given before with the group", async () => {
+        /*  the warnings of the added element (the moved group covers Box)  */
+        const dry = async (ops: unknown[]): Promise<unknown[]> =>
+            ((await executeOps(deck, { ops } as never, { ...OPTS, dryRun: true })).warnings as { element?: string }[])
+                .filter((w) => w.element === "X")
+        const move = { op: "el.set", slide: "0", name: "Gruppe", frame: { x: 5 } }
+        const place = { op: "el.set", slide: "0", name: [ "Gruppe", "Kind A" ], frame: { x: 1, y: 5.6 } }
+        const add = (x: number): unknown => ({ op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name: "X",
+            frame: { x, y: 5.7, w: 0.8, h: 0.5 }, text: "x" } ] })
+        /*  after: Kind A lies at 1,5.6; before: the group takes it to 5,5.6  */
+        expect(covers(await dry([ move, place, add(1.1) ]))).toEqual([ "Gruppe" ])
+        expect(covers(await dry([ move, place, add(5.1) ]))).toEqual([])
+        expect(covers(await dry([ place, move, add(5.1) ]))).toEqual([ "Gruppe" ])
+        expect(covers(await dry([ place, move, add(1.1) ]))).toEqual([])
+    })
+
+    it("lints a child moved onto the text of an element of its group, not onto its own place", async () => {
+        const set = (frame: unknown): unknown[] => [ { op: "el.set", slide: "0", name: [ "Gruppe", "Kind A" ], frame } ]
+        expect(covers(await apply(deck, set({ x: 1.05 })))).toEqual([])
+        expect(covers(await apply(deck, set({ x: 2.9, y: 1.1 })))).toEqual([ "Gruppe / Kind B" ])
+    })
 })
 
 describe("regroup guard", () => {

@@ -20109,7 +20109,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                W_ELEMENT_OVERLAP obstacles: text placeholders, the footer
                  band, textboxes/shapes with text, tables, charts and
                  groups (by their elements with text; as the document's
-                 el.group/el.ungroup leave them) -- never pictures,
+                 el.group/el.ungroup leave them; a group's element moved
+                 by el.set: its group's other elements) -- never pictures,
                  picture placeholders, lines, prompt boxes or
                  textboxes/shapes without text (a panel, also in later
                  applies); a panel el.set gives text (not at the back)
@@ -44107,42 +44108,65 @@ var showsText = (entry, found) => {
   return sh.placeholderKind !== "picture" && sh.type !== "picture" && sh.type !== "connector" && !found.name.startsWith(PROMPT_BOX_PREFIX) && !textless(entry, { ...sh, name: found.key });
 };
 var plannedShowsText = (planned) => !plainPanel(planned.spec) && planned.spec.type !== "image" && planned.spec.type !== "connector" && !(planned.name ?? "").startsWith(PROMPT_BOX_PREFIX);
-var textParts = (entry, shapes, group, frame) => {
+var frameInGroups = (entry, chain) => {
+  const now = chain.map((link) => link.frame);
+  for (const edit of entry.edits) {
+    const at = chain.findIndex((link) => link.key !== null && link.key === edit.name);
+    const patch = edit.set.frame;
+    if (at < 0 || patch === void 0)
+      continue;
+    const from = now[at] ?? null;
+    const base = from ?? { x: patch.x ?? 0, y: patch.y ?? 0, w: patch.w ?? 0, h: patch.h ?? 0 };
+    const to = {
+      x: patch.x ?? base.x,
+      y: patch.y ?? base.y,
+      w: patch.w ?? base.w,
+      h: patch.h ?? base.h,
+      ...(patch.rotation ?? base.rotation) !== void 0 && { rotation: patch.rotation ?? base.rotation }
+    };
+    if (from !== null && from.w !== 0 && from.h !== 0)
+      for (let k = at + 1; k < now.length; k++) {
+        const f2 = now[k] ?? null;
+        if (f2 !== null)
+          now[k] = {
+            ...f2,
+            x: to.x + (f2.x - from.x) * to.w / from.w,
+            y: to.y + (f2.y - from.y) * to.h / from.h,
+            w: f2.w * to.w / from.w,
+            h: f2.h * to.h / from.h
+          };
+      }
+    now[at] = to;
+  }
+  const f = now.at(-1) ?? null;
+  return f === null || f.w === 0 || f.h === 0 ? null : f.rotation === void 0 ? f : rotatedBox(f);
+};
+var textParts = (entry, shapes, group, frame, outer = []) => {
   const read = group.shape.frame;
   const moved = read !== null && (read.x !== frame.x || read.y !== frame.y || read.w !== frame.w || read.h !== frame.h);
   if (moved && ((group.shape.rotation ?? 0) !== 0 || group.shape.flipH === true || group.shape.flipV === true || read.w === 0 || read.h === 0))
     return null;
-  const map2 = (f) => read === null || !moved ? f : {
-    x: frame.x + (f.x - read.x) * frame.w / read.w,
-    y: frame.y + (f.y - read.y) * frame.h / read.h,
-    w: f.w * frame.w / read.w,
-    h: f.h * frame.h / read.h
-  };
+  const chain = [...outer, { key: group.key, frame: read }];
   const parts = [];
   for (const child of siblings(entry, shapes, group)) {
     const planned = plannedOf(child);
     if (planned !== null) {
       const f2 = specFrame(planned.spec);
-      if (f2 !== null && plannedShowsText(planned))
-        parts.push({ element: planned.spec, frame: map2(f2) });
+      const at = f2 === null ? null : frameInGroups(entry, [...chain, { key: null, frame: f2 }]);
+      if (at !== null && plannedShowsText(planned))
+        parts.push({ element: planned.spec, of: planned, label: child.label, frame: at });
       continue;
     }
-    const f = plannedFrame(entry, child.key, child.shape.frame);
+    const f = frameInGroups(entry, [...chain, { key: child.key, frame: child.shape.frame }]);
     if (f === null || !showsText(entry, child))
       continue;
-    if (child.shape.type !== "group") {
-      parts.push({ element: { ...child.shape, name: child.key }, frame: map2(f) });
-      continue;
-    }
-    const inner = textParts(entry, shapes, child, f);
-    if (inner === null)
-      parts.push({ element: { ...child.shape, name: child.key }, frame: map2(f) });
-    else
-      parts.push(...inner.map((p2) => ({ ...p2, frame: map2(p2.frame) })));
+    const whole = { element: { ...child.shape, name: child.key }, of: child.key, label: child.label, frame: f };
+    const inner = child.shape.type === "group" ? textParts(entry, shapes, child, f, chain) : null;
+    parts.push(...inner === null ? [whole] : inner);
   }
   return parts;
 };
-var overlapObstacles = (ctx, entry, self2 = null) => {
+var overlapObstacles = (ctx, entry, self2 = null, inner = null) => {
   const obstacles = [];
   const layout = entryLayout(ctx, entry);
   const shapes = existingShapes(ctx, entry);
@@ -44158,6 +44182,11 @@ var overlapObstacles = (ctx, entry, self2 = null) => {
   }
   for (const f of siblings(entry, shapes, null)) {
     const frame = plannedFrame(entry, f.key, f.shape.frame);
+    if (frame !== null && f.key === self2 && inner !== null && f.shape.type === "group" && !plannedAtBack(entry, f.key)) {
+      const others = (textParts(entry, shapes, f, frame) ?? []).filter((p2) => typeof inner === "string" ? typeof p2.of !== "string" || !keyWithin(p2.of, inner) : p2.of !== inner);
+      obstacles.push(...others.map((p2) => ({ name: p2.label, frame: p2.frame })));
+      continue;
+    }
     if (frame === null || f.key === self2 || plannedOf(f) !== null || !showsText(entry, f) || plannedAtBack(entry, f.key))
       continue;
     const parts = f.shape.type === "group" ? textParts(entry, shapes, f, frame) : null;
@@ -45388,7 +45417,8 @@ var elSet = {
       const frame = specFrame(planned.spec);
       if (set2.frame !== void 0 && !prompt && frame !== null && set2.zOrder !== "back") {
         const self3 = resolved.parent === null ? planned.name : outermost(resolved.parent).key;
-        const overlap = lintElementOverlap(label2, frame, overlapObstacles(ctx, entry, self3), slideAddr);
+        const inner2 = resolved.parent === null ? null : planned;
+        const overlap = lintElementOverlap(label2, frame, overlapObstacles(ctx, entry, self3, inner2), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
@@ -45431,6 +45461,7 @@ var elSet = {
     }
     const resized = type === "table" && [set2.addRows, set2.removeRows, set2.addCols, set2.removeCols].some((f) => f !== void 0);
     const self2 = outermost(found).key;
+    const inner = found.parent === null ? null : key;
     if (set2.frame !== void 0) {
       set2.frame = completeFrame(ctx, entry, target, label, set2.frame);
       const before = plannedFrame(entry, key, target.frame);
@@ -45441,7 +45472,7 @@ var elSet = {
         throw new PptcError("E_SCHEMA", `element '${label}' is a line -- its frame would have no length ('w' and 'h' both 0); give it a width or a height`);
       const frame = rotatedBox(f);
       if (!prompt && frame !== null && set2.zOrder !== "back" && !resized) {
-        const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2), slideAddr);
+        const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2, inner), slideAddr);
         if (overlap !== null)
           ctx.plan.warnings.push(overlap);
       }
@@ -45459,7 +45490,7 @@ var elSet = {
         const frame = { x: set2.frame?.x ?? at.x, y: set2.frame?.y ?? at.y, w: sum(model.widths), h: sum(model.heights) };
         const back = set2.zOrder === "back" || set2.zOrder === void 0 && plannedAtBack(entry, key);
         if (!back) {
-          const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2), slideAddr);
+          const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self2, inner), slideAddr);
           if (overlap !== null)
             ctx.plan.warnings.push(overlap);
           lintPlacement(ctx, label, frame, slideAddr);

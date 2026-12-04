@@ -269,9 +269,11 @@ export const elSet: OpHandler<ElSetOp> = {
             }
             const frame = specFrame(planned.spec)
             if (set.frame !== undefined && !prompt && frame !== null && set.zOrder !== "back") {
-                /*  in a group the document forms: the group is no obstacle  */
+                /*  in a group the document forms: the group is no obstacle, the texts
+                    of its other elements are  */
                 const self = resolved.parent === null ? planned.name : outermost(resolved.parent).key
-                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self), slideAddr)
+                const inner = resolved.parent === null ? null : planned
+                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self, inner), slideAddr)
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
             }
@@ -338,8 +340,10 @@ export const elSet: OpHandler<ElSetOp> = {
         const resized = type === "table"
             && [ set.addRows, set.removeRows, set.addCols, set.removeCols ].some((f) => f !== undefined)
         /*  a group's child lies in its group (one the document forms
-            too): the top-level group is no obstacle  */
+            too): the top-level group is no obstacle, the texts of its
+            other elements are  */
         const self = outermost(found).key
+        const inner = found.parent === null ? null : key
         if (set.frame !== undefined) {
             set.frame = completeFrame(ctx, entry, target, label, set.frame)
             const before = plannedFrame(entry, key, target.frame)
@@ -352,7 +356,7 @@ export const elSet: OpHandler<ElSetOp> = {
                     + "('w' and 'h' both 0); give it a width or a height")
             const frame = rotatedBox(f as Frame & { rotation?: number })
             if (!prompt && frame !== null && set.zOrder !== "back" && !resized) {
-                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self), slideAddr)
+                const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self, inner), slideAddr)
                 if (overlap !== null)
                     ctx.plan.warnings.push(overlap)
             }
@@ -379,7 +383,7 @@ export const elSet: OpHandler<ElSetOp> = {
                 const frame = { x: set.frame?.x ?? at.x, y: set.frame?.y ?? at.y, w: sum(model.widths), h: sum(model.heights) }
                 const back = set.zOrder === "back" || (set.zOrder === undefined && plannedAtBack(entry, key))
                 if (!back) {
-                    const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self), slideAddr)
+                    const overlap = lintElementOverlap(label, frame, overlapObstacles(ctx, entry, self, inner), slideAddr)
                     if (overlap !== null)
                         ctx.plan.warnings.push(overlap)
                     lintPlacement(ctx, label, frame, slideAddr)

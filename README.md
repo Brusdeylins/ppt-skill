@@ -844,8 +844,12 @@ covers. Its obstacles are text placeholders and the footer/slide-number/
 date area, textboxes and shapes with text (as the document leaves it),
 tables, charts and groups -- existing or added earlier in the document,
 as the document's `el.group` and `el.ungroup` leave them; a group
-counts by its elements that show text (each with its own frame), not
-its whole frame.
+counts by its elements that show text (each with its own frame, where
+the document's `el.set` frames leave it: a child given a frame after its
+group moved lies where that frame says, one given before moves with the
+group), not its whole frame. A group's element moved by `el.set` is
+checked against the texts of the other elements of its group (named by
+their path, e.g. `Gruppe / Kind B`), not against its own group.
 Pictures, picture placeholders, lines and connectors, prompt boxes and
 textboxes or shapes without text (a plain panel -- in this apply and in
 later ones) never count; a panel that `el.set` gives text (not at the

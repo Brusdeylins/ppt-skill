@@ -715,6 +715,14 @@
   right warned on the left. It takes the largest font size of its runs
   and its paragraphs' alignment (left where a paragraph inherits one)
   now, as the engine's check of moves along a connector does.
+- **Fix: a group's elements in the overlap lints.** An element of a
+  group given a frame after the group moved was moved along with the
+  group once more in `W_ELEMENT_OVERLAP` and `W_ANIM_STATIC` (it lies
+  where its frame says; one given a frame before the group moved moves
+  with it). And an element of a group moved onto the text of another
+  element of its group was not checked at all (its whole group was left
+  out); it is checked against the texts of its group's other elements
+  now (`covers` names them by their path), never against its own place.
 - **Fix: a `line` chart without markers.** A `line` chart drew a circle
   on every point, as `lineMarkers` does (PptxGenJS' default symbol); it
   draws the lines alone now. A line series of a combination chart takes

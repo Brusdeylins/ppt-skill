@@ -314,7 +314,8 @@ W_ELEMENT_OVERLAP obstacles: text placeholders and the footer band,
 textboxes and shapes WITH text, tables, charts, groups (by their
 elements that show text, not the whole group frame; as el.group and
 el.ungroup of the document leave them -- existing or added earlier in
-the document). Never obstacles: pictures, picture placeholders,
+the document; a group's element moved by el.set against the texts of
+its group's other elements). Never obstacles: pictures, picture placeholders,
 lines/connectors, prompt boxes, textboxes and shapes WITHOUT text (a panel
 -- also in later applies), and elements placed or moved to the back in the
 SAME document (a panel that gets text later counts again). A panel that
