@@ -40,13 +40,13 @@ import { effectParams, findEffect } from "../anim/effects.js"
 import type { Frame } from "../model.js"
 import { replaceRichText } from "../text-replace.js"
 import type { LintWarning } from "../lint.js"
-import { dropSteps, dropEdits, elementKey, fileStep, slideAddrOf, type AnimElement, type PlanContext, type OpHandler, type MotionPath,
-    type PlannedAnimSeq, type PlannedAnimStep, type PlannedElement, type PlannedMotion, type SlidePlanEntry } from "./registry.js"
+import { elementKey, fileStep, slideAddrOf, type AnimElement, type PlanContext, type OpHandler, type MotionPath, type PlannedAnimSeq,
+    type PlannedAnimStep, type PlannedMotion, type SlidePlanEntry } from "./registry.js"
 import { resolveEntry } from "./fill-common.js"
-import { addressPath, addressText, allElements, editableShapes, nameMatches, plannedOf, siblings, topPlanned,
-    type Found } from "./address.js"
-import { dropAnimsOf, fileAdd, frameOf, planStep, resolveAnim, sequenceEffects, sequenceOf, type AnimResolved,
-    type MoveEnd } from "./anim.js"
+import { addressPath, addressText, allElements, editableShapes, nameMatches, plannedOf } from "./address.js"
+import { fileAdd, frameOf, planStep, sequenceOf } from "./anim.js"
+import { resolveAnim, sequenceEffects, type AnimResolved, type MoveEnd } from "./anim-seq.js"
+import { RIPPLE, adoptRippleHelper, dropRippleHelpers, rippleHelper, rippleName } from "./ripple.js"
 import { coveredText } from "./elements.js"
 
 /**  the defaults of the actions: show and hide fade in 0.5 s, a
@@ -62,24 +62,6 @@ const DIM = { amount: 60 }
      0.25 s each  */
 const SEND_SHOW = { effect: "zoom", dir: "in", duration: 0.25 }
 const SEND_HIDE = { effect: "zoom", dir: "out", duration: 0.25 }
-
-/**  the arrival ring: a circle of 0.3 in with a 3 pt line (accent2, no
-     tint) that jumps to the arrival in 0.01 s, then grows to 400 % in
-     0.6 s (put back to its size when done) and fades out in the second
-     part of the grow -- from 40 % of it, in 0.36 s: a clear pulse ring  */
-const RIPPLE = { color: "accent2", size: 0.3, line: 3, jump: 0.01, grow: 400, duration: 0.6, fadeAfter: 0.24, fade: 0.36 }
-
-/**  the name of the arrival-ring helper of the main sequence; a
-     trigger's is `PptcRipple <trigger>`  */
-export const RIPPLE_HELPER = "PptcRipple"
-
-/**
- *  Whether a name is one of the arrival-ring helpers anim.explain adds.
- *
- *  @param name - the element's name
- *  @returns true for `PptcRipple` and `PptcRipple <trigger>`
- */
-export const isRippleHelper = (name: string): boolean => name === RIPPLE_HELPER || name.startsWith(`${RIPPLE_HELPER} `)
 
 /**  the effect of a motion path: its own path drawn per move  */
 const MOTION = "lineRight"
@@ -508,158 +490,6 @@ const planSend = (ctx: PlanContext, entry: SlidePlanEntry, x: ExplainSend, fx: {
 /**  an effect of a show or hide as checked  */
 type AnimStepEffect = { effect: string, dir?: string, duration?: number }
 
-/**
- *  The arrival-ring helper of a sequence: the slide's (by its name, as
- *  pptc added it -- a shape without text), else one planned in the
- *  document, else a new one -- a circle off the slide, right of it (the
- *  static picture, print and PDF never show it). A ring colour given
- *  recolours it.
- *
- *  @param ctx - the plan context
- *  @param entry - the plan entry
- *  @param name - the helper's name
- *  @param color - the ring's colour as given, undefined: its own (a new
- *                 one: accent2)
- *  @returns the helper
- *  @throws PptcError E_SCHEMA when another element carries the name
- */
-const rippleHelper = (ctx: PlanContext, entry: SlidePlanEntry, name: string, color: string | undefined): AnimResolved => {
-    const found = helperOf(ctx, entry, name)
-    if (found === "foreign")
-        throw new PptcError("E_SCHEMA", `the slide has an element named '${name}' that is no arrival ring of pptc (pptc names its ring `
-            + "helper so) -- rename that element (el.set rename), or send with 'arrive': 'pulse' or 'none'")
-    /*  a helper reused comes to the front again: no shape added since
-        covers its rings  */
-    if (found !== null && "planned" in found) {
-        if (color !== undefined && found.planned.spec.type === "shape")
-            found.planned.spec.border = color
-        fileStep(entry, { kind: "zOrder", target: found.planned, zOrder: "front" })
-        return { el: found.planned, found: null, label: name }
-    }
-    if (found !== null) {
-        const f = found.found
-        if (color !== undefined)
-            fileStep(entry, { kind: "edit", edit: { name: f.key, ...f.shape.id > 0 && { id: f.shape.id }, set: { border: color } } })
-        fileStep(entry, { kind: "zOrder", target: f.key, zOrder: "front" })
-        return { el: f.key, found: f, label: f.label }
-    }
-    const size = ctx.deck.slideSize
-    const element: PlannedElement = { name, rename: name, spec: { type: "shape", shape: "ellipse",
-        frame: { x: Number((size.w + 0.5).toFixed(2)), y: 0.5, w: RIPPLE.size, h: RIPPLE.size }, border: color ?? RIPPLE.color,
-        borderPt: RIPPLE.line } }
-    fileStep(entry, { kind: "add", element, zOrder: "front" })
-    return { el: element, found: null, label: name }
-}
-
-/**  the slide's top-level element of a ring helper's name as the
-     document leaves it: the helper -- planned by an explainer under its
-     exact name, or an existing shape without text --, `foreign` for
-     another element of that name, null for none  */
-const helperOf = (ctx: PlanContext, entry: SlidePlanEntry, name: string): { planned: PlannedElement } | { found: Found } | "foreign"
-    | null => {
-    const shapes = editableShapes(ctx, entry)
-    const planned = topPlanned(entry, shapes).find((e) => (e.rename ?? e.name) === name)
-    if (planned !== undefined)
-        return planned.rename === name && planned.spec.type === "shape" && planned.spec.text === undefined ? { planned } : "foreign"
-    const found = siblings(entry, shapes, null).find((f) => f.name === name && plannedOf(f) === null)
-    if (found === undefined)
-        return null
-    return found.shape.type === "shape" && (found.shape.text ?? "") === "" ? { found } : "foreign"
-}
-
-/**
- *  Remove the ring helpers of a slide whose timeline goes (the copy
- *  slide.morph makes), or the one of a sequence an explainer replaces
- *  without rings: a planned one with its steps, an existing one by a
- *  removal the guard expects -- the effects on it along.
- *
- *  @param ctx - the plan context
- *  @param entry - the plan entry
- *  @param names - the helpers' names (null: every helper of the slide)
- */
-export const dropRippleHelpers = (ctx: PlanContext, entry: SlidePlanEntry, names: string[] | null): void => {
-    const shapes = editableShapes(ctx, entry)
-    const all = [ ...topPlanned(entry, shapes).map((e) => e.rename ?? e.name ?? ""), ...siblings(entry, shapes, null).map((f) => f.name) ]
-    for (const name of [ ...new Set(all) ].filter((n) => names === null ? isRippleHelper(n) : names.includes(n))) {
-        const found = helperOf(ctx, entry, name)
-        if (found === null || found === "foreign")
-            continue
-        if ("planned" in found) {
-            dropAnimsOf(entry, (el) => el === found.planned)
-            dropSteps(entry, (s) => (s.kind === "add" && s.element === found.planned)
-                || (s.kind === "zOrder" && s.target === found.planned))
-            continue
-        }
-        dropAnimsOf(entry, (el) => el === found.found.key)
-        dropEdits(entry, found.found.key)
-        fileStep(entry, { kind: "remove", name: found.found.key, helper: true })
-    }
-}
-
-/**
- *  Keep one ring helper per sequence: a trigger's helper named after
- *  another address of the trigger (the trigger renamed since, or named
- *  another way) -- the helper its sequence's rings animate -- takes the
- *  name this explainer gives it.
- *
- *  @param ctx - the plan context
- *  @param entry - the plan entry
- *  @param seq - the sequence
- *  @param name - the helper's name for this explainer
- */
-const adoptRippleHelper = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq, name: string): void => {
-    if (seq.kind === "main" || helperOf(ctx, entry, name) !== null)
-        return
-    const shapes = editableShapes(ctx, entry)
-    const names = [ ...topPlanned(entry, shapes).map((e) => e.rename ?? e.name ?? ""), ...siblings(entry, shapes, null).map((f) => f.name) ]
-    const effects = sequenceEffects(ctx, entry, new Map(allElements(entry, shapes).map((f) => [ f.key, f ])))
-    for (const other of new Set(names.filter((n) => isRippleHelper(n) && n !== RIPPLE_HELPER && n !== name))) {
-        const found = helperOf(ctx, entry, other)
-        if (found === null || found === "foreign")
-            continue
-        const el = "planned" in found ? found.planned : found.found.key
-        if (!effects.some((e) => e.el === el && e.seq === seq.el))
-            continue
-        if ("planned" in found) {
-            found.planned.name = name
-            found.planned.rename = name
-        }
-        else {
-            const f = found.found
-            entry.renamed.set(f.key, name)
-            fileStep(entry, { kind: "edit", edit: { name: f.key, ...f.shape.id > 0 && { id: f.shape.id }, set: { rename: name } } })
-        }
-        return
-    }
-}
-
-/**
- *  Remove the ring helpers no effect animates any more: an el.rm took
- *  the sends of a packet along -- their rings with them -- or a trigger
- *  with its sequence, an anim.clear or anim.set replace the rings, and
- *  a helper left without a ring goes, as a replacing explainer without
- *  rings removes it.
- *
- *  @param ctx - the plan context
- *  @param entry - the plan entry
- */
-export const dropIdleRippleHelpers = (ctx: PlanContext, entry: SlidePlanEntry): void => {
-    const shapes = editableShapes(ctx, entry)
-    const names = [ ...topPlanned(entry, shapes).map((e) => e.rename ?? e.name ?? ""), ...siblings(entry, shapes, null).map((f) => f.name) ]
-        .filter(isRippleHelper)
-    if (names.length === 0)
-        return
-    const effects = sequenceEffects(ctx, entry, new Map(allElements(entry, shapes).map((f) => [ f.key, f ])))
-    for (const name of new Set(names)) {
-        const found = helperOf(ctx, entry, name)
-        if (found === null || found === "foreign")
-            continue
-        const el = "planned" in found ? found.planned : found.found.key
-        if (!effects.some((e) => e.el === el))
-            dropRippleHelpers(ctx, entry, [ name ])
-    }
-}
-
 /**  what is visible as a sequence leaves it: elements and paragraphs
      by whether its last show or hide of them is a show; elements by
      whether its last transparency of them dims them  */
@@ -1024,7 +854,7 @@ export const animExplain: OpHandler<AnimExplainOp> = {
     plan(ctx, op): void {
         const entry = resolveEntry(ctx, op.slide)
         const seq = sequenceOf(ctx, entry, op.on)
-        const name = op.on === undefined || op.on === "main" ? RIPPLE_HELPER : `${RIPPLE_HELPER} ${addressText(op.on.click)}`
+        const name = rippleName(op.on)
         adoptRippleHelper(ctx, entry, seq, name)
         let ring: AnimResolved | null = null
         const planned = expand(ctx, entry, op, seq, { ripple: () => {

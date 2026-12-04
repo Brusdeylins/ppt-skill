@@ -28,8 +28,9 @@ import type { ElementSpec } from "../../schema/payloads.js"
 import { richTextToPlain, type LintWarning } from "../lint.js"
 import { isFooterKind, type ShapeInfo } from "../model.js"
 import { addressPath, allElements, editableShapes, topPlanned } from "./address.js"
-import { sequenceEffects } from "./anim.js"
-import { dropExplainNotes, dropRippleHelpers, isRippleHelper } from "./explain.js"
+import { sequenceEffects } from "./anim-seq.js"
+import { dropExplainNotes } from "./explain.js"
+import { dropRippleHelpers, rippleHelpers } from "./ripple.js"
 import { resolveEntry } from "./fill-common.js"
 import { elementKey, fileStep, keyPath, registerRef, slideAddrOf, type AnimElement, type OpHandler, type PlanContext,
     type SlidePlanEntry } from "./registry.js"
@@ -116,7 +117,8 @@ const contentOfSpec = (spec: ElementSpec): string =>
 const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] => {
     const out: MorphElement[] = []
     const shapes = editableShapes(ctx, entry)
-    for (const found of allElements(entry, shapes).filter((f) => f.parent === null && !isRippleHelper(f.name))) {
+    const helpers = new Set(rippleHelpers(ctx, entry).map((h) => h.el))
+    for (const found of allElements(entry, shapes).filter((f) => f.parent === null && !helpers.has(f.key))) {
         const key = found.key
         const fill = entry.fills.findLast((f) => f.phName === key)
         if (found.shape.placeholderKind !== null && isFooterKind(found.shape.placeholderKind))
@@ -131,7 +133,7 @@ const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] 
         out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content,
             ...found.shape.type === "placeholder" && { placeholder: true as const } })
     }
-    for (const element of topPlanned(entry, shapes).filter((e) => e.rename === undefined || !isRippleHelper(e.rename))) {
+    for (const element of topPlanned(entry, shapes).filter((e) => !helpers.has(e))) {
         const base = element.rename ?? element.name ?? element.spec.type
         const full = element.rename ?? (forced(element.name) ? element.name
             : element.uid === undefined ? null : `${element.name !== null ? `${element.name}-` : ""}${element.uid}`)

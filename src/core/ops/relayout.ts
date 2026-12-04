@@ -21,8 +21,8 @@ import { seedPlaceholderName, type Frame, type Layout, type Placeholder, type Pl
     type SlideSlot } from "../model.js"
 import { blank, overlapObstacles } from "./elements.js"
 import { entryLayout } from "./fill-common.js"
-import { dropAnimsOf, removedBy } from "./anim.js"
-import { dropIdleRippleHelpers } from "./explain.js"
+import { dropAnimsOf, removedBy } from "./anim-seq.js"
+import { dropIdleRippleHelpers } from "./ripple.js"
 import { planReroutes } from "./connectors.js"
 import { dropEdits, dropSteps, fileStep, slideAddrOf, type PlanContext, type PlannedRelayout, type RelayoutAction,
     type RelayoutPlan, type SlidePlanEntry } from "./registry.js"

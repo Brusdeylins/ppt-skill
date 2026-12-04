@@ -19,7 +19,7 @@ import path from "node:path"
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError, toPptcError } from "../../infra/errors.js"
 import type { MutationPlan, SlidePlanEntry } from "../../core/ops/registry.js"
-import { isRippleHelper } from "../../core/ops/explain.js"
+import { isRippleName } from "../../core/ops/ripple.js"
 import type { LintWarning } from "../../core/lint.js"
 import { atomicWrite } from "../../infra/fs.js"
 import { notesOwner, partDefects, type Finding, type PartView } from "../defects.js"
@@ -466,7 +466,7 @@ const commentsRenewed = (closure: PartView[], renewed: Set<string>): boolean =>
      under a helper's exact name) and loses (a helper removal not undone
      by one) -- none: no expectation  */
 const helpersOf = (entry: SlidePlanEntry): Pick<SlideExpect, "helpers"> => {
-    const added = entry.elements.flatMap((e) => e.rename !== undefined && isRippleHelper(e.rename) ? [ e.rename ] : [])
+    const added = entry.elements.flatMap((e) => e.rename !== undefined && isRippleName(e.rename) ? [ e.rename ] : [])
     const removed = entry.stepsOf("remove").flatMap((r) => r.helper === true && !added.includes(r.name) ? [ r.name ] : [])
     const helpers = [ ...added.map((name) => ({ name, present: true })), ...removed.map((name) => ({ name, present: false })) ]
     return helpers.length === 0 ? {} : { helpers }

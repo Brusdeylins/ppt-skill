@@ -20,8 +20,8 @@ import { bandOfKind, bandTag, entryLayout, existingShapes, layoutBand, resolveEn
 import { addressPath, addressText, candidates, descendantsOf, editableShapes, liesIn, nameMatches, plannedOf, siblings, topPlanned,
     type Found } from "./address.js"
 import { planGlue, planUnglue } from "./connectors.js"
-import { dropAnimsOf, removedBy } from "./anim.js"
-import { dropIdleRippleHelpers } from "./explain.js"
+import { dropAnimsOf, removedBy } from "./anim-seq.js"
+import { dropIdleRippleHelpers } from "./ripple.js"
 
 export { existingShapes }
 import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
