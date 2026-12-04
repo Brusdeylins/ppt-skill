@@ -92,6 +92,10 @@ export interface EffectSpec {
          element's own fill, a theme colour with its modifiers), in place
          of `color`  */
     colorEl?: Element
+    /**  how a motion path moves: `smooth` (accel and decel 50 %, as the
+         catalogue's paths), `linear` (neither); absent: the template's
+         (writer), another smoothing (reader)  */
+    ease?: "smooth" | "linear"
 }
 
 /**  an effect as read from a slide: its spec when the catalogue knows its
@@ -421,11 +425,36 @@ const effectAttrs = (spec: EffectSpec, grpId: number | null): Record<string, str
         attrs.fill = "remove"
     if (grpId !== null)
         attrs.grpId = String(grpId)
+    /*  smooth start and end: half the time each, as PowerPoint writes
+        its paths  */
+    if (spec.ease === "smooth") {
+        attrs.accel = EASE
+        attrs.decel = EASE
+    }
+    else if (spec.ease === "linear") {
+        delete attrs.accel
+        delete attrs.decel
+    }
     const out: Record<string, string> = {}
     for (const name of [ ...CTN_ORDER, ...Object.keys(attrs).filter((n) => !CTN_ORDER.includes(n)) ])
         if (attrs[name] !== undefined)
             out[name] = attrs[name]
     return out
+}
+
+/**  the acceleration and deceleration of a smooth motion path (50 % of
+     its time each, as the catalogue's paths)  */
+const EASE = "50000"
+
+/**  how a motion path effect moves as its time node says: `smooth`
+     (accel and decel 50 %), `linear` (neither), undefined for another
+     smoothing or another effect  */
+const easeOf = (cls: string, cTn: Element): "smooth" | "linear" | undefined => {
+    if (cls !== "path")
+        return undefined
+    const accel = cTn.getAttribute("accel") ?? "0"
+    const decel = cTn.getAttribute("decel") ?? "0"
+    return accel === EASE && decel === EASE ? "smooth" : accel === "0" && decel === "0" ? "linear" : undefined
 }
 
 /**  the preset class of an effect's type  */
@@ -633,6 +662,9 @@ const readEffect = (timing: Element, par: Element): ReadEffect => {
         grpId: cTn.hasAttribute("grpId") ? Number(cTn.getAttribute("grpId")) : null,
         build: buildOf(timing, target.spid, cTn.getAttribute("grpId"))
     }
+    const ease = easeOf(cls, cTn)
+    if (ease !== undefined)
+        spec.ease = ease
     return { node: par, cls, presetId, presetSubtype, start, target, spec }
 }
 

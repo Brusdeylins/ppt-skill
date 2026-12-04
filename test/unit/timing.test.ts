@@ -125,6 +125,23 @@ describe("timing writer", () => {
         expect(findEffect("entrance", "spin", undefined)).toMatch(/it is a emphasis effect/)
     })
 
+    it("writes a motion path smooth (PowerPoint's own: accel and decel 50 %) or linear, and reads it back", () => {
+        const line = findEffect("path", "lineRight", undefined)
+        const slide = slideWith("")
+        appendEffects(slide, { kind: "main" }, [
+            { spec: spec(line, "2", "click"), group: 1 },
+            { spec: spec(line, "2", "click", { ease: "linear" }), group: 2 },
+            { spec: spec(line, "2", "click", { ease: "smooth" }), group: 3 }
+        ])
+        const nodes = [ ...timingText(slide).matchAll(/<p:cTn id="\d+" presetID="63" [^>]*>/g) ].map((m) => m[0])
+        expect(nodes.map((n) => [ n.includes("accel=\"50000\""), n.includes("decel=\"50000\"") ]))
+            .toEqual([ [ true, true ], [ false, false ], [ true, true ] ])
+        expect(readTiming(slide).main.map((e) => e.spec?.ease)).toEqual([ "smooth", "linear", "smooth" ])
+        /*  another smoothing reads as none of the two  */
+        const other = slideWith(timingText(slide).replace("accel=\"50000\" decel=\"50000\"", "accel=\"30000\""))
+        expect(readTiming(other).main.map((e) => e.spec?.ease)).toEqual([ undefined, "linear", "smooth" ])
+    })
+
     it("delays an effect and starts the next one after its end", () => {
         const slide = slideWith("")
         appendEffects(slide, { kind: "main" }, [

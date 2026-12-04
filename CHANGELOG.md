@@ -84,7 +84,7 @@
   paragraph) whose first show or hide is a show starts hidden. Unknown
   names fail with `E_ADDR_NOTFOUND`, a show of a visible element, a hide
   of a hidden one, a highlight or move of a hidden one, a colour
-  highlight without a fill, a move along no or a curved connector with
+  highlight without a fill, a move along no connector with
   `E_SCHEMA`; `el.rm` of a connector a planned move follows fails.
   `W_ANIM_STATIC` also flags a move (by offsets or to places) ending over
   text. `state --level full` reads the expansion back as the normal
@@ -95,6 +95,51 @@
   animation, notes per step, three worked examples); `ppt-prepare`
   plans an explainer as a storyboard on request.
   `scripts/dev/explain-check.mjs` builds the maintainer's check decks.
+- **Explainers worth watching.** `send {el, along, reverse?, arrive?:
+  ripple|pulse|none, ease?}` carries a labelled packet (a pill with its
+  text, a dot and its label grouped, any top-level shape, textbox,
+  picture or group) along a straight, elbow or curved connector: its
+  frame never changes -- in the static picture it is a label of its hop
+  --, in the step it zooms in at the connector's start (its motion path
+  starts there, relative to its place), travels (smooth), zooms out at
+  the end, and the arrival plays: a ring at the element the end is
+  glued to (at the end point when glued to nothing), a pulse of that
+  element, or nothing; the step's highlights play on arrival. A sent
+  element is only ever sent; a packet sent twice in one step, two rings
+  in one step, a pulse at an end glued to nothing fail with `E_SCHEMA`.
+  The ring is ONE helper element per sequence pptc adds -- `PptcRipple`
+  (`PptcRipple <trigger>`), a 0.3 in circle without fill in
+  `defaults.send.ripple.color` (`accent2`), off the slide, right of it
+  (print, PDF never show it; no lint on it): it jumps to the arrival,
+  appears, grows to 400 % in 0.6 s (a 3 pt line, fading out from 40 %
+  of the grow on), reused by every ring of
+  its sequence and by a re-run, removed by a `replace` explainer without
+  rings, dropped on a `slide.morph` copy (and left out of Morph's
+  pairing), kept by `slide.copy`. The content guard expects it: exactly
+  one top-level shape of its name where the plan adds it, none where the
+  plan removes it (a removal that keeps the slide's assets checked).
+  `dim` / `undim` make elements 60 % transparent (`defaults.dim.amount`)
+  and opaque again (transparency 0 -- `amount` 0 now valid for the
+  transparency effect), the dimmed state checked. A `show` / `hide`
+  item takes an effect of its own (`{el, paragraph?, effect?, dir?,
+  duration?}`: a load bar wiping in), checked against the catalogue.
+  `move` and `send` follow curved connectors as pptc routes them
+  (`curvedConnector2`/`3`, written as cubic `C` segments; reversed with
+  their control points), and an appended move continues after a curve:
+  pptc follows absolute `M`/`L`/`C` paths (a curve ends at its last
+  point; a relative path still fails). Every motion path eases in and
+  out (`ease: "smooth"`, PowerPoint's smooth start and end, as its
+  catalogue paths write them) unless `"linear"` (per move and send,
+  `defaults.move.ease`); `anim.add` / `anim.set` take `ease` for motion
+  paths and `state` reads `"linear"` back. A waited step after a send
+  starts when the whole step ends, the ring included. Skill:
+  `references/explainer-animations.md` gets a section on DESIGNING an
+  explainer (the subject's own details, the state at every station,
+  packets that carry what they transport, arrival rings, smooth motion,
+  a progress timeline) and Example 1 rewritten in that style;
+  `explain-check.mjs` adds feature slides for sends, rings, dims, item
+  effects, smooth vs linear and curves, and rebuilds the demo in the
+  same style.
 - **Chains of `after` effects.** Three or more effects after each other
   in one click group now play one after the other: each new time group
   starts at the end of the previous one counted from the click group's

@@ -16,13 +16,21 @@
 **  steps fail at plan time; W_ANIM_STATIC flags a hidden cover and a
 **  move ending over text (a group's text by its elements'); el.rm,
 **  slide.copy and slide.morph keep the explainer consistent (a Morph
-**  copy without the notes of the timeline it drops).
+**  copy without the notes of the timeline it drops). Explainers 2: a
+**  packet sent along straight, elbow and curved connectors (its frame
+**  stays, the path starts at the connector), the arrival as a ring (the
+**  sequence's helper off the slide, reused, removed, guarded) or a pulse
+**  of the element the end is glued to, the step's highlights on
+**  arrival; dims and undims; show and hide items with effects of their
+**  own; smooth and linear motion; moves along a curved connector.
 */
 
 import { beforeEach, describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import type { Document, Element } from "@xmldom/xmldom"
+import JSZip from "jszip"
 import { executeOps } from "../../src/commands/apply.js"
+import { verifyContent } from "../../src/engine/guard.js"
 import { PptcError } from "../../src/infra/errors.js"
 import { verifyFile } from "../../src/engine/verify.js"
 import { elements, firstElement, serializeElement } from "../../src/engine/xml.js"
@@ -235,8 +243,6 @@ describe("anim.explain", () => {
             .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("solid fill") })
         expect(await fail([ { move: { el: "Token", along: "Client" } } ]))
             .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("is no connector") })
-        expect(await fail([ { move: { el: "Token", along: "Bogen" } } ]))
-            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("curved") })
         expect(await fail([ { move: { el: "Req", to: { dx: 1 } } } ])).toMatchObject({ code: "E_SCHEMA" })
         /*  the title placeholder takes its frame from the layout  */
         expect(await fail([ { move: { el: "PptcPh-0", to: { dx: 1 } } } ]))
@@ -436,7 +442,7 @@ describe("anim.explain", () => {
         expect(anims.triggers[0]?.steps.map((s) => s.path)).toEqual([ `M 0 0 L 0 ${Number((2 / 7.5).toFixed(5))} E` ])
     })
 
-    it("appends moves after motion paths of other ops: a preset's own path, PowerPoint's lines; a curve fails", async () => {
+    it("appends moves after motion paths of other ops: a preset's own path, PowerPoint's lines and curves; a relative path fails", async () => {
         const append = [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", to: { dx: 0, dy: -1 } } } ] } ]
         await apply(deck, [ { op: "anim.add", slide: "0", target: "Token", type: "path", effect: "lineRight" }, ...append ])
         expect((await animsOf(0)).main.at(-1)?.path).toBe(`M 0.25 0 L 0.25 ${Number((-1 / 7.5).toFixed(5))} E`)
@@ -445,11 +451,16 @@ describe("anim.explain", () => {
             { target: "Token", type: "path", effect: "lineRight", path: "M -4.16667E-6 -4.07407E-6 L 0.29236 0.00093 E" },
             { target: "Token", type: "path", effect: "lineRight", path: "M 0 0 L 0.5 0.5 E", rewind: true } ] }, ...append ])
         expect((await animsOf(0)).main.at(-1)?.path).toBe(`M 0.29236 0.00093 L 0.29236 ${Number((0.00093 - 1 / 7.5).toFixed(5))} E`)
-        /*  a curve: where it ends is not followed  */
+        /*  an absolute curve ends at its last point (pptc's moves along
+            a curved connector write such)  */
         await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: [
-            { target: "Token", type: "path", effect: "lineRight", path: "M 0 0 C 0.1 0.1 0.2 0.1 0.3 0 E" } ] } ])
+            { target: "Token", type: "path", effect: "lineRight", path: "M 0 0 C 0.1 0.1 0.2 0.1 0.3 0 E" } ] }, ...append ])
+        expect((await animsOf(0)).main.at(-1)?.path).toBe(`M 0.3 0 L 0.3 ${Number((-1 / 7.5).toFixed(5))} E`)
+        /*  a relative curve: where it ends is not followed  */
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: [
+            { target: "Token", type: "path", effect: "lineRight", path: "M 0 0 c 0.1 0.1 0.2 0.1 0.3 0 E" } ] } ])
         expect(await errorOf(append)).toMatchObject({ code: "E_SCHEMA",
-            message: expect.stringMatching(/steps\[0\]: 'Token-[^']*' was moved before in the sequence appended to, on a curve in its motion path/) })
+            message: expect.stringMatching(/steps\[0\]: 'Token-[^']*' was moved before in the sequence appended to, on a relative curve in its motion path/) })
         expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", along: "Req" } } ] } ]))
             .toMatchObject({ code: "E_SCHEMA" })
         /*  explained anew, or without a move of it: fine  */
@@ -500,5 +511,296 @@ describe("anim.explain", () => {
         ] } as never, OPTS) as unknown as { result: { replacements: { count: number }[] } }
         expect(await notesOf(0)).toBe("Einleitung.\n[1] Eins.")
         expect(again.result.replacements[0]?.count).toBe(1)
+    })
+})
+
+describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
+    /*  the fixture's slide: 12191695 x 6858000 EMU  */
+    const w = 12191695 / 914400
+    const h = 7.5
+    const f = (v: number, of: number): number => Number((v / of).toFixed(5))
+    /*  a labelled packet above Req, centred on (4, 2.15)  */
+    const packet = { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "roundRect", name: "Paket",
+        frame: { x: 3.2, y: 2, w: 1.6, h: 0.3 }, text: "GET /", fill: "accent2" } ] }
+
+    /**  the elements of a slide by name, the generated suffixes left out  */
+    const shapesOf = async (index: number): Promise<{ name: string, frame: { x: number, y: number } | null, border?: string,
+        borderPt?: number, fill?: string }[]> =>
+        ((await stateOf(deck)).slides[index]?.shapes ?? []).map((sh) => ({ name: sh.name.replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, ""),
+            frame: sh.frame, ...sh.border !== undefined && { border: sh.border }, ...sh.borderPt !== undefined && { borderPt: sh.borderPt },
+            ...sh.fill !== undefined && { fill: sh.fill } }))
+
+    it("sends a packet along straight and elbow connectors: from the connector's start, its frame kept, a ring or a pulse on arrival", async () => {
+        const warnings = await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { send: { el: "Paket", along: "Req" }, highlight: { el: "Server" }, say: "Hin." },
+            { send: { el: "Paket", along: "Query", arrive: "pulse" } },
+            { send: { el: "Paket", along: "Req", reverse: true, arrive: "none" } } ] } ])
+        expect(warnings).toEqual([])
+        const anims = await animsOf(0)
+        expect(short(anims.main)).toEqual([
+            "click entrance:zoom Paket", "with path:lineRight Paket", "with exit:zoom Paket",
+            "with entrance:appear PptcRipple", "with path:lineRight PptcRipple", "with emphasis:growShrink PptcRipple",
+            "with exit:fade PptcRipple", "with emphasis:changeFillColor Server",
+            "click entrance:zoom Paket", "with path:lineRight Paket", "with exit:zoom Paket", "with emphasis:flashBulb DB",
+            "with emphasis:changeFillColor Server",
+            "click entrance:zoom Paket", "with path:lineRight Paket", "with exit:zoom Paket"
+        ])
+        /*  in 0.25 s, along in 1 s, out in 0.25 s after it; the ring 0.01 s
+            after the jump, 400 % in 0.6 s and back, fading from 40 % of the
+            grow on; the highlight on
+            arrival, its way back at the next step's start  */
+        expect(anims.main.slice(0, 8).map((s) => [ s.dir ?? "", s.duration ?? 0, s.delay ?? 0, s.amount ?? 0, s.rewind ?? false ])).toEqual([
+            [ "in", 0.25, 0, 0, false ], [ "", 1, 0, 0, false ], [ "out", 0.25, 1, 0, false ], [ "", 0, 1.01, 0, false ],
+            [ "", 0.01, 1, 0, false ], [ "", 0.6, 1.01, 400, true ], [ "", 0.36, 1.25, 0, false ], [ "", 0.5, 1, 0, false ] ])
+        expect(anims.main[11]).toMatchObject({ delay: 1 })
+        expect(anims.main[12]?.delay).toBeUndefined()
+        /*  the paths from the packet's centre (4, 2.15): Req from the
+            client's right side (3, 2.5), Query from the server's right
+            side (7, 2.5) to the DB's top (10, 4), Req back  */
+        const paths = anims.main.filter((s) => s.type === "path").map((s) => s.path)
+        const ring = (await shapesOf(0)).find((sh) => sh.name === "PptcRipple")
+        expect(ring?.frame?.x).toBeGreaterThan(w)
+        /*  a clear ring: a 3 pt line in accent2 (C0504D in the fixture), no fill  */
+        expect([ ring?.border, ring?.borderPt, ring?.fill ]).toEqual([ "C0504D", 3, undefined ])
+        const centre = { x: (ring?.frame?.x ?? 0) + 0.15, y: (ring?.frame?.y ?? 0) + 0.15 }
+        expect(paths).toEqual([ `M ${f(-1, w)} ${f(0.35, h)} L ${f(1, w)} ${f(0.35, h)} E`, `M 0 0 L ${f(6 - centre.x, w)} ${f(2.5 - centre.y, h)} E`,
+            `M ${f(3, w)} ${f(0.35, h)} L ${f(6, w)} ${f(0.35, h)} L ${f(6, w)} ${f(1.85, h)} E`, `M ${f(1, w)} ${f(0.35, h)} L ${f(-1, w)} ${f(0.35, h)} E` ])
+        /*  the packet stays a label at its place; the ring jumps at one
+            speed, the packet eases in and out  */
+        expect(offOf(await slideDoc(deck, 0), "Paket")).toEqual({ x: 3.2, y: 2 })
+        expect(anims.main.filter((s) => s.type === "path").map((s) => s.ease ?? "smooth")).toEqual([ "smooth", "linear", "smooth", "smooth" ])
+        expect(timingText(await slideDoc(deck, 0))).toMatch(/presetClass="path" presetSubtype="0" accel="50000" decel="50000"/)
+        expect(await notesOf(0)).toBe("Einleitung.\n[1] Hin.")
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("chains a waited step after a send step's whole time group, the ring included", async () => {
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { send: { el: "Paket", along: "Req" }, wait: 0 }, { show: [ "DB" ], wait: 0 } ] } ])
+        const clicks = elements(await slideDoc(deck, 0), "p:par").filter((p) => p.parentNode?.parentNode?.parentNode?.nodeName === "p:seq")
+        const groups = elements(clicks[0] as Element, "p:par").filter((p) => p.parentNode?.parentNode === firstElement(clicks[0] as Element, "p:cTn"))
+        /*  the ring ends at 1.01 + 0.6 s  */
+        expect(groups.map((g) => firstElement(g, "p:cond")?.getAttribute("delay"))).toEqual([ "0", "1610" ])
+    })
+
+    it("keeps one ring helper per sequence: reused, recoloured, removed by an explainer without rings, a trigger's own", async () => {
+        const ops = [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] } ]
+        await apply(deck, [ packet, ...ops ])
+        const once = timingText(await slideDoc(deck, 0))
+        await apply(deck, ops)
+        expect(timingText(await slideDoc(deck, 0))).toBe(once)
+        expect((await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)).toEqual([ "PptcRipple" ])
+        /*  an explainer appended without a ring keeps it; a colour given
+            recolours it  */
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { show: [ "DB" ] } ] } ])
+        expect((await shapesOf(0)).some((sh) => sh.name === "PptcRipple")).toBe(true)
+        await apply(deck, [ { ...ops[0], defaults: { send: { ripple: { color: "00B050" } } } } ])
+        expect((await shapesOf(0)).find((sh) => sh.name === "PptcRipple")?.border).toBe("00B050")
+        /*  a trigger's explainer has its own; replacing the main one
+            without a ring removes the main one's  */
+        await apply(deck, [ { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [
+            { send: { el: "Token", along: "Query" } } ] } ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "DB" ] } ] } ])
+        expect((await shapesOf(0)).filter((sh) => sh.name.startsWith("PptcRipple")).map((sh) => sh.name)).toEqual([ "PptcRipple Knopf" ])
+        const anims = await animsOf(0)
+        expect(short(anims.main)).toEqual([ "click entrance:fade DB" ])
+        expect(anims.triggers[0]?.steps.some((s) => s.target === "PptcRipple Knopf")).toBe(true)
+        /*  in one document: a ring planned and dropped again  */
+        await apply(deck, [ ...ops, { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Paket" ] } ] } ])
+        expect((await shapesOf(0)).some((sh) => sh.name === "PptcRipple")).toBe(false)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("keeps the ring helper with slide.copy, drops it on a slide.morph copy, takes its effects along on el.rm", async () => {
+        const result = await executeOps(deck, { ops: [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { send: { el: "Paket", along: "Req" } } ] }, { op: "slide.copy", slide: "0" },
+        { op: "slide.morph", from: "0", changes: [ { op: "el.set", name: "Server", frame: { y: 3 } } ] } ] } as never, OPTS) as unknown as
+            { result: { morph: { fadeOut: string[], fadeIn: string[] }[] } }
+        expect((await shapesOf(1)).some((sh) => sh.name === "PptcRipple")).toBe(false)
+        expect((await shapesOf(2)).some((sh) => sh.name === "PptcRipple")).toBe(true)
+        expect(short((await animsOf(2)).main)).toContain("with exit:fade PptcRipple")
+        expect(JSON.stringify(result.result.morph)).not.toContain("PptcRipple")
+        /*  an existing helper on a later Morph copy  */
+        await apply(deck, [ { op: "slide.morph", from: "2", changes: [] } ])
+        expect((await shapesOf(3)).some((sh) => sh.name === "PptcRipple")).toBe(false)
+        await apply(deck, [ { op: "el.rm", slide: "0", name: "PptcRipple" } ])
+        expect(short((await animsOf(0)).main)).toEqual([ "click entrance:zoom Paket", "with path:lineRight Paket", "with exit:zoom Paket" ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("the content guard expects the ring helper the plan adds or removes", async () => {
+        await apply(deck, [ packet ])
+        const part = (await stateOf(deck)).slides[0]?.part as string
+        const before = await JSZip.loadAsync(readFileSync(deck))
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] } ])
+        const bytes = readFileSync(deck)
+        const out = await (await JSZip.loadAsync(bytes)).file(part)?.async("string") as string
+        const sabotaged = async (edit: (xml: string) => string): Promise<JSZip> => {
+            const zip = await JSZip.loadAsync(bytes)
+            zip.file(part, edit(out))
+            return await JSZip.loadAsync(await zip.generateAsync({ type: "nodebuffer" }))
+        }
+        const blocked = async (zip: JSZip, present: boolean): Promise<string> => (await verifyContent(before, zip, [ { source: part, label: "#0",
+            notes: true, assets: "grow", grow: { images: [], fallbacks: 0, charts: 0 }, timing: { adds: true, clears: [] },
+            helpers: [ { name: "PptcRipple", present } ] } ])).blocked.join(" ")
+        expect(await blocked(await JSZip.loadAsync(bytes), true)).toBe("")
+        expect(await blocked(await JSZip.loadAsync(bytes), false)).toMatch(/the arrival-ring helper 'PptcRipple' would stay/)
+        const ring = /<p:sp><p:nvSpPr><p:cNvPr id="\d+" name="PptcRipple"\/>[\s\S]*?<\/p:sp>/.exec(out)?.[0] as string
+        expect(await blocked(await sabotaged((xml) => xml.replace(ring, "")), true)).toMatch(/'PptcRipple' would be missing/)
+        expect(await blocked(await sabotaged((xml) => xml.replace(ring, `${ring}${ring}`)), true)).toMatch(/would be there twice/)
+    })
+
+    it("arrives at the element the connector's end is glued to (reverse: its start); curved connectors too", async () => {
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { send: { el: "Paket", along: "Bogen", reverse: true, arrive: "pulse" } }, { send: { el: "Paket", along: "Bogen" } } ] } ])
+        const main = (await animsOf(0)).main
+        expect(short(main).filter((s) => s.includes("flashBulb"))).toEqual([ "with emphasis:flashBulb Client" ])
+        /*  Bogen from the client's bottom (2, 3) to the DB's left side
+            (9, 4.5): a curve; back from its end to its start  */
+        const paths = main.filter((s) => s.type === "path" && s.target !== "PptcRipple").map((s) => s.path as string)
+        expect(paths[0]).toMatch(new RegExp(`^M ${f(5, w)} ${f(2.35, h)} C (\\S+ ){4}${f(-2, w)} ${f(0.85, h)} E$`))
+        expect(paths[1]).toMatch(new RegExp(`^M ${f(-2, w)} ${f(0.85, h)} C (\\S+ ){4}${f(5, w)} ${f(2.35, h)} E$`))
+        /*  the ring at the DB's centre (10, 4.5)  */
+        const ring = (await shapesOf(0)).find((sh) => sh.name === "PptcRipple")
+        expect(main.find((s) => s.target === "PptcRipple" && s.type === "path")?.path)
+            .toBe(`M 0 0 L ${f(10 - (ring?.frame?.x ?? 0) - 0.15, w)} ${f(4.5 - (ring?.frame?.y ?? 0) - 0.15, h)} E`)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("rings at the end point of a connector glued to nothing there", async () => {
+        await apply(deck, [ packet, { op: "el.add", slide: "0", elements: [ { type: "connector", name: "Frei", from: { el: "Client", side: "bottom" },
+            to: [ 2, 4.5 ] } ] }, { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Frei" } } ] } ])
+        const ring = (await shapesOf(0)).find((sh) => sh.name === "PptcRipple")
+        expect((await animsOf(0)).main.find((s) => s.target === "PptcRipple" && s.type === "path")?.path)
+            .toBe(`M 0 0 L ${f(2 - (ring?.frame?.x ?? 0) - 0.15, w)} ${f(4.5 - (ring?.frame?.y ?? 0) - 0.15, h)} E`)
+    })
+
+    it("moves along a curved connector, back, and appends after the curve", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { move: { el: "Token", along: "Bogen" } }, { move: { el: "Token", along: "Bogen", reverse: true } } ] } ])
+        /*  the token's centre on Bogen's start, the client's bottom (2, 3)  */
+        expect(offOf(await slideDoc(deck, 0), "Token")).toEqual({ x: 1.85, y: 2.85 })
+        const paths = (await animsOf(0)).main.map((s) => s.path as string)
+        expect(paths[0]).toMatch(new RegExp(`^M 0 0 C (\\S+ ){4}${f(7, w)} ${f(1.5, h)} E$`))
+        expect(paths[1]).toMatch(new RegExp(`^M ${f(7, w)} ${f(1.5, h)} C (\\S+ ){4}0 0 E$`))
+        /*  the control points leave the client downwards and enter the DB
+            from the left  */
+        const [ c1x, , , c2y ] = (paths[0] as string).split(" ").slice(4, 8).map(Number)
+        expect([ c1x, c2y ]).toEqual([ 0, f(1.5, h) ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", to: { dx: 1 } } } ] } ])
+        expect((await animsOf(0)).main.at(-1)?.path).toBe(`M 0 0 L ${f(1, w)} 0 E`)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("dims and undims: transparency held, then opaque again; checks the dimmed state", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [
+            { dim: [ "Client", "Server" ] }, { undim: [ "Client" ] }, { undim: [ "Server" ], dim: [ "Client" ] } ] } ])
+        const main = (await animsOf(0)).main
+        expect(short(main)).toEqual([ "click emphasis:transparency Client", "with emphasis:transparency Server",
+            "click emphasis:transparency Client", "click emphasis:transparency Client", "with emphasis:transparency Server" ])
+        expect(main.map((s) => s.amount)).toEqual([ 60, 60, 0, 60, 0 ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", defaults: { dim: { amount: 40 } }, steps: [ { dim: [ "DB" ] } ] } ])
+        expect((await animsOf(0)).main.map((s) => s.amount)).toEqual([ 40 ])
+        /*  appended: from what the sequence leaves dimmed  */
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps: [ { dim: [ "DB" ] } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/steps\[0\]: 'DB-[^']*' is dimmed already/) })
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps: [ { undim: [ "DB" ] } ] } ])).toBeNull()
+        /*  state reads them back as anim.set takes them (amount 0 too)  */
+        const back = (await animsOf(0)).main
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: back.map((s) => ({ ...s, target: "DB" })) } ])
+        expect((await animsOf(0)).main).toEqual(back)
+        const fail = async (steps: unknown[]): Promise<{ code: string, message: string } | null> =>
+            await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps } ])
+        expect(await fail([ { dim: [ "Client" ] }, { dim: [ "Client" ] } ])).toMatchObject({ message: expect.stringContaining("dimmed already") })
+        expect(await fail([ { undim: [ "Client" ] } ])).toMatchObject({ message: expect.stringContaining("is not dimmed at this step") })
+        expect(await fail([ { dim: [ "Client" ], undim: [ "Client" ] } ])).toMatchObject({ message: expect.stringContaining("twice in one step") })
+        expect(await fail([ { hide: [ "Server" ] }, { dim: [ "Server" ] } ]))
+            .toMatchObject({ message: expect.stringMatching(/steps\[1\]: 'Server-[^']*' is hidden at this step -- show it before \(or in\) the step that dims it/) })
+        expect(await errorOf([ { op: "anim.add", slide: "0", target: "DB", type: "emphasis", effect: "growShrink", amount: 0 } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("only transparency does") })
+    })
+
+    it("shows and hides items with effects of their own, checked against the catalogue", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", defaults: { show: { effect: "zoom" } }, steps: [
+            { show: [ { el: "Server", effect: "wipe", dir: "left" }, { el: "Text", paragraph: 0, duration: 1 }, "DB" ] },
+            { hide: [ { el: "Knopf", effect: "wipe", dir: "right", duration: 0.75 }, "Client" ] } ] } ])
+        expect((await animsOf(0)).main.map((s) => [ s.effect, s.dir ?? "", s.duration ?? 0 ])).toEqual([
+            [ "wipe", "left", 0.5 ], [ "zoom", "in", 1 ], [ "zoom", "in", 0.5 ], [ "wipe", "right", 0.75 ], [ "fade", "", 0.5 ] ])
+        const fail = async (steps: unknown[]): Promise<{ code: string, message: string } | null> =>
+            await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps } ])
+        expect(await fail([ { show: [ "DB", { el: "Server", effect: "nope" } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/steps\[0\]: show\[1\]: unknown entrance effect 'nope' -- valid: .*wipe/) })
+        expect(await fail([ { show: [ { el: "Server", effect: "appear", duration: 1 } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("has no duration of its own -- leave 'duration' out") })
+        expect(await fail([ { hide: [ { el: "Server", effect: "fade", dir: "left" } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("takes no 'dir'") })
+    })
+
+    it("moves smooth by default and linear on request; anim.set takes 'ease' for motion paths and state reads it back", async () => {
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Token", to: { dx: 1 } } },
+            { move: { el: "Token", to: { dx: 1 }, ease: "linear" } } ] } ])
+        expect((await animsOf(0)).main.map((s) => s.ease)).toEqual([ undefined, "linear" ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", defaults: { move: { ease: "linear" } }, steps: [
+            { move: { el: "Token", to: { dx: 1 } } }, { move: { el: "Token", to: { dx: 1 }, ease: "smooth" } } ] } ])
+        expect((await animsOf(0)).main.map((s) => s.ease)).toEqual([ "linear", undefined ])
+        const nodes = [ ...timingText(await slideDoc(deck, 0)).matchAll(/presetClass="path"[^>]*>/g) ].map((m) => m[0].includes("accel"))
+        expect(nodes).toEqual([ false, true ])
+        /*  the round trip: state -> anim.set keeps it  */
+        const back = (await animsOf(0)).main
+        const once = timingText(await slideDoc(deck, 0))
+        await apply(deck, [ { op: "anim.set", slide: "0", mode: "replace", steps: back.map((s) => ({ ...s, target: "Token" })) } ])
+        expect(timingText(await slideDoc(deck, 0))).toBe(once)
+        expect(await errorOf([ { op: "anim.add", slide: "0", target: "DB", type: "entrance", effect: "fade", ease: "linear" } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("takes no 'ease' -- only a motion path") })
+    })
+
+    it("fails at plan time on sends that cannot play as written", async () => {
+        const fail = async (steps: unknown[], more: unknown[] = []): Promise<{ code: string, message: string } | null> =>
+            await errorOf([ packet, ...more, { op: "anim.explain", slide: "0", mode: "replace", steps } ])
+        /*  a sent element is only ever sent  */
+        expect(await fail([ { send: { el: "Paket", along: "Req" } }, { show: [ "Paket" ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("steps[1]: 'Paket' is sent in steps[0] -- an element that is sent is only ever sent") })
+        expect(await fail([ { highlight: { el: "Paket" } }, { send: { el: "Paket", along: "Req" } } ]))
+            .toMatchObject({ message: expect.stringContaining("leave it out of 'highlight'") })
+        expect(await fail([ { send: [ { el: "Paket", along: "Req", arrive: "none" }, { el: "Paket", along: "Query", arrive: "none" } ] } ]))
+            .toMatchObject({ message: expect.stringContaining("is sent twice in one step") })
+        expect(await fail([ { send: [ { el: "Paket", along: "Req" }, { el: "Token", along: "Query" } ] } ]))
+            .toMatchObject({ message: expect.stringContaining("two sends arrive with a ring in one step") })
+        expect(await fail([ { send: { el: "Paket", along: "Frei", arrive: "pulse" } } ], [ { op: "el.add", slide: "0", elements: [
+            { type: "connector", name: "Frei", from: [ 1, 6.8 ], to: [ 3, 6.8 ] } ] } ]))
+            .toMatchObject({ message: expect.stringContaining("'Frei' is glued to nothing at its end: 'arrive': 'pulse'") })
+        expect(await fail([ { send: { el: "Paket", along: "Client" } } ])).toMatchObject({ message: expect.stringContaining("is no connector") })
+        expect(await fail([ { send: { el: "Req", along: "Query" } } ])).toMatchObject({ message: expect.stringContaining("is a connector") })
+        expect(await fail([ { send: { el: "Paket", along: "Req" } } ], [ { op: "el.add", slide: "0", elements: [
+            { type: "textbox", name: "PptcRipple", frame: { x: 11, y: 1, w: 1, h: 0.5 }, text: "mein" } ] } ]))
+            .toMatchObject({ message: expect.stringContaining("is no arrival ring of pptc") })
+        /*  appended: a packet the sequence leaves visible  */
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [ { show: [ "Paket" ] } ] } ])
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "append", steps: [ { send: { el: "Paket", along: "Req" } } ] } ]))
+            .toMatchObject({ message: expect.stringMatching(/'Paket-[^']*' is visible at this step -- a packet is hidden until its send/) })
+        /*  a curve PowerPoint drew another way: no path pptc can follow  */
+        await craftSlide(deck, 0, (xml) => xml.replace(/prst="curvedConnector\d"/, "prst=\"curvedConnector4\""))
+        expect(await errorOf([ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Bogen" } } ] } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("is neither straight, elbow nor curved as pptc routes it") })
+    })
+
+    it("sends a group -- a dot and its label -- as one packet from its centre", async () => {
+        await apply(deck, [ { op: "el.add", slide: "0", elements: [
+            { type: "shape", shape: "ellipse", name: "Punkt", frame: { x: 3.5, y: 2.0, w: 0.2, h: 0.2 }, fill: "accent2" },
+            { type: "textbox", name: "Etikett", frame: { x: 3.75, y: 1.95, w: 0.9, h: 0.3 }, text: "GET /" } ] },
+        { op: "el.group", slide: "0", els: [ "Punkt", "Etikett" ], name: "Paket" },
+        { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] } ])
+        const main = (await animsOf(0)).main
+        expect(short(main).slice(0, 3)).toEqual([ "click entrance:zoom Paket", "with path:lineRight Paket", "with exit:zoom Paket" ])
+        /*  the group's box 3.5-4.65 x 1.95-2.25: its centre (4.075, 2.1)  */
+        expect(main[1]?.path).toBe(`M ${f(-1.075, w)} ${f(0.4, h)} L ${f(0.925, w)} ${f(0.4, h)} E`)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("warns when a packet's place covers text (W_ANIM_STATIC)", async () => {
+        const warnings = await apply(deck, [ { op: "el.add", slide: "0", elements: [ { type: "shape", shape: "roundRect", name: "Zettel",
+            frame: { x: 1.1, y: 5.05, w: 1.5, h: 0.3 }, text: "x", fill: "accent2" } ] },
+        { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Zettel", along: "Req", arrive: "none" } } ] } ])
+        expect(codes(warnings, "W_ANIM_STATIC").map((x) => x.message)).toEqual([ expect.stringMatching(/'Zettel' leaves by an exit effect but lies over the text of 'Text-/) ])
     })
 })

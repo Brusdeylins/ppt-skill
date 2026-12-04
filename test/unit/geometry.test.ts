@@ -13,7 +13,7 @@
 */
 
 import { describe, expect, it } from "vitest"
-import { SIDE_DIRS, childToParent, connectorEnds, connectorPath, facingSide, fromSlide, localToParent, parentToChild, routeConnector,
+import { SIDE_DIRS, childToParent, connectorCurve, connectorEnds, connectorPath, facingSide, fromSlide, localToParent, parentToChild, routeConnector,
     routeOf, sideOfSite, siteAt, siteIndex, slideFrame, toSlide, type Point, type Side, type Xfrm } from "../../src/core/geometry.js"
 
 /**  a transform  */
@@ -157,5 +157,23 @@ describe("routes", () => {
         expect(connectorPath(xf(0, 0, 100, 200), "bentConnector5", []))
             .toEqual([ { x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 100 }, { x: 50, y: 100 }, { x: 50, y: 200 }, { x: 100, y: 200 } ])
         expect(connectorPath(xf(0, 0, 100, 200), "curvedConnector3", [])).toBeNull()
+    })
+
+    it("draws a curved connector's Bézier curves as its preset defines them, flipped and rotated", () => {
+        expect(connectorCurve(xf(0, 0, 100, 200), "curvedConnector3", [])).toEqual({ start: { x: 0, y: 0 }, curves: [
+            [ { x: 25, y: 0 }, { x: 50, y: 50 }, { x: 50, y: 100 } ], [ { x: 50, y: 150 }, { x: 75, y: 200 }, { x: 100, y: 200 } ] ] })
+        expect(connectorCurve(xf(0, 0, 100, 200), "curvedConnector3", [ 20000 ])?.curves[0]).toEqual([ { x: 10, y: 0 }, { x: 20, y: 50 },
+            { x: 20, y: 100 } ])
+        expect(connectorCurve(xf(0, 0, 100, 200), "curvedConnector2", [])).toEqual({ start: { x: 0, y: 0 }, curves: [
+            [ { x: 50, y: 0 }, { x: 100, y: 100 }, { x: 100, y: 200 } ] ] })
+        /*  mirrored: the start at the box's top-right corner  */
+        const flipped = connectorCurve(xf(0, 0, 100, 200, { flipH: true }), "curvedConnector2", [])
+        expect([ flipped?.start, flipped?.curves[0]?.[2] ].map((p) => p === undefined ? p : r(p))).toEqual([ { x: 100, y: 0 }, { x: 0, y: 200 } ])
+        /*  the routes' ends as routed, through the curve's end  */
+        const geo = routeConnector("curved", { point: { x: 0, y: 0 }, dir: SIDE_DIRS.bottom }, { point: { x: -300, y: 400 }, dir: SIDE_DIRS.top }, 25)
+        const curve = connectorCurve(xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV }), geo.prst,
+            [ geo.adj ?? undefined ])
+        expect([ curve?.start, curve?.curves.at(-1)?.[2] ].map((p) => p === undefined ? p : r(p))).toEqual([ { x: 0, y: 0 }, { x: -300, y: 400 } ])
+        expect(connectorCurve(xf(0, 0, 100, 200), "curvedConnector4", [])).toBeNull()
     })
 })

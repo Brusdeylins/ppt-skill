@@ -89,7 +89,7 @@ Execution Rules
   the static picture -- print, PDF -- shows it, not the text; or an
   explainer's move ends over text and the element stays: the slide
   show's end picture hides it -- over the text itself, not a box's edge
-  beside it; a move along a connector is checked only by the real apply,
+  beside it; a sent packet whose place lies over text; a move along a connector is checked only by the real apply,
   not by `--dry-run`, and under `--strict` that apply fails unwritten) ->
   move it off the text, hide the token in a later step, or let the text
   enter instead of the cover leaving, W_ANIM_DROPPED (el.set text,
@@ -632,33 +632,52 @@ building up, a state that changes -- from native, editable elements and
 ONE `anim.explain` op. Make one only when the user asks for an
 animated or step-by-step explanation (or the approved plan names one),
 and only for content with a sequence; a static diagram is the default.
-Read `references/explainer-animations.md` before the first one (the
-workflow, the op, three worked examples). The rules: (1) STORYBOARD
-FIRST -- write the steps in plain language, one idea per click (three
-to seven), and what the end picture shows; confirm it with the user
-(Asking the User procedure) before building. (2) On an existing slide
+Read `references/explainer-animations.md` before the first one (how to
+DESIGN one that is not boring, the workflow, the op, three worked
+examples). The rules: (1) STORYBOARD FIRST -- write the steps in plain
+language, one idea per click (three to seven), and what the end picture
+shows; design it like the subject looks (its real values: a URL, a
+query, a load, a row), with the state at every station (load bars, the
+chosen one checked, the others dimmed) and packets that carry what they
+transport; confirm it with the user (Asking the User procedure) before
+building. (2) On an existing slide
 read `state --slide SEL --level full` first; an existing timeline is
 someone's work -- ask before replacing it (`mode: "replace"`), else add
 after it (`"append"`: the steps start from what it leaves visible -- an
 element it hid is shown again before it moves or is highlighted -- and
 where its motion paths left an element: a move continues from there, an
 `along` crosses to the connector's start without moving the frame; a
-move of an element it moved on a curve fails, E_SCHEMA). `anim.clear`
+move of an element it moved on a relative path fails, E_SCHEMA). `anim.clear`
 and `anim.set replace` keep the `[n]` notes paragraphs an explainer
 wrote -- only `anim.explain` `replace` and `slide.morph` manage them;
 remove them with `slide.fill notes` when you clear an explainer. (3) Place NAMED elements with the layout rules
 (content area, guides, lints): boxes with a `fill` (a colour highlight
 needs one), connectors glued to them (`{el, side}`; a database as a
-rounded rectangle -- `can` does not glue), a small token (ellipse
-0.3 in, contrasting accent) added last at the start of the first
-connector, the explanation as one text with one paragraph per step.
-(4) Then one `anim.explain {slide, mode, steps: [{show, hide, highlight,
-move, say, wait}], on?, defaults?}`: `show`/`hide` names or `{el,
-paragraph}` (fade), `highlight` `{el}` (fill colour until the next step)
-or `{el, style: "pulse"}`, `move` `{el, to: {dx, dy}|{x, y}}` or `{el,
-along: "Connector", reverse?}`, `say` the speaker's sentence of that
-step (notes paragraph `[n] ...`; other notes paragraphs stay -- set an
-intro with `notes` before the op), `wait: s` continues without a click.
+rounded rectangle -- `can` does not glue; `route: "curved"` for a hop
+that should arc), one PACKET per hop -- a pill (roundRect, ~0.4 in
+high, bold 11-12 pt, its text what it carries: `GET /product/42`, `200
+OK`) placed as a label beside its connector (above its middle; the
+answer below) --, the explanation as one text with one paragraph per
+step. Spread the diagram over the content area's FULL WIDTH (text at
+least 11 pt); a guideless template whose content area comes out
+narrower than the slide: use the slide's width with the same margins. (4) Then one
+`anim.explain {slide, mode, steps: [{show, hide, highlight, dim, undim,
+move, send, say, wait}], on?, defaults?}`: `show`/`hide` names or `{el,
+paragraph?, effect?, dir?, duration?}` (fade; a load bar `{el, effect:
+"wipe", dir: "left"}`), `highlight` `{el}` (fill colour until the next
+step) or `{el, style: "pulse"}`, `dim`/`undim` names (60 % transparent,
+back), `send` `{el, along: "Connector", reverse?, arrive?: "ripple" |
+"pulse" | "none"}` (the packet zooms in at the connector's start,
+travels, zooms out at its end; a ring -- or a pulse -- at the element
+it arrives at; the step's highlights play on arrival; a sent element is
+only ever sent, one ring per step), `move` `{el, to: {dx, dy}|{x, y}}`
+or `{el, along: "Connector", reverse?}` (straight, elbow, curved),
+motion smooth (`ease: "linear"` for one speed), `say` the speaker's
+sentence of that step (notes paragraph `[n] ...`; other notes paragraphs
+stay -- set an intro with `notes` before the op), `wait: s` continues
+without a click. The ring is a helper pptc adds off the slide
+(`PptcRipple`, `state` lists it): leave it alone; a `replace` explainer
+without rings removes it.
 Build elements first, the explainer last; after moving boxes run it
 again (`mode: "replace"` replaces its own expansion and its `[n]`
 paragraphs). Timeline vs Morph: `anim.explain` for things that appear,
@@ -666,13 +685,13 @@ light up, travel or leave on ONE picture; `slide.morph` when the picture
 itself changes (re-arrange, state change, zoom) -- a shape whose text
 changes morphs only as a `!!` pair. The STATIC picture (PDF, print) must
 tell the story: every element that matters stays, `hide` only helpers
-(the token), the explanation text holds every sentence; W_ANIM_STATIC
-flags a hidden element over text or a move ending over text that stays
-(a token ending on a box's edge beside its label, or hidden later, is
-fine). Report per
-click what happens ("click 1: the request travels from the browser to
-the load balancer, which lights up; ...") and that it plays only in the
-slide show.
+(the token), the packets stand as labels of their hops, the explanation
+text holds every sentence; W_ANIM_STATIC flags a hidden element (a
+packet) over text or a move ending over text that stays (a token ending
+on a box's edge beside its label, or hidden later, is fine). Report per
+click what happens ("click 1: the request GET /product/42 travels from
+the browser to the load balancer, a ring marks its arrival; ...") and
+that it plays only in the slide show.
 
 It also patches elements and picture fills planned earlier in the SAME
 ops document (a planned connector takes no frame -- give its from/to --

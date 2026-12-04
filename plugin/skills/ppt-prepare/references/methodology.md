@@ -269,9 +269,11 @@ Work slide by slide, the message kept visible as the yardstick.
   with a sequence (a flow through a system, a process building up) can
   be explained step by step on one slide. Plan it as a storyboard -- the
   steps in plain language, one idea per click, what the speaker says at
-  each, and the complete end picture -- and get it approved; `ppt`
-  builds it with `anim.explain` (its notes carry the speaker's
-  sentences).
+  each, and the complete end picture -- and get it approved; design it
+  to be watched: the subject's real details (a URL, a query, a load),
+  the state at every station, one labelled packet per hop, a progress
+  timeline. `ppt` builds it with `anim.explain` (its notes carry the
+  speaker's sentences).
 - **Pacing / section time-boxing:** assign minutes per section; the total
   must equal available time minus ~20% Q and A buffer. Over-built analysis
   and under-built recommendation/next-steps is the usual failure -- move

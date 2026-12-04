@@ -524,6 +524,9 @@ export interface AnimStepInfo {
     color?: string
     amount?: number
     path?: string
+    /**  a motion path at one speed (`linear`); absent: smooth start and
+         end (the catalogue's own) or another smoothing  */
+    ease?: "linear"
     /**  the preset of an effect the catalogue does not know  */
     preset?: { class: string, id: number, subtype: number }
 }

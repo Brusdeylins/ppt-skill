@@ -379,10 +379,12 @@ export const AnimClearSchema = z.object({
 }).strict()
 
 /**  Op: an explainer animation -- steps in plain terms (show, hide,
-     highlight, move, say), one click each, expanded into the effects of
-     a sequence (the main one, or the one a click on an element starts):
-     appended to it (`append`), or in place of every effect it has
-     (`replace`); what the steps say goes into the speaker notes.  */
+     highlight, dim, undim, move, send, say), one click each, expanded
+     into the effects of a sequence (the main one, or the one a click on
+     an element starts): appended to it (`append`), or in place of every
+     effect it has (`replace`); what the steps say goes into the speaker
+     notes. A send's arrival ring is a helper element pptc adds off the
+     slide (`PptcRipple`).  */
 export const AnimExplainSchema = z.object({
     op: z.literal("anim.explain"),
     slide: SlideSelectorSchema,

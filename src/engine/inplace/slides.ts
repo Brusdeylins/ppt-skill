@@ -1035,8 +1035,10 @@ const REPLAY: { [K in SlideStep["kind"]]: StepHandler<K> } = {
             const motion = step.motion
             const offsets = pass.seqOffsets.get(trigger ?? "main") ?? new Map<Element, Point>()
             pass.seqOffsets.set(trigger ?? "main", offsets)
-            const path = motion === undefined ? step.path : motionPath(motion, shape,
-                motion.kind === "along" ? shapeOf(motion.connector, `connector '${motion.label}'`) : null, await slideSizeOf(pass.pkg),
+            const connector = motion === undefined || motion.kind === "by" || motion.kind === "to" ? null
+                : shapeOf(motion.connector, `connector '${motion.label}'`)
+            const arrival = motion?.kind === "ripple" && motion.target !== null ? shapeOf(motion.target, "element a packet arrives at") : null
+            const path = motion === undefined ? step.path : motionPath(motion, shape, connector, arrival, await slideSizeOf(pass.pkg),
                 offsets, step.label)
             if (motion !== undefined)
                 pass.offsets.set(shape, offsets.get(shape) as Point)
@@ -1168,7 +1170,8 @@ const effectSpecs = (pass: Pass, step: PlannedAnimStep, shape: Element, spid: st
         ref, target: { spid, part: null }, start: step.start, delay: Math.round(step.delay * 1000),
         duration: step.duration === null ? null : Math.round(step.duration * 1000),
         repeat: step.repeat === null ? null : step.repeat === "indefinite" ? "indefinite" : String(Math.round(step.repeat * 1000)),
-        autoRev: step.autoReverse, rewind: step.rewind, color: step.color, amount: step.amount, path: step.path, grpId: null, build: null
+        autoRev: step.autoReverse, rewind: step.rewind, color: step.color, amount: step.amount, path: step.path, grpId: null, build: null,
+        ...step.ease !== undefined && { ease: step.ease }
     }
     /*  a highlight's way back: the element's own fill as the slide gives it  */
     const own = step.ownFill === true ? ownFillColor(shape) : null

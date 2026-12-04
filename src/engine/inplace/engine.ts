@@ -19,6 +19,7 @@ import path from "node:path"
 import type { Document, Element } from "@xmldom/xmldom"
 import { PptcError, toPptcError } from "../../infra/errors.js"
 import type { MutationPlan, SlidePlanEntry } from "../../core/ops/registry.js"
+import { isRippleHelper } from "../../core/ops/explain.js"
 import type { LintWarning } from "../../core/lint.js"
 import { atomicWrite } from "../../infra/fs.js"
 import { notesOwner, partDefects, type Finding, type PartView } from "../defects.js"
@@ -461,6 +462,16 @@ const removeSlides = async (pkg: Package, removed: Set<string>): Promise<void> =
 const commentsRenewed = (closure: PartView[], renewed: Set<string>): boolean =>
     (closure[0]?.rels ?? []).some((r) => r.el.getAttribute("Type") === REL_COMMENTS && r.target !== null && renewed.has(r.target))
 
+/**  the ring helpers of anim.explain a slide gains (an element planned
+     under a helper's exact name) and loses (a helper removal not undone
+     by one) -- none: no expectation  */
+const helpersOf = (entry: SlidePlanEntry): Pick<SlideExpect, "helpers"> => {
+    const added = entry.elements.flatMap((e) => e.rename !== undefined && isRippleHelper(e.rename) ? [ e.rename ] : [])
+    const removed = entry.stepsOf("remove").flatMap((r) => r.helper === true && !added.includes(r.name) ? [ r.name ] : [])
+    const helpers = [ ...added.map((name) => ({ name, present: true })), ...removed.map((name) => ({ name, present: false })) ]
+    return helpers.length === 0 ? {} : { helpers }
+}
+
 /**  what the content guard allows to change on each output slide  */
 const expectations = (states: SlideState[], renewed: Set<string>): SlideExpect[] =>
     states.map(({ entry, part, touched, defects, released, repairs, sourceRepairs, partReleased, replacedImages, pictures, charts,
@@ -471,8 +482,10 @@ const expectations = (states: SlideState[], renewed: Set<string>): SlideExpect[]
             in them (counted by the slide pass) -- of the slide listed
             here or a second time  */
         notes: states.some((s) => s.part === part && (s.entry.notes !== null || s.notesReplaced > 0)),
-        assets: entry.removeNames.length > 0 || entry.background !== null || entry.fills.some((f) => f.image !== undefined)
-            ? "any" : entry.elements.length > 0 ? "grow" : "same",
+        /*  the removal of an explainer's ring helper (no content of its
+            own) keeps the assets checked  */
+        assets: entry.stepsOf("remove").some((r) => r.helper !== true) || entry.background !== null
+            || entry.fills.some((f) => f.image !== undefined) ? "any" : entry.elements.length > 0 ? "grow" : "same",
         grow: {
             images: entry.elements.flatMap((e) => e.spec.type === "image" ? [ digestBytes(readFileSync(e.spec.path)) ] : []),
             fallbacks: entry.elements.filter((e) => e.spec.type === "image" && /\.svg$/i.test(e.spec.path)).length,
@@ -496,6 +509,8 @@ const expectations = (states: SlideState[], renewed: Set<string>): SlideExpect[]
         pictures,
         charts,
         ...diagrams.length > 0 && { diagrams },
+        /*  the ring helpers an explainer adds and those it removes  */
+        ...helpersOf(entry),
         /*  the connectors routed anew, and those an el.set gives a frame  */
         connectors: [ ...entry.stepsOf("route").flatMap((r) => r.id === null ? [] : [ r.id ]),
             ...entry.edits.flatMap((e) => e.id !== undefined && e.set.frame !== undefined ? [ e.id ] : []),

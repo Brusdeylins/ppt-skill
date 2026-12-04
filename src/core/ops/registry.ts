@@ -14,7 +14,7 @@
 import { randomUUID } from "node:crypto"
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp, Op } from "../../schema/ops.js"
-import type { AnimType, ConnectorSide, ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
+import type { AnimType, ConnectorSide, Ease, ElementSpec, RichText, ZOrder } from "../../schema/payloads.js"
 import type { BandType, DeckState, Frame, Layout, ShapeInfo, SlideSlot, TemplateInfo } from "../model.js"
 import type { GuideGrid, LintWarning, SlideAddr } from "../lint.js"
 import type { SelectableSlide } from "../selector.js"
@@ -118,6 +118,9 @@ export interface PlannedAnimStep {
     color: string | null
     amount: number | null
     path: string | null
+    /**  how a motion path moves (absent: the catalogue effect's own --
+         smooth start and end)  */
+    ease?: Ease
     /**  a move of anim.explain (a motion path, `path` null): the engine
          draws its path from the slide as it lies when the step replays  */
     motion?: PlannedMotion
@@ -139,11 +142,18 @@ export interface PlannedAnimStep {
      connector's start, unless the sequence appended to moved it  */
 export type PlannedMotion = { first: boolean, from?: { x: number, y: number } } & MotionPath
 
-/**  the path of a move (see `PlannedMotion`)  */
+/**  the path of a move (see `PlannedMotion`); of a send (anim.explain
+     `send`): along a connector from the element's place -- the path
+     starts at the connector's start, the frame stays --; of an arrival
+     ring (the ripple helper): from the helper's place to the centre of
+     the element the connector's end is glued to (`target`), or to its
+     end point (null: glued to nothing)  */
 export type MotionPath =
     | { kind: "by", dx: number, dy: number }
     | { kind: "to", x: number | null, y: number | null }
     | { kind: "along", connector: AnimElement, label: string, reverse: boolean }
+    | { kind: "send", connector: AnimElement, label: string, reverse: boolean }
+    | { kind: "ripple", connector: AnimElement, label: string, reverse: boolean, target: AnimElement | null }
 
 /**  the sequence an animation op works on: the main one, or the
      interactive one a click on an element starts  */
@@ -297,8 +307,10 @@ export type SlideStep =
     | { kind: "replace", replace: PlannedReplace }
     /**  an existing top-level element removed (el.rm), by full name; a
          footer-band placeholder after a `band` step of its type as that
-         step left it  */
-    | { kind: "remove", name: string, band?: BandType }
+         step left it; `helper`: the arrival-ring helper of an explainer
+         (it carries no content: the slide's other content stays as the
+         guard checks it)  */
+    | { kind: "remove", name: string, band?: BandType, helper?: true }
     /**  a placeholder fill (text or picture)  */
     | { kind: "fill", fill: PlannedFill }
     /**  an el.set on an existing element  */

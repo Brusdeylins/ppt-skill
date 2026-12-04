@@ -9,7 +9,9 @@
 **  path), paragraph and chart parts, times in seconds, the fields at
 **  their default left out, one effect per paragraph of a text folded
 **  back into `paragraph: "each"`, one per paragraph of a range (the
-**  others with the first) into `paragraph: [first, last]`.
+**  others with the first) into `paragraph: [first, last]`; a motion
+**  path at one speed reads `ease: "linear"` (smooth -- the catalogue's
+**  own -- and another smoothing PowerPoint wrote read as the default).
 */
 
 import type { Document, Element } from "@xmldom/xmldom"
@@ -70,7 +72,9 @@ const stepOf = (effect: ReadEffect, addressOf: (spid: string) => ElementAddress 
         ...spec.autoRev && { autoReverse: true },
         ...params.color && spec.color !== null && spec.color !== base.color && { color: spec.color },
         ...params.amount !== null && spec.amount !== null && spec.amount !== base.amount && { amount: spec.amount },
-        ...params.path && spec.path !== null && spec.path !== base.path && { path: spec.path }
+        ...params.path && spec.path !== null && spec.path !== base.path && { path: spec.path },
+        /*  a motion path at one speed (the catalogue's are smooth)  */
+        ...params.path && spec.ease === "linear" && ref.template.attrs.accel !== undefined && { ease: "linear" as const }
     }
 }
 

@@ -18,7 +18,8 @@
 **  type and the same text or picture. W_MORPH_UNMATCHED flags an element
 **  that looks meant to morph but has no partner, W_MORPH_HIDDEN a Morph
 **  slide the slide show skips (hidden -- the copy slide.morph makes of a
-**  hidden slide stays hidden, as slide.copy keeps it).
+**  hidden slide stays hidden, as slide.copy keeps it). The arrival-ring
+**  helpers of anim.explain (off the slide) take no part.
 */
 
 import { PptcError } from "../../infra/errors.js"
@@ -28,7 +29,7 @@ import { richTextToPlain, type LintWarning } from "../lint.js"
 import { isFooterKind, type ShapeInfo } from "../model.js"
 import { addressPath, allElements, editableShapes, topPlanned } from "./address.js"
 import { sequenceEffects } from "./anim.js"
-import { dropExplainNotes } from "./explain.js"
+import { dropExplainNotes, dropRippleHelpers, isRippleHelper } from "./explain.js"
 import { resolveEntry } from "./fill-common.js"
 import { elementKey, fileStep, keyPath, registerRef, slideAddrOf, type AnimElement, type OpHandler, type PlanContext,
     type SlidePlanEntry } from "./registry.js"
@@ -115,7 +116,7 @@ const contentOfSpec = (spec: ElementSpec): string =>
 const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] => {
     const out: MorphElement[] = []
     const shapes = editableShapes(ctx, entry)
-    for (const found of allElements(entry, shapes).filter((f) => f.parent === null)) {
+    for (const found of allElements(entry, shapes).filter((f) => f.parent === null && !isRippleHelper(f.name))) {
         const key = found.key
         const fill = entry.fills.findLast((f) => f.phName === key)
         if (found.shape.placeholderKind !== null && isFooterKind(found.shape.placeholderKind))
@@ -130,7 +131,7 @@ const morphElements = (ctx: PlanContext, entry: SlidePlanEntry): MorphElement[] 
         out.push({ full: found.name, name: found.name.replace(SUFFIX, "") || found.shape.type, kind: kindOfShape(found.shape), content,
             ...found.shape.type === "placeholder" && { placeholder: true as const } })
     }
-    for (const element of topPlanned(entry, shapes)) {
+    for (const element of topPlanned(entry, shapes).filter((e) => e.rename === undefined || !isRippleHelper(e.rename))) {
         const base = element.rename ?? element.name ?? element.spec.type
         const full = element.rename ?? (forced(element.name) ? element.name
             : element.uid === undefined ? null : `${element.name !== null ? `${element.name}-` : ""}${element.uid}`)
@@ -296,6 +297,8 @@ export const slideMorph: OpHandler<SlideMorphOp> = {
         fileStep(copy, { kind: "anim", anim: { action: "clear", seq: null, target: null } })
         if (timed)
             dropExplainNotes(ctx, copy, triggers)
+        /*  ... and the explainers' ring helpers  */
+        dropRippleHelpers(ctx, copy, null)
         copy.transition = planTransition({ type: "morph", by: op.by ?? "object", duration: op.duration ?? 1,
             ...op.advance !== undefined && { advance: op.advance } })
 

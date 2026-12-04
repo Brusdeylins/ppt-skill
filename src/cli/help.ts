@@ -79,9 +79,11 @@ one held to the slide's end has no duration); "repeat" a count or
 "indefinite"; "rewind" returns to the state before; "autoReverse" plays
 back; "color" the target colour of changeFillColor, changeLineColor,
 changeFontColor; "amount" growShrink (size %), spin (degrees),
-transparency (%); "path" a motion path of its own (PowerPoint's syntax
-relative to the slide size, from the element's position:
-"M 0 0 L 0.25 0 E" moves a quarter slide width right).
+transparency (%; 0 makes it opaque again); "path" a motion path of its
+own (PowerPoint's syntax relative to the slide size, from the element's
+position: "M 0 0 L 0.25 0 E" moves a quarter slide width right); "ease"
+how a motion path moves: "smooth" (PowerPoint's smooth start and end,
+the catalogue's own) or "linear" -- 'state' reads "linear" back.
 
 Existing timelines: every effect another program (or an earlier apply)
 wrote keeps its XML; pptc's effects follow ("with"/"after" join the last
@@ -98,45 +100,68 @@ a step at once. Elements address by name (or a group child's path).
   { "op": "anim.explain", "slide": SEL, "mode": "replace", "steps": [
     { "show": [ "Client", { "el": "Notes", "paragraph": 0 } ],
       "say": "The client sends a request." },
-    { "show": [ "Token" ], "move": { "el": "Token", "along": "Req" },
-      "highlight": { "el": "Server" } },
-    { "move": { "el": "Token", "along": "Req", "reverse": true },
-      "highlight": { "el": "Server", "style": "pulse" }, "wait": 1 },
-    { "hide": [ "Token" ], "show": [ { "el": "Notes", "paragraph": 1 } ] } ] }
+    { "send": { "el": "Req1", "along": "Hop1" },
+      "highlight": { "el": "Server" }, "dim": [ "Cache" ] },
+    { "send": { "el": "Ok", "along": "Hop1", "reverse": true,
+      "arrive": "pulse" }, "undim": [ "Cache" ], "wait": 1 },
+    { "show": [ { "el": "Load", "effect": "wipe", "dir": "left" },
+      { "el": "Notes", "paragraph": 1 } ] } ] }
 
-"show" enters (default fade 0.5 s), "hide" leaves (fade 0.5 s); an
-element (or paragraph) whose first show/hide is a show starts hidden,
-all others stay as they are. "highlight": "style" "color" (default)
-gives the element's fill "color" (default accent2) until the next step
-brings its own fill back (as the slide gives it: a theme colour stays
-the slot, with its variant) -- it needs a solid fill --, "pulse" pulses it
-once. "move": "to" { "dx", "dy" } (inches) or { "x", "y" } (the
-top-left corner), from where its earlier moves left it; "along" a
-straight or elbow connector, from its start ("reverse": from its end)
--- the element's first move along one puts its centre on that start
-(its frame changes). The path follows the connector as it lies when the
-op applies: place and route first, explain last. "say": one paragraph
-of the speaker notes, "[n] text" for step n ("[Button n]" in the
+"show" enters (default fade 0.5 s), "hide" leaves (fade 0.5 s) -- an
+item { "el", "paragraph", "effect", "dir", "duration" } takes an
+effect of its own (a load bar: "wipe" "left"); an element (or
+paragraph) whose first show/hide is a show starts hidden, all others
+stay as they are. "highlight": "style" "color" (default) gives the
+element's fill "color" (default accent2) until the next step brings its
+own fill back (as the slide gives it: a theme colour stays the slot,
+with its variant) -- it needs a solid fill --, "pulse" pulses it once.
+"dim": [ names ] makes them 60 % transparent until an "undim" (the
+static picture shows them opaque). "move": "to" { "dx", "dy" }
+(inches) or { "x", "y" } (the top-left corner), from where its earlier
+moves left it; "along" a straight, elbow or curved connector, from its
+start ("reverse": from its end) -- the element's first move along one
+puts its centre on that start (its frame changes). "send": { "el",
+"along", "reverse", "arrive", "ease" } carries a packet (a pill with its
+text, a dot and its label grouped) along a connector: at its place it is
+a label of its hop in the static picture (its frame never changes); in
+the step it zooms in at the connector's start, travels, zooms out at
+the end, and the arrival plays: "ripple" (default) a ring at the element
+the end is glued to (its end point when glued to nothing), "pulse" that
+element pulses, "none". The step's highlights play on arrival. A sent
+element is only ever sent (no show, hide, move, highlight or dim of it);
+one ring per step. The ring is a helper pptc adds off the slide, right
+of it -- "PptcRipple" (a trigger's "PptcRipple <trigger>"), no fill,
+reused by every ring of its sequence; a "replace" explainer without
+rings removes it, slide.morph drops it on the copy. Moves and sends
+ease in and out ("ease": "smooth"); "linear" for one speed. The path
+follows the connector as it lies when the op applies: place and route
+first, explain last. "say": one paragraph of the speaker notes,
+"[n] text" for step n ("[Button n]" in the
 sequence a click on Button starts); "mode" "replace" takes the place
 of the sequence's effects and of the paragraphs a former anim.explain
 of it wrote (the other paragraphs stay), "append" adds to both -- its
 steps start from what the sequence leaves visible (an element it hid
 is shown again before it moves) and move an element on from the end of
 its last motion path in the sequence ("along" crosses to the
-connector's start, the frame stays; one it moved on a curve cannot
-move: E_SCHEMA). anim.clear and anim.set "replace" keep the "[n]"
+connector's start, the frame stays; one it moved on a relative path
+cannot move: E_SCHEMA). anim.clear and anim.set "replace" keep the "[n]"
 paragraphs (only anim.explain "replace" and slide.morph manage them).
 "defaults": { "show"|"hide": { effect, dir, duration }, "highlight":
-{ color, duration }, "move": { duration } }. A show of a visible
-element, a hide of a hidden one, a highlight or move of a hidden one, a
-colour highlight without a fill fail at plan time (E_SCHEMA); el.rm of
-a connector a planned move follows fails. 'state' reads the expansion
-back as the normal list.
+{ color, duration }, "move": { duration, ease }, "dim": { amount },
+"send": { "show"|"hide": { effect, dir, duration }, "ripple":
+{ color } } } (a send travels "move.duration", default 1 s; enters zoom
+in, leaves zoom out, 0.25 s each). A show of a visible element, a hide
+of a hidden one, a highlight, move or dim of a hidden one, a dim of a
+dimmed one, an undim of one not dimmed, a colour highlight without a
+fill, a sent element in any other action, a "pulse" arrival at an end
+glued to nothing fail at plan time (E_SCHEMA); el.rm of a connector a
+planned move follows fails. 'state' reads the expansion back as the
+normal list (the ring helper's effects too).
 
 Restraint: animate only what explains -- one idea per click, the end
-picture complete (an element an exit effect hides must not lie over
-text, a move must not end over text: W_ANIM_STATIC), the slide readable
-without animation.
+picture complete (an element an exit effect hides -- a packet too --
+must not lie over text, a move must not end over text: W_ANIM_STATIC),
+the slide readable without animation.
 
 ${lines.join("\n")}`
 }
@@ -859,7 +884,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                duration and delay in seconds, repeat (number or
                "indefinite"), rewind, autoReverse, color (colour
                effects), amount (growShrink %, spin degrees, transparency
-               %), path (a motion path of its own). Unknown effects,
+               %), path (a motion path of its own), ease (a motion path:
+               "smooth" -- the default -- or "linear"). Unknown effects,
                options and targets fail at plan time (E_SCHEMA names the
                valid values; E_ADDR_NOTFOUND). An existing timeline
                keeps every effect it has; pptc's effects follow it
@@ -876,15 +902,22 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  { "move": { "el": "Token", "along": "Req" },
                    "highlight": { "el": "Server" } } ] }
                show/hide: [ name | path | { "el", "paragraph": n |
-               [first, last] } ] (fade 0.5 s); highlight: { "el",
-               "style": "color" (fill, default accent2, back at the
-               next step) | "pulse", "color" }; move: { "el", "to":
-               { "dx", "dy" } | { "x", "y" } } or { "el", "along":
-               connector, "reverse" } (straight/elbow; the first such
-               move puts the element on the connector's start); say:
-               the step's paragraph of the notes ("[n] ..."); defaults:
-               { show|hide: { effect, dir, duration }, highlight:
-               { color, duration }, move: { duration } }. "mode"
+               [first, last], "effect", "dir", "duration" } ] (fade
+               0.5 s); highlight: { "el", "style": "color" (fill,
+               default accent2, back at the next step) | "pulse",
+               "color" }; dim/undim: [ names ] (60 % transparent, back);
+               move: { "el", "to": { "dx", "dy" } | { "x", "y" } } or
+               { "el", "along": connector, "reverse" } (straight, elbow,
+               curved; the first such move puts the element on the
+               connector's start), "ease": "smooth" | "linear"; send:
+               { "el", "along", "reverse", "arrive": "ripple" | "pulse"
+               | "none", "ease" } (a labelled packet travels the
+               connector, its frame stays; the ring is the helper
+               "PptcRipple" off the slide); say: the step's paragraph of
+               the notes ("[n] ..."); defaults: { show|hide: { effect,
+               dir, duration }, highlight: { color, duration }, move:
+               { duration, ease }, dim: { amount }, send: { show|hide,
+               ripple: { color } } }. "mode"
                replace takes the place of the sequence's effects and of
                the notes paragraphs a former anim.explain of it wrote;
                append adds to them, from what the sequence leaves

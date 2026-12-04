@@ -763,6 +763,10 @@ export const AnimTargetSchema = z.union([
 /**  the classes of animation effects  */
 export const AnimTypeSchema = z.enum([ "entrance", "emphasis", "exit", "path" ])
 
+/**  How a motion path moves: `smooth` (PowerPoint's smooth start and
+     smooth end, half the time each) or `linear` (one speed).  */
+export const EaseSchema = z.enum([ "smooth", "linear" ])
+
 /**  One effect of a slide's animation sequence (an Animation Pane entry).
      `effect` and `dir` come from the effect catalogue (`pptc help anim`,
      the skill's references/animations.md); times in seconds.  */
@@ -793,13 +797,18 @@ export const AnimStepSchema = z.object({
          changeLineColor, changeFontColor, ...)  */
     color: ColorSchema.optional(),
     /**  the amount of growShrink (size in percent, e.g. 150), spin
-         (degrees, e.g. 360) or transparency (percent, 0-100)  */
-    amount: z.number().positive().max(100000).optional(),
+         (degrees, e.g. 360) or transparency (percent, 0-100; 0 makes a
+         transparent element opaque again)  */
+    amount: z.number().min(0).max(100000).optional(),
     /**  a motion path of its own (type `path`): PowerPoint's path syntax
          relative to the slide size, from the element's position --
          `M 0 0 L 0.25 0 E` moves a quarter slide width to the right  */
     path: z.string().regex(/^M(\s+-?\d*\.?\d+(e-?\d+)?){2}(\s+([MLC](\s+-?\d*\.?\d+(e-?\d+)?){2,6}|Z))*\s+E$/i,
-        "expected a path like 'M 0 0 L 0.25 0 E' (M, L, C with x y pairs relative to the slide size, Z, ending in E)").optional()
+        "expected a path like 'M 0 0 L 0.25 0 E' (M, L, C with x y pairs relative to the slide size, Z, ending in E)").optional(),
+    /**  how a motion path (type `path`) moves: `smooth` -- PowerPoint's
+         smooth start and end (half the time each, the catalogue's own)
+         -- or `linear` at one speed; default: the effect's own  */
+    ease: EaseSchema.optional()
 }).strict()
 
 /**  The sequence an animation op works on: the main sequence (default),
@@ -809,13 +818,20 @@ export const AnimSequenceSchema = z.union([ z.literal("main"), z.object({ click:
 
 /**  What an explainer step shows or hides: an element by its address,
      or paragraphs of its text (a 0-based index or a range
-     `[first, last]`) -- the visible explanation built up step by step.  */
+     `[first, last]`) -- the visible explanation built up step by step;
+     an item may take an effect of its own (`effect`, `dir`, `duration`:
+     e.g. a load bar wiping in from the left) in place of the defaults.  */
 export const ExplainTargetSchema = z.union([
     ElementAddressSchema,
     z.object({
         el: ElementAddressSchema,
         paragraph: z.union([ z.number().int().min(0), z.tuple([ z.number().int().min(0), z.number().int().min(0) ])
-            .refine(([ a, b ]) => a <= b, "a paragraph range [first, last] needs first <= last") ])
+            .refine(([ a, b ]) => a <= b, "a paragraph range [first, last] needs first <= last") ]).optional(),
+        /**  the entrance (show) or exit (hide) effect of this item, from
+             the catalogue (`pptc help anim`)  */
+        effect: z.string().min(1).optional(),
+        dir: z.string().min(1).optional(),
+        duration: z.number().positive().max(3600).optional()
     }).strict()
 ])
 
@@ -828,12 +844,12 @@ export const ExplainHighlightSchema = z.object({
     color: ColorSchema.optional()
 }).strict().refine((h) => h.color === undefined || h.style !== "pulse", "a 'pulse' highlight takes no 'color'")
 
-/**  An element an explainer step moves on a straight path: by an offset
-     (`to: {dx, dy}`, inches) or to a place (`to: {x, y}`, its top-left
-     corner in inches; an axis left out stays) -- from where its moves of
-     the earlier steps left it; or along a straight or elbow connector
-     (`along`, from its start to its end, `reverse` from its end to its
-     start).  */
+/**  An element an explainer step moves: by an offset (`to: {dx, dy}`,
+     inches) or to a place (`to: {x, y}`, its top-left corner in inches;
+     an axis left out stays) -- from where its moves of the earlier steps
+     left it; or along a straight, elbow or curved connector (`along`,
+     from its start to its end, `reverse` from its end to its start).
+     `ease`: `smooth` (default: smooth start and end) or `linear`.  */
 export const ExplainMoveSchema = z.union([
     z.object({
         el: ElementAddressSchema,
@@ -842,28 +858,53 @@ export const ExplainMoveSchema = z.union([
                 .refine((t) => t.dx !== undefined || t.dy !== undefined, "an offset needs 'dx' or 'dy'"),
             z.object({ x: z.number().min(-1000).max(1000).optional(), y: z.number().min(-1000).max(1000).optional() }).strict()
                 .refine((t) => t.x !== undefined || t.y !== undefined, "a place needs 'x' or 'y'")
-        ])
+        ]),
+        ease: EaseSchema.optional()
     }).strict(),
     z.object({
         el: ElementAddressSchema,
         along: ElementAddressSchema,
-        reverse: z.boolean().optional()
+        reverse: z.boolean().optional(),
+        ease: EaseSchema.optional()
     }).strict()
 ])
 
+/**  A packet an explainer step sends along a connector (straight, elbow
+     or curved): a labelled element (a pill with its text, a dot and its
+     label grouped) whose place on the slide is its static picture -- a
+     label beside its hop. In the step it appears at the connector's
+     start (`reverse`: its end), travels along it, leaves at the other
+     end, and the arrival plays there: `ripple` (default) a ring at the
+     element the end is glued to (at the end point when it is glued to
+     nothing), `pulse` that element pulses, `none`. `ease` as a move's.  */
+export const ExplainSendSchema = z.object({
+    el: ElementAddressSchema,
+    along: ElementAddressSchema,
+    reverse: z.boolean().optional(),
+    arrive: z.enum([ "ripple", "pulse", "none" ]).optional(),
+    ease: EaseSchema.optional()
+}).strict()
+
 /**  the actions of an explainer step that animate something  */
-const EXPLAIN_ACTIONS = [ "show", "hide", "highlight", "move" ] as const
+const EXPLAIN_ACTIONS = [ "show", "hide", "highlight", "move", "send", "dim", "undim" ] as const
 
 /**  One step of an explainer animation: one click (or, with `wait`, an
      automatic advance after that many seconds), everything in it at
      once -- elements (or paragraphs) entering and leaving, highlights,
-     moves -- and what the speaker says (`say`: a paragraph of the speaker
-     notes, `[n] ...`).  */
+     moves, packets sent along connectors, elements dimmed and undimmed
+     -- and what the speaker says (`say`: a paragraph of the speaker
+     notes, `[n] ...`). The highlights of a step with a send play when
+     the packet arrives.  */
 export const ExplainStepSchema = z.object({
     show: z.array(ExplainTargetSchema).min(1).optional(),
     hide: z.array(ExplainTargetSchema).min(1).optional(),
     highlight: z.union([ ExplainHighlightSchema, z.array(ExplainHighlightSchema).min(1) ]).optional(),
     move: z.union([ ExplainMoveSchema, z.array(ExplainMoveSchema).min(1) ]).optional(),
+    send: z.union([ ExplainSendSchema, z.array(ExplainSendSchema).min(1) ]).optional(),
+    /**  elements made transparent (default 60 %) until an `undim`  */
+    dim: z.array(ElementAddressSchema).min(1).optional(),
+    /**  dimmed elements made opaque again  */
+    undim: z.array(ElementAddressSchema).min(1).optional(),
     say: XmlStringSchema.min(1).refine((s) => !/[\r\n]/.test(s), "'say' is one paragraph of the speaker notes -- no line break")
         .optional(),
     /**  play this step that many seconds after the previous one ends
@@ -882,12 +923,23 @@ const ExplainEffectSchema = z.object({
 /**  The effects of an explainer's actions where the defaults do not
      fit: `show` an entrance effect (default `fade`, 0.5 s), `hide` an
      exit effect (default `fade`, 0.5 s), `highlight` the colour
-     (default `accent2`) and duration, `move` the duration (default 1 s).  */
+     (default `accent2`) and duration, `move` the duration (default 1 s,
+     also a send's travel) and `ease` (default `smooth`), `dim` the
+     transparency in percent (default 60), `send` the packet's entrance
+     (`show`, default `zoom` in, 0.25 s) and exit (`hide`, default `zoom`
+     out, 0.25 s) and the arrival ring's colour (`ripple.color`, default
+     `accent2`).  */
 export const ExplainDefaultsSchema = z.object({
     show: ExplainEffectSchema.optional(),
     hide: ExplainEffectSchema.optional(),
     highlight: z.object({ color: ColorSchema.optional(), duration: z.number().positive().max(3600).optional() }).strict().optional(),
-    move: z.object({ duration: z.number().positive().max(3600).optional() }).strict().optional()
+    move: z.object({ duration: z.number().positive().max(3600).optional(), ease: EaseSchema.optional() }).strict().optional(),
+    dim: z.object({ amount: z.number().positive().max(100).optional() }).strict().optional(),
+    send: z.object({
+        show: ExplainEffectSchema.optional(),
+        hide: ExplainEffectSchema.optional(),
+        ripple: z.object({ color: ColorSchema.optional() }).strict().optional()
+    }).strict().optional()
 }).strict()
 
 /**  How the slide show leaves a slide: on a click (default true) and/or
@@ -1007,6 +1059,8 @@ export type AnimSequence = z.infer<typeof AnimSequenceSchema>
 export type ExplainTarget = z.infer<typeof ExplainTargetSchema>
 export type ExplainHighlight = z.infer<typeof ExplainHighlightSchema>
 export type ExplainMove = z.infer<typeof ExplainMoveSchema>
+export type ExplainSend = z.infer<typeof ExplainSendSchema>
+export type Ease = z.infer<typeof EaseSchema>
 export type ExplainStep = z.infer<typeof ExplainStepSchema>
 export type ExplainDefaults = z.infer<typeof ExplainDefaultsSchema>
 export type Transition = z.infer<typeof TransitionSchema>

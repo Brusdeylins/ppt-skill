@@ -139,12 +139,16 @@ const elementOf = (target: AnimTarget): ElementAddress =>
  *  @param step - the step as given
  *  @param at - its position in the op's list, for messages (null: anim.add
  *             and the callers that name the step themselves)
+ *  @param resolved - the target resolved by the caller (the whole
+ *                    element; the step's own target is not read), absent:
+ *                    the step's target resolved here
  *  @returns the planned step
  *  @throws PptcError E_SCHEMA for an unknown effect, option or part, or a
  *          parameter the effect does not take; E_ADDR_NOTFOUND /
  *          E_ADDR_AMBIGUOUS for the target
  */
-export const planStep = (ctx: PlanContext, entry: SlidePlanEntry, step: AnimStep, at: number | null): PlannedAnimStep => {
+export const planStep = (ctx: PlanContext, entry: SlidePlanEntry, step: AnimStep, at: number | null,
+    resolved?: AnimResolved): PlannedAnimStep => {
     const where = at === null ? "" : `step ${at}: `
     try {
         const ref = findEffect(step.type, step.effect, step.dir)
@@ -158,17 +162,23 @@ export const planStep = (ctx: PlanContext, entry: SlidePlanEntry, step: AnimStep
             throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' (growShrink, spin and transparency do)`)
         if (step.amount !== undefined && params.amount === "opacity" && step.amount > 100)
             throw new PptcError("E_SCHEMA", "the amount of transparency is a percentage (0-100)")
+        if (step.amount === 0 && params.amount !== "opacity")
+            throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'amount' 0 -- only transparency does (0: `
+                + "opaque again); leave 'amount' out for the effect's own")
         if (step.path !== undefined && !params.path)
             throw new PptcError("E_SCHEMA", "only a motion path (type 'path') takes a 'path'")
+        if (step.ease !== undefined && !params.path)
+            throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' takes no 'ease' -- only a motion path (type 'path') `
+                + "does: leave it out")
         if (step.duration !== undefined && !params.duration)
             throw new PptcError("E_SCHEMA", `${step.type} effect '${step.effect}' has no duration of its own`)
-        const target = resolveAnim(ctx, entry, elementOf(step.target))
-        const part = partOf(entry, target, step.target)
+        const target = resolved ?? resolveAnim(ctx, entry, elementOf(step.target))
+        const part = resolved === undefined ? partOf(entry, target, step.target) : null
         return {
             target: target.el, ...idOf(target.found), label: target.label, part, type: step.type, effect: step.effect, dir: ref.dir,
             start: step.start ?? "click", delay: step.delay ?? 0, duration: step.duration ?? null, repeat: step.repeat ?? null,
             rewind: step.rewind ?? false, autoReverse: step.autoReverse ?? false, color: step.color ?? null,
-            amount: step.amount ?? null, path: step.path ?? null
+            amount: step.amount ?? null, path: step.path ?? null, ...step.ease !== undefined && { ease: step.ease }
         }
     }
     catch (err) {
@@ -321,40 +331,47 @@ export interface SeqEffect {
     /**  where a motion path leaves its element (absent: it is none, or it
          plays back -- `rewind`)  */
     move?: MoveEnd
+    /**  a transparency emphasis: whether it dims its element (an amount
+         above 0) or makes it opaque again (0)  */
+    dim?: boolean
 }
 
 /**  where a motion path leaves its element: the end of its path, an
      offset from the element's place in fractions of the slide (motion
      paths are relative to that place); `drawn` for a move of an
      anim.explain of the document (the engine draws it and continues
-     from its end); `unknown` with the reason when its path is no
-     polyline pptc can follow  */
+     from its end); `unknown` with the reason when its path is none
+     pptc can follow  */
 export type MoveEnd = { x: number, y: number } | "drawn" | { unknown: string }
 
 /**  a number of a motion path (PowerPoint writes exponents, `1.2E-6`)  */
 const PATH_NUMBER = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/
 
 /**
- *  The start and end of a motion path that is a polyline -- absolute
- *  moves and lines (`M x y L x y ... E`), as pptc and PowerPoint's line
- *  paths write them.
+ *  The start and end of a motion path of absolute lines and cubic curves
+ *  (`M x y L x y C x1 y1 x2 y2 x y ... E`), as pptc writes its moves --
+ *  along a curved connector too -- and PowerPoint its line paths: a
+ *  curve ends at its last point.
  *
  *  @param path - the path
- *  @returns its first and last point, or why it is not followed (curves,
- *           relative or closed paths)
+ *  @returns its first and last point, or why it is not followed (relative
+ *           or closed paths, another command)
  */
 const polylineEnds = (path: string): { start: { x: number, y: number }, end: { x: number, y: number } } | string => {
     const tokens = path.trim().split(/\s+/)
     if (tokens.at(-1) === "E")
         tokens.pop()
     const points: { x: number, y: number }[] = []
-    for (let i = 0; i < tokens.length; i += 3) {
-        const [ cmd, x, y ] = tokens.slice(i, i + 3)
-        if (cmd !== (i === 0 ? "M" : "L"))
-            return cmd === "C" || cmd === "c" ? "a curve" : `the command '${cmd ?? ""}' (pptc follows lines: M, L, E)`
-        if (x === undefined || y === undefined || !PATH_NUMBER.test(x) || !PATH_NUMBER.test(y))
+    for (let i = 0; i < tokens.length;) {
+        const cmd = tokens[i] ?? ""
+        const pairs = cmd === "C" ? 3 : 1
+        if (cmd !== (i === 0 ? "M" : "L") && (i === 0 || cmd !== "C"))
+            return cmd === "c" ? "a relative curve" : `the command '${cmd}' (pptc follows absolute lines and curves: M, L, C, E)`
+        const values = tokens.slice(i + 1, i + 1 + 2 * pairs)
+        if (values.length < 2 * pairs || values.some((v) => !PATH_NUMBER.test(v)))
             return "a malformed path"
-        points.push({ x: Number(x), y: Number(y) })
+        points.push({ x: Number(values.at(-2)), y: Number(values.at(-1)) })
+        i += 1 + 2 * pairs
     }
     const [ start, end ] = [ points[0], points.at(-1) ]
     return start === undefined || end === undefined ? "an empty path" : { start, end }
@@ -427,8 +444,9 @@ const inputEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: Map<string
         const text = found.get(el)?.shape.text ?? null
         const move = step.type === "path" && part === null ? moveEnd({ effect: step.effect, dir: step.dir ?? "", path: step.path ?? null,
             rewind: step.rewind === true, autoReverse: step.autoReverse === true }) : undefined
-        return effectsOf({ seq, el, type: step.type, start: step.start, label: found.get(el)?.label ?? el, ...move !== undefined && { move } },
-            part, text === null ? null : text.split("\n"))
+        const dim = step.type === "emphasis" && step.effect === "transparency" && part === null ? (step.amount ?? 50) > 0 : undefined
+        return effectsOf({ seq, el, type: step.type, start: step.start, label: found.get(el)?.label ?? el, ...move !== undefined && { move },
+            ...dim !== undefined && { dim } }, part, text === null ? null : text.split("\n"))
     }))
 }
 
@@ -464,8 +482,9 @@ export const sequenceEffects = (ctx: PlanContext, entry: SlidePlanEntry, found: 
             const seq = seqOf(anim.seq)
             const added = anim.steps.flatMap((st) => {
                 const move = st.type !== "path" || st.part !== null ? undefined : st.motion !== undefined ? "drawn" as const : moveEnd(st)
-                return effectsOf({ seq, el: st.target, type: st.type, start: st.start, label: st.label, ...move !== undefined && { move } },
-                    st.part, null)
+                const dim = st.type === "emphasis" && st.effect === "transparency" && st.part === null ? (st.amount ?? 50) > 0 : undefined
+                return effectsOf({ seq, el: st.target, type: st.type, start: st.start, label: st.label, ...move !== undefined && { move },
+                    ...dim !== undefined && { dim } }, st.part, null)
             })
             const after = effects.findLastIndex((e) => e.seq === seq)
             effects.splice(after < 0 ? effects.length : after + 1, 0, ...added)

@@ -104,6 +104,10 @@ export interface SlideExpect {
          lay in it): the members lie in one group of that name, an
          ungrouped group is gone, every element of it stays  */
     regroups?: ({ kind: "group", name: string, ids: number[] } | { kind: "ungroup", id: number, ids: number[] })[]
+    /**  the arrival-ring helpers of anim.explain (shapes off the slide,
+         no content of their own) the plan adds (`present`) or removes:
+         exactly one top-level shape of that name, or none  */
+    helpers?: { name: string, present: boolean }[]
     /**  relationship ids of the source slide whose content a named repair
          removed (W_REPAIRED) -- left out of its fingerprint  */
     released?: string[]
@@ -369,6 +373,32 @@ const unlikeRegroups = (after: string, regroups: NonNullable<SlideExpect["regrou
             findings.push(`the ungrouped group id ${r.id} would still be there`)
     }
     return findings
+}
+
+/**
+ *  The ring helpers of a slide that did not come out as planned: a helper
+ *  the plan adds is one top-level shape of its name, one it removes is
+ *  gone.
+ *
+ *  @param after - the output slide's XML
+ *  @param helpers - the planned helpers
+ *  @returns the findings
+ */
+const unlikeHelpers = (after: string, helpers: NonNullable<SlideExpect["helpers"]>): string[] => {
+    let doc
+    try {
+        doc = parseXml(after)
+    }
+    catch {
+        return []
+    }
+    const tree = firstElement(doc, "p:spTree")
+    const names = childrenOf(tree, [ "p:sp" ]).map((sp) => firstElement(sp, "p:cNvPr")?.getAttribute("name") ?? "")
+    return helpers.flatMap(({ name, present }) => {
+        const count = names.filter((n) => n === name).length
+        return count === (present ? 1 : 0) ? []
+            : [ `the arrival-ring helper '${name}' would ${present ? count === 0 ? "be missing" : "be there twice" : "stay"}` ]
+    })
 }
 
 /**  one animation effect of a slide as the timing guard compares it: its
@@ -672,6 +702,10 @@ export const verifyContent = async (before: JSZip, after: JSZip, expects: SlideE
     const outParts = await slideParts(after)
     for (const [ i, exp ] of expects.entries()) {
         const outPart = outParts[i]
+        /*  the ring helpers: also on a new slide  */
+        if (outPart !== undefined && exp.helpers !== undefined)
+            for (const finding of unlikeHelpers(await canonText(after, outPart) ?? "", exp.helpers))
+                blocked.push(`slide ${exp.label}: ${finding}`)
         if (exp.source === null || outPart === undefined)
             continue
         const was = await slidePrint(before, exp.source, exp.released, exp.repaired?.before, exp.repaired?.released, exp.charts,

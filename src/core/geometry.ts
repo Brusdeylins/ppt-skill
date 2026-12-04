@@ -518,6 +518,32 @@ export const connectorPath = (xf: Xfrm, prst: string, adj: (number | undefined)[
     return local.map((p) => localToParent(xf, p))
 }
 
+/**
+ *  The path a curved connector draws, from its start to its end: the
+ *  cubic Bézier curves of `curvedConnector2` and `curvedConnector3` (with
+ *  its adjustment) as ECMA-376 Part 1 (presetShapeDefinitions) defines
+ *  them -- the presets pptc routes --, flipped and rotated: the transform
+ *  is affine, so the curves keep their control points.
+ *
+ *  @param xf - the connector's transform
+ *  @param prst - its preset geometry
+ *  @param adj - its adjustments `adj1` (absent: the preset's default)
+ *  @returns the start and the curves (two control points and the end
+ *           each) in the parent's coordinates, null for another geometry
+ */
+export const connectorCurve = (xf: Xfrm, prst: string, adj: (number | undefined)[]): { start: Point, curves: [ Point, Point, Point ][] } | null => {
+    const { w, h } = xf
+    const at = (x: number, y: number): Point => localToParent(xf, { x, y })
+    if (prst === "curvedConnector2")
+        return { start: at(0, 0), curves: [ [ at(w / 2, 0), at(w, h / 2), at(w, h) ] ] }
+    if (prst !== "curvedConnector3")
+        return null
+    const x2 = w * (adj[0] ?? BENT_ADJ) / 100000
+    const x1 = x2 / 2
+    const x3 = (w + x2) / 2
+    return { start: at(0, 0), curves: [ [ at(x1, 0), at(x2, h / 4), at(x2, h / 2) ], [ at(x2, h * 3 / 4), at(x3, h), at(w, h) ] ] }
+}
+
 /**  how a text lies in its frame: its paragraphs, its font size (pt),
      its vertical anchoring, its alignment (null: unknown or mixed) and
      its inner margins (left, top, right, bottom; the caller's units)  */
