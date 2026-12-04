@@ -208,7 +208,7 @@ The op
   Each ring jumps there, appears with a 3 pt line, grows to 400 % in
   0.6 s and fades out in the second part of the grow -- a clear pulse.
   `state` lists it like any element; leave it alone -- a re-run reuses
-  it, an explainer `replace` without rings removes it, `slide.morph`
+  it (in front again), an explainer `replace` without rings removes it, `slide.morph`
   drops it on the copy. Do not name your own elements `PptcRipple`.
 - **`move`**: `{el, to: {dx, dy}}` (inches) or `{el, to: {x, y}}` (its
   top-left corner) from where its earlier moves left it (appended: also
@@ -285,8 +285,12 @@ Errors
   timeline leaves visible, another element named `PptcRipple` (rename
   it), an unknown default or item effect (the valid ones are listed), a
   step with only `say`/`wait`, a `say` with a line break; `el.rm` of a
-  connector an explainer of the same document moves along (remove the
-  move first).
+  connector an explainer of the same document moves or sends along
+  (remove that step first). An `el.rm` of the element a ring arrives at
+  keeps the ring: it plays at the connector's end point then. An `el.rm`
+  of a packet in the same document takes its ring and pulse along (and
+  the ring helper when no ring is left); after removing a packet an
+  earlier apply sent, run the explainer again (`replace`).
 - `W_ANIM_STATIC` -- see above. `W_MORPH_UNMATCHED` (with `slide.morph`)
   -- an element meant to morph has no partner on the slide before: it
   fades instead; give both the same `!!name` (`el.set rename`).
@@ -361,10 +365,11 @@ title and y 6.7 in -- take your content area from `tpl describe`.
     { "send": { "el": "Row", "along": "Query", "reverse": true, "arrive": "pulse" },
       "say": "One row comes back; the app server builds the page." },
     { "send": { "el": "Ok1", "along": "To2", "reverse": true }, "undim": [ "App1", "Load1", "App3", "Load3" ],
-      "say": "200 OK travels back ..." },
-    { "send": { "el": "Ok2", "along": "Internet", "reverse": true }, "show": [ { "el": "T3", "effect": "wipe", "dir": "left" } ], "wait": 0 },
+      "say": "200 OK travels back to the load balancer ..." },
+    { "send": { "el": "Ok2", "along": "Internet", "reverse": true }, "show": [ { "el": "T3", "effect": "wipe", "dir": "left" } ], "wait": 0,
+      "say": "... over the Internet to the browser ..." },
     { "show": [ { "el": "PageHead", "effect": "wipe", "dir": "top" }, "Image", "Price" ], "wait": 0,
-      "say": "... and the browser builds the page: 125 ms after the click." }
+      "say": "... which builds the page: 125 ms after the click." }
   ] } ] }
 ```
 

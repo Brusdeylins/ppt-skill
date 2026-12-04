@@ -115,7 +115,13 @@
   of the grow on), reused by every ring of
   its sequence and by a re-run, removed by a `replace` explainer without
   rings, dropped on a `slide.morph` copy (and left out of Morph's
-  pairing), kept by `slide.copy`. The content guard expects it: exactly
+  pairing), kept by `slide.copy`, brought to the front again when
+  reused. `el.rm` of a connector a planned send follows fails at plan
+  time (`E_SCHEMA`, as for a move); one of the element a ring arrives
+  at lets the ring play at the connector's end point. A send's arrival
+  belongs to it: `el.rm` of the packet (or a group holding it) in the
+  same document takes its ring and pulse along, and a ring helper left
+  without rings goes. The content guard expects it: exactly
   one top-level shape of its name where the plan adds it, none where the
   plan removes it (a removal that keeps the slide's assets checked).
   `dim` / `undim` make elements 60 % transparent (`defaults.dim.amount`)

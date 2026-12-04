@@ -583,6 +583,89 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         expect(groups.map((g) => firstElement(g, "p:cond")?.getAttribute("delay"))).toEqual([ "0", "1610" ])
     })
 
+    it("times a send by its travel time: exit, ring, arrival highlight and the waited step after it (defaults.move.duration 2)", async () => {
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", defaults: { move: { duration: 2 } }, steps: [
+            { send: { el: "Paket", along: "Req" }, highlight: { el: "Server" }, wait: 0 }, { show: [ "DB" ], wait: 0 } ] } ])
+        const main = (await animsOf(0)).main
+        expect(main.slice(0, 8).map((s) => [ `${s.type}:${s.effect}`, s.duration ?? 0, s.delay ?? 0 ])).toEqual([
+            [ "entrance:zoom", 0.25, 0 ], [ "path:lineRight", 2, 0 ], [ "exit:zoom", 0.25, 2 ], [ "entrance:appear", 0, 2.01 ],
+            [ "path:lineRight", 0.01, 2 ], [ "emphasis:growShrink", 0.6, 2.01 ], [ "exit:fade", 0.36, 2.25 ],
+            [ "emphasis:changeFillColor", 0.5, 2 ] ])
+        /*  the waited step after it: at the ring's end, 2.01 + 0.6 s  */
+        const clicks = elements(await slideDoc(deck, 0), "p:par").filter((p) => p.parentNode?.parentNode?.parentNode?.nodeName === "p:seq")
+        const groups = elements(clicks[0] as Element, "p:par").filter((p) => p.parentNode?.parentNode === firstElement(clicks[0] as Element, "p:cTn"))
+        expect(groups.map((g) => firstElement(g, "p:cond")?.getAttribute("delay"))).toEqual([ "0", "2610" ])
+    })
+
+    it("takes the packet's entrance and exit from defaults.send -- the exit still at the end of the travel -- and checks them", async () => {
+        await apply(deck, [ packet, { op: "anim.explain", slide: "0", mode: "replace", defaults: { send: {
+            show: { effect: "fade", duration: 0.5 }, hide: { effect: "wipe", dir: "right", duration: 0.75 } } },
+        steps: [ { send: { el: "Paket", along: "Req", arrive: "none" } } ] } ])
+        expect((await animsOf(0)).main.map((s) => [ `${s.type}:${s.effect}`, s.dir ?? "", s.duration ?? 0, s.delay ?? 0 ])).toEqual([
+            [ "entrance:fade", "", 0.5, 0 ], [ "path:lineRight", "", 1, 0 ], [ "exit:wipe", "right", 0.75, 1 ] ])
+        const fail = async (send: unknown): Promise<{ code: string, message: string } | null> => await errorOf([ { op: "anim.explain",
+            slide: "0", mode: "replace", defaults: { send }, steps: [ { send: { el: "Paket", along: "Req" } } ] } ])
+        expect(await fail({ hide: { effect: "nope" } }))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/defaults\.send\.hide: unknown exit effect 'nope' -- valid: .*zoom/) })
+        expect(await fail({ show: { effect: "fade", dir: "left" } }))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("defaults.send.show: entrance effect 'fade' takes no 'dir'") })
+        expect(await fail({ show: { effect: "appear", duration: 1 } }))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringContaining("defaults.send.show: entrance effect 'appear' has no duration") })
+    })
+
+    it("fails at plan time on an el.rm of a connector a send follows; a ring whose element goes plays at the connector's end", async () => {
+        const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
+        expect(await errorOf([ packet, send, { op: "el.rm", slide: "0", name: "Req" } ]))
+            .toMatchObject({ code: "E_SCHEMA", message: expect.stringMatching(/connector 'Req-[^']*' guides the send of 'Paket' .* remove that step first/) })
+        expect(await errorOf([ packet, send, { op: "el.rm", slide: "0", name: "Server" } ])).toBeNull()
+        /*  Req's end stays where it was: the server's left side (5, 2.5)  */
+        const ring = (await shapesOf(0)).find((sh) => sh.name === "PptcRipple")
+        expect((await animsOf(0)).main.find((s) => s.target === "PptcRipple" && s.type === "path")?.path)
+            .toBe(`M 0 0 L ${f(5 - (ring?.frame?.x ?? 0) - 0.15, w)} ${f(2.5 - (ring?.frame?.y ?? 0) - 0.15, h)} E`)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("drops a send's ring with its packet: no orphan ring, the helper gone, the connector free to go", async () => {
+        const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
+        const left = async (): Promise<string[]> => [ ...short((await animsOf(0)).main),
+            ...(await shapesOf(0)).filter((sh) => sh.name === "PptcRipple").map((sh) => sh.name) ]
+        /*  the packet, then its connector  */
+        expect(await errorOf([ packet, send, { op: "el.rm", slide: "0", name: "Paket" }, { op: "el.rm", slide: "0", name: "Req" } ])).toBeNull()
+        expect(await left()).toEqual([])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("drops a send's ring with its packet before the element it arrives at and its connector go", async () => {
+        expect(await errorOf([ packet, { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] },
+            { op: "el.rm", slide: "0", name: "Paket" }, { op: "el.rm", slide: "0", name: "Server" }, { op: "el.rm", slide: "0", name: "Req" } ]))
+            .toBeNull()
+        expect(short((await animsOf(0)).main)).toEqual([])
+        expect((await shapesOf(0)).some((sh) => sh.name === "PptcRipple")).toBe(false)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("drops a send's ring with a group that holds its packet and its connector", async () => {
+        expect(await errorOf([ packet, { op: "el.group", slide: "0", els: [ "Paket", "Req" ], name: "Hop" },
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: [ "Hop", "Paket" ], along: [ "Hop", "Req" ] } } ] },
+            { op: "el.rm", slide: "0", name: "Hop" } ])).toBeNull()
+        expect(short((await animsOf(0)).main)).toEqual([])
+        expect((await shapesOf(0)).some((sh) => sh.name === "PptcRipple")).toBe(false)
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
+    it("brings a reused ring helper to the front: a shape added since never covers its rings", async () => {
+        const send = { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] }
+        const cover = (name: string): unknown => ({ op: "el.add", slide: "0", elements: [ { type: "shape", shape: "rect", name,
+            frame: { x: 11, y: 1, w: 1, h: 0.5 } } ] })
+        await apply(deck, [ packet, send ])
+        await apply(deck, [ cover("Deckel"), send ])
+        expect((await shapesOf(0)).at(-1)?.name).toBe("PptcRipple")
+        /*  so in one document  */
+        await apply(deck, [ cover("Platte"), { ...send, mode: "append" } ])
+        expect((await shapesOf(0)).at(-1)?.name).toBe("PptcRipple")
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("keeps one ring helper per sequence: reused, recoloured, removed by an explainer without rings, a trigger's own", async () => {
         const ops = [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { send: { el: "Paket", along: "Req" } } ] } ]
         await apply(deck, [ packet, ...ops ])

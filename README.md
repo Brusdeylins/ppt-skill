@@ -1265,6 +1265,15 @@ content area and guides); the op only says what happens per click.
   one step, two rings in one step, an appended send of a packet the
   sequence leaves visible fail with `E_SCHEMA`. A waited step after a
   send step starts when the whole step ends (the ring included).
+  `el.rm` of a connector a planned send follows fails (`E_SCHEMA`, as
+  for a move); `el.rm` of the element a ring arrives at lets the ring
+  play at the connector's end point. A send's arrival belongs to it:
+  `el.rm` of the packet (or of a group holding it) takes its ring and
+  pulse along, and a ring helper left without rings goes too (as with a
+  `replace` explainer without rings) -- in the same document; the rings
+  of an explainer an earlier apply wrote are not tied to their packet
+  in the file: after `el.rm` of such a packet run the explainer again
+  (`replace`).
 - **The ring helper.** PowerPoint cannot draw a ring out of nothing, so
   pptc adds ONE helper element per sequence that needs it: a circle of
   0.3 in, no fill, a 3 pt line in the full `defaults.send.ripple.color`
@@ -1275,7 +1284,7 @@ content area and guides); the op only says what happens per click.
   (a motion path of 0.01 s), appears, grows to 400 % (put back to its
   size when done) in 0.6 s, fading out from 40 % of the grow on (0.36 s)
   -- a clear pulse ring; the next ring of the sequence
-  reuses it. A re-run reuses it, an `anim.explain` `replace` without
+  reuses it. A re-run reuses it (and brings it to the front again), an `anim.explain` `replace` without
   rings removes it, `slide.copy` keeps it, the copy `slide.morph` makes
   drops it (and Morph's pairing leaves it out), `el.rm PptcRipple`
   removes it with its effects. Another element named so fails with

@@ -99,6 +99,8 @@ interface Expanded {
     /**  the element, resolved here (the ring helper, the element a
          packet arrives at): the step's target is not read  */
     resolved?: AnimResolved
+    /**  the packet of the send an arrival belongs to  */
+    of?: AnimElement
 }
 
 /**  one show or hide of a step after planning: its element, the
@@ -278,6 +280,8 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
                     done.motion = { ...fx.motion, first: false }
                 if (fx.ownFill === true)
                     done.ownFill = true
+                if (fx.of !== undefined)
+                    done.of = fx.of
                 planned.push(done)
                 if (fx.action === "show" || fx.action === "hide") {
                     const part = done.part
@@ -482,20 +486,21 @@ const planSend = (ctx: PlanContext, entry: SlidePlanEntry, x: ExplainSend, fx: {
                 + "with 'ripple'")
         actors.push({ step, el: target.el, label: target.label, what: "arrive" })
         out.push({ action: "send", step: { target: target.label, type: "emphasis", effect: "flashBulb",
-            ...fx.pulse !== undefined && { duration: fx.pulse } }, delay: fx.duration, resolved: target })
+            ...fx.pulse !== undefined && { duration: fx.pulse } }, delay: fx.duration, resolved: target, of: packet.el })
     }
     else if (arrive === "ripple") {
         const ring = helper.ripple()
         const at = fx.duration + RIPPLE.jump
+        const of = packet.el
         out.push(
-            { action: "send", step: { target: ring.label, type: "entrance", effect: "appear" }, delay: at, resolved: ring },
+            { action: "send", step: { target: ring.label, type: "entrance", effect: "appear" }, delay: at, resolved: ring, of },
             { action: "send", step: { target: ring.label, type: "path", effect: MOTION, duration: RIPPLE.jump, ease: "linear" },
-                delay: fx.duration, resolved: ring,
+                delay: fx.duration, resolved: ring, of,
                 motion: { kind: "ripple", connector: connector.el, label: connector.label, reverse, target: target?.el ?? null } },
             { action: "send", step: { target: ring.label, type: "emphasis", effect: "growShrink", amount: RIPPLE.grow,
-                duration: RIPPLE.duration, rewind: true }, delay: at, resolved: ring },
+                duration: RIPPLE.duration, rewind: true }, delay: at, resolved: ring, of },
             { action: "send", step: { target: ring.label, type: "exit", effect: "fade", duration: RIPPLE.fade },
-                delay: at + RIPPLE.fadeAfter, resolved: ring })
+                delay: at + RIPPLE.fadeAfter, resolved: ring, of })
     }
     return out
 }
@@ -523,15 +528,19 @@ const rippleHelper = (ctx: PlanContext, entry: SlidePlanEntry, name: string, col
     if (found === "foreign")
         throw new PptcError("E_SCHEMA", `the slide has an element named '${name}' that is no arrival ring of pptc (pptc names its ring `
             + "helper so) -- rename that element (el.set rename), or send with 'arrive': 'pulse' or 'none'")
+    /*  a helper reused comes to the front again: no shape added since
+        covers its rings  */
     if (found !== null && "planned" in found) {
         if (color !== undefined && found.planned.spec.type === "shape")
             found.planned.spec.border = color
+        fileStep(entry, { kind: "zOrder", target: found.planned, zOrder: "front" })
         return { el: found.planned, found: null, label: name }
     }
     if (found !== null) {
         const f = found.found
         if (color !== undefined)
             fileStep(entry, { kind: "edit", edit: { name: f.key, ...f.shape.id > 0 && { id: f.shape.id }, set: { border: color } } })
+        fileStep(entry, { kind: "zOrder", target: f.key, zOrder: "front" })
         return { el: f.key, found: f, label: f.label }
     }
     const size = ctx.deck.slideSize
@@ -577,12 +586,39 @@ export const dropRippleHelpers = (ctx: PlanContext, entry: SlidePlanEntry, names
             continue
         if ("planned" in found) {
             dropAnimsOf(entry, (el) => el === found.planned)
-            dropSteps(entry, (s) => s.kind === "add" && s.element === found.planned)
+            dropSteps(entry, (s) => (s.kind === "add" && s.element === found.planned)
+                || (s.kind === "zOrder" && s.target === found.planned))
             continue
         }
         dropAnimsOf(entry, (el) => el === found.found.key)
         dropEdits(entry, found.found.key)
         fileStep(entry, { kind: "remove", name: found.found.key, helper: true })
+    }
+}
+
+/**
+ *  Remove the ring helpers no effect animates any more: an el.rm took
+ *  the sends of a packet along -- their rings with them --, and a helper
+ *  left without a ring goes, as a replacing explainer without rings
+ *  removes it.
+ *
+ *  @param ctx - the plan context
+ *  @param entry - the plan entry
+ */
+export const dropIdleRippleHelpers = (ctx: PlanContext, entry: SlidePlanEntry): void => {
+    const shapes = editableShapes(ctx, entry)
+    const names = [ ...topPlanned(entry, shapes).map((e) => e.rename ?? e.name ?? ""), ...siblings(entry, shapes, null).map((f) => f.name) ]
+        .filter(isRippleHelper)
+    if (names.length === 0)
+        return
+    const effects = sequenceEffects(ctx, entry, new Map(allElements(entry, shapes).map((f) => [ f.key, f ])))
+    for (const name of new Set(names)) {
+        const found = helperOf(ctx, entry, name)
+        if (found === null || found === "foreign")
+            continue
+        const el = "planned" in found ? found.planned : found.found.key
+        if (!effects.some((e) => e.el === el))
+            dropRippleHelpers(ctx, entry, [ name ])
     }
 }
 
@@ -726,13 +762,13 @@ const VERBS: Readonly<Record<Actor["what"], string>> = { move: "moves it", highl
  */
 const checkSent = (sent: { step: number, el: AnimElement, label: string }[], shows: Visibility[][], actors: Actor[], prior: Shown): void => {
     const sends = new Map(sent.map((s) => [ s.el, s ]))
-    const others = [ ...shows.flatMap((step, i) => step.map((v) => ({ step: i, el: v.el, label: v.label, what: v.action as string }))),
-        ...actors.map((a) => ({ ...a, what: a.what as string })) ].sort((a, b) => a.step - b.step)
+    const others = [ ...shows.flatMap((step, i) => step.map((v) => ({ step: i, el: v.el, label: v.label, what: v.action }))), ...actors ]
+        .sort((a, b) => a.step - b.step)
     for (const o of others) {
         const s = sends.get(o.el)
         if (s !== undefined)
             throw new PptcError("E_SCHEMA", `steps[${o.step}]: '${o.label}' is sent in steps[${s.step}] -- an element that is sent is only `
-                + `ever sent (its send shows it, carries it and hides it): leave it out of '${o.what === "arrive" ? "arrive" : o.what}', `
+                + `ever sent (its send shows it, carries it and hides it): leave it out of '${o.what}', `
                 + "or send a copy of it")
     }
     for (const s of sent)

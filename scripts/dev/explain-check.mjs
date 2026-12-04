@@ -341,9 +341,9 @@ build("explainer-demo.pptx", [
             say: "Eine Zeile kommt zurück; der App-Server baut daraus die Seite." },
         { send: { el: "OK1", along: "Zu2", reverse: true }, undim: [ "App1", "Last1", "App3", "Last3" ],
             say: "200 OK: die Antwort läuft zurück zum Load Balancer ..." },
-        { send: { el: "OK2", along: "Internet", reverse: true }, show: [ wipe("T5") ], wait: 0 },
-        { show: [ wipe("Kopf", "top") ], wait: 0 },
+        { send: { el: "OK2", along: "Internet", reverse: true }, show: [ wipe("T5") ], wait: 0, say: "... und übers Internet zum Browser ..." },
+        { show: [ wipe("Kopf", "top") ], wait: 0, say: "... der die Seite aufbaut: 125 ms nach dem Klick." },
         { show: [ "Bild" ], wait: 0 },
-        { show: [ wipe("Preis") ], wait: 0, say: "... und übers Internet zum Browser, der die Seite aufbaut: 125 ms nach dem Klick." }
+        { show: [ wipe("Preis") ], wait: 0 }
     ] }
 ])

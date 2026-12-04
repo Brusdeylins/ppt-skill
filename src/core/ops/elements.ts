@@ -21,6 +21,7 @@ import { addressPath, addressText, candidates, descendantsOf, editableShapes, li
     type Found } from "./address.js"
 import { planGlue, planUnglue } from "./connectors.js"
 import { dropAnimsOf, removedBy } from "./anim.js"
+import { dropIdleRippleHelpers } from "./explain.js"
 
 export { existingShapes }
 import { lintElementOverlap, lintFontSize, lintGuides, richTextSizes, richTextToPlain, type LintWarning,
@@ -663,8 +664,10 @@ const removeElements = (ctx: PlanContext, entry: SlidePlanEntry, shapes: ShapeIn
     const keys = existing.map((f) => f.key)
     const gone = (m: string | PlannedElement): boolean => typeof m === "string" ? keys.some((k) => keyWithin(m, k)) : planned.includes(m)
     planUnglue(ctx, entry, { keys: [ ...keys, ...formed ], planned }, slideAddrOf(ctx, entry))
-    /*  the effects of what goes, and the sequences it triggers  */
+    /*  the effects of what goes, and the sequences it triggers -- a
+        packet's rings along, a ring helper left without rings too  */
     dropAnimsOf(entry, removedBy([ ...keys, ...formed ], planned))
+    dropIdleRippleHelpers(ctx, entry)
     dropSteps(entry, (s) => (s.kind === "add" && planned.includes(s.element))
         || ((s.kind === "zOrder" || s.kind === "route") && typeof s.target !== "string" && planned.includes(s.target))
         || (s.kind === "group" && formed.includes(s.group.key))

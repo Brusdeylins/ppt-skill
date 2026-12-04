@@ -270,24 +270,33 @@ export const animClear: OpHandler<AnimClearOp> = {
     }
 }
 
+/**  what an explainer's motion along a connector is, as messages say it  */
+const GUIDED: Readonly<Record<string, string>> = { along: "move", send: "send", ripple: "arrival ring" }
+
 /**
  *  Drop the planned effects of an element an el.rm removes (and of the
  *  elements in it), and the sequences it triggers: the engine removes the
- *  existing ones with the element. A connector an explainer's move
- *  follows stays: the engine draws the path from it.
+ *  existing ones with the element. The arrival of a send (its ring, its
+ *  pulse) goes with the packet's effects. A connector an explainer's
+ *  move or live send follows stays: the engine draws the path from it.
+ *  An arrival ring whose element goes rings at the connector's end point
+ *  instead (as at an end glued to nothing).
  *
  *  @param entry - the plan entry
  *  @param gone - whether an element is removed: an existing one by key,
  *                or a planned one
  *  @throws PptcError E_SCHEMA when the element is the connector of a move
- *          planned on the slide
+ *          or a send planned on the slide
  */
 export const dropAnimsOf = (entry: SlidePlanEntry, gone: (el: AnimElement) => boolean): void => {
+    const goes = (st: PlannedAnimStep): boolean => gone(st.target) || (st.of !== undefined && gone(st.of))
     for (const anim of entry.anims)
-        for (const step of anim.action === "add" ? anim.steps : [])
-            if (step.motion?.kind === "along" && gone(step.motion.connector) && !gone(step.target))
-                throw new PptcError("E_SCHEMA", `connector '${step.motion.label}' guides the move of '${step.label}' an anim.explain `
-                    + "planned -- remove the move first (anim.explain again, mode replace), or keep the connector")
+        for (const step of anim.action === "add" ? anim.steps : []) {
+            const motion = step.motion
+            if (motion !== undefined && motion.kind !== "by" && motion.kind !== "to" && gone(motion.connector) && !goes(step))
+                throw new PptcError("E_SCHEMA", `connector '${motion.label}' guides the ${GUIDED[motion.kind] ?? "move"} of '${step.label}' `
+                    + "an anim.explain planned -- remove that step first (anim.explain again, mode replace), or keep the connector")
+        }
     entry.steps = entry.steps.flatMap((s): SlideStep[] => {
         if (s.kind !== "anim")
             return [ s ]
@@ -296,7 +305,9 @@ export const dropAnimsOf = (entry: SlidePlanEntry, gone: (el: AnimElement) => bo
             return []
         if (anim.action === "clear")
             return anim.target !== null && gone(anim.target) ? [] : [ s ]
-        const steps = anim.steps.filter((st) => !gone(st.target))
+        const steps = anim.steps.filter((st) => !goes(st)).map((st): PlannedAnimStep =>
+            st.motion?.kind === "ripple" && st.motion.target !== null && gone(st.motion.target)
+                ? { ...st, motion: { ...st.motion, target: null } } : st)
         return steps.length === 0 ? [] : [ { ...s, anim: { ...anim, steps } } ]
     })
 }
