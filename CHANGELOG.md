@@ -74,7 +74,10 @@
   back; `pulse`: PowerPoint's Pulse), `move` (by an offset, to a place,
   or along a straight or elbow connector from its start or `reverse` --
   the element's first move along one puts its centre on the
-  connector's start; the engine draws the path from the slide as it
+  connector's start -- unless a motion path of another sequence (or of
+  the sequence an `append` continues) moves it already: then it crosses
+  from its place to the start, its frame and those paths stay; the
+  engine draws the path from the slide as it
   lies, elbow presets with their adjustments, rotated, in groups), `say`
   (one paragraph of the speaker notes per step, `[n] text`, `[Button n]`
   for a trigger's explainer: a re-run with `replace` takes the place of

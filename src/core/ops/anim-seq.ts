@@ -14,7 +14,7 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElementAddress } from "../../schema/payloads.js"
-import { findEffect, templateBody } from "../anim/effects.js"
+import { findEffect, templatePath } from "../anim/effects.js"
 import { elementKey, keyWithin, type AnimElement, type AnimPart, type PlanContext, type PlannedAnim, type PlannedAnimSeq,
     type PlannedAnimStep, type PlannedElement, type SlidePlanEntry, type SlideStep } from "./registry.js"
 import { addressPath, editableShapes, resolveElement, type Found } from "./address.js"
@@ -165,7 +165,7 @@ const moveEnd = (step: { effect: string, dir: string, path: string | null, rewin
     if (step.rewind)
         return undefined
     const ref = findEffect("path", step.effect, step.dir === "" ? undefined : step.dir)
-    const path = step.path ?? (typeof ref === "string" ? null : /<p:animMotion [^>]*path="([^"]*)"/.exec(templateBody(ref.template))?.[1] ?? null)
+    const path = step.path ?? (typeof ref === "string" ? null : templatePath(ref))
     if (path === null)
         return { unknown: "a motion path pptc does not know" }
     const ends = polylineEnds(path)

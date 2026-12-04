@@ -120,24 +120,26 @@ static picture shows them opaque). "move": "to" { "dx", "dy" }
 (inches) or { "x", "y" } (the top-left corner), from where its earlier
 moves left it; "along" a straight, elbow or curved connector, from its
 start ("reverse": from its end) -- the element's first move along one
-puts its centre on that start (its frame changes). "send": { "el",
-"along", "reverse", "arrive", "ease" } carries a packet (a pill with its
-text, a dot and its label grouped) along a connector: at its place it is
-a label of its hop in the static picture (its frame never changes); in
-the step it zooms in at the connector's start, travels, zooms out at
-the end, and the arrival plays: "ripple" (default) a ring at the element
-the end is glued to (its end point when glued to nothing), "pulse" that
-element pulses, "none". The step's highlights play on arrival. A sent
-element is only ever sent (no show, hide, move, highlight or dim of it,
-also against the timeline an "append" continues); one ring per step. The ring is a helper pptc adds off the slide, right
-of it -- "PptcRipple" (a trigger's "PptcRipple <trigger>"), no fill,
-reused by every ring of its sequence; a "replace" explainer without
-rings removes it, slide.morph drops it on the copy. Moves and sends
-ease in and out ("ease": "smooth"); "linear" for one speed. The path
-follows the connector as it lies when the op applies: place and route
-first, explain last. "say": one paragraph of the speaker notes,
-"[n] text" for step n ("[Button n]" in the
-sequence a click on Button starts); "mode" "replace" takes the place
+puts its centre on that start (its frame changes; when another
+sequence already moves it, it crosses to the start instead). "send":
+{ "el", "along", "reverse", "arrive", "ease" } carries a packet (a pill
+with its text, a dot and its label grouped) along a connector: at its
+place it is a label of its hop in the static picture (its frame never
+changes); in the step it zooms in at the connector's start, travels,
+zooms out at the end, and the arrival plays: "ripple" (default) a ring
+at the element the end is glued to (its end point when glued to
+nothing), "pulse" that element pulses, "none". The step's highlights
+play on arrival. A sent element is only ever sent (no show, hide, move,
+highlight or dim of it, also against the timeline an "append"
+continues); one ring per step. The ring is a helper pptc adds off the
+slide, right of it -- "PptcRipple" (a trigger's "PptcRipple
+<trigger>"), no fill, reused by every ring of its sequence; a "replace"
+explainer without rings removes it, slide.morph drops it on the copy.
+Moves and sends ease in and out ("ease": "smooth"); "linear" for one
+speed. The path follows the connector as it lies when the op applies:
+place and route first, explain last. "say": one paragraph of the
+speaker notes, "[n] text" for step n ("[Button n]" in the sequence a
+click on Button starts); "mode" "replace" takes the place
 of the sequence's effects and of the paragraphs a former anim.explain
 of it wrote (the other paragraphs stay), "append" adds to both -- its
 steps start from what the sequence leaves visible (an element it hid

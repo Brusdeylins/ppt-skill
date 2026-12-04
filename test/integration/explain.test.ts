@@ -442,6 +442,39 @@ describe("anim.explain", () => {
         expect(anims.triggers[0]?.steps.map((s) => s.path)).toEqual([ `M 0 0 L 0 ${Number((2 / 7.5).toFixed(5))} E` ])
     })
 
+    it("crosses to a connector's start when another sequence already moves the element: its frame and their paths stay", async () => {
+        const w = 12191695 / 914400
+        const h = 7.5
+        const f = (v: number, of: number): number => Number((v / of).toFixed(5))
+        /*  the token's centre (0.65, 6.15) to Req's start (3, 2.5), along
+            to its end (5, 2.5)  */
+        const crossed = `M 0 0 L ${f(2.35, w)} ${f(-3.65, h)} L ${f(4.35, w)} ${f(-3.65, h)} E`
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Token", to: { dx: 1 } } } ] } ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [
+            { move: { el: "Token", along: "Req" } } ] } ])
+        expect(offOf(await slideDoc(deck, 0), "Token")).toEqual({ x: 0.5, y: 6 })
+        let anims = await animsOf(0)
+        expect(anims.main.map((s) => s.path)).toEqual([ `M 0 0 L ${f(1, w)} 0 E` ])
+        expect(anims.triggers[0]?.steps.map((s) => s.path)).toEqual([ crossed ])
+        /*  the other way round, in one document: the trigger moved it, the
+            main sequence's first along crosses too  */
+        await apply(deck, [ { op: "anim.clear", slide: "0" },
+            { op: "anim.explain", slide: "0", on: { click: "Knopf" }, mode: "replace", steps: [ { move: { el: "Token", to: { dy: -1 } } } ] },
+            { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Token", along: "Req" } } ] } ])
+        expect(offOf(await slideDoc(deck, 0), "Token")).toEqual({ x: 0.5, y: 6 })
+        anims = await animsOf(0)
+        expect(anims.main.map((s) => s.path)).toEqual([ crossed ])
+        expect(anims.triggers[0]?.steps.map((s) => s.path)).toEqual([ `M 0 0 L 0 ${f(-1, h)} E` ])
+        /*  the sequence's own earlier moves do not count on a re-run: its
+            first along puts the token on the start  */
+        await apply(deck, [ { op: "anim.clear", slide: "0" } ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Token", to: { dx: 1 } } } ] } ])
+        await apply(deck, [ { op: "anim.explain", slide: "0", mode: "replace", steps: [ { move: { el: "Token", along: "Req" } } ] } ])
+        expect(offOf(await slideDoc(deck, 0), "Token")).toEqual({ x: 2.85, y: 2.35 })
+        expect((await animsOf(0)).main.map((s) => s.path)).toEqual([ `M 0 0 L ${f(2, w)} 0 E` ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("appends moves after motion paths of other ops: a preset's own path, PowerPoint's lines and curves; a relative path fails", async () => {
         const append = [ { op: "anim.explain", slide: "0", mode: "append", steps: [ { move: { el: "Token", to: { dx: 0, dy: -1 } } } ] } ]
         await apply(deck, [ { op: "anim.add", slide: "0", target: "Token", type: "path", effect: "lineRight" }, ...append ])

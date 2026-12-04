@@ -1237,7 +1237,11 @@ content area and guides); the op only says what happens per click.
   way fails with `E_SCHEMA`). `ease`: `smooth` (default:
   `defaults.move.ease`) or `linear`. The first move
   of an element along a connector puts its centre on the connector's
-  start (its frame changes: the static picture shows it there); a later
+  start (its frame changes: the static picture shows it there) -- unless
+  a motion path of another sequence of the slide (or of the sequence an
+  `append` continues) moves it already: then it crosses from its place
+  to the connector's start and the frame stays, so those paths -- each
+  relative to the frame -- keep playing from the right place; a later
   one first crosses to the connector's start. The
   path follows the connector as it lies when the op applies -- place and
   route first, explain last; `el.rm` of a connector a planned move

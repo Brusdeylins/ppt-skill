@@ -85,6 +85,17 @@ export const effectOfPreset = (cls: string, id: number, sub: number): EffectRef 
 export const templateBody = (template: EffectTemplate): string =>
     TOKENS.reduce((acc, [ token, text ]) => acc.split(token).join(text), template.body)
 
+/**
+ *  The motion path a path effect's template draws of its own (its
+ *  `p:animMotion` path) -- what a motion path without a `path` of its
+ *  own follows.
+ *
+ *  @param ref - the effect
+ *  @returns the path, null when the template has none
+ */
+export const templatePath = (ref: EffectRef): string | null =>
+    /<p:animMotion [^>]*path="([^"]*)"/.exec(templateBody(ref.template))?.[1] ?? null
+
 /**  the effects that take an amount, and how it applies  */
 const AMOUNTS: Readonly<Record<string, "scale" | "rotate" | "opacity">> = {
     "emphasis growShrink": "scale", "emphasis spin": "rotate", "emphasis transparency": "opacity"

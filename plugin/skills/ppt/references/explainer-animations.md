@@ -222,7 +222,9 @@ The op
   along a straight, elbow or curved connector, from its start
   (`reverse`: from its end). The element's first move along a connector puts its centre
   on that start (its frame changes) -- not when the timeline appended to
-  already moved it; a later one first crosses to the connector's start
+  or another sequence of the slide (a button's) already moves it: then
+  it crosses from where it is to the start, its frame stays, so the
+  other paths still play from the right place; a later one first crosses to the connector's start
   (through the box between two connectors). The path follows the connector as it lies when the op
   applies: place and route first, explain last -- after moving boxes,
   run the explainer again (`mode: "replace"`). One element or a list.

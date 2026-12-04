@@ -19543,24 +19543,26 @@ static picture shows them opaque). "move": "to" { "dx", "dy" }
 (inches) or { "x", "y" } (the top-left corner), from where its earlier
 moves left it; "along" a straight, elbow or curved connector, from its
 start ("reverse": from its end) -- the element's first move along one
-puts its centre on that start (its frame changes). "send": { "el",
-"along", "reverse", "arrive", "ease" } carries a packet (a pill with its
-text, a dot and its label grouped) along a connector: at its place it is
-a label of its hop in the static picture (its frame never changes); in
-the step it zooms in at the connector's start, travels, zooms out at
-the end, and the arrival plays: "ripple" (default) a ring at the element
-the end is glued to (its end point when glued to nothing), "pulse" that
-element pulses, "none". The step's highlights play on arrival. A sent
-element is only ever sent (no show, hide, move, highlight or dim of it,
-also against the timeline an "append" continues); one ring per step. The ring is a helper pptc adds off the slide, right
-of it -- "PptcRipple" (a trigger's "PptcRipple <trigger>"), no fill,
-reused by every ring of its sequence; a "replace" explainer without
-rings removes it, slide.morph drops it on the copy. Moves and sends
-ease in and out ("ease": "smooth"); "linear" for one speed. The path
-follows the connector as it lies when the op applies: place and route
-first, explain last. "say": one paragraph of the speaker notes,
-"[n] text" for step n ("[Button n]" in the
-sequence a click on Button starts); "mode" "replace" takes the place
+puts its centre on that start (its frame changes; when another
+sequence already moves it, it crosses to the start instead). "send":
+{ "el", "along", "reverse", "arrive", "ease" } carries a packet (a pill
+with its text, a dot and its label grouped) along a connector: at its
+place it is a label of its hop in the static picture (its frame never
+changes); in the step it zooms in at the connector's start, travels,
+zooms out at the end, and the arrival plays: "ripple" (default) a ring
+at the element the end is glued to (its end point when glued to
+nothing), "pulse" that element pulses, "none". The step's highlights
+play on arrival. A sent element is only ever sent (no show, hide, move,
+highlight or dim of it, also against the timeline an "append"
+continues); one ring per step. The ring is a helper pptc adds off the
+slide, right of it -- "PptcRipple" (a trigger's "PptcRipple
+<trigger>"), no fill, reused by every ring of its sequence; a "replace"
+explainer without rings removes it, slide.morph drops it on the copy.
+Moves and sends ease in and out ("ease": "smooth"); "linear" for one
+speed. The path follows the connector as it lies when the op applies:
+place and route first, explain last. "say": one paragraph of the
+speaker notes, "[n] text" for step n ("[Button n]" in the sequence a
+click on Button starts); "mode" "replace" takes the place
 of the sequence's effects and of the paragraphs a former anim.explain
 of it wrote (the other paragraphs stay), "append" adds to both -- its
 steps start from what the sequence leaves visible (an element it hid
@@ -42610,6 +42612,7 @@ var effectOfPreset = (cls, id, sub) => {
   return byPreset.get(`${cls}|${id}|${sub}`) ?? null;
 };
 var templateBody = (template) => TOKENS.reduce((acc, [token, text]) => acc.split(token).join(text), template.body);
+var templatePath = (ref) => /<p:animMotion [^>]*path="([^"]*)"/.exec(templateBody(ref.template))?.[1] ?? null;
 var AMOUNTS = {
   "emphasis growShrink": "scale",
   "emphasis spin": "rotate",
@@ -42676,7 +42679,7 @@ var moveEnd = (step) => {
   if (step.rewind)
     return void 0;
   const ref = findEffect("path", step.effect, step.dir === "" ? void 0 : step.dir);
-  const path11 = step.path ?? (typeof ref === "string" ? null : /<p:animMotion [^>]*path="([^"]*)"/.exec(templateBody(ref.template))?.[1] ?? null);
+  const path11 = step.path ?? (typeof ref === "string" ? null : templatePath(ref));
   if (path11 === null)
     return { unknown: "a motion path pptc does not know" };
   const ends = polylineEnds(path11);
@@ -45171,8 +45174,7 @@ var expand = (ctx, entry, op, seq, helper) => {
   };
   const planned = [];
   const shows2 = [];
-  const prior = priorOf(ctx, entry, op.mode === "append" ? seq : null);
-  const moved = prior.moves;
+  const prior = priorOf(ctx, entry, seq, op.mode === "append");
   const movers = [];
   const actors = [];
   const sent = [];
@@ -45240,7 +45242,7 @@ var expand = (ctx, entry, op, seq, helper) => {
         }, ...arrival > 0 && { delay: arrival } });
       }
       for (const m of listOf(step.move))
-        effects.push(planMove(ctx, entry, m, { duration: moveDuration, ease: m.ease ?? moveEase }, movers, i, moved));
+        effects.push(planMove(ctx, entry, m, { duration: moveDuration, ease: m.ease ?? moveEase }, movers, i, prior));
       for (const h of held)
         if (!highlighted.some((n) => same(n.el.el, h.el.el)))
           effects.push({ action: "reset", step: {
@@ -45287,13 +45289,15 @@ var expand = (ctx, entry, op, seq, helper) => {
   for (const step of planned)
     if (step.motion !== void 0 && step.motion.kind !== "send" && step.motion.kind !== "ripple" && !seen.has(step.target)) {
       seen.add(step.target);
-      const end = moved.get(step.target);
-      if (end === void 0)
-        step.motion.first = true;
-      else if (typeof end === "object" && !("unknown" in end))
-        step.motion.from = end;
+      Object.assign(step.motion, moveStart(prior, step.target));
     }
   return planned;
+};
+var moveStart = (prior, el) => {
+  const end = prior.moves.get(el);
+  if (end !== void 0)
+    return typeof end === "object" && !("unknown" in end) ? { first: false, from: end } : { first: false };
+  return prior.paths.has(el) ? { first: false, from: { x: 0, y: 0 } } : { first: true };
 };
 var range2 = (first, last) => Array.from({ length: last - first + 1 }, (_, k) => first + k);
 var moverOf = (ctx, entry, address, what) => {
@@ -45312,13 +45316,13 @@ var connectorOf = (ctx, entry, address) => {
     throw new PptcError("E_SCHEMA", `'${connector.label}' is no connector: 'along' follows a connector (straight, elbow or curved) -- name one (el.add type 'connector')`);
   return connector;
 };
-var planMove = (ctx, entry, move, timing, movers, step, moved) => {
+var planMove = (ctx, entry, move, timing, movers, step, prior) => {
   const mover = moverOf(ctx, entry, move.el, "moves");
-  const before = moved.get(mover.el);
+  const before = prior.moves.get(mover.el);
   if (typeof before === "object" && "unknown" in before)
     throw new PptcError("E_SCHEMA", `'${mover.label}' was moved before in the sequence appended to, on ${before.unknown} -- pptc cannot tell where that leaves it, so an appended move would start from the wrong place: explain the sequence anew (mode 'replace'), or append no move of it`);
   const found = mover.found;
-  const first = !movers.some((m) => same(m.el, mover.el)) && before === void 0;
+  const first = !movers.some((m) => same(m.el, mover.el)) && moveStart(prior, mover.el).first;
   movers.push({ step, el: mover.el, label: mover.label });
   const effect = { action: "move", step: {
     target: move.el,
@@ -45412,13 +45416,25 @@ var planSend = (ctx, entry, x, fx, step, sent, actors, helper) => {
   }
   return out;
 };
-var priorOf = (ctx, entry, seq) => {
-  const prior = { moves: /* @__PURE__ */ new Map(), whole: /* @__PURE__ */ new Map(), paras: /* @__PURE__ */ new Map(), dimmed: /* @__PURE__ */ new Map(), sent: /* @__PURE__ */ new Set(), other: /* @__PURE__ */ new Map() };
-  if (seq === null)
-    return prior;
+var priorOf = (ctx, entry, seq, append) => {
+  const prior = {
+    moves: /* @__PURE__ */ new Map(),
+    whole: /* @__PURE__ */ new Map(),
+    paras: /* @__PURE__ */ new Map(),
+    dimmed: /* @__PURE__ */ new Map(),
+    sent: /* @__PURE__ */ new Set(),
+    other: /* @__PURE__ */ new Map(),
+    paths: /* @__PURE__ */ new Set()
+  };
   const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [f.key, f]));
   const key = seq.kind === "main" ? "main" : seq.el;
-  const effects = sequenceEffects(ctx, entry, found).filter((x) => x.seq === key);
+  const all2 = sequenceEffects(ctx, entry, found);
+  for (const e of all2)
+    if (e.type === "path" && e.part === null && (append || e.seq !== key))
+      prior.paths.add(e.el);
+  if (!append)
+    return prior;
+  const effects = all2.filter((x) => x.seq === key);
   const sends = sendsOf(effects);
   for (const e of effects) {
     const send = sends.get(e);
@@ -48213,12 +48229,11 @@ var defaults = (effect) => {
   const doc = parseXml(`<p:par xmlns:p="${NS_P}" xmlns:a="${NS_A}"><p:cTn>${templateBody(spec.ref.template)}</p:cTn></p:par>`);
   const holder = doc.documentElement;
   const to = childrenOf(childOf(elements(holder, "p:animClr")[0] ?? null, ["p:to"]))[0];
-  const motion = firstElement(holder, "p:animMotion");
   const scale = elements(holder, "p:animScale").flatMap((el) => childrenOf(el, ["p:by"]))[0];
   const rot = elements(holder, "p:animRot").find((el) => el.hasAttribute("by"));
   const opacity = elements(holder, "p:set").find((el) => elements(el, "p:attrName").some((a) => a.textContent === "style.opacity"));
   const amount = scale !== void 0 ? Number(scale.getAttribute("x")) / 1e3 : rot !== void 0 ? Number(rot.getAttribute("by")) / 6e4 : opacity !== void 0 ? Math.round((1 - Number(elements(opacity, "p:strVal")[0]?.getAttribute("val") ?? "1")) * 1e5) / 1e3 : null;
-  return { color: to?.getAttribute("val") ?? null, amount, path: motion?.getAttribute("path") ?? null };
+  return { color: to?.getAttribute("val") ?? null, amount, path: templatePath(spec.ref) };
 };
 var seconds = (ms) => Math.round(ms) / 1e3;
 var stepOf = (effect, addressOf) => {
@@ -62018,22 +62033,22 @@ var cmdNew = async (argv) => {
     "min-font-pt": { type: "string" }
   }, ["deck"]);
   const deckFile = args.positionals[0];
-  const templatePath = args.need("template");
-  requireFile(templatePath, "template");
+  const templatePath2 = args.need("template");
+  requireFile(templatePath2, "template");
   if (existsSync2(deckFile) && !args.flag("force"))
     throw new PptcError("E_FILE", `'${deckFile}' already exists -- use --force to overwrite`);
   const opsArg = args.str("ops");
   if (opsArg === null) {
-    atomicWrite(path9.resolve(deckFile), await buildEmptyDeck(templatePath));
+    atomicWrite(path9.resolve(deckFile), await buildEmptyDeck(templatePath2));
     return { file: path9.resolve(deckFile), result: { created: true, slideCount: 0 } };
   }
   const rawDoc = parseJson(resolvePayload(opsArg));
   const doc = Array.isArray(rawDoc) ? { ops: rawDoc } : rawDoc;
   const stage = path9.join(cacheDir(), `pptc-new-${process.pid}.pptx`);
   try {
-    atomicWrite(stage, await buildEmptyDeck(templatePath));
+    atomicWrite(stage, await buildEmptyDeck(templatePath2));
     const result = await executeOps(stage, doc, {
-      templatePath,
+      templatePath: templatePath2,
       dryRun: false,
       strict: args.flag("strict"),
       expectRev: null,

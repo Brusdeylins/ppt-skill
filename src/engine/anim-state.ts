@@ -17,7 +17,7 @@
 import type { Document, Element } from "@xmldom/xmldom"
 import type { AnimStepInfo, SlideAnimations } from "../core/model.js"
 import type { AnimTarget, ElementAddress } from "../schema/payloads.js"
-import { effectParams, templateBody } from "../core/anim/effects.js"
+import { effectParams, templateBody, templatePath } from "../core/anim/effects.js"
 import { readTiming, type ReadEffect } from "./timing.js"
 import { NS_A, NS_P, childOf, childrenOf, elements, firstElement, paragraphText, parseXml } from "./xml.js"
 
@@ -32,13 +32,12 @@ const defaults = (effect: ReadEffect): { color: string | null, amount: number | 
     const doc = parseXml(`<p:par xmlns:p="${NS_P}" xmlns:a="${NS_A}"><p:cTn>${templateBody(spec.ref.template)}</p:cTn></p:par>`)
     const holder = doc.documentElement as Element
     const to = childrenOf(childOf(elements(holder, "p:animClr")[0] ?? null, [ "p:to" ]))[0]
-    const motion = firstElement(holder, "p:animMotion")
     const scale = elements(holder, "p:animScale").flatMap((el) => childrenOf(el, [ "p:by" ]))[0]
     const rot = elements(holder, "p:animRot").find((el) => el.hasAttribute("by"))
     const opacity = elements(holder, "p:set").find((el) => elements(el, "p:attrName").some((a) => a.textContent === "style.opacity"))
     const amount = scale !== undefined ? Number(scale.getAttribute("x")) / 1000 : rot !== undefined ? Number(rot.getAttribute("by")) / 60000
         : opacity !== undefined ? Math.round((1 - Number(elements(opacity, "p:strVal")[0]?.getAttribute("val") ?? "1")) * 100000) / 1000 : null
-    return { color: to?.getAttribute("val") ?? null, amount, path: motion?.getAttribute("path") ?? null }
+    return { color: to?.getAttribute("val") ?? null, amount, path: templatePath(spec.ref) }
 }
 
 /**  seconds of milliseconds  */

@@ -197,8 +197,7 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
     /*  appended: the steps start from what the sequence leaves -- the
         moves where it leaves the elements, visible and dimmed as it
         leaves them  */
-    const prior = priorOf(ctx, entry, op.mode === "append" ? seq : null)
-    const moved = prior.moves
+    const prior = priorOf(ctx, entry, seq, op.mode === "append")
     const movers: { step: number, el: AnimElement, label: string }[] = []
     const actors: Actor[] = []
     const sent: { step: number, el: AnimElement, label: string }[] = []
@@ -249,7 +248,7 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
                     duration: colorDuration }, ...arrival > 0 && { delay: arrival } })
             }
             for (const m of listOf<ExplainMove>(step.move))
-                effects.push(planMove(ctx, entry, m, { duration: moveDuration, ease: m.ease ?? moveEase }, movers, i, moved))
+                effects.push(planMove(ctx, entry, m, { duration: moveDuration, ease: m.ease ?? moveEase }, movers, i, prior))
             /*  the colours of the previous step go back (an element this
                 step colours again takes its new colour instead)  */
             for (const h of held)
@@ -292,22 +291,39 @@ const expand = (ctx: PlanContext, entry: SlidePlanEntry, op: AnimExplainOp, seq:
     checkVisibility(shows, [ ...movers.map((m) => ({ ...m, what: "move" as const })), ...actors.filter((a) => a.what !== "undim") ], prior)
     checkDims(actors.filter((a) => a.what === "dim" || a.what === "undim"), prior)
 
-    /*  the first move of an element starts from its place -- or, when
-        the sequence appended to moved it, from where its last motion
-        path left it (the engine continues an earlier anim.explain's
-        moves of the document by itself); a send starts at its
-        connector, a ring jumps from its place  */
+    /*  the first move of an element starts where `moveStart` says; the
+        later ones where the earlier ones left it (the engine draws them
+        one after the other); a send starts at its connector, a ring
+        jumps from its place  */
     const seen = new Set<AnimElement>()
     for (const step of planned)
         if (step.motion !== undefined && step.motion.kind !== "send" && step.motion.kind !== "ripple" && !seen.has(step.target)) {
             seen.add(step.target)
-            const end = moved.get(step.target)
-            if (end === undefined)
-                step.motion.first = true
-            else if (typeof end === "object" && !("unknown" in end))
-                step.motion.from = end
+            Object.assign(step.motion, moveStart(prior, step.target))
         }
     return planned
+}
+
+/**
+ *  Where the first move of an element in the steps starts -- the one
+ *  place that decides it: from where the sequence appended to leaves it
+ *  (the end of its last motion path there, `from`; one an anim.explain
+ *  of the document drew: the engine continues from it by itself), else
+ *  from its place when a motion path of the slide moves it already
+ *  (along a connector it crosses to the start, its frame stays), else
+ *  at its place -- along a connector put on the connector's start, its
+ *  frame changed (`first`).
+ *
+ *  @param prior - what the sequence appended to leaves, the motion paths
+ *                 of the slide
+ *  @param el - the element
+ *  @returns the start of its first move
+ */
+const moveStart = (prior: Prior, el: AnimElement): Pick<PlannedMotion, "first" | "from"> => {
+    const end = prior.moves.get(el)
+    if (end !== undefined)
+        return typeof end === "object" && !("unknown" in end) ? { first: false, from: end } : { first: false }
+    return prior.paths.has(el) ? { first: false, from: { x: 0, y: 0 } } : { first: true }
 }
 
 /**  the paragraphs of a range  */
@@ -350,22 +366,22 @@ const connectorOf = (ctx: PlanContext, entry: SlidePlanEntry, address: ElementAd
  *  @param timing - its duration in seconds and its ease
  *  @param movers - the moves so far (appended to)
  *  @param step - the step's position
- *  @param moved - where the sequence appended to leaves the elements it
- *                 moved
+ *  @param prior - what the sequence appended to leaves (where it moved
+ *                 the elements), the motion paths of the slide
  *  @returns the expanded effect
  *  @throws PptcError E_SCHEMA when the sequence appended to moved the
  *          element on a path pptc cannot follow
  */
 const planMove = (ctx: PlanContext, entry: SlidePlanEntry, move: ExplainMove, timing: { duration: number, ease: Ease },
-    movers: { step: number, el: AnimElement, label: string }[], step: number, moved: Map<AnimElement, MoveEnd>): Expanded => {
+    movers: { step: number, el: AnimElement, label: string }[], step: number, prior: Prior): Expanded => {
     const mover = moverOf(ctx, entry, move.el, "moves")
-    const before = moved.get(mover.el)
+    const before = prior.moves.get(mover.el)
     if (typeof before === "object" && "unknown" in before)
         throw new PptcError("E_SCHEMA", `'${mover.label}' was moved before in the sequence appended to, on ${before.unknown} -- pptc `
             + "cannot tell where that leaves it, so an appended move would start from the wrong place: explain the sequence anew "
             + "(mode 'replace'), or append no move of it")
     const found = mover.found
-    const first = !movers.some((m) => same(m.el, mover.el)) && before === undefined
+    const first = !movers.some((m) => same(m.el, mover.el)) && moveStart(prior, mover.el).first
     movers.push({ step, el: mover.el, label: mover.label })
     const effect: Expanded = { action: "move", step: { target: move.el, type: "path", effect: MOTION, duration: timing.duration,
         ease: timing.ease } }
@@ -485,12 +501,19 @@ interface Prior {
     dimmed: Map<AnimElement, boolean>
     sent: Set<AnimElement>
     other: Map<AnimElement, string>
+    /**  the elements a motion path of the slide moves -- another
+         sequence's, or (appended) this one's: a first move of one along a
+         connector crosses to its start, its frame stays where it is
+         (putting it on the start would shift those paths)  */
+    paths: Set<AnimElement>
 }
 
 /**
  *  What the sequence the steps append to leaves, as the document leaves
  *  it so far (its effects as read, cleared and planned), in one pass over
- *  its effects: where its motion paths leave the elements, what it
+ *  the slide's effects: the elements a motion path of another sequence
+ *  (or of this one, appended to) moves; where its motion paths leave the
+ *  elements, what it
  *  leaves visible (the elements and paragraphs it shows or hides, by its
  *  last entrance or exit of them) and dimmed (by its last transparency
  *  of them), the elements it sends (as anim.explain writes a send: the
@@ -500,16 +523,23 @@ interface Prior {
  *
  *  @param ctx - the plan context
  *  @param entry - the plan entry
- *  @param seq - the sequence, null: none (mode replace)
+ *  @param seq - the sequence
+ *  @param append - whether the steps append to it (else they replace it:
+ *                  what it leaves does not count)
  *  @returns what it leaves
  */
-const priorOf = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq | null): Prior => {
-    const prior: Prior = { moves: new Map(), whole: new Map(), paras: new Map(), dimmed: new Map(), sent: new Set(), other: new Map() }
-    if (seq === null)
-        return prior
+const priorOf = (ctx: PlanContext, entry: SlidePlanEntry, seq: PlannedAnimSeq, append: boolean): Prior => {
+    const prior: Prior = { moves: new Map(), whole: new Map(), paras: new Map(), dimmed: new Map(), sent: new Set(), other: new Map(),
+        paths: new Set() }
     const found = new Map(allElements(entry, editableShapes(ctx, entry)).map((f) => [ f.key, f ]))
     const key = seq.kind === "main" ? "main" : seq.el
-    const effects = sequenceEffects(ctx, entry, found).filter((x) => x.seq === key)
+    const all = sequenceEffects(ctx, entry, found)
+    for (const e of all)
+        if (e.type === "path" && e.part === null && (append || e.seq !== key))
+            prior.paths.add(e.el)
+    if (!append)
+        return prior
+    const effects = all.filter((x) => x.seq === key)
     const sends = sendsOf(effects)
     for (const e of effects) {
         const send = sends.get(e)
