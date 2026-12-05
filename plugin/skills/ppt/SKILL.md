@@ -409,7 +409,8 @@ them names, then the connectors. Choose the `route` by the diagram:
 charts, `curved` sparingly (cycles). `side: "auto"` picks the side facing
 the other box -- give the side explicitly when the flow must leave at a
 fixed side (a decision's yes/no branches; an elbow from a side facing
-away leaves it by a short stub and runs around both boxes). Glue works on
+away leaves it by a short stub and runs around both boxes when there is
+room -- else give the boxes room or choose other sides). Glue works on
 rectangles and their kin, ellipses, diamonds, triangles, the common
 flowchart shapes, textboxes, pictures and placeholders; for other shapes
 give a point. A

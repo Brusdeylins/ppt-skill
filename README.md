@@ -828,9 +828,15 @@ then one shape up/down) and -- except connectors -- a
   when they face the same way), two (`bentConnector2`, `curvedConnector2`)
   when they lie on different axes; an elbow whose side faces away from
   the other end leaves (or enters) it by a quarter-inch stub first --
-  four or five segments (`bentConnector4`, `bentConnector5`), run around
-  the glued boxes (a quarter inch beyond both, on the nearer side) where
-  they would cross one; a free end lies where it is. When an
+  four or five segments (`bentConnector4`, `bentConnector5`); where a
+  path would cross a glued box -- also an elbow's loop beyond sides
+  facing the same way, by five segments -- it runs around the boxes (a quarter inch
+  beyond both, on the nearer side, or halfway in the gap between them;
+  boxes closer than half an inch get less clearance, down to a sixteenth
+  of an inch between them: give the boxes room or choose other sides).
+  Ends aligned or nearly so (a loop between stacked boxes) take a box at
+  least a point wide: the end moves by less than two points, away from
+  its box or along its side; a free end lies where it is. When an
   `el.set` frame moves an element -- in the same apply or a later one --
   every connector glued to it (or to an element in a moved group, or lying
   in it) is routed anew, a connector glued in PowerPoint too (its path

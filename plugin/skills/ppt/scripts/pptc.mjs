@@ -42191,24 +42191,31 @@ var detour = (prst, w, h, adj, boxes, margin) => {
   const clear = (v) => Math.sign(v[0]) === Math.sign(given[0]) && Math.sign(v[last] - along(last)) === Math.sign(given[last] - along(last)) && !boxes.some((b) => crosses(corners(v), b, eps));
   if (boxes.length === 0 || clear(given))
     return adj;
-  const places = given.map((v, k) => {
-    const spans = boxes.map((b) => k % 2 === 0 ? [b.x0, b.x1] : [b.y0, b.y1]);
-    const [p2, q] = spans;
-    const gap = p2 === void 0 || q === void 0 ? [] : q[0] - p2[1] >= 2 * margin ? [(p2[1] + q[0]) / 2] : p2[0] - q[1] >= 2 * margin ? [(q[1] + p2[0]) / 2] : [];
-    const around = [...gap, Math.min(...spans.map((r) => r[0])) - margin, Math.max(...spans.map((r) => r[1])) + margin];
-    return [v, ...around.filter((a) => a !== v).sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || a - b)];
-  });
-  let combos = [[]];
-  for (const options of places)
-    combos = combos.flatMap((c) => options.map((o) => [...c, o]));
   const cost = (v) => [
     v.filter((p2, k) => p2 !== given[k]).length,
     v.reduce((sum, p2, k) => sum + Math.abs(p2 - given[k]), 0)
   ];
-  const best = combos.map((v) => ({ v, c: cost(v) })).filter(({ v }) => clear(v)).sort((a, b) => a.c[0] - b.c[0] || a.c[1] - b.c[1])[0];
-  return best === void 0 ? adj : best.v.map((p2, k) => Math.round(p2 / along(k) * 1e5));
+  for (const room of [margin, margin / 2, margin / 4, margin / 8]) {
+    const places = given.map((v, k) => {
+      const spans = boxes.map((b) => k % 2 === 0 ? [b.x0, b.x1] : [b.y0, b.y1]);
+      const [p2, q] = spans;
+      const gap = p2 === void 0 || q === void 0 ? [] : q[0] - p2[1] >= 2 * room ? [(p2[1] + q[0]) / 2] : p2[0] - q[1] >= 2 * room ? [(q[1] + p2[0]) / 2] : [];
+      const around = [...gap, Math.min(...spans.map((r) => r[0])) - room, Math.max(...spans.map((r) => r[1])) + room];
+      return [v, ...around.filter((a) => a !== v).sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || a - b)];
+    });
+    let combos = [[]];
+    for (const options of places)
+      combos = combos.flatMap((c) => options.map((o) => [...c, o]));
+    const best = combos.map((v) => ({ v, c: cost(v) })).filter(({ v }) => clear(v)).sort((a, b) => a.c[0] - b.c[0] || a.c[1] - b.c[1])[0];
+    if (best !== void 0)
+      return best.v.map((p2, k) => Math.round(p2 / along(k) * 1e5));
+  }
+  return adj;
 };
-var routeConnector = (route, from, to, margin) => {
+var LEAST = 1 / 18;
+var ADJ_MIN = -2147483648;
+var ADJ_MAX = 2147483647;
+var routeBox = (route, from, to, margin) => {
   const dx = to.point.x - from.point.x;
   const dy = to.point.y - from.point.y;
   const straight = {
@@ -42242,6 +42249,7 @@ var routeConnector = (route, from, to, margin) => {
   const out = facing(from.dir, axis({ x: 1, y: 0 }), 1);
   const into = facing(to.dir, axis(startH === endH ? { x: 1, y: 0 } : { x: 0, y: 1 }), -1);
   const frac = (v) => Math.round(v * 1e5);
+  const routed = (prst, adj) => ({ prst, ...box, adj });
   const bounds = () => [from.box, to.box].flatMap((b) => {
     if (b === void 0)
       return [];
@@ -42254,28 +42262,56 @@ var routeConnector = (route, from, to, margin) => {
     }];
   });
   if (startH !== endH) {
-    if (route !== "elbow" || out > 0 && into < 0 || box.w === 0 || box.h === 0)
-      return { prst: `${family2}2`, ...box, adj: [] };
-    return { prst: "bentConnector4", ...box, adj: detour(
+    if (route !== "elbow" || out > 0 && into < 0)
+      return routed(`${family2}2`, []);
+    return routed("bentConnector4", detour(
       "bentConnector4",
       box.w,
       box.h,
       [frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5)],
       bounds(),
       margin
-    ) };
+    ));
   }
-  if (route === "elbow" && out < 0 && into > 0 && box.w > 0 && box.h > 0)
-    return { prst: "bentConnector5", ...box, adj: detour(
+  if (route === "elbow" && out < 0 && into > 0)
+    return routed("bentConnector5", detour(
       "bentConnector5",
       box.w,
       box.h,
       [frac(-margin / box.w), 5e4, frac(1 + margin / box.w)],
       bounds(),
       margin
-    ) };
-  const mid = box.w === 0 || out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w;
-  return { prst: `${family2}3`, ...box, adj: [frac(mid)] };
+    ));
+  const mid = out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w;
+  if (route === "elbow" && out === into) {
+    const loop = [frac(mid), 5e4, frac(mid)];
+    const around = detour("bentConnector5", box.w, box.h, loop, bounds(), margin);
+    if (around !== loop)
+      return routed("bentConnector5", around);
+  }
+  return routed(`${family2}3`, [frac(mid)]);
+};
+var routeConnector = (route, from, to, margin) => {
+  const least = Math.max(1, Math.round(margin * LEAST));
+  let end = to;
+  let geo = routeBox(route, from, end, margin);
+  for (let pass = 0; pass < 2; pass++) {
+    const adj = geo.adj;
+    const thin = [geo.w, geo.h].map((ext, a) => ext < least && adj.some((v, i) => i === 1 === (a === 1) && (!Number.isFinite(v) || v < 0 || v > 1e5)));
+    if (!thin.includes(true))
+      break;
+    const point = { ...end.point };
+    thin.forEach((t, a) => {
+      if (!t)
+        return;
+      const k = a === 0 === (geo.rot === 0) ? "x" : "y";
+      const away = to.dir === null || horizontal(to.dir) !== (k === "x") ? 0 : Math.sign(to.dir[k]);
+      point[k] = from.point[k] + (away !== 0 ? away : point[k] < from.point[k] ? -1 : 1) * least;
+    });
+    end = { ...end, point };
+    geo = routeBox(route, from, end, margin);
+  }
+  return { ...geo, adj: geo.adj.map((a) => Math.min(ADJ_MAX, Math.max(ADJ_MIN, a))) };
 };
 var connectorEnds = (xf) => ({
   from: localToParent(xf, { x: 0, y: 0 }),

@@ -755,6 +755,27 @@
   it runs around them: the segment beyond both boxes by a quarter inch
   on the nearer side (or halfway in a gap between them), the fewest
   segments moved.
+- **Fix: connectors between aligned boxes.** An elbow or curve looping
+  between sides facing the same way of boxes aligned on that axis -- a
+  "Retry" from the right side of the lower of two stacked boxes to the
+  upper one's, top to top of two boxes in a row -- had a box of no width
+  (`cx="0"`): its adjustment, a fraction of that width, drew a straight
+  line along the boxes' sides; sides facing away from centres aligned
+  drew a line through both boxes. Nearly aligned ends (frames rounded to
+  a thousandth of an inch) wrote adjustments beyond a 32-bit integer
+  (`val -22860000000`), as fractions of a width other than the one
+  written. A box thinner than a point on an axis such an adjustment
+  reaches beyond is a point wide now: the end lies a point from the start
+  on that axis (away from its box where its side faces along it), the
+  adjustments are fractions of the width written, and the loop runs a
+  quarter inch beyond the sides; no adjustment leaves the 32-bit range.
+- **Fix: elbows through a glued box.** An elbow between sides facing the
+  same way ran straight through a box lying in front of its side; it
+  runs around the boxes by five segments now (`bentConnector5`), the
+  loop clear of them as before. A stubbed elbow between boxes closer
+  than two quarter inches found no way around and ran through one; it
+  tries half, a quarter and an eighth of the clearance first. Docs say
+  so: the way around needs room between the boxes.
 - **Guard: no regroup the plan does not make.** The content guard
   checked the groups the ops form and ungroup, but let an output pass
   that dissolved another group of the slide or formed a group no op

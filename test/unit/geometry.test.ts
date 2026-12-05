@@ -267,3 +267,132 @@ describe("routes", () => {
         expect(connectorCurve(xf(0, 0, 100, 200), "curvedConnector4", [])).toBeNull()
     })
 })
+
+describe("routes between aligned ends", () => {
+    /*  EMU and the margin the engine routes with; the least extent of a
+        box an adjustment reaching beyond it is a fraction of: 1 pt; an
+        adjustment places a corner to 1/100000 of the box  */
+    const IN = 914400
+    const MARGIN = IN / 4
+    const LEAST = 12700
+    type Box = { x: number, y: number, w: number, h: number }
+    const site = (b: Box, s: Side): Point => ({ x: b.x + b.w * (s === "left" ? 0 : s === "right" ? 1 : 0.5),
+        y: b.y + b.h * (s === "top" ? 0 : s === "bottom" ? 1 : 0.5) })
+    const box = (x: number, y: number, w: number, h: number): Box => ({ x: x * IN, y: y * IN, w: w * IN, h: h * IN })
+    const far = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y)
+
+    /*  the path a routed connector draws as the engine writes it (its box
+        in whole EMU, a curve by the corners of the elbow of its segments),
+        without segments shorter than 1 EMU  */
+    const drawn = (geo: ReturnType<typeof routeConnector>): Point[] =>
+        (connectorPath(xf(Math.round(geo.x), Math.round(geo.y), Math.round(geo.w), Math.round(geo.h), { rot: geo.rot, flipH: geo.flipH,
+            flipV: geo.flipV }), geo.prst.replace(/^curved/, "bent"), geo.adj) ?? [])
+            .filter((p, i, all) => i === 0 || far(p, all[i - 1] as Point) > 1)
+
+    /*  whether a segment along an axis runs through a box's inside (by
+        more than 1 EMU)  */
+    const through = (path: Point[], b: Box): boolean => path.slice(1).some((q, i) => {
+        const p = path[i] as Point
+        const cut = (u: number, v: number, lo: number, hi: number): boolean => Math.min(Math.max(u, v), hi) - Math.max(Math.min(u, v), lo) > 1
+        return Math.abs(p.y - q.y) < 1 ? p.y > b.y + 1 && p.y < b.y + b.h - 1 && cut(p.x, q.x, b.x, b.x + b.w)
+            : p.x > b.x + 1 && p.x < b.x + b.w - 1 && cut(p.y, q.y, b.y, b.y + b.h)
+    })
+
+    /*  a route from a side of one box to a side of another: every
+        adjustment a 32-bit integer; the drawn path starts at the start's
+        site and ends less than twice the least extent off the end's (an
+        end moved away from its element), leaves the start's side and
+        enters the end's along them, runs through neither box  */
+    const routed = (route: "elbow" | "curved", p: Box, sp: Side, q: Box, sq: Side): { geo: ReturnType<typeof routeConnector>, path: Point[] } => {
+        const geo = routeConnector(route, { point: site(p, sp), dir: SIDE_DIRS[sp], box: p }, { point: site(q, sq), dir: SIDE_DIRS[sq], box: q },
+            MARGIN)
+        for (const a of geo.adj)
+            expect(Number.isInteger(a) && a >= -2147483648 && a <= 2147483647).toBe(true)
+        const path = drawn(geo)
+        expect(far(path[0] as Point, site(p, sp))).toBeLessThanOrEqual(1)
+        expect(far(path.at(-1) as Point, site(q, sq))).toBeLessThan(2 * LEAST)
+        expect(dir(path[0] as Point, path[1] as Point)).toEqual(r(SIDE_DIRS[sp]))
+        expect(dir(path.at(-2) as Point, path.at(-1) as Point)).toEqual(r({ x: -SIDE_DIRS[sq].x, y: -SIDE_DIRS[sq].y }))
+        expect([ through(path, p), through(path, q) ]).toEqual([ false, false ])
+        return { geo, path }
+    }
+
+    /*  how far a path runs beyond a side of two boxes (the outer one)  */
+    const beyond = (path: Point[], s: Side, p: Box, q: Box): number => {
+        const along = (v: Point): number => v.x * SIDE_DIRS[s].x + v.y * SIDE_DIRS[s].y
+        return Math.max(...path.map(along)) - Math.max(along(site(p, s)), along(site(q, s)))
+    }
+
+    /*  two boxes stacked (one x and width) and in a row (one y and
+        height), the second one shifted along the aligned axis by `off`
+        EMU: exactly aligned, or nearly (rounded frames)  */
+    const offs = [ 0, 0.5, -0.5, 1, -1, 7, -7, 40, -40 ]
+    const stacked = (off: number): [ Box, Box ] => [ box(2, 2, 2.5, 0.9), { ...box(2, 4, 2.5, 0.9), x: 2 * IN + off } ]
+    const row = (off: number): [ Box, Box ] => [ box(1, 2, 2, 1), { ...box(5, 2, 2, 1), y: 2 * IN + off } ]
+
+    it("loops between sides facing the same way a margin beyond them, ends aligned or nearly so", () => {
+        for (const off of offs)
+            for (const route of [ "elbow", "curved" ] as const)
+                for (const [ [ p, q ], sides ] of [ [ stacked(off), [ "right", "left" ] ], [ row(off), [ "top", "bottom" ] ] ] as [ [ Box, Box ], Side[] ][])
+                    for (const s of sides)
+                        for (const [ one, other ] of [ [ q, p ], [ p, q ] ]) {
+                            /*  "Retry": from the lower box's side up to the upper one's  */
+                            const { geo, path } = routed(route, one as Box, s, other as Box, s)
+                            expect(geo.prst).toBe(route === "elbow" ? "bentConnector3" : "curvedConnector3")
+                            expect(beyond(path, s, p, q)).toBeGreaterThanOrEqual(MARGIN - 1)
+                            expect(beyond(path, s, p, q)).toBeLessThanOrEqual(MARGIN + LEAST + 1)
+                        }
+    })
+
+    it("leaves and enters sides facing away from aligned centres by stubs of the margin, around both boxes", () => {
+        for (const off of offs) {
+            const [ a, b ] = row(off)
+            const [ top, bottom ] = stacked(off)
+            for (const [ p, sp, q, sq ] of [ [ b, "right", a, "left" ], [ a, "left", b, "right" ], [ bottom, "bottom", top, "top" ],
+                [ top, "top", bottom, "bottom" ] ] as [ Box, Side, Box, Side ][]) {
+                const { geo, path } = routed("elbow", p, sp, q, sq)
+                expect(geo.prst).toBe("bentConnector5")
+                expect(far(path[0] as Point, path[1] as Point)).toBeCloseTo(MARGIN, -2)
+                expect(far(path.at(-2) as Point, path.at(-1) as Point)).toBeCloseTo(MARGIN, -2)
+            }
+        }
+    })
+
+    it("routes a same-way elbow around a box lying in front of its side, else as before", () => {
+        const a = box(1, 2, 1, 1)
+        const b = box(3, 1.8, 1, 1.5)
+        /*  the loop beyond B ran through B: out into the gap, around B,
+            into its side  */
+        const { geo, path } = routed("elbow", a, "right", b, "right")
+        expect(geo.prst).toBe("bentConnector5")
+        expect(far(path[1] as Point, { x: 2.5 * IN, y: 2.5 * IN })).toBeLessThan(50)
+        expect(beyond(path, "right", a, b)).toBeCloseTo(MARGIN, -2)
+        /*  the same boxes without their bounds, and a loop clear of them:
+            three segments as before  */
+        expect(routeConnector("elbow", { point: site(a, "right"), dir: SIDE_DIRS.right }, { point: site(b, "right"), dir: SIDE_DIRS.right },
+            MARGIN).prst).toBe("bentConnector3")
+        const clear = box(3, 3.5, 1, 1)
+        const plain = routeConnector("elbow", { point: site(a, "right"), dir: SIDE_DIRS.right }, { point: site(clear, "right"), dir: SIDE_DIRS.right },
+            MARGIN)
+        expect(routed("elbow", a, "right", clear, "right").geo).toEqual(plain)
+    })
+
+    it("runs a stubbed elbow between boxes closer than two margins with less clearance", () => {
+        /*  0.1 inch apart: halfway in the gap, not through B  */
+        const a = box(1, 2, 2, 1)
+        const b = box(3.1, 1, 2, 2)
+        const { geo, path } = routed("elbow", a, "right", b, "top")
+        expect(geo.prst).toBe("bentConnector4")
+        expect(far(path[1] as Point, { x: 3.05 * IN, y: 2.5 * IN })).toBeLessThan(50)
+    })
+
+    it("writes no adjustment beyond a 32-bit integer", () => {
+        /*  a detour 500 inches beyond a box barely thicker than the least
+            extent  */
+        const tall = box(0, 0, 1, 1000)
+        const other = { ...box(2, 499.5, 1, 1), y: 499.5 * IN + 13000 }
+        const geo = routeConnector("elbow", { point: site(other, "right"), dir: SIDE_DIRS.right, box: other },
+            { point: site(tall, "left"), dir: SIDE_DIRS.left, box: tall }, MARGIN)
+        expect(geo.adj.every((a) => a >= -2147483648 && a <= 2147483647)).toBe(true)
+    })
+})

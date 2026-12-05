@@ -272,6 +272,38 @@ describe("glued connectors", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("loops an elbow and a curve between aligned boxes a quarter inch beyond their sides", async () => {
+        await apply(deck, [ { op: "slide.add", layout: "DEFAULT", ref: "t" }, { op: "el.add", slide: "$t", elements: [
+            { type: "shape", shape: "rect", name: "Step1", frame: { x: 2, y: 2, w: 2.5, h: 0.9 }, text: "Step 1" },
+            { type: "shape", shape: "rect", name: "Step2", frame: { x: 2, y: 4, w: 2.5, h: 0.9 }, text: "Step 2" },
+            { type: "shape", shape: "rect", name: "Step3", frame: { x: 6, y: 4, w: 2.5, h: 0.9 }, text: "Step 3" },
+            { type: "connector", name: "Retry", route: "elbow", from: { el: "Step2", side: "right" }, to: { el: "Step1", side: "right" },
+                endArrow: "triangle" },
+            { type: "connector", name: "Back", route: "curved", from: { el: "Step3", side: "bottom" }, to: { el: "Step2", side: "bottom" },
+                endArrow: "triangle" } ] } ])
+        const part = (await stateOf(deck)).slides[1]?.part as string
+        const doc = parseXml(await (await JSZip.loadAsync(readFileSync(deck))).file(part)?.async("string") as string)
+        const corners = (name: string): { prst: string | null, adj: number[], path: Point[] } => {
+            const el = elements(doc, "p:cNvPr").find((c) => (c.getAttribute("name") ?? "").startsWith(name))?.parentNode?.parentNode as Element
+            const geom = firstElement(el, "a:prstGeom") as Element
+            const adj = elements(geom, "a:gd").map((gd) => Number((gd.getAttribute("fmla") ?? "").replace("val ", "")))
+            const path = (connectorPath(xfrmOf(el) as NonNullable<ReturnType<typeof xfrmOf>>, (geom.getAttribute("prst") ?? "")
+                .replace(/^curved/, "bent"), adj) ?? []).map((p) => ({ x: Math.round(p.x / IN * 1000) / 1000, y: Math.round(p.y / IN * 1000) / 1000 }))
+            return { prst: geom.getAttribute("prst"), adj, path }
+        }
+        /*  the boxes' sides aligned: the box of each a point (1/72 inch)
+            wide, the end a point beyond its side -- out of Step 2's right
+            side, a quarter inch beyond both, into Step 1's; out of Step 3's
+            bottom, below both, into Step 2's  */
+        const retry = corners("Retry")
+        expect([ retry.prst, retry.adj ]).toEqual([ "bentConnector3", [ 1900000 ] ])
+        expect(retry.path).toEqual([ { x: 4.5, y: 4.45 }, { x: 4.764, y: 4.45 }, { x: 4.764, y: 2.45 }, { x: 4.514, y: 2.45 } ])
+        const back = corners("Back")
+        expect([ back.prst, back.adj ]).toEqual([ "curvedConnector3", [ 1900000 ] ])
+        expect(back.path).toEqual([ { x: 7.25, y: 4.9 }, { x: 7.25, y: 5.164 }, { x: 3.25, y: 5.164 }, { x: 3.25, y: 4.914 } ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("leaves a connector lying in a moved group with both ends in it", async () => {
         await craftSlide(deck, 0, (xml) => xml.replace("<p:sp><p:nvSpPr><p:cNvPr id=\"902\"",
             cxn(905, "Innen-Pfeil", "straightConnector1", [ 2, 1, 2, 0 ], {}, [ 901, 3 ], [ 902, 1 ]) + "<p:sp><p:nvSpPr><p:cNvPr id=\"902\""))
