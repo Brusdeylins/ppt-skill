@@ -769,6 +769,11 @@
   on that axis (away from its box where its side faces along it), the
   adjustments are fractions of the width written, and the loop runs a
   quarter inch beyond the sides; no adjustment leaves the 32-bit range.
+  So does a stubbed elbow between ends aligned exactly across the axes
+  of their sides (from the right side of a box whose right edge lies
+  under another's centre up into its top): its box of no width drew a
+  line through the other box; it leaves and enters its sides around
+  both boxes now.
 - **Fix: elbows through a glued box.** An elbow between sides facing the
   same way ran straight through a box lying in front of its side; it
   runs around the boxes by five segments now (`bentConnector5`), the

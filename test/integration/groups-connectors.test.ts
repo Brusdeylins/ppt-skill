@@ -304,6 +304,51 @@ describe("glued connectors", () => {
         expect(await verifyFile(deck)).toEqual([])
     })
 
+    it("leaves and enters sides on different axes facing away from ends aligned across them by a stub, around both boxes", async () => {
+        const wide = { x: 1, y: 1, w: 4, h: 1 }
+        const left = { x: 1, y: 3, w: 2, h: 1 }
+        const low = { x: 6, y: 1.5, w: 2, h: 1 }
+        await apply(deck, [ { op: "slide.add", layout: "DEFAULT", ref: "t" }, { op: "el.add", slide: "$t", elements: [
+            { type: "shape", shape: "rect", name: "Wide", frame: wide, text: "Wide" },
+            { type: "shape", shape: "rect", name: "Left", frame: left, text: "Left" },
+            { type: "shape", shape: "rect", name: "Low", frame: low, text: "Low" },
+            { type: "connector", name: "Feedback", route: "elbow", from: { el: "Left", side: "right" }, to: { el: "Wide", side: "top" },
+                endArrow: "triangle" },
+            { type: "connector", name: "Around", route: "elbow", from: { el: "Wide", side: "left" }, to: { el: "Low", side: "top" },
+                endArrow: "triangle" } ] } ])
+        const part = (await stateOf(deck)).slides[1]?.part as string
+        const doc = parseXml(await (await JSZip.loadAsync(readFileSync(deck))).file(part)?.async("string") as string)
+        const corners = (name: string): { prst: string | null, path: Point[] } => {
+            const el = elements(doc, "p:cNvPr").find((c) => (c.getAttribute("name") ?? "").startsWith(name))?.parentNode?.parentNode as Element
+            const geom = firstElement(el, "a:prstGeom") as Element
+            const adj = elements(geom, "a:gd").map((gd) => Number((gd.getAttribute("fmla") ?? "").replace("val ", "")))
+            const path = (connectorPath(xfrmOf(el) as NonNullable<ReturnType<typeof xfrmOf>>, geom.getAttribute("prst") ?? "", adj) ?? [])
+                .map((p) => ({ x: Math.round(p.x / IN * 1000) / 1000, y: Math.round(p.y / IN * 1000) / 1000 }))
+            return { prst: geom.getAttribute("prst"), path }
+        }
+        const through = (path: Point[], b: { x: number, y: number, w: number, h: number }): boolean => path.slice(1).some((q, i) => {
+            const p = path[i] as Point
+            const cut = (u: number, v: number, lo: number, hi: number): boolean => Math.min(Math.max(u, v), hi) - Math.max(Math.min(u, v), lo) > 0.01
+            return p.y === q.y ? p.y > b.y && p.y < b.y + b.h && cut(p.x, q.x, b.x, b.x + b.w)
+                : p.x > b.x && p.x < b.x + b.w && cut(p.y, q.y, b.y, b.y + b.h)
+        })
+
+        /*  the sites aligned across the axes: the box of each a point
+            wide on that axis, the end a point off its site -- out of
+            Left's right side, up beyond Wide's right, above it, down into
+            its top; out of Wide's left side by a stub, up above it,
+            across, down into Low's top (not a line through Wide)  */
+        const feedback = corners("Feedback")
+        expect(feedback).toEqual({ prst: "bentConnector4", path: [ { x: 3, y: 3.5 }, { x: 5.25, y: 3.5 }, { x: 5.25, y: 0.75 },
+            { x: 3.014, y: 0.75 }, { x: 3.014, y: 1 } ] })
+        const around = corners("Around")
+        expect(around).toEqual({ prst: "bentConnector4", path: [ { x: 1, y: 1.5 }, { x: 0.75, y: 1.5 }, { x: 0.75, y: 0.75 }, { x: 7, y: 0.75 },
+            { x: 7, y: 1.486 } ] })
+        for (const path of [ feedback.path, around.path ])
+            expect([ wide, left, low ].map((b) => through(path, b))).toEqual([ false, false, false ])
+        expect(await verifyFile(deck)).toEqual([])
+    })
+
     it("leaves a connector lying in a moved group with both ends in it", async () => {
         await craftSlide(deck, 0, (xml) => xml.replace("<p:sp><p:nvSpPr><p:cNvPr id=\"902\"",
             cxn(905, "Innen-Pfeil", "straightConnector1", [ 2, 1, 2, 0 ], {}, [ 901, 3 ], [ 902, 1 ]) + "<p:sp><p:nvSpPr><p:cNvPr id=\"902\""))

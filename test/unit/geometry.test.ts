@@ -298,19 +298,21 @@ describe("routes between aligned ends", () => {
             : p.x > b.x + 1 && p.x < b.x + b.w - 1 && cut(p.y, q.y, b.y, b.y + b.h)
     })
 
-    /*  a route from a side of one box to a side of another: every
+    /*  a route from a side of one box to a side of another (with a
+        margin, the least extent 1/18 of it in whole units): every
         adjustment a 32-bit integer; the drawn path starts at the start's
         site and ends less than twice the least extent off the end's (an
         end moved away from its element), leaves the start's side and
         enters the end's along them, runs through neither box  */
-    const routed = (route: "elbow" | "curved", p: Box, sp: Side, q: Box, sq: Side): { geo: ReturnType<typeof routeConnector>, path: Point[] } => {
+    const routed = (route: "elbow" | "curved", p: Box, sp: Side, q: Box, sq: Side, margin = MARGIN):
+        { geo: ReturnType<typeof routeConnector>, path: Point[] } => {
         const geo = routeConnector(route, { point: site(p, sp), dir: SIDE_DIRS[sp], box: p }, { point: site(q, sq), dir: SIDE_DIRS[sq], box: q },
-            MARGIN)
+            margin)
         for (const a of geo.adj)
             expect(Number.isInteger(a) && a >= -2147483648 && a <= 2147483647).toBe(true)
         const path = drawn(geo)
         expect(far(path[0] as Point, site(p, sp))).toBeLessThanOrEqual(1)
-        expect(far(path.at(-1) as Point, site(q, sq))).toBeLessThan(2 * LEAST)
+        expect(far(path.at(-1) as Point, site(q, sq))).toBeLessThan(2 * Math.max(1, Math.round(margin / 18)))
         expect(dir(path[0] as Point, path[1] as Point)).toEqual(r(SIDE_DIRS[sp]))
         expect(dir(path.at(-2) as Point, path.at(-1) as Point)).toEqual(r({ x: -SIDE_DIRS[sq].x, y: -SIDE_DIRS[sq].y }))
         expect([ through(path, p), through(path, q) ]).toEqual([ false, false ])
@@ -384,6 +386,85 @@ describe("routes between aligned ends", () => {
         const { geo, path } = routed("elbow", a, "right", b, "top")
         expect(geo.prst).toBe("bentConnector4")
         expect(far(path[1] as Point, { x: 3.05 * IN, y: 2.5 * IN })).toBeLessThan(50)
+    })
+
+    /*  boxes whose sites line up exactly across the axes of their sides
+        (inches, scaled as in a group's child space): a wide box; one
+        below it whose right edge lies under the wide one's centre; one on
+        its right whose top lies at the wide one's middle -- "Feedback"
+        from the lower box's right side up into the wide one's top,
+        "Around" from the wide box's left side into the right one's top,
+        and back  */
+    const across = (scale: number): { wide: Box, left: Box, low: Box, pairs: [ Box, Side, Box, Side ][] } => {
+        const at = (x: number, y: number, w: number, h: number): Box => ({ x: x * IN * scale, y: y * IN * scale, w: w * IN * scale,
+            h: h * IN * scale })
+        const wide = at(1, 1, 4, 1)
+        const left = at(1, 3, 2, 1)
+        const low = at(6, 1.5, 2, 1)
+        return { wide, left, low,
+            pairs: [ [ left, "right", wide, "top" ], [ wide, "top", left, "right" ], [ wide, "left", low, "top" ], [ low, "top", wide, "left" ] ] }
+    }
+
+    it("leaves and enters sides on different axes facing away from ends aligned across them, around both boxes", () => {
+        /*  a stub out of (or into) the side facing away, around both
+            boxes: the box a point wide on the aligned axis, not a line
+            through the wide box  */
+        const { wide, left, pairs } = across(1)
+        for (const [ p, sp, q, sq ] of pairs) {
+            const { geo } = routed("elbow", p, sp, q, sq)
+            expect(geo.prst).toBe("bentConnector4")
+            expect(Math.min(geo.w, geo.h)).toBe(LEAST)
+        }
+        expect(routed("elbow", left, "right", wide, "top").path).toEqual([ site(left, "right"), { x: 5.25 * IN, y: 3.5 * IN },
+            { x: 5.25 * IN, y: 0.75 * IN }, { x: 3 * IN + LEAST, y: 0.75 * IN }, { x: 3 * IN + LEAST, y: IN } ])
+
+        /*  a curve keeps its two segments between the sites  */
+        for (const [ p, sp, q, sq ] of pairs) {
+            const geo = routeConnector("curved", { point: site(p, sp), dir: SIDE_DIRS[sp], box: p }, { point: site(q, sq), dir: SIDE_DIRS[sq], box: q },
+                MARGIN)
+            expect([ geo.prst, geo.adj ]).toEqual([ "curvedConnector2", [] ])
+            const ends = connectorEnds(xf(geo.x, geo.y, geo.w, geo.h, { rot: geo.rot, flipH: geo.flipH, flipV: geo.flipV }))
+            expect([ r(ends.from), r(ends.to) ]).toEqual([ r(site(p, sp)), r(site(q, sq)) ])
+        }
+    })
+
+    it("routes ends aligned across the axes with a margin other than a quarter inch: the least extent 1/18 of it", () => {
+        /*  a group's child space scaled by 0.37, and by 1/28575 (an inch
+            32 units, a margin of 8: the least extent one unit)  */
+        for (const scale of [ 0.37, 1 / 28575 ]) {
+            const margin = MARGIN * scale
+            for (const [ p, sp, q, sq ] of across(scale).pairs) {
+                const { geo } = routed("elbow", p, sp, q, sq, margin)
+                expect(geo.prst).toBe("bentConnector4")
+                expect(Math.min(geo.w, geo.h)).toBe(Math.max(1, Math.round(margin / 18)))
+            }
+        }
+    })
+
+    it("routes ends aligned across the axes with a free end on the glued side's axis", () => {
+        /*  a free end (at the other site, no box) follows the glued side's
+            axis: a line where the sides face each other, else five
+            segments out of (or into) the glued side around its box  */
+        const { wide, left, low, pairs } = across(1)
+        for (const [ p, sp, q, sq ] of pairs) {
+            const free = routeConnector("elbow", { point: site(p, sp), dir: null }, { point: site(q, sq), dir: SIDE_DIRS[sq], box: q }, MARGIN)
+            const loose = routeConnector("elbow", { point: site(p, sp), dir: SIDE_DIRS[sp], box: p }, { point: site(q, sq), dir: null }, MARGIN)
+            for (const [ geo, glued, side, start ] of [ [ free, q, sq, false ], [ loose, p, sp, true ] ] as [ ReturnType<typeof routeConnector>, Box,
+                Side, boolean ][]) {
+                expect(geo.adj.every((a) => Number.isInteger(a) && a >= -2147483648 && a <= 2147483647)).toBe(true)
+                const path = drawn(geo)
+                expect(far(path[0] as Point, site(p, sp))).toBeLessThanOrEqual(1)
+                expect(far(path.at(-1) as Point, site(q, sq))).toBeLessThan(2 * LEAST)
+                expect(through(path, glued)).toBe(false)
+                if (geo.prst === "bentConnector5")
+                    expect(start ? dir(path[0] as Point, path[1] as Point) : dir(path.at(-2) as Point, path.at(-1) as Point))
+                        .toEqual(r(start ? SIDE_DIRS[side] : { x: -SIDE_DIRS[side].x, y: -SIDE_DIRS[side].y }))
+            }
+        }
+        expect(routeConnector("elbow", { point: site(left, "right"), dir: null }, { point: site(wide, "top"), dir: SIDE_DIRS.top, box: wide },
+            MARGIN).prst).toBe("bentConnector5")
+        expect(routeConnector("elbow", { point: site(wide, "left"), dir: SIDE_DIRS.left, box: wide }, { point: site(low, "top"), dir: null },
+            MARGIN).prst).toBe("bentConnector5")
     })
 
     it("writes no adjustment beyond a 32-bit integer", () => {

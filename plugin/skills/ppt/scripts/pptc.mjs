@@ -42174,7 +42174,7 @@ var crosses = (path11, b, eps) => path11.slice(1).some((q, i) => {
   const overlap = (u, v, lo, hi) => Math.min(Math.max(u, v), hi) - Math.max(Math.min(u, v), lo) > eps;
   return p2.y === q.y ? inside2(p2.y, b.y0, b.y1) && overlap(p2.x, q.x, b.x0, b.x1) : inside2(p2.x, b.x0, b.x1) && overlap(p2.y, q.y, b.y0, b.y1);
 });
-var detour = (prst, w, h, adj, boxes, margin) => {
+var detour = (prst, w, h, adj, boxes, margin, out, into) => {
   const five = prst === "bentConnector5";
   const along = (k) => k % 2 === 0 ? w : h;
   const corners = (v) => five ? [
@@ -42188,8 +42188,8 @@ var detour = (prst, w, h, adj, boxes, margin) => {
   const eps = margin / 1e3;
   const given = adj.map((a, k) => a / 1e5 * along(k));
   const last = adj.length - 1;
-  const clear = (v) => Math.sign(v[0]) === Math.sign(given[0]) && Math.sign(v[last] - along(last)) === Math.sign(given[last] - along(last)) && !boxes.some((b) => crosses(corners(v), b, eps));
-  if (boxes.length === 0 || clear(given))
+  const clear = (v) => Math.sign(v[0]) === out && Math.sign(v[last] - along(last)) === into && !boxes.some((b) => crosses(corners(v), b, eps));
+  if (boxes.length === 0 || !given.every(Number.isFinite) || clear(given))
     return adj;
   const cost = (v) => [
     v.filter((p2, k) => p2 !== given[k]).length,
@@ -42270,7 +42270,9 @@ var routeBox = (route, from, to, margin) => {
       box.h,
       [frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5)],
       bounds(),
-      margin
+      margin,
+      out,
+      into
     ));
   }
   if (route === "elbow" && out < 0 && into > 0)
@@ -42280,12 +42282,14 @@ var routeBox = (route, from, to, margin) => {
       box.h,
       [frac(-margin / box.w), 5e4, frac(1 + margin / box.w)],
       bounds(),
-      margin
+      margin,
+      out,
+      into
     ));
   const mid = out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w;
   if (route === "elbow" && out === into) {
     const loop = [frac(mid), 5e4, frac(mid)];
-    const around = detour("bentConnector5", box.w, box.h, loop, bounds(), margin);
+    const around = detour("bentConnector5", box.w, box.h, loop, bounds(), margin, out, into);
     if (around !== loop)
       return routed("bentConnector5", around);
   }
@@ -42297,7 +42301,8 @@ var routeConnector = (route, from, to, margin) => {
   let geo = routeBox(route, from, end, margin);
   for (let pass = 0; pass < 2; pass++) {
     const adj = geo.adj;
-    const thin = [geo.w, geo.h].map((ext, a) => ext < least && adj.some((v, i) => i === 1 === (a === 1) && (!Number.isFinite(v) || v < 0 || v > 1e5)));
+    const many = /^bentConnector[45]$/.test(geo.prst);
+    const thin = [geo.w, geo.h].map((ext, a) => ext < least && adj.some((v, i) => i === 1 === (a === 1) && (many && ext === 0 || !(v >= 0 && v <= 1e5))));
     if (!thin.includes(true))
       break;
     const point = { ...end.point };
@@ -42311,7 +42316,7 @@ var routeConnector = (route, from, to, margin) => {
     end = { ...end, point };
     geo = routeBox(route, from, end, margin);
   }
-  return { ...geo, adj: geo.adj.map((a) => Math.min(ADJ_MAX, Math.max(ADJ_MIN, a))) };
+  return { ...geo, adj: geo.adj.map((a) => Number.isNaN(a) ? 5e4 : Math.min(ADJ_MAX, Math.max(ADJ_MIN, a))) };
 };
 var connectorEnds = (xf) => ({
   from: localToParent(xf, { x: 0, y: 0 }),

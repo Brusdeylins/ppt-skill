@@ -445,8 +445,8 @@ const crosses = (path: Point[], b: Bounds, eps: number): boolean => path.slice(1
  *  two margins between them: the fewest segments moved, then the least
  *  way (a tie: the lesser place); where none runs clear, the same with
  *  half, a quarter and an eighth of the margin (boxes closer than two
- *  margins); the stubs out of the start and into the end keep their
- *  ways; as given (the same array) when no detour runs clear.
+ *  margins); the stubs out of the start and into the end run the ways
+ *  the sides face; as given (the same array) when no detour runs clear.
  *
  *  @param prst - the preset (`bentConnector4` or `bentConnector5`)
  *  @param w - the box's width (the end's x in it)
@@ -454,9 +454,13 @@ const crosses = (path: Point[], b: Bounds, eps: number): boolean => path.slice(1
  *  @param adj - the adjustments (1/100000 of the box's width or height)
  *  @param boxes - the bounds of the ends' elements in the box
  *  @param margin - how far a detour runs beyond the boxes
+ *  @param out - the way the first segment runs along the box's x axis
+ *               (+1: toward the end)
+ *  @param into - the way the last segment's start lies off the end
+ *                along the axis that segment runs on (+1: beyond it)
  *  @returns the adjustments
  */
-const detour = (prst: string, w: number, h: number, adj: number[], boxes: Bounds[], margin: number): number[] => {
+const detour = (prst: string, w: number, h: number, adj: number[], boxes: Bounds[], margin: number, out: number, into: number): number[] => {
     /*  the corners by the segments' places: x, y (, x) alternately  */
     const five = prst === "bentConnector5"
     const along = (k: number): number => k % 2 === 0 ? w : h
@@ -468,12 +472,15 @@ const detour = (prst: string, w: number, h: number, adj: number[], boxes: Bounds
     const given = adj.map((a, k) => a / 100000 * along(k))
 
     /*  clear of the boxes, out of the start and into the end the ways
-        the sides face  */
+        the sides face -- not the ways the given adjustments run: on an
+        axis of no extent they run no way; no detour where an adjustment
+        is no fraction of the box (one reaching beyond a box of no
+        extent: routeConnector widens it first)  */
     const last = adj.length - 1
-    const clear = (v: number[]): boolean => Math.sign(v[0] as number) === Math.sign(given[0] as number)
-        && Math.sign((v[last] as number) - along(last)) === Math.sign((given[last] as number) - along(last))
+    const clear = (v: number[]): boolean => Math.sign(v[0] as number) === out
+        && Math.sign((v[last] as number) - along(last)) === into
         && !boxes.some((b) => crosses(corners(v), b, eps))
-    if (boxes.length === 0 || clear(given))
+    if (boxes.length === 0 || !given.every(Number.isFinite) || clear(given))
         return adj
 
     /*  each segment where it is, beyond both boxes or halfway in the gap
@@ -559,17 +566,17 @@ const routeBox = (route: Route, from: RouteEnd, to: RouteEnd, margin: number): C
             the end, across to it, into its side -- around the ends'
             elements  */
         return routed("bentConnector4", detour("bentConnector4", box.w, box.h,
-            [ frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5) ], bounds(), margin))
+            [ frac(out > 0 ? 0.5 : -margin / box.w), frac(into > 0 ? 1 + margin / box.h : 0.5) ], bounds(), margin, out, into))
     }
     if (route === "elbow" && out < 0 && into > 0)
         return routed("bentConnector5", detour("bentConnector5", box.w, box.h,
-            [ frac(-margin / box.w), 50000, frac(1 + margin / box.w) ], bounds(), margin))
+            [ frac(-margin / box.w), 50000, frac(1 + margin / box.w) ], bounds(), margin, out, into))
     const mid = out !== into ? 0.5 : out > 0 ? 1 + margin / box.w : -margin / box.w
     if (route === "elbow" && out === into) {
         /*  sides facing the same way: beyond both ends, around their
             elements by five segments where the path would cross one  */
         const loop = [ frac(mid), 50000, frac(mid) ]
-        const around = detour("bentConnector5", box.w, box.h, loop, bounds(), margin)
+        const around = detour("bentConnector5", box.w, box.h, loop, bounds(), margin, out, into)
         if (around !== loop)
             return routed("bentConnector5", around)
     }
@@ -598,7 +605,10 @@ const routeBox = (route: Route, from: RouteEnd, to: RouteEnd, margin: number): C
  *  axis to lie the least extent from the start -- away from its element
  *  where its side faces along that axis, else the way it lies (aligned:
  *  the positive way) -- and the adjustments are fractions of that
- *  extent. No adjustment leaves the range of a 32-bit integer.
+ *  extent; so does an elbow of four or five segments whose box has no
+ *  extent on an axis (ends exactly aligned across the axes of their
+ *  sides): its stubs and detours need room on both axes. No adjustment
+ *  leaves the range of a 32-bit integer.
  *
  *  @param route - the path
  *  @param from - the start
@@ -612,11 +622,16 @@ export const routeConnector = (route: Route, from: RouteEnd, to: RouteEnd, margi
     let end = to
     let geo = routeBox(route, from, end, margin)
     for (let pass = 0; pass < 2; pass++) {
-        /*  the axes of the box (x: 0, y: 1) whose adjustments reach beyond
-            a box thinner than the least extent  */
+        /*  the axes of the box (x: 0, y: 1) thinner than the least extent
+            that an adjustment on them needs room on: one not within the
+            box (reaching beyond it, or no number: a fraction of no
+            extent); any of four or five segments on an axis of no extent
+            -- their stubs and detours run off the start or end there, a
+            fraction of none places them nowhere  */
         const adj = geo.adj
+        const many = /^bentConnector[45]$/.test(geo.prst)
         const thin = [ geo.w, geo.h ].map((ext, a) => ext < least
-            && adj.some((v, i) => (i === 1) === (a === 1) && (!Number.isFinite(v) || v < 0 || v > 100000)))
+            && adj.some((v, i) => (i === 1) === (a === 1) && (many && ext === 0 || !(v >= 0 && v <= 100000))))
         if (!thin.includes(true))
             break
         const point = { ...end.point }
@@ -631,7 +646,11 @@ export const routeConnector = (route: Route, from: RouteEnd, to: RouteEnd, margi
         end = { ...end, point }
         geo = routeBox(route, from, end, margin)
     }
-    return { ...geo, adj: geo.adj.map((a) => Math.min(ADJ_MAX, Math.max(ADJ_MIN, a))) }
+
+    /*  within a 32-bit integer, and a number: the passes leave no axis
+        of no extent an adjustment lies on -- should one remain, the
+        preset's default rather than "NaN"  */
+    return { ...geo, adj: geo.adj.map((a) => Number.isNaN(a) ? 50000 : Math.min(ADJ_MAX, Math.max(ADJ_MIN, a))) }
 }
 
 /**
