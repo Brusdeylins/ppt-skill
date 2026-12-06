@@ -39,7 +39,9 @@ Human console:    --plain on help, state, tpl list, tpl describe and
                   tpl validate prints readable text instead of the JSON envelope
 
 Slide selectors:  id:N | title:... | index:N | $ref | bare index
-Exit codes:       0 ok, 2 input, 3 addressing, 4 file, 5 engine, 6 rev conflict, 7 lint, 8 integrity`
+Exit codes:       0 ok, 2 input (E_USAGE, E_SCHEMA, E_JSON), 3 addressing (E_ADDR_NOTFOUND,
+                  E_ADDR_AMBIGUOUS), 4 file (E_FILE, E_TEMPLATE), 5 engine (E_ENGINE),
+                  6 rev conflict (E_REV_CONFLICT), 7 lint (E_LINT), 8 integrity (E_INTEGRITY)`
 
 /**  command dispatch table  */
 const COMMANDS: Record<string, (argv: string[]) => unknown> = {

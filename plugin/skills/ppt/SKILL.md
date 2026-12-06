@@ -74,7 +74,15 @@ Execution Rules
   by `title:`/`id:` to stay unambiguous.
 - Every pptc command emits exactly one JSON envelope on stdout; parse it.
   `"ok": false` carries a stable `error.code` -- react to it, do not retry
-  blindly. Exit 7 = lint failure: W_TEXT_OVERFLOW -> shorten or split,
+  blindly; nothing is written on any error. Exit 2 `E_SCHEMA` / `E_JSON` /
+  `E_USAGE` -> fix the ops document or the command (the message names the
+  op, step and field); exit 3 `E_ADDR_NOTFOUND` / `E_ADDR_AMBIGUOUS` ->
+  read `state` and address by `title:`/`id:` or the listed names; exit 4
+  `E_FILE` / `E_TEMPLATE` -> check the path or the template (`tpl
+  validate`); exit 5 `E_ENGINE` and exit 8 `E_INTEGRITY` -> stop and
+  report it to the user (a pptc bug, not an input problem); exit 6
+  `E_REV_CONFLICT` -> the deck changed since your `state`: read it again
+  and re-plan. Exit 7 `E_LINT` = lint failure: W_TEXT_OVERFLOW -> shorten or split,
   W_ELEMENT_OVERLAP -> reposition the element, W_FONT_TOO_SMALL -> enlarge
   the font (sizes come from the template, see content-rules.md),
   W_OFF_GUIDE -> snap the named edge to the position it gives,
@@ -171,10 +179,11 @@ state <deck> [--slide SEL] [--level summary|text|full]   # slides + rev; text: +
                       #   textDirection/valign/margin, arrows, styled paragraphs/runs
                       #   (round-trip; colors as RRGGBB), chart data (type, categories,
                       #   series names + values)
-apply <deck> --ops @<ops.json> --rev <rev> [--dry-run] [--strict] [--template <tpl>]
+apply <deck> --ops @<ops.json> --rev <rev> [--dry-run] [--strict] [--template <tpl>] [--out <file>]
 verify <deck> [--strict]   # PowerPoint repair-trigger check (exit 8 on --strict)
 schema [op]           # JSON schema of one op, or of the whole ops document
 text|note|footer|rm|move <deck> --slide SEL ...   # quick edits, no ops doc
+                      #   (flags: pptc help text|note|footer|rm|move)
 footer <deck> ["text"] [--number] [--date]        # footer (+ slide number/date) on every slide
 ```
 
@@ -183,7 +192,8 @@ Ops (in one JSON document, applied atomically): `slide.add`, `slide.fill`,
 `el.rm`, `el.set`, `img.prompts`, `meta.props`, `text.replace`,
 `section.rename`, `section.rm`, `anim.add`, `anim.set`, `anim.clear`,
 `anim.explain` (see "Animations", "Transitions and Morph" and "Explainer
-animations" below), `comment.add` (see "Review comments" below). Slides are addressed by `id:<sldId>`, `title:<exact>`,
+animations" below), `comment.add` (see "Review comments" below),
+`el.group`, `el.ungroup`. Slides are addressed by `id:<sldId>`, `title:<exact>`,
 `$ref` (doc-local), or `index:N` (escape hatch only). The fill payload of
 `slide.add`/`slide.fill` takes `placeholders` (a picture fill takes `fit`:
 `crop` -- the default --, `contain`, `stretch`), `notes`, `footer`,

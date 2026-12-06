@@ -656,15 +656,19 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  flowChartPredefinedProcess flowChartConnector
                table: "data": { "headers", "rows", "style" }, "colWidths":
                  [1,2.5], "colAlign": ["left","right"], "textDirection";
+                 "data"."style": pptc's own format { "headerBg",
+                 "headerFg", "altRowBg", "border" (RRGGBB or a theme
+                 slot), "fontSize", "headerHeight", "rowHeight" };
                  a cell is a value or { "text", "bold", "fill",
                  "transparency", "color", "align", "valign", "colspan",
                  "rowspan", "textDirection" }
                  -- cells covered by a span are left out (as in HTML);
                  "headers" make the first row the header row;
-                 "style": a table style -- built-in by name ("Medium
-                 Style 2 - Accent 1", "Light Style 1", "Themed Style 1 -
-                 Accent 2", "Dark Style 2 - Accent 1/Accent 2", "No
-                 Style, Table Grid") or GUID, or the deck's own (state
+                 "style" (beside "data"): a table style -- built-in by
+                 name ("Medium Style 2 - Accent 1", "Light Style 1",
+                 "Themed Style 1 - Accent 2", "Dark Style 2 - Accent
+                 1/Accent 2", "No Style, Table Grid") or GUID, or the
+                 deck's own (state
                  --level full: tableStyles); a styled table gets no
                  pptc header format or borders, only the fills/colours
                  given; "banding": { "firstRow", "lastRow", "firstCol",

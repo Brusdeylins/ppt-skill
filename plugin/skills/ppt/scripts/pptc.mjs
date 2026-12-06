@@ -20057,15 +20057,19 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  flowChartPredefinedProcess flowChartConnector
                table: "data": { "headers", "rows", "style" }, "colWidths":
                  [1,2.5], "colAlign": ["left","right"], "textDirection";
+                 "data"."style": pptc's own format { "headerBg",
+                 "headerFg", "altRowBg", "border" (RRGGBB or a theme
+                 slot), "fontSize", "headerHeight", "rowHeight" };
                  a cell is a value or { "text", "bold", "fill",
                  "transparency", "color", "align", "valign", "colspan",
                  "rowspan", "textDirection" }
                  -- cells covered by a span are left out (as in HTML);
                  "headers" make the first row the header row;
-                 "style": a table style -- built-in by name ("Medium
-                 Style 2 - Accent 1", "Light Style 1", "Themed Style 1 -
-                 Accent 2", "Dark Style 2 - Accent 1/Accent 2", "No
-                 Style, Table Grid") or GUID, or the deck's own (state
+                 "style" (beside "data"): a table style -- built-in by
+                 name ("Medium Style 2 - Accent 1", "Light Style 1",
+                 "Themed Style 1 - Accent 2", "Dark Style 2 - Accent
+                 1/Accent 2", "No Style, Table Grid") or GUID, or the
+                 deck's own (state
                  --level full: tableStyles); a styled table gets no
                  pptc header format or borders, only the fills/colours
                  given; "banding": { "firstRow", "lastRow", "firstCol",
@@ -62791,7 +62795,9 @@ Human console:    --plain on help, state, tpl list, tpl describe and
                   tpl validate prints readable text instead of the JSON envelope
 
 Slide selectors:  id:N | title:... | index:N | $ref | bare index
-Exit codes:       0 ok, 2 input, 3 addressing, 4 file, 5 engine, 6 rev conflict, 7 lint, 8 integrity`;
+Exit codes:       0 ok, 2 input (E_USAGE, E_SCHEMA, E_JSON), 3 addressing (E_ADDR_NOTFOUND,
+                  E_ADDR_AMBIGUOUS), 4 file (E_FILE, E_TEMPLATE), 5 engine (E_ENGINE),
+                  6 rev conflict (E_REV_CONFLICT), 7 lint (E_LINT), 8 integrity (E_INTEGRITY)`;
 var COMMANDS = {
   "state": cmdState,
   "verify": cmdVerify,
