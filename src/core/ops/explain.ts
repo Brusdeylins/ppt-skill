@@ -34,8 +34,8 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { AnimExplainOp } from "../../schema/ops.js"
-import type { AnimStep, AnimType, Ease, ElementAddress, ExplainHighlight, ExplainMove, ExplainSend, ExplainStep,
-    ExplainTarget, Paragraph, RichText } from "../../schema/payloads.js"
+import { solidOf, type AnimStep, type AnimType, type Ease, type ElementAddress, type ExplainHighlight, type ExplainMove,
+    type ExplainSend, type ExplainStep, type ExplainTarget, type Paragraph, type RichText } from "../../schema/payloads.js"
 import { effectParams, findEffect } from "../anim/effects.js"
 import type { Frame } from "../model.js"
 import { replaceRichText } from "../text-replace.js"
@@ -148,14 +148,14 @@ const targetOf = (target: ExplainTarget): AnimStep["target"] =>
 const listOf = <T>(value: T | T[] | undefined): T[] => value === undefined ? [] : Array.isArray(value) ? value : [ value ]
 
 /**  the solid fill a highlight returns an element to: its own as the
-     document leaves it so far, null when it has none  */
+     document leaves it so far, null when it has none (or a gradient)  */
 const fillOf = (entry: SlidePlanEntry, target: AnimResolved): string | null => {
     if (typeof target.el !== "string") {
         const spec = target.el.spec
-        return spec.type === "shape" || spec.type === "textbox" ? spec.fill ?? null : null
+        return spec.type === "shape" || spec.type === "textbox" ? solidOf(spec.fill) : null
     }
     const key = target.el
-    return entry.edits.findLast((e) => e.name === key && e.set.fill !== undefined)?.set.fill ?? target.found?.shape.fill ?? null
+    return solidOf(entry.edits.findLast((e) => e.name === key && e.set.fill !== undefined)?.set.fill ?? target.found?.shape.fill)
 }
 
 /**  whether two resolved elements are the same  */

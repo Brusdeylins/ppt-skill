@@ -20001,7 +20001,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "background": { "color": "1F4E79" },  // or a picture
                                             // { "image", "fit": crop|stretch|tile,
                                             //   "focus" }, a gradient { "gradient":
-                                            //   { "stops": [{ "color", "pos" }],
+                                            //   { "stops": [{ "color", "pos",
+                                            //   "transparency" }],
                                             //   "type": linear|radial, "angle" } },
                                             // "layout": the layout's again
                  "hidden": true,            // optional: hide/show the slide
@@ -20044,6 +20045,29 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "textDirection": horizontal|rotate90|rotate270|stacked,
                  "columns": 2 (text columns, 1-16), "columnGap": 0.3 (")
                  (shape also "shape", "fontColor", "fontSize")
+               design fields (theme colours, nothing loaded): "fill" and
+                 "border" also take a gradient { "gradient": { "stops":
+                 [{ "color", "pos", "transparency" }], "type": linear|
+                 radial, "angle" } } (90: top to bottom, 0: left to
+                 right; "transparency" then per stop, not beside it);
+                 textbox/shape/image "shadow": "soft" | { "blurPt",
+                 "distPt", "angle", "color", "transparency" } (soft: 6
+                 pt blur, 3 pt down right, dk1 at 60 %), "glow": {
+                 "color", "sizePt", "transparency" } (accent1, 8 pt,
+                 60 %); shape "radius": inches | "full" (roundRect
+                 round1Rect round2SameRect snip1Rect only; a pill:
+                 "full"); text runs "gradient" (in place of "color")
+               "style" (textbox/shape/connector; a table's "style" is
+                 its table style): card (gradient accent1 to accent2,
+                 soft shadow, a 0.08" radius on a rounded shape) | pill
+                 (a rounded shape: full radius, gradient left to right,
+                 no shadow) | glass (tx1 nearly transparent, fading; a
+                 0.75 pt hairline; no shadow) | heading-rule (a line/connector: 2 pt
+                 gradient) | plain (none) -- the fields given beside it
+                 win; textbox: card|glass|plain, connector:
+                 heading-rule|plain. The custom property
+                 "pptcDesignStyle" (meta.props: card|glass|plain) gives
+                 every new shape without "style" (not a line) that style
                shape presets: rect roundRect round1Rect round2SameRect
                  snip1Rect ellipse diamond triangle parallelogram
                  trapezoid pentagon hexagon octagon plus donut pie
@@ -20107,7 +20131,7 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  in later applies, also one glued in PowerPoint), and
                  sides on different axes give a two-segment path (an
                  elbow from or into a side facing away: a stub first);
-                 "color", "widthPt", "dash" (as above),
+                 "color" (solid or a gradient), "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval
                every element also takes "altText", "title" and
@@ -20161,6 +20185,15 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    the new fill, else of the element's own solid fill;
                    a new fill keeps it),
                  "border", "borderPt", "dash" (also picture/connector),
+                 "fill"/"border" also a gradient (as el.add; no
+                   "transparency" with a gradient),
+                 "shadow", "glow" (placeholder/textbox/shape/picture;
+                   "none" removes), "radius" (a rounded shape; the
+                   ratio stays when its frame changes later),
+                 "style" (textbox/shape/connector: a design style as
+                   el.add -- its fields replace the element's, the
+                   fields given beside it win; a new fill keeps the
+                   text colour: give "fontColor"),
                  "altText", "title" (any element; "" removes),
                  "hyperlink" (placeholder/textbox/shape/picture: URL or
                    slide link; "" removes),
@@ -20358,7 +20391,8 @@ first line against "indent": positive indents it, negative hangs it),
 "tabs": [{ "pos": 2, "align": left|center|right|decimal }] (inches from
 the box's left edge; a tab character in the text jumps to the next) },
 runs { "text", "bold", "italic", "underline", "strike", "superscript",
-"subscript", "size", "font", "color", "highlight", "hyperlink", "lang",
+"subscript", "size", "font", "color" or "gradient" ({ "stops", "type",
+"angle" } as fills), "highlight", "hyperlink", "lang",
 "charSpacing" (pt: + expands, - condenses), "caps": all|small|none };
 character fields on a paragraph apply to its runs that do not set them;
 speaker notes take the same rich text ('state' reads formatted notes
@@ -22414,7 +22448,7 @@ function defineLazyInternal(inst, key, compute) {
     }
   });
 }
-function installLazyProp(inst, key, make5, enumerable) {
+function installLazyProp(inst, key, make6, enumerable) {
   const proto = claim(inst, key);
   if (!proto)
     return;
@@ -22423,7 +22457,7 @@ function installLazyProp(inst, key, make5, enumerable) {
     get() {
       const desc = { configurable: true, writable: true, enumerable, value: void 0 };
       Object.defineProperty(this, key, desc);
-      desc.value = make5(this);
+      desc.value = make6(this);
       Object.defineProperty(this, key, desc);
       return desc.value;
     },
@@ -22605,12 +22639,12 @@ var $ZodError = $constructor("$ZodError", initializer);
 var $ZodRealError = $constructor("$ZodError", initializer, void 0, {
   Parent: Error
 });
-function node(obj, key, make5) {
+function node(obj, key, make6) {
   if (!Object.prototype.hasOwnProperty.call(obj, key)) {
     if (key === "__proto__") {
-      Object.defineProperty(obj, key, { value: make5(), writable: true, enumerable: true, configurable: true });
+      Object.defineProperty(obj, key, { value: make6(), writable: true, enumerable: true, configurable: true });
     } else {
-      obj[key] = make5();
+      obj[key] = make6();
     }
   }
   return obj[key];
@@ -38191,12 +38225,12 @@ __export(checks_exports2, {
 
 // node_modules/zod/v4/classic/errors.js
 var _installedErrorProtos = /* @__PURE__ */ new WeakSet([Object.prototype, Error.prototype]);
-function _lazyMethod(proto, key, make5) {
+function _lazyMethod(proto, key, make6) {
   Object.defineProperty(proto, key, {
     configurable: true,
     enumerable: false,
     get() {
-      const value = make5(this);
+      const value = make6(this);
       Object.defineProperty(this, key, { value, configurable: true, writable: true });
       return value;
     },
@@ -40815,6 +40849,54 @@ var HyperlinkSchema = external_exports.string().describe("a URL (https://...) or
   if (v.startsWith("slide:") ? !SLIDE_LINK.test(v) : !UrlSchema.safeParse(v).success)
     ctx.addIssue({ code: "custom", message: "expected a URL or a slide link like 'slide:$ref', 'slide:id:256', 'slide:title:Agenda' or 'slide:index:2'" });
 }).superRefine((v, ctx) => xmlChars(v.startsWith("slide:"))(v, ctx));
+var TransparencySchema = external_exports.number().min(0).max(100);
+var GradientStopSchema = external_exports.object({
+  color: ColorSchema,
+  pos: external_exports.number().min(0).max(100).optional(),
+  transparency: TransparencySchema.optional()
+}).strict();
+var GradientSchema = external_exports.object({
+  stops: external_exports.array(GradientStopSchema).min(2).max(10),
+  type: external_exports.enum(["linear", "radial"]).optional(),
+  angle: external_exports.number().min(0).max(359.99).optional()
+}).strict().refine((g) => g.angle === void 0 || g.type !== "radial", {
+  message: "a radial gradient takes no 'angle'",
+  path: ["angle"]
+}).refine((g) => {
+  const known = g.stops.flatMap((s) => s.pos === void 0 ? [] : [s.pos]);
+  return known.every((p2, i) => i === 0 || known[i - 1] <= p2);
+}, { message: "the stops' positions rise along the gradient", path: ["stops"] });
+var gradientStops = (stops) => {
+  const pos = stops.map((s) => s.pos ?? null);
+  pos[0] ??= 0;
+  pos[pos.length - 1] ??= 100;
+  for (let i = 1; i < pos.length - 1; i++)
+    if (pos[i] === null) {
+      const next = pos.findIndex((p2, k) => k > i && p2 !== null);
+      const a = pos[i - 1];
+      const b = pos[next];
+      pos[i] = Math.round((a + (b - a) / (next - i + 1)) * 100) / 100;
+    }
+  return stops.map((s, i) => ({ ...s, pos: pos[i] }));
+};
+var FillSchema = external_exports.union([ColorSchema, external_exports.object({ gradient: GradientSchema }).strict()]);
+var solidOf = (fill) => typeof fill === "string" ? fill : null;
+var ShadowSchema = external_exports.union([external_exports.enum(["soft", "none"]), external_exports.object({
+  blurPt: external_exports.number().min(0).max(100).optional(),
+  distPt: external_exports.number().min(0).max(100).optional(),
+  angle: external_exports.number().min(0).max(359.99).optional(),
+  color: ColorSchema.optional(),
+  transparency: TransparencySchema.optional()
+}).strict()]);
+var GlowSchema = external_exports.union([external_exports.literal("none"), external_exports.object({
+  color: ColorSchema.optional(),
+  sizePt: external_exports.number().positive().max(150).optional(),
+  transparency: TransparencySchema.optional()
+}).strict()]);
+var ROUNDED_SHAPES = ["roundRect", "round1Rect", "round2SameRect", "snip1Rect"];
+var RadiusSchema = external_exports.union([external_exports.number().min(0).max(50), external_exports.literal("full")]);
+var DESIGN_STYLES = ["card", "pill", "glass", "heading-rule", "plain"];
+var DesignStyleSchema = external_exports.enum(DESIGN_STYLES);
 var fontProps = {
   bold: external_exports.boolean().optional(),
   italic: external_exports.boolean().optional(),
@@ -40825,6 +40907,8 @@ var fontProps = {
   size: external_exports.number().positive().optional(),
   font: XmlStringSchema.min(1).optional(),
   color: ColorSchema.optional(),
+  /**  the text filled with a gradient (in place of `color`)  */
+  gradient: GradientSchema.optional(),
   /**  text highlight (marker) color  */
   highlight: ColorSchema.optional(),
   /**  text language; a paragraph's applies to its runs  */
@@ -40837,6 +40921,8 @@ var fontProps = {
   caps: external_exports.enum(["all", "small", "none"]).optional()
 };
 var oneBaseline = (f) => f.superscript !== true || f.subscript !== true;
+var oneTextFill = (f) => f.color === void 0 || f.gradient === void 0;
+var ONE_TEXT_FILL = { message: "text takes either 'color' or 'gradient' (not both)", path: ["gradient"] };
 var TabStopSchema = external_exports.object({
   pos: external_exports.number().min(0).max(50),
   align: external_exports.enum(["left", "center", "right", "decimal"]).optional()
@@ -40845,7 +40931,7 @@ var RunSchema = external_exports.object({
   text: TextStringSchema,
   hyperlink: HyperlinkSchema.optional(),
   ...fontProps
-}).strict().refine(oneBaseline, "a run is either 'superscript' or 'subscript' (not both)");
+}).strict().refine(oneBaseline, "a run is either 'superscript' or 'subscript' (not both)").refine(oneTextFill, ONE_TEXT_FILL);
 var ParagraphSchema = external_exports.object({
   text: TextStringSchema.optional(),
   runs: external_exports.array(RunSchema).optional(),
@@ -40873,12 +40959,14 @@ var ParagraphSchema = external_exports.object({
 }).strict().refine(
   (p2) => p2.text !== void 0 !== (p2.runs !== void 0),
   "a paragraph needs either 'text' or 'runs' (not both)"
-).refine(oneBaseline, "a paragraph is either 'superscript' or 'subscript' (not both)");
+).refine(oneBaseline, "a paragraph is either 'superscript' or 'subscript' (not both)").refine(oneTextFill, ONE_TEXT_FILL);
 var RichTextSchema = external_exports.union([TextStringSchema, external_exports.array(ParagraphSchema).min(1)]);
 var CellAlignSchema = external_exports.enum(["left", "center", "right"]);
-var TransparencySchema = external_exports.number().min(0).max(100);
-var fillForTransparency = (e) => e.transparency === void 0 || e.fill !== void 0;
-var TRANSPARENCY_NEEDS_FILL = { message: "'transparency' needs a 'fill'", path: ["transparency"] };
+var fillForTransparency = (e) => e.transparency === void 0 || typeof e.fill === "string";
+var TRANSPARENCY_NEEDS_FILL = {
+  message: "'transparency' needs a solid 'fill' (a gradient's stops take their own)",
+  path: ["transparency"]
+};
 var TableCellSchema = external_exports.object({
   text: RichTextSchema,
   bold: external_exports.boolean().optional(),
@@ -41198,6 +41286,10 @@ var describedProps = {
   title: XmlStringSchema.optional()
 };
 var ZOrderSchema = external_exports.enum(["front", "back", "forward", "backward"]);
+var effectProps = {
+  shadow: ShadowSchema.optional(),
+  glow: GlowSchema.optional()
+};
 var orderedProps = {
   zOrder: ZOrderSchema.optional()
 };
@@ -41206,13 +41298,18 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     type: external_exports.literal("textbox"),
     frame: FrameSchema,
     text: RichTextSchema,
-    fill: ColorSchema.optional(),
-    /**  transparency of `fill` in percent (0-100)  */
+    /**  a solid colour or a gradient  */
+    fill: FillSchema.optional(),
+    /**  transparency of a solid `fill` in percent (0-100)  */
     transparency: TransparencySchema.optional(),
-    border: ColorSchema.optional(),
+    /**  outline: a solid colour or a gradient  */
+    border: FillSchema.optional(),
     borderPt: external_exports.number().positive().optional(),
     /**  dash style of the border  */
     dash: DashSchema.optional(),
+    ...effectProps,
+    /**  design style: `card`, `glass` or `plain`  */
+    style: external_exports.enum(["card", "glass", "plain"]).optional(),
     ...boxTextProps,
     /**  text language of the element (paragraphs and runs may override)  */
     lang: LangSchema.optional(),
@@ -41259,13 +41356,22 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     frame: FrameSchema,
     shape: ShapeTypeSchema,
     text: RichTextSchema.optional(),
-    fill: ColorSchema.optional(),
-    /**  transparency of `fill` in percent (0-100)  */
+    /**  a solid colour or a gradient  */
+    fill: FillSchema.optional(),
+    /**  transparency of a solid `fill` in percent (0-100)  */
     transparency: TransparencySchema.optional(),
-    border: ColorSchema.optional(),
+    /**  outline (of a `line`: its stroke): a solid colour or a gradient  */
+    border: FillSchema.optional(),
     borderPt: external_exports.number().positive().optional(),
     /**  dash style of the border (of a `line`: its stroke)  */
     dash: DashSchema.optional(),
+    ...effectProps,
+    /**  corner radius of a rounded shape (roundRect, round1Rect,
+         round2SameRect, snip1Rect): inches or `full`  */
+    radius: RadiusSchema.optional(),
+    /**  design style: `card`, `pill` (a rounded shape), `glass`,
+         `heading-rule` (a `line`) or `plain`  */
+    style: DesignStyleSchema.optional(),
     fontColor: ColorSchema.optional(),
     fontSize: external_exports.number().positive().optional(),
     ...boxTextProps,
@@ -41277,7 +41383,19 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     ...describedProps,
     ...orderedProps,
     name: XmlStringSchema.optional()
-  }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER),
+  }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER).refine(
+    (e) => e.radius === void 0 || ROUNDED_SHAPES.includes(e.shape),
+    { message: `'radius' needs a rounded shape (${ROUNDED_SHAPES.join(", ")})`, path: ["radius"] }
+  ).refine(
+    (e) => e.style !== "pill" || ROUNDED_SHAPES.includes(e.shape),
+    { message: `style 'pill' needs a rounded shape (${ROUNDED_SHAPES.join(", ")})`, path: ["style"] }
+  ).refine(
+    (e) => e.style === "heading-rule" === (e.shape === "line") || e.style === void 0 || e.style === "plain",
+    {
+      message: "style 'heading-rule' is for a 'line' (or a connector); a line takes 'heading-rule' or 'plain'",
+      path: ["style"]
+    }
+  ),
   external_exports.object({
     type: external_exports.literal("image"),
     frame: FrameSchema,
@@ -41291,6 +41409,7 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     focus: FocusSchema.optional(),
     /**  click target of the picture (URL or slide link)  */
     hyperlink: HyperlinkSchema.optional(),
+    ...effectProps,
     ...describedProps,
     ...orderedProps,
     name: XmlStringSchema.optional()
@@ -41303,12 +41422,15 @@ var ElementSchema = external_exports.discriminatedUnion("type", [
     to: ConnectorEndSchema,
     /**  the path between the ends (default `straight`)  */
     route: ConnectorRouteSchema.optional(),
-    color: ColorSchema.optional(),
+    /**  a solid colour or a gradient along the line  */
+    color: FillSchema.optional(),
     widthPt: external_exports.number().positive().optional(),
     dash: DashSchema.optional(),
     /**  decoration at the `from` / `to` end  */
     startArrow: ArrowSchema.optional(),
     endArrow: ArrowSchema.optional(),
+    /**  design style: `heading-rule` or `plain`  */
+    style: external_exports.enum(["heading-rule", "plain"]).optional(),
     ...describedProps,
     ...orderedProps,
     name: XmlStringSchema.optional()
@@ -41464,10 +41586,6 @@ var TransitionSchema = external_exports.union([external_exports.literal("none"),
   /**  how the slide show leaves the slide  */
   advance: TransitionAdvanceSchema.optional()
 }).strict()]);
-var GradientStopSchema = external_exports.object({
-  color: ColorSchema,
-  pos: external_exports.number().min(0).max(100).optional()
-}).strict();
 var BackgroundSchema = external_exports.union([
   external_exports.object({ color: ColorSchema }).strict(),
   external_exports.object({
@@ -41481,19 +41599,7 @@ var BackgroundSchema = external_exports.union([
     message: "a background picture is a bitmap (PNG, JPEG, GIF, BMP, WebP) -- not an SVG",
     path: ["image"]
   }),
-  external_exports.object({
-    gradient: external_exports.object({
-      stops: external_exports.array(GradientStopSchema).min(2).max(10),
-      type: external_exports.enum(["linear", "radial"]).optional(),
-      angle: external_exports.number().min(0).max(359.99).optional()
-    }).strict().refine((g) => g.angle === void 0 || g.type !== "radial", {
-      message: "a radial gradient takes no 'angle'",
-      path: ["angle"]
-    }).refine((g) => {
-      const known = g.stops.flatMap((s) => s.pos === void 0 ? [] : [s.pos]);
-      return known.every((p2, i) => i === 0 || known[i - 1] <= p2);
-    }, { message: "the stops' positions rise along the gradient", path: ["stops"] })
-  }).strict(),
+  external_exports.object({ gradient: GradientSchema }).strict(),
   external_exports.literal("layout")
 ]);
 var DATE_FORMATS = [
@@ -41850,20 +41956,9 @@ var plannedBackground = (bg) => {
     return { kind: "color", color: bg.color };
   if ("image" in bg)
     return { kind: "image", image: bg.image, fit: bg.fit ?? "crop", focus: bg.focus === void 0 ? null : focusPoint(bg.focus) };
-  const stops = bg.gradient.stops;
-  const pos = stops.map((s) => s.pos ?? null);
-  pos[0] ??= 0;
-  pos[pos.length - 1] ??= 100;
-  for (let i = 1; i < pos.length - 1; i++)
-    if (pos[i] === null) {
-      const next = pos.findIndex((p2, k) => k > i && p2 !== null);
-      const a = pos[i - 1];
-      const b = pos[next];
-      pos[i] = Math.round((a + (b - a) / (next - i + 1)) * 100) / 100;
-    }
   return {
     kind: "gradient",
-    stops: stops.map((s, i) => ({ color: s.color, pos: pos[i] })),
+    stops: gradientStops(bg.gradient.stops),
     type: bg.gradient.type ?? "linear",
     angle: bg.gradient.angle ?? 90
   };
@@ -41977,6 +42072,70 @@ var slideAdd = {
     planFill(ctx, entry, op, true);
   }
 };
+
+// src/core/styles.ts
+var DESIGN_STYLE_PROP = "pptcDesignStyle";
+var DECK_STYLES = ["card", "glass", "plain"];
+var accents = (angle) => ({ gradient: { stops: [{ color: "accent1" }, { color: "accent2" }], angle } });
+var CARD_RADIUS = 0.08;
+var designFields = (style, target, label) => {
+  const misfit = (needs) => {
+    throw new PptcError("E_SCHEMA", `element '${label}': style '${style}' needs ${needs}`);
+  };
+  switch (style) {
+    case "card":
+      if (target === "line")
+        misfit("a box (textbox or shape) -- a line takes 'heading-rule'");
+      return { fill: accents(45), shadow: "soft", ...target === "rounded" && { radius: CARD_RADIUS } };
+    case "pill":
+      if (target !== "rounded")
+        misfit(`a rounded shape (${ROUNDED_SHAPES.join(", ")})`);
+      return { fill: accents(0), radius: "full", shadow: "none" };
+    case "glass":
+      if (target === "line")
+        misfit("a box (textbox or shape) -- a line takes 'heading-rule'");
+      return {
+        fill: { gradient: { stops: [{ color: "tx1", transparency: 80 }, { color: "tx1", transparency: 95 }], angle: 90 } },
+        border: { gradient: { stops: [{ color: "tx1", transparency: 40 }, { color: "tx1", transparency: 85 }], angle: 90 } },
+        borderPt: 0.75,
+        shadow: "none"
+      };
+    case "heading-rule":
+      if (target !== "line")
+        misfit("a line or a connector");
+      return { border: accents(0), borderPt: 2 };
+    case "plain":
+      return {};
+  }
+};
+var designTarget = (spec) => {
+  if (spec.type === "connector" || spec.type === "shape" && spec.shape === "line")
+    return "line";
+  if (spec.type === "shape")
+    return ROUNDED_SHAPES.includes(spec.shape) ? "rounded" : "box";
+  return spec.type === "textbox" ? "box" : null;
+};
+var applyDesign = (spec, style, label) => {
+  const target = designTarget(spec);
+  if (target === null || style === void 0)
+    return;
+  const own2 = spec;
+  for (const [field, value] of Object.entries(designFields(style, target, label))) {
+    const key = spec.type !== "connector" ? field : field === "border" ? "color" : field === "borderPt" ? "widthPt" : null;
+    if (key !== null && own2[key] === void 0 && !(key === "radius" && spec.type !== "shape"))
+      own2[key] = value;
+  }
+  delete own2.style;
+};
+var deckDesignStyle = (planned, deck) => {
+  const value = planned?.[DESIGN_STYLE_PROP] ?? deck?.[DESIGN_STYLE_PROP];
+  if (value === void 0 || value === "")
+    return void 0;
+  if (!DECK_STYLES.includes(value))
+    throw new PptcError("E_SCHEMA", `custom property ${DESIGN_STYLE_PROP} is '${value}' -- a deck style is one of ${DECK_STYLES.join(", ")}`);
+  return value;
+};
+var isDesignStyle = (name) => DESIGN_STYLES.includes(name);
 
 // src/core/geometry.ts
 var turn = (v, deg) => {
@@ -43649,6 +43808,8 @@ var elAdd = {
     for (const spec of op.elements) {
       const frame = specFrame(spec);
       const name = spec.name ?? spec.type;
+      const style = "style" in spec && spec.type !== "table" ? spec.style : spec.type === "shape" && spec.shape !== "line" && !name.startsWith(PROMPT_BOX_PREFIX) ? deckDesignStyle(ctx.plan.customProps, ctx.deck.customProps) : void 0;
+      applyDesign(spec, style, name);
       if (spec.type === "table") {
         checkTable(spec, name);
         if (spec.style !== void 0)
@@ -44528,6 +44689,9 @@ var EXISTING_TYPES = {
   border: ["placeholder", "textbox", "shape", "picture", "connector"],
   borderPt: ["placeholder", "textbox", "shape", "picture", "connector"],
   dash: ["placeholder", "textbox", "shape", "picture", "connector"],
+  shadow: ["placeholder", "textbox", "shape", "picture"],
+  glow: ["placeholder", "textbox", "shape", "picture"],
+  radius: ["shape"],
   fontColor: ["placeholder", "textbox", "shape"],
   altText: ALL,
   title: ALL,
@@ -44538,7 +44702,7 @@ var EXISTING_TYPES = {
   removeRows: ["table"],
   addCols: ["table"],
   removeCols: ["table"],
-  style: ["table"],
+  style: ["table", "textbox", "shape", "connector"],
   banding: ["table"],
   data: ["chart"],
   zOrder: ALL,
@@ -44555,6 +44719,9 @@ var PLANNED_TYPES = {
   border: ["textbox", "shape", "connector"],
   borderPt: ["textbox", "shape", "connector"],
   dash: ["textbox", "shape", "connector"],
+  shadow: ["textbox", "shape", "image"],
+  glow: ["textbox", "shape", "image"],
+  radius: ["shape"],
   fontColor: ["textbox", "shape"],
   altText: ["textbox", "shape", "table", "chart", "image", "connector"],
   title: ["textbox", "shape", "table", "chart", "image", "connector"],
@@ -44565,7 +44732,7 @@ var PLANNED_TYPES = {
   removeRows: ["table"],
   addCols: ["table"],
   removeCols: ["table"],
-  style: ["table"],
+  style: ["table", "textbox", "shape", "connector"],
   banding: ["table"],
   data: ["chart"],
   zOrder: ["textbox", "shape", "table", "chart", "image", "connector"],
@@ -44582,8 +44749,25 @@ var checkFields = (name, type, fields, allowed) => {
       throw new PptcError("E_SCHEMA", `element '${name}' is a ${type} -- '${field}' applies to ${allowed[field].join(", ")} only`);
 };
 var colored = (text, color) => typeof text === "string" ? text.split("\n").map((line) => ({ text: line, color })) : text.map((p2) => p2.runs === void 0 ? { ...p2, color } : { ...p2, runs: p2.runs.map((r) => ({ ...r, color })) });
+var designStyleOf = (name, style) => {
+  if (!isDesignStyle(style))
+    throw new PptcError("E_SCHEMA", `element '${name}': '${style}' is no design style -- one of ${DESIGN_STYLES.join(", ")} (a table style is for tables)`);
+  return style;
+};
 var patchSpec = (spec, set2, name, styles) => {
   checkFields(name, spec.type, fieldsOf(set2), PLANNED_TYPES);
+  const target = designTarget(spec);
+  if (set2.style !== void 0 && spec.type !== "table" && target !== null) {
+    const fields = designFields(designStyleOf(name, set2.style), target, name);
+    const own2 = spec;
+    for (const [key, value] of Object.entries(fields))
+      if (spec.type === "connector" && (key === "border" || key === "borderPt"))
+        own2[key === "border" ? "color" : "widthPt"] = value;
+      else if (spec.type !== "connector" && (key !== "radius" || spec.type === "shape"))
+        own2[key] = value;
+    if (typeof own2.fill === "object" && fields.fill !== void 0)
+      delete own2.transparency;
+  }
   if (set2.frame?.w === 0 || set2.frame?.h === 0)
     throw new PptcError("E_SCHEMA", `element '${name}' is a ${spec.type} -- a zero 'w' or 'h' applies to existing lines and connectors only`);
   if (spec.type !== "connector" && set2.frame !== void 0) {
@@ -44606,12 +44790,24 @@ var patchSpec = (spec, set2, name, styles) => {
     case "shape":
       if (set2.text !== void 0)
         spec.text = set2.text;
-      if (set2.fill !== void 0)
+      if (set2.fill !== void 0) {
         spec.fill = set2.fill;
+        if (typeof set2.fill !== "string")
+          delete spec.transparency;
+      }
       if (set2.transparency !== void 0) {
-        if (spec.fill === void 0)
-          throw new PptcError("E_SCHEMA", `element '${name}' has no fill -- give 'fill' with 'transparency'`);
+        if (typeof spec.fill !== "string")
+          throw new PptcError("E_SCHEMA", `element '${name}' has no solid fill -- give 'fill' with 'transparency' (a gradient's stops take their own)`);
         spec.transparency = set2.transparency;
+      }
+      if (set2.shadow !== void 0)
+        spec.shadow = set2.shadow;
+      if (set2.glow !== void 0)
+        spec.glow = set2.glow;
+      if (set2.radius !== void 0 && spec.type === "shape") {
+        if (!ROUNDED_SHAPES.includes(spec.shape))
+          throw new PptcError("E_SCHEMA", `element '${name}' is a ${spec.shape} -- 'radius' needs a rounded shape (${ROUNDED_SHAPES.join(", ")})`);
+        spec.radius = set2.radius;
       }
       if (set2.border !== void 0)
         spec.border = set2.border;
@@ -44640,6 +44836,10 @@ var patchSpec = (spec, set2, name, styles) => {
         spec.dash = set2.dash;
       break;
     case "image":
+      if (set2.shadow !== void 0)
+        spec.shadow = set2.shadow;
+      if (set2.glow !== void 0)
+        spec.glow = set2.glow;
       if (set2.image !== void 0)
         spec.path = set2.image;
       if (set2.focus !== void 0) {
@@ -44732,6 +44932,17 @@ var elSet = {
         `element '${label}' is an empty picture placeholder -- fill it with slide.fill 'image'`
       );
     checkFields(label, type, fieldsOf(set2), EXISTING_TYPES);
+    if (set2.radius !== void 0 && !ROUNDED_SHAPES.includes(target.shape ?? ""))
+      throw new PptcError("E_SCHEMA", `element '${label}' is a ${target.shape ?? "shape"} -- 'radius' needs a rounded shape (${ROUNDED_SHAPES.join(", ")})`);
+    if (typeof set2.fill === "object" && set2.transparency !== void 0)
+      throw new PptcError("E_SCHEMA", `element '${label}': 'transparency' needs a solid 'fill' (a gradient's stops take their own)`);
+    if (set2.style !== void 0 && type !== "table") {
+      const shape = type === "connector" ? "line" : target.shape ?? "rect";
+      const fields = designFields(designStyleOf(label, set2.style), type === "connector" ? "line" : ROUNDED_SHAPES.includes(shape) ? "rounded" : "box", label);
+      for (const [key2, value] of Object.entries(fields))
+        set2[key2] ??= value;
+      delete set2.style;
+    }
     if (set2.frame?.rotation !== void 0 && ["table", "chart", "other"].includes(type))
       throw new PptcError("E_SCHEMA", `element '${label}' is a ${type} -- it cannot be rotated`);
     if ((set2.frame?.w === 0 || set2.frame?.h === 0) && type !== "connector")
@@ -44769,7 +44980,8 @@ var elSet = {
       if (!prompt && type !== "connector" && typeof f.x === "number" && typeof f.y === "number" && set2.zOrder !== "back" && !plannedAtBack(entry, key) && !resized)
         lintPlacement(ctx, label, f, slideAddr);
     }
-    if (set2.transparency !== void 0 && set2.fill === void 0 && target.fill === void 0 && !entry.edits.some((e) => e.name === key && e.set.fill !== void 0))
+    const lastFill = entry.edits.findLast((e) => e.name === key && e.set.fill !== void 0)?.set.fill ?? target.fill;
+    if (set2.transparency !== void 0 && set2.fill === void 0 && typeof lastFill !== "string")
       throw new PptcError("E_SCHEMA", `element '${label}' has no solid fill of its own -- give 'fill' with 'transparency'`);
     if (type === "table") {
       const model = tableModel(target, entry.edits);
@@ -45310,10 +45522,10 @@ var listOf = (value) => value === void 0 ? [] : Array.isArray(value) ? value : [
 var fillOf = (entry, target) => {
   if (typeof target.el !== "string") {
     const spec = target.el.spec;
-    return spec.type === "shape" || spec.type === "textbox" ? spec.fill ?? null : null;
+    return spec.type === "shape" || spec.type === "textbox" ? solidOf(spec.fill) : null;
   }
   const key = target.el;
-  return entry.edits.findLast((e) => e.name === key && e.set.fill !== void 0)?.set.fill ?? target.found?.shape.fill ?? null;
+  return solidOf(entry.edits.findLast((e) => e.name === key && e.set.fill !== void 0)?.set.fill ?? target.found?.shape.fill);
 };
 var same = (a, b) => a === b;
 var expand = (ctx, entry, op, seq, helper) => {
@@ -46362,6 +46574,9 @@ var EL_SET_FIELDS = [
   "border",
   "borderPt",
   "dash",
+  "shadow",
+  "glow",
+  "radius",
   "fontColor",
   "altText",
   "title",
@@ -46389,17 +46604,24 @@ var elSetFields = {
   text: RichTextSchema.optional(),
   /**  move, resize or rotate: the given keys change, the others stay  */
   frame: FramePatchSchema.optional(),
-  /**  solid fill (placeholders, textboxes, shapes); keeps the element's
-       transparency  */
-  fill: ColorSchema.optional(),
+  /**  fill (placeholders, textboxes, shapes): a solid colour -- it
+       keeps the element's transparency -- or a gradient  */
+  fill: FillSchema.optional(),
   /**  transparency of the solid fill in percent (0 opaque - 100
        invisible): of the new `fill`, else of the element's own  */
   transparency: TransparencySchema.optional(),
-  /**  outline color and width in pt (also pictures and connectors)  */
-  border: ColorSchema.optional(),
+  /**  outline colour -- solid or a gradient -- and width in pt (also
+       pictures and connectors)  */
+  border: FillSchema.optional(),
   borderPt: external_exports.number().positive().optional(),
   /**  dash style of the outline (also pictures and connectors)  */
   dash: DashSchema.optional(),
+  /**  shadow and glow (placeholders, textboxes, shapes, pictures);
+       `none` removes them  */
+  shadow: ShadowSchema.optional(),
+  glow: GlowSchema.optional(),
+  /**  corner radius of a rounded shape in inches or `full`  */
+  radius: RadiusSchema.optional(),
   /**  color of every text run (placeholders, textboxes, shapes)  */
   fontColor: ColorSchema.optional(),
   /**  alt text (`cNvPr@descr`) and title (`cNvPr@title`) of any element;
@@ -46459,7 +46681,10 @@ var elSetFields = {
   removeCols: external_exports.array(external_exports.number().int().min(0)).min(1).optional(),
   /**  table: the table style (built-in name or GUID, or the deck's) --
        the cells' own fills, borders, text colours and bold go, so the
-       style shows; applied after rows and columns, before `cells`  */
+       style shows; applied after rows and columns, before `cells`.
+       A textbox, shape or connector: its design style (`card`, `pill`,
+       `glass`, `heading-rule`; `plain` changes nothing) -- the fields
+       given beside it win  */
   style: TableStyleSchema.optional(),
   /**  table: the table style options (header row, total row, first and
        last column, banded rows and columns); the given flags change  */
@@ -48713,8 +48938,184 @@ var unlikeShapes = (data, drawing) => {
   });
 };
 
+// src/engine/effects.ts
+var EMU_PER_PT = 12700;
+var FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
+var SPPR_AFTER_FILL = ["a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst"];
+var LN_AFTER_FILL = ["a:prstDash", "a:custDash", "a:round", "a:bevel", "a:miter", "a:headEnd", "a:tailEnd", "a:extLst"];
+var SPPR_AFTER_EFFECTS = ["a:scene3d", "a:sp3d", "a:extLst"];
+var EFFECT_ORDER = ["a:blur", "a:fillOverlay", "a:glow", "a:innerShdw", "a:outerShdw", "a:prstShdw", "a:reflection", "a:softEdge"];
+var SOFT_SHADOW = { blurPt: 6, distPt: 3, angle: 45, color: "dk1", transparency: 60 };
+var GLOW = { color: "accent1", sizePt: 8, transparency: 60 };
+var RADIUS_ADJ = { roundRect: "adj", round1Rect: "adj", round2SameRect: "adj1", snip1Rect: "adj" };
+var RADIUS_COMPANIONS = { round2SameRect: [["adj2", "val 0"]] };
+var make2 = (doc, name, attrs = {}) => {
+  const el = doc.createElementNS(NS_A, name);
+  for (const [key, value] of Object.entries(attrs))
+    el.setAttribute(key, value);
+  return el;
+};
+var colorWithAlpha = (doc, color, transparency) => {
+  const el = colorElement(doc, color);
+  if (transparency !== void 0 && transparency > 0)
+    el.appendChild(make2(doc, "a:alpha", { val: String(Math.round((100 - transparency) * 1e3)) }));
+  return el;
+};
+var gradientFill = (doc, gradient) => {
+  const fill = make2(doc, "a:gradFill", { flip: "none", rotWithShape: "1" });
+  const list = make2(doc, "a:gsLst");
+  for (const stop of gradientStops(gradient.stops)) {
+    const gs = make2(doc, "a:gs", { pos: String(Math.round(stop.pos * 1e3)) });
+    gs.appendChild(colorWithAlpha(doc, stop.color, stop.transparency));
+    list.appendChild(gs);
+  }
+  fill.appendChild(list);
+  if (gradient.type === "radial") {
+    const shade = make2(doc, "a:path", { path: "circle" });
+    shade.appendChild(make2(doc, "a:fillToRect", { l: "50000", t: "50000", r: "50000", b: "50000" }));
+    fill.appendChild(shade);
+  } else
+    fill.appendChild(make2(doc, "a:lin", { ang: String(Math.round((gradient.angle ?? 90) * 6e4)), scaled: "0" }));
+  fill.appendChild(make2(doc, "a:tileRect"));
+  return fill;
+};
+var fillElement = (doc, fill, transparency) => {
+  if (typeof fill !== "string")
+    return gradientFill(doc, fill.gradient);
+  const solid = make2(doc, "a:solidFill");
+  solid.appendChild(colorWithAlpha(doc, fill, transparency));
+  return solid;
+};
+var replaceFill = (props, fill, followers) => {
+  for (const old of childrenOf(props, FILLS))
+    props.removeChild(old);
+  props.insertBefore(fill, childrenOf(props, followers)[0] ?? null);
+};
+var setShapeFill = (spPr, fill, transparency) => {
+  replaceFill(spPr, fillElement(spPr.ownerDocument, fill, transparency), SPPR_AFTER_FILL);
+};
+var setLineFill = (ln, fill) => {
+  replaceFill(ln, fillElement(ln.ownerDocument, fill), LN_AFTER_FILL);
+};
+var setEffects = (spPr, shadow, glow) => {
+  const doc = spPr.ownerDocument;
+  for (const dag of childrenOf(spPr, ["a:effectDag"]))
+    spPr.removeChild(dag);
+  let list = childrenOf(spPr, ["a:effectLst"])[0];
+  if (list === void 0) {
+    list = make2(doc, "a:effectLst");
+    spPr.insertBefore(list, childrenOf(spPr, SPPR_AFTER_EFFECTS)[0] ?? null);
+  }
+  const put = (effect) => {
+    const rank = EFFECT_ORDER.indexOf(effect.nodeName);
+    list.insertBefore(effect, childrenOf(list, EFFECT_ORDER.slice(rank + 1))[0] ?? null);
+  };
+  if (glow !== void 0) {
+    for (const old of childrenOf(list, ["a:glow"]))
+      list.removeChild(old);
+    if (glow !== "none") {
+      const el = make2(doc, "a:glow", { rad: String(Math.round((glow.sizePt ?? GLOW.sizePt) * EMU_PER_PT)) });
+      el.appendChild(colorWithAlpha(doc, glow.color ?? GLOW.color, glow.transparency ?? GLOW.transparency));
+      put(el);
+    }
+  }
+  if (shadow !== void 0) {
+    for (const old of childrenOf(list, ["a:outerShdw", "a:prstShdw"]))
+      list.removeChild(old);
+    if (shadow !== "none") {
+      const own2 = shadow === "soft" ? {} : shadow;
+      const s = {
+        blurPt: own2.blurPt ?? SOFT_SHADOW.blurPt,
+        distPt: own2.distPt ?? SOFT_SHADOW.distPt,
+        angle: own2.angle ?? SOFT_SHADOW.angle,
+        color: own2.color ?? SOFT_SHADOW.color,
+        transparency: own2.transparency ?? SOFT_SHADOW.transparency
+      };
+      const el = make2(doc, "a:outerShdw", {
+        blurRad: String(Math.round(s.blurPt * EMU_PER_PT)),
+        dist: String(Math.round(s.distPt * EMU_PER_PT)),
+        dir: String(Math.round(s.angle * 6e4)),
+        algn: "tl",
+        rotWithShape: "0"
+      });
+      el.appendChild(colorWithAlpha(doc, s.color, s.transparency));
+      put(el);
+    }
+  }
+};
+var setRadius = (spPr, radius, shortSide) => {
+  const geom = childrenOf(spPr, ["a:prstGeom"])[0];
+  const adj = RADIUS_ADJ[geom?.getAttribute("prst") ?? ""];
+  if (geom === void 0 || adj === void 0)
+    return false;
+  const doc = spPr.ownerDocument;
+  let list = childrenOf(geom, ["a:avLst"])[0];
+  if (list === void 0) {
+    list = make2(doc, "a:avLst");
+    geom.appendChild(list);
+  }
+  const val = radius === "full" || shortSide <= 0 ? 5e4 : Math.min(5e4, Math.round(radius * 914400 / shortSide * 1e5));
+  const gds = childrenOf(list, ["a:gd"]);
+  const gd = gds.find((g) => g.getAttribute("name") === adj) ?? list.insertBefore(make2(doc, "a:gd", { name: adj }), gds[0] ?? null);
+  gd.setAttribute("fmla", `val ${val}`);
+  for (const [name, fmla] of RADIUS_COMPANIONS[geom.getAttribute("prst") ?? ""] ?? [])
+    if (!gds.some((g) => g.getAttribute("name") === name))
+      list.appendChild(make2(doc, "a:gd", { name, fmla }));
+  return true;
+};
+var radiusOf = (spPr, shortSide) => {
+  const geom = childrenOf(spPr, ["a:prstGeom"])[0] ?? null;
+  const adj = RADIUS_ADJ[geom?.getAttribute("prst") ?? ""];
+  const gd = childrenOf(childrenOf(geom, ["a:avLst"])[0] ?? null, ["a:gd"]).find((g) => g.getAttribute("name") === adj);
+  const val = /^val (-?\d+)$/.exec(gd?.getAttribute("fmla") ?? "");
+  if (adj === void 0 || val === null)
+    return null;
+  const v = Number(val[1]);
+  return v >= 5e4 ? "full" : Math.round(v / 1e5 * shortSide / 914400 * 100) / 100;
+};
+var alphaTransparency = (color) => {
+  const alpha = Number(childrenOf(color, ["a:alpha"])[0]?.getAttribute("val") ?? NaN);
+  return Number.isFinite(alpha) && alpha < 1e5 ? Math.round((1e5 - alpha) / 10) / 100 : void 0;
+};
+var COLORS = ["a:scrgbClr", "a:srgbClr", "a:hslClr", "a:sysClr", "a:schemeClr", "a:prstClr"];
+var readGradient = (fill, colorOf2) => {
+  const stops = childrenOf(childrenOf(fill, ["a:gsLst"])[0] ?? null, ["a:gs"]).map((gs) => {
+    const transparency = alphaTransparency(childrenOf(gs, COLORS)[0] ?? null);
+    return {
+      color: colorOf2(gs) ?? "000000",
+      pos: Math.round(Number(gs.getAttribute("pos") ?? "0") / 10) / 100,
+      ...transparency !== void 0 && { transparency }
+    };
+  });
+  const radial = childrenOf(fill, ["a:path"]).length > 0;
+  const angle = Math.round(Number(childrenOf(fill, ["a:lin"])[0]?.getAttribute("ang") ?? "0") / 600) / 100;
+  return { stops, ...radial ? { type: "radial" } : angle !== 90 && { angle } };
+};
+var readEffects = (spPr, colorOf2) => {
+  const list = childrenOf(spPr, ["a:effectLst"])[0] ?? null;
+  const pt = (el, attr) => Math.round(Number(el.getAttribute(attr) ?? "0") / EMU_PER_PT * 100) / 100;
+  const shdw = childrenOf(list, ["a:outerShdw"])[0];
+  const glow = childrenOf(list, ["a:glow"])[0];
+  const out = {};
+  if (shdw !== void 0) {
+    const transparency = alphaTransparency(childrenOf(shdw, COLORS)[0] ?? null);
+    out.shadow = {
+      blurPt: pt(shdw, "blurRad"),
+      distPt: pt(shdw, "dist"),
+      angle: Math.round(Number(shdw.getAttribute("dir") ?? "0") / 600) / 100,
+      color: colorOf2(shdw) ?? "000000",
+      ...transparency !== void 0 && { transparency }
+    };
+  }
+  if (glow !== void 0) {
+    const transparency = alphaTransparency(childrenOf(glow, COLORS)[0] ?? null);
+    out.glow = { color: colorOf2(glow) ?? "000000", sizePt: pt(glow, "rad"), ...transparency !== void 0 && { transparency } };
+  }
+  return out;
+};
+
 // src/engine/background.ts
-var make2 = (doc, ns, name, attrs = {}) => {
+var make3 = (doc, ns, name, attrs = {}) => {
   const el = doc.createElementNS(ns, name);
   for (const [key, value] of Object.entries(attrs))
     el.setAttribute(key, value);
@@ -48722,42 +49123,26 @@ var make2 = (doc, ns, name, attrs = {}) => {
 };
 var fillOf2 = (doc, bg, rid, crop) => {
   if (bg.kind === "color") {
-    const fill2 = make2(doc, NS_A, "a:solidFill");
+    const fill2 = make3(doc, NS_A, "a:solidFill");
     fill2.appendChild(colorElement(doc, bg.color));
     return fill2;
   }
-  if (bg.kind === "gradient") {
-    const fill2 = make2(doc, NS_A, "a:gradFill", { flip: "none", rotWithShape: "1" });
-    const list = make2(doc, NS_A, "a:gsLst");
-    for (const stop of bg.stops) {
-      const gs = make2(doc, NS_A, "a:gs", { pos: String(Math.round(stop.pos * 1e3)) });
-      gs.appendChild(colorElement(doc, stop.color));
-      list.appendChild(gs);
-    }
-    fill2.appendChild(list);
-    if (bg.type === "radial") {
-      const shade = make2(doc, NS_A, "a:path", { path: "circle" });
-      shade.appendChild(make2(doc, NS_A, "a:fillToRect", { l: "50000", t: "50000", r: "50000", b: "50000" }));
-      fill2.appendChild(shade);
-    } else
-      fill2.appendChild(make2(doc, NS_A, "a:lin", { ang: String(Math.round(bg.angle * 6e4)), scaled: "0" }));
-    fill2.appendChild(make2(doc, NS_A, "a:tileRect"));
-    return fill2;
-  }
-  const fill = make2(doc, NS_A, "a:blipFill", { dpi: "0", rotWithShape: "1" });
-  const blip = make2(doc, NS_A, "a:blip");
+  if (bg.kind === "gradient")
+    return gradientFill(doc, { stops: bg.stops, type: bg.type, angle: bg.angle });
+  const fill = make3(doc, NS_A, "a:blipFill", { dpi: "0", rotWithShape: "1" });
+  const blip = make3(doc, NS_A, "a:blip");
   blip.setAttributeNS(NS_R, "r:embed", rid ?? "");
   fill.appendChild(blip);
-  const srcRect = make2(doc, NS_A, "a:srcRect");
+  const srcRect = make3(doc, NS_A, "a:srcRect");
   for (const [side, value] of Object.entries(crop ?? {}))
     if (value !== 0)
       srcRect.setAttribute(side, String(value));
   fill.appendChild(srcRect);
   if (bg.fit === "tile")
-    fill.appendChild(make2(doc, NS_A, "a:tile", { tx: "0", ty: "0", sx: "100000", sy: "100000", flip: "none", algn: "tl" }));
+    fill.appendChild(make3(doc, NS_A, "a:tile", { tx: "0", ty: "0", sx: "100000", sy: "100000", flip: "none", algn: "tl" }));
   else {
-    const stretch = make2(doc, NS_A, "a:stretch");
-    stretch.appendChild(make2(doc, NS_A, "a:fillRect"));
+    const stretch = make3(doc, NS_A, "a:stretch");
+    stretch.appendChild(make3(doc, NS_A, "a:fillRect"));
     fill.appendChild(stretch);
   }
   return fill;
@@ -48774,10 +49159,10 @@ var writeBackground = (slide, bg, rid = null, crop = null) => {
     cSld.removeChild(old);
   if (bg.kind === "layout")
     return;
-  const el = make2(slide, NS_P, "p:bg");
-  const bgPr = make2(slide, NS_P, "p:bgPr");
+  const el = make3(slide, NS_P, "p:bg");
+  const bgPr = make3(slide, NS_P, "p:bgPr");
   bgPr.appendChild(fillOf2(slide, bg, rid, crop));
-  bgPr.appendChild(make2(slide, NS_A, "a:effectLst"));
+  bgPr.appendChild(make3(slide, NS_A, "a:effectLst"));
   el.appendChild(bgPr);
   cSld.insertBefore(el, cSld.firstChild);
 };
@@ -48794,15 +49179,8 @@ var readBackground = (slide, colorOf2, imageOf) => {
     const color = colorOf2(fill);
     return color === void 0 ? { other: "solidFill" } : { color };
   }
-  if (fill?.nodeName === "a:gradFill") {
-    const stops = childrenOf(childOf(fill, ["a:gsLst"]), ["a:gs"]).map((gs) => ({
-      color: colorOf2(gs) ?? "000000",
-      pos: Math.round(percent(gs, "pos") * 100) / 100
-    }));
-    const radial = childOf(fill, ["a:path"]) !== null;
-    const angle = Math.round(Number(childOf(fill, ["a:lin"])?.getAttribute("ang") ?? "0") / 600) / 100;
-    return { gradient: { stops, ...radial ? { type: "radial" } : angle !== 90 && { angle } } };
-  }
+  if (fill?.nodeName === "a:gradFill")
+    return { gradient: readGradient(fill, colorOf2) };
   if (fill?.nodeName === "a:blipFill") {
     const rid = childOf(fill, ["a:blip"])?.getAttributeNS(NS_R, "embed") ?? "";
     const image = imageOf(rid);
@@ -49056,6 +49434,8 @@ var applyRunFormat = (doc, rPr, run, merge2) => {
     fill.appendChild(colorElement(doc, run.color));
     place(rPr, fill, RPR_ORDER, RUN_FILLS);
   }
+  if (run.gradient !== void 0)
+    place(rPr, gradientFill(doc, run.gradient), RPR_ORDER, RUN_FILLS);
   if (run.highlight !== void 0) {
     const highlight = doc.createElementNS(NS_A, "a:highlight");
     highlight.appendChild(colorElement(doc, run.highlight));
@@ -49088,6 +49468,7 @@ var runFormatted = (run) => [
   run.size,
   run.font,
   run.color,
+  run.gradient,
   run.highlight,
   run.hyperlink,
   run.charSpacing,
@@ -49150,11 +49531,18 @@ var paragraphRun = (p2) => ({
   ...p2.size !== void 0 && { size: p2.size },
   ...p2.font !== void 0 && { font: p2.font },
   ...p2.color !== void 0 && { color: p2.color },
+  ...p2.gradient !== void 0 && { gradient: p2.gradient },
   ...p2.highlight !== void 0 && { highlight: p2.highlight },
   ...p2.charSpacing !== void 0 && { charSpacing: p2.charSpacing },
   ...p2.caps !== void 0 && { caps: p2.caps }
 });
-var runsOf = (p2) => p2.runs?.map((r) => ({ ...paragraphRun(p2), ...r })) ?? [paragraphRun(p2)];
+var runsOf = (p2) => p2.runs?.map((r) => {
+  const { color, gradient, ...inherited } = paragraphRun(p2);
+  return { ...inherited, ...r.color === void 0 && r.gradient === void 0 && {
+    ...color !== void 0 && { color },
+    ...gradient !== void 0 && { gradient }
+  }, ...r };
+}) ?? [paragraphRun(p2)];
 var levelProps = (style, lvl) => style === null ? null : childrenOf(style, [`a:lvl${lvl + 1}pPr`])[0] ?? null;
 var ownListStyle = (shape) => {
   const txBody = shape === null ? null : childrenOf(shape, ["p:txBody"])[0] ?? null;
@@ -49283,14 +49671,15 @@ var finishText = (txBody, text) => {
     if (rs.length !== pieces.length)
       return;
     pieces.forEach((run, k) => {
-      if (run.charSpacing === void 0 && run.caps === void 0)
+      if (run.charSpacing === void 0 && run.caps === void 0 && run.gradient === void 0)
         return;
       const rPr = childrenOf(rs[k], ["a:rPr"])[0];
       if (rPr === void 0)
         return;
       applyRunFormat(doc, rPr, {
         ...run.charSpacing !== void 0 && { charSpacing: run.charSpacing },
-        ...run.caps !== void 0 && { caps: run.caps }
+        ...run.caps !== void 0 && { caps: run.caps },
+        ...run.gradient !== void 0 && { gradient: run.gradient }
       }, false);
     });
   });
@@ -49960,6 +50349,20 @@ var colorOf = (el, colors) => {
   const base = colors[scheme?.getAttribute("val") ?? ""];
   return scheme === null || base === void 0 ? void 0 : modifiedColor(base, scheme);
 };
+var outlineOf = (spPr, colors) => {
+  const out = {};
+  const ln = childOf(spPr, ["a:ln"]);
+  const border = colorOf(childOf(ln, ["a:solidFill"]), colors);
+  if (border !== void 0)
+    out.border = border;
+  const gradient = childOf(ln, ["a:gradFill"]);
+  if (gradient !== null)
+    out.border = { gradient: readGradient(gradient, (el) => colorOf(el, colors)) };
+  const lnW = ln?.getAttribute("w");
+  if (lnW !== null && lnW !== void 0 && lnW !== "")
+    out.borderPt = Math.round(Number(lnW) / 12700 * 100) / 100;
+  return out;
+};
 var shapeStyle = (sp, colors) => {
   const out = {};
   const spPr = firstElement(sp, "p:spPr");
@@ -49970,16 +50373,17 @@ var shapeStyle = (sp, colors) => {
   const fill = colorOf(solid, colors);
   if (fill !== void 0)
     out.fill = fill;
+  const gradient = childOf(spPr, ["a:gradFill"]);
+  if (gradient !== null)
+    out.fill = { gradient: readGradient(gradient, (el) => colorOf(el, colors)) };
   const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN);
   if (Number.isFinite(alpha) && alpha < 1e5)
     out.transparency = Math.round((1e5 - alpha) / 10) / 100;
-  const ln = childOf(spPr, ["a:ln"]);
-  const border = colorOf(childOf(ln, ["a:solidFill"]), colors);
-  if (border !== void 0)
-    out.border = border;
-  const lnW = ln?.getAttribute("w");
-  if (lnW !== null && lnW !== void 0 && lnW !== "")
-    out.borderPt = Math.round(Number(lnW) / 12700 * 100) / 100;
+  Object.assign(out, outlineOf(spPr, colors));
+  const ext = childOf(childOf(spPr, ["a:xfrm"]), ["a:ext"]);
+  const radius = ext === null ? null : radiusOf(spPr, Math.min(Number(ext.getAttribute("cx") ?? "0"), Number(ext.getAttribute("cy") ?? "0")));
+  if (radius !== null)
+    out.radius = radius;
   const rPr = firstElement(sp, "a:rPr");
   const sz = rPr?.getAttribute("sz");
   if (sz !== null && sz !== void 0)
@@ -50066,6 +50470,9 @@ var runStyle = (r, colors, linkOf) => {
   const color = colorOf(childOf(rPr, ["a:solidFill"]), colors);
   if (color !== void 0)
     out.color = color;
+  const gradient = childOf(rPr, ["a:gradFill"]);
+  if (gradient !== null)
+    out.gradient = readGradient(gradient, (el) => colorOf(el, colors));
   const highlight = colorOf(childOf(rPr, ["a:highlight"]), colors);
   if (highlight !== void 0)
     out.highlight = highlight;
@@ -50143,7 +50550,7 @@ var richParagraphs = (txBody, colors, linkOf, lang, structured = false) => {
   let formatted = false;
   for (const p2 of elements(txBody, "a:p")) {
     const runs = paragraphRuns(p2, colors, linkOf, lang);
-    if (runs.some((rn) => rn.font !== void 0 || rn.bold === true || rn.italic === true || rn.underline === true || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== void 0 || rn.hyperlink !== void 0 || rn.lang !== void 0 || rn.charSpacing !== void 0 || rn.caps !== void 0))
+    if (runs.some((rn) => rn.font !== void 0 || rn.bold === true || rn.italic === true || rn.underline === true || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== void 0 || rn.hyperlink !== void 0 || rn.lang !== void 0 || rn.charSpacing !== void 0 || rn.caps !== void 0 || rn.gradient !== void 0))
       formatted = true;
     const para = { runs };
     const pPr = firstElement(p2, "a:pPr");
@@ -50278,6 +50685,11 @@ var readDeckState = async (archive) => {
         shape.hyperlink = hyperlink;
       if (node2.nodeName === "p:sp")
         Object.assign(shape, shapeStyle(node2, colors));
+      const line = node2.nodeName === "p:cxnSp" ? outlineOf(childOf(node2, ["p:spPr"]), colors).border : void 0;
+      if (typeof line === "object")
+        shape.border = line;
+      if (node2.nodeName === "p:sp" || node2.nodeName === "p:pic")
+        Object.assign(shape, readEffects(childOf(node2, ["p:spPr"]), (el) => colorOf(el, colors)));
       const layout = node2.nodeName === "p:sp" ? textLayoutOf(node2) : null;
       if (layout !== null)
         textFacts[shape.id] = { sizePt: layout.sizePt, align: layout.align };
@@ -52421,8 +52833,9 @@ var GenColors = class _GenColors {
    *  A transparent fill is judged as it shows: blended over the
    *  background (`bg1`) by its transparency.
    *
-   *  @param fill - a validated fill color (RRGGBB or theme slot)
-   *  @param transparency - the fill's transparency in percent (0-100)
+   *  @param fill - a validated fill: a color (RRGGBB or theme slot) or
+   *               a gradient (judged by its stops' mean as they show)
+   *  @param transparency - a solid fill's transparency in percent (0-100)
    *  @returns the color to hand to PptxGenJS (a token)
    */
   onFill(fill, transparency) {
@@ -52430,13 +52843,17 @@ var GenColors = class _GenColors {
   }
 };
 var contrastSlot = (fill, transparency, palette) => {
-  const hex3 = (isSchemeColor(fill) ? palette[fill] : fill) ?? null;
   const dark = palette.dk1 ?? "000000";
   const light = palette.lt1 ?? "FFFFFF";
-  if (hex3 === null)
+  const shownOf = (color, alpha) => {
+    const hex3 = (isSchemeColor(color) ? palette[color] : color) ?? null;
+    return hex3 === null || alpha === void 0 || alpha <= 0 ? hex3 : blend(hex3, palette.bg1 ?? light, Math.min(alpha, 100) / 100);
+  };
+  const shown = typeof fill === "string" ? [shownOf(fill, transparency)] : fill.gradient.stops.map((stop) => shownOf(stop.color, stop.transparency));
+  if (shown.some((hex3) => hex3 === null))
     return "dk1";
-  const shown = transparency === void 0 || transparency <= 0 ? hex3 : blend(hex3, palette.bg1 ?? light, Math.min(transparency, 100) / 100);
-  return contrast(shown, dark) >= contrast(shown, light) ? "dk1" : "lt1";
+  const mean = [0, 2, 4].map((i) => Math.round(shown.reduce((sum, hex3) => sum + parseInt(hex3.slice(i, i + 2), 16), 0) / shown.length).toString(16).toUpperCase().padStart(2, "0")).join("");
+  return contrast(mean, dark) >= contrast(mean, light) ? "dk1" : "lt1";
 };
 var blend = (top, under, transparency) => [0, 2, 4].map((i) => {
   const c = parseInt(top.slice(i, i + 2), 16) * (1 - transparency) + parseInt(under.slice(i, i + 2), 16) * transparency;
@@ -52731,6 +53148,16 @@ var imageBox = (el) => el.frame.w === void 0 || el.frame.h === void 0 ? null : {
 var BANDING2 = ["firstRow", "firstCol", "lastRow", "lastCol", "bandRow", "bandCol"];
 var CELL_BORDERS = ["a:lnL", "a:lnR", "a:lnT", "a:lnB"];
 var finishTable = (shape, el) => {
+  const rows = [...el.data.headers !== void 0 ? [el.data.headers] : [], ...el.data.rows];
+  elements(shape, "a:tr").forEach((tr, r) => {
+    const tcs = elements(tr, "a:tc").filter((tc) => tc.parentNode === tr && !tc.hasAttribute("hMerge") && !tc.hasAttribute("vMerge"));
+    rows[r]?.forEach((cell, k) => {
+      const text = typeof cell === "object" && cell !== null ? cell.text : null;
+      const txBody = tcs[k] === void 0 ? null : firstElement(tcs[k], "a:txBody");
+      if (Array.isArray(text) && txBody !== null && text.some((p2) => p2.gradient !== void 0 || p2.runs?.some((run) => run.gradient !== void 0) === true))
+        finishText(txBody, text);
+    });
+  });
   const tblPr = firstElement(shape, "a:tblPr");
   if (tblPr === null)
     return;
@@ -52772,6 +53199,21 @@ var finishShape = (shape, el) => {
       finishText(txBody, el.text);
     setColumns(txBody, el.columns, el.columnGap);
   }
+  const spPr = firstElement(shape, "p:spPr");
+  if (spPr !== null) {
+    const ln = firstElement(spPr, "a:ln");
+    if ((el.type === "textbox" || el.type === "shape") && el.fill !== void 0 && typeof el.fill !== "string")
+      setShapeFill(spPr, el.fill);
+    const outline = el.type === "textbox" || el.type === "shape" ? el.border : el.type === "connector" ? el.color : void 0;
+    if (outline !== void 0 && typeof outline !== "string" && ln !== null)
+      setLineFill(ln, outline);
+    if ((el.type === "textbox" || el.type === "shape" || el.type === "image") && (el.shadow !== void 0 || el.glow !== void 0))
+      setEffects(spPr, el.shadow, el.glow);
+    if (el.type === "shape" && el.radius !== void 0) {
+      const ext = firstElement(spPr, "a:ext");
+      setRadius(spPr, el.radius, Math.min(Number(ext?.getAttribute("cx") ?? "0"), Number(ext?.getAttribute("cy") ?? "0")));
+    }
+  }
   if (el.type === "table")
     finishTable(shape, el);
   if (el.type !== "image" || el.fit !== "crop" && el.fit !== "contain")
@@ -52789,6 +53231,7 @@ var finishShape = (shape, el) => {
     blipFill.removeChild(old);
   blipFill.insertBefore(srcRect, firstElement(blipFill, "a:stretch") ?? firstElement(blipFill, "a:tile"));
 };
+var lineColor = (fill) => fill === void 0 ? void 0 : typeof fill === "string" ? fill : fill.gradient.stops[0]?.color;
 var ooxmlDash = (dash) => dash.startsWith("long") ? `lg${dash.slice(4)}` : dash;
 var addElement = (slide, gen, el, lang, colors) => {
   if (el.type === "connector") {
@@ -52805,7 +53248,7 @@ var addElement = (slide, gen, el, lang, colors) => {
       flipH: to[0] < from[0],
       flipV: to[1] < from[1],
       line: {
-        color: colors.gen(el.color ?? "4A4A4A"),
+        color: colors.gen(lineColor(el.color) ?? "4A4A4A"),
         width: el.widthPt ?? 1.5,
         ...el.dash !== void 0 && el.dash !== "solid" && { dashType: ooxmlDash(el.dash) },
         /*  the flips keep the path start at `from`: head = start  */
@@ -52831,12 +53274,12 @@ var addElement = (slide, gen, el, lang, colors) => {
         color: el.fill !== void 0 ? colors.onFill(el.fill, el.transparency) : colors.inherit,
         valign: "top",
         ...boxTextOptions(el),
-        ...el.fill !== void 0 && { fill: {
+        ...typeof el.fill === "string" && { fill: {
           color: colors.gen(el.fill),
           ...el.transparency !== void 0 && { transparency: el.transparency }
         } },
         ...el.border !== void 0 && { line: {
-          color: colors.gen(el.border),
+          color: colors.gen(lineColor(el.border)),
           width: el.borderPt ?? 1,
           ...el.dash !== void 0 && { dashType: ooxmlDash(el.dash) }
         } }
@@ -52902,12 +53345,12 @@ var addElement = (slide, gen, el, lang, colors) => {
         shape: gen.ShapeType[el.shape],
         align: "center",
         ...boxTextOptions(el),
-        ...el.fill !== void 0 && { fill: {
+        ...typeof el.fill === "string" && { fill: {
           color: colors.gen(el.fill),
           ...el.transparency !== void 0 && { transparency: el.transparency }
         } },
         ...el.border !== void 0 && { line: {
-          color: colors.gen(el.border),
+          color: colors.gen(lineColor(el.border)),
           width: el.borderPt ?? 1,
           ...el.dash !== void 0 && { dashType: ooxmlDash(el.dash) }
         } },
@@ -52933,7 +53376,7 @@ var addElement = (slide, gen, el, lang, colors) => {
 };
 
 // src/engine/inplace/edits.ts
-var FILLS = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
+var FILLS2 = ["a:noFill", "a:solidFill", "a:gradFill", "a:blipFill", "a:pattFill", "a:grpFill"];
 var NS_ASVG = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
 var SVG_EXT = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";
 var insertOrdered = (parent, child, followers) => {
@@ -52948,13 +53391,13 @@ var ensureChild = (parent, name, followers) => {
   return el;
 };
 var setSolidFill = (props, color, followers) => {
-  for (const old of childrenOf(props, FILLS))
+  for (const old of childrenOf(props, FILLS2))
     props.removeChild(old);
   const fill = props.ownerDocument.createElementNS(NS_A, "a:solidFill");
   fill.appendChild(colorElement(props.ownerDocument, color));
   insertOrdered(props, fill, followers);
 };
-var COLORS = ["a:scrgbClr", "a:srgbClr", "a:hslClr", "a:sysClr", "a:schemeClr", "a:prstClr"];
+var COLORS2 = ["a:scrgbClr", "a:srgbClr", "a:hslClr", "a:sysClr", "a:schemeClr", "a:prstClr"];
 var setAlpha = (color, transparency) => {
   if (color === null)
     return;
@@ -53031,7 +53474,7 @@ var setFrame = (shape, frame) => {
       xfrm.setAttribute("rot", String(rot));
   }
 };
-var outlineOf = (shape) => {
+var outlineOf2 = (shape) => {
   const props = shapeProps(shape);
   if (props === null)
     throw new PptcError("E_ENGINE", "element without shape properties");
@@ -53116,7 +53559,7 @@ var originCell = (rows, row, col) => {
   }
 };
 var lookOf = (tc) => {
-  const fill = childrenOf(childrenOf(tc, ["a:tcPr"])[0] ?? null, FILLS)[0] ?? null;
+  const fill = childrenOf(childrenOf(tc, ["a:tcPr"])[0] ?? null, FILLS2)[0] ?? null;
   const rPr = firstElement(childrenOf(tc, ["a:txBody"])[0] ?? tc, "a:rPr");
   const color = childrenOf(rPr, ["a:solidFill"])[0] ?? null;
   return { fill, color, key: `${fill === null ? "" : fill.toString()}|${color === null ? "" : color.toString()}` };
@@ -53142,7 +53585,7 @@ var rowBanding = (tbl) => {
 };
 var setLook = (tc, look) => {
   const tcPr = cellProps(tc);
-  for (const old of childrenOf(tcPr, FILLS))
+  for (const old of childrenOf(tcPr, FILLS2))
     tcPr.removeChild(old);
   if (look.fill !== null)
     insertOrdered(tcPr, look.fill.cloneNode(true), CELL_FILL_FOLLOWERS);
@@ -53198,7 +53641,7 @@ var setCell = (tc, cell, lang, palette) => {
   if (cell.fill !== void 0) {
     const tcPr = cellProps(tc);
     setSolidFill(tcPr, cell.fill, CELL_FILL_FOLLOWERS);
-    setAlpha(childrenOf(childrenOf(tcPr, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null, cell.transparency ?? 0);
+    setAlpha(childrenOf(childrenOf(tcPr, ["a:solidFill"])[0] ?? null, COLORS2)[0] ?? null, cell.transparency ?? 0);
   }
   const color = cell.color ?? (cell.fill === void 0 ? void 0 : contrastSlot(cell.fill, cell.transparency, palette));
   const body = color === void 0 && cell.bold === void 0 && cell.align === void 0 ? null : cellBody(tc);
@@ -53410,29 +53853,28 @@ var applyEdit = async (pkg, slidePart, rels, shape, edit, lang, listStyle = null
   if (set2.image === void 0 && focus !== null)
     fitToFrame(shape, await pictureSize(pkg, slidePart, rels, shape), "crop", focus);
   if (set2.fill !== void 0 || set2.transparency !== void 0) {
-    const props = shapeProps(shape);
-    const color = () => props === null ? null : childrenOf(childrenOf(props, ["a:solidFill"])[0] ?? null, COLORS)[0] ?? null;
+    const props2 = shapeProps(shape);
+    const color = () => props2 === null ? null : childrenOf(childrenOf(props2, ["a:solidFill"])[0] ?? null, COLORS2)[0] ?? null;
     const alpha = childrenOf(color(), ["a:alpha"])[0]?.getAttribute("val") ?? null;
-    if (props !== null && set2.fill !== void 0)
-      setSolidFill(props, set2.fill, ["a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst"]);
+    if (props2 !== null && set2.fill !== void 0)
+      setShapeFill(props2, set2.fill);
     const transparency = set2.transparency ?? (alpha === null ? 0 : (1e5 - Number(alpha)) / 1e3);
-    setAlpha(color(), transparency);
+    if (typeof set2.fill !== "object")
+      setAlpha(color(), transparency);
   }
   if (set2.border !== void 0)
-    setSolidFill(outlineOf(shape), set2.border, [
-      "a:prstDash",
-      "a:custDash",
-      "a:round",
-      "a:bevel",
-      "a:miter",
-      "a:headEnd",
-      "a:tailEnd",
-      "a:extLst"
-    ]);
+    setLineFill(outlineOf2(shape), set2.border);
+  const props = shapeProps(shape);
+  if (props !== null && (set2.shadow !== void 0 || set2.glow !== void 0))
+    setEffects(props, set2.shadow, set2.glow);
+  if (props !== null && set2.radius !== void 0) {
+    const box = boxOf2(transformOf(shape));
+    setRadius(props, set2.radius, box === null ? 0 : Math.min(box.w, box.h));
+  }
   if (set2.borderPt !== void 0)
-    outlineOf(shape).setAttribute("w", String(Math.round(set2.borderPt * 12700)));
+    outlineOf2(shape).setAttribute("w", String(Math.round(set2.borderPt * 12700)));
   if (set2.dash !== void 0) {
-    const ln = outlineOf(shape);
+    const ln = outlineOf2(shape);
     for (const old of childrenOf(ln, ["a:prstDash", "a:custDash"]))
       ln.removeChild(old);
     const dash = shape.ownerDocument.createElementNS(NS_A, "a:prstDash");
@@ -54150,7 +54592,7 @@ var analyze = (series, keepCat) => {
     before: { c1: Math.min(a.col, b.col), r1: Math.min(a.row, b.row), c2: Math.max(a.col, b.col), r2: Math.max(a.row, b.row) }
   };
 };
-var make3 = (doc, name, val) => {
+var make4 = (doc, name, val) => {
   const el = doc.createElementNS(NS_C2, name);
   if (val !== void 0)
     el.setAttribute("val", val);
@@ -54160,13 +54602,13 @@ var setPoints = (doc, data, values) => {
   for (const old of childrenOf(data, ["c:ptCount", "c:pt"]))
     data.removeChild(old);
   const anchor2 = childOf(data, ["c:extLst"]);
-  data.insertBefore(make3(doc, "c:ptCount", String(values.length)), anchor2);
+  data.insertBefore(make4(doc, "c:ptCount", String(values.length)), anchor2);
   values.forEach((value, i) => {
     if (value === null)
       return;
-    const pt = make3(doc, "c:pt");
+    const pt = make4(doc, "c:pt");
     pt.setAttribute("idx", String(i));
-    const v = make3(doc, "c:v");
+    const v = make4(doc, "c:v");
     v.textContent = String(value);
     pt.appendChild(v);
     data.insertBefore(pt, anchor2);
@@ -54178,7 +54620,7 @@ var writeSource = (doc, source, values, text, formula) => {
   const kind = f === null ? text ? "c:strLit" : "c:numLit" : text ? old?.nodeName === "c:multiLvlStrRef" ? "c:multiLvlStrRef" : "c:strRef" : "c:numRef";
   let ref = old;
   if (old === null || old.nodeName !== kind) {
-    ref = make3(doc, kind);
+    ref = make4(doc, kind);
     if (old !== null) {
       const format = childOf(childOf(old, ["c:numCache"]) ?? old, ["c:formatCode"]);
       if (format !== null && !text)
@@ -54192,23 +54634,23 @@ var writeSource = (doc, source, values, text, formula) => {
   ref = ref;
   if (kind.endsWith("Lit")) {
     if (kind === "c:numLit" && childOf(ref, ["c:formatCode"]) === null)
-      ref.insertBefore(make3(doc, "c:formatCode"), ref.firstChild).textContent = "General";
+      ref.insertBefore(make4(doc, "c:formatCode"), ref.firstChild).textContent = "General";
     setPoints(doc, ref, values);
     return;
   }
   let fEl = childOf(ref, ["c:f"]);
   if (fEl === null) {
-    fEl = make3(doc, "c:f");
+    fEl = make4(doc, "c:f");
     ref.insertBefore(fEl, ref.firstChild);
   }
   fEl.textContent = f;
   const cacheName = kind === "c:numRef" ? "c:numCache" : kind === "c:strRef" ? "c:strCache" : "c:multiLvlStrCache";
   let cache = childOf(ref, [cacheName]);
   if (cache === null) {
-    cache = make3(doc, cacheName);
+    cache = make4(doc, cacheName);
     const format = childOf(ref, ["c:formatCode"]);
     if (cacheName === "c:numCache") {
-      const code = format ?? make3(doc, "c:formatCode");
+      const code = format ?? make4(doc, "c:formatCode");
       if (format === null)
         code.textContent = "General";
       cache.appendChild(code);
@@ -54222,17 +54664,17 @@ var writeSource = (doc, source, values, text, formula) => {
       throw new PptcError("E_SCHEMA", "a chart with multi-level categories keeps them -- leave out 'categories'");
     for (const ptCount of childrenOf(cache, ["c:ptCount"]))
       cache.removeChild(ptCount);
-    cache.insertBefore(make3(doc, "c:ptCount", String(values.length)), cache.firstChild);
-    const level = levels[0] ?? cache.appendChild(make3(doc, "c:lvl"));
+    cache.insertBefore(make4(doc, "c:ptCount", String(values.length)), cache.firstChild);
+    const level = levels[0] ?? cache.appendChild(make4(doc, "c:lvl"));
     for (const pt of childrenOf(level, ["c:pt"]))
       level.removeChild(pt);
     const anchor2 = childOf(level, ["c:extLst"]);
     values.forEach((value, i) => {
       if (value === null)
         return;
-      const pt = make3(doc, "c:pt");
+      const pt = make4(doc, "c:pt");
       pt.setAttribute("idx", String(i));
-      pt.appendChild(make3(doc, "c:v")).textContent = String(value);
+      pt.appendChild(make4(doc, "c:v")).textContent = String(value);
       level.insertBefore(pt, anchor2);
     });
     return;
@@ -54242,7 +54684,7 @@ var writeSource = (doc, source, values, text, formula) => {
 var writeName = (doc, ser, name, formula) => {
   let tx = childOf(ser, ["c:tx"]);
   if (tx === null) {
-    tx = make3(doc, "c:tx");
+    tx = make4(doc, "c:tx");
     ser.insertBefore(tx, childOf(ser, ["c:order"])?.nextSibling ?? null);
   }
   const ref = childOf(tx, ["c:strRef"]);
@@ -54251,7 +54693,7 @@ var writeName = (doc, ser, name, formula) => {
     if (f === null || old.nodeName === "c:v")
       tx.removeChild(old);
   if (f === null) {
-    tx.appendChild(make3(doc, "c:v")).textContent = name;
+    tx.appendChild(make4(doc, "c:v")).textContent = name;
     return;
   }
   writeSource(doc, tx, [name], true, f);
@@ -54260,7 +54702,7 @@ var sourceOf = (doc, ser, role) => {
   const found = childOf(ser, [role]);
   if (found !== null)
     return found;
-  const el = make3(doc, role);
+  const el = make4(doc, role);
   ser.insertBefore(el, childOf(ser, FOLLOWERS[role]));
   return el;
 };
@@ -54777,7 +55219,7 @@ var motionPath = (motion, shape, connector, target, size, offsets, label) => {
 };
 
 // src/engine/inplace/groups.ts
-var make4 = (doc, ns, name, attrs = {}) => {
+var make5 = (doc, ns, name, attrs = {}) => {
   const el = doc.createElementNS(ns, name);
   for (const [key, value] of Object.entries(attrs))
     el.setAttribute(key, value);
@@ -54800,19 +55242,19 @@ var groupShapes = (slide, members2, name, taken = []) => {
   const y = Math.min(...covers.map((c) => c.y));
   const w = Math.max(...covers.map((c) => c.x + c.w)) - x;
   const h = Math.max(...covers.map((c) => c.y + c.h)) - y;
-  const group = make4(slide, NS_P, "p:grpSp");
-  const nv = make4(slide, NS_P, "p:nvGrpSpPr");
+  const group = make5(slide, NS_P, "p:grpSp");
+  const nv = make5(slide, NS_P, "p:nvGrpSpPr");
   const id = Math.max(PartAllocator.shapeIds(slide)(), ...[...taken].map((t) => (Number(t) || 0) + 1));
-  nv.appendChild(make4(slide, NS_P, "p:cNvPr", { id: String(id), name }));
-  nv.appendChild(make4(slide, NS_P, "p:cNvGrpSpPr"));
-  nv.appendChild(make4(slide, NS_P, "p:nvPr"));
+  nv.appendChild(make5(slide, NS_P, "p:cNvPr", { id: String(id), name }));
+  nv.appendChild(make5(slide, NS_P, "p:cNvGrpSpPr"));
+  nv.appendChild(make5(slide, NS_P, "p:nvPr"));
   group.appendChild(nv);
-  const grpSpPr = make4(slide, NS_P, "p:grpSpPr");
-  const xfrm = make4(slide, NS_A, "a:xfrm");
-  xfrm.appendChild(make4(slide, NS_A, "a:off", { x: emu(x), y: emu(y) }));
-  xfrm.appendChild(make4(slide, NS_A, "a:ext", { cx: emu(w), cy: emu(h) }));
-  xfrm.appendChild(make4(slide, NS_A, "a:chOff", { x: emu(x), y: emu(y) }));
-  xfrm.appendChild(make4(slide, NS_A, "a:chExt", { cx: emu(w), cy: emu(h) }));
+  const grpSpPr = make5(slide, NS_P, "p:grpSpPr");
+  const xfrm = make5(slide, NS_A, "a:xfrm");
+  xfrm.appendChild(make5(slide, NS_A, "a:off", { x: emu(x), y: emu(y) }));
+  xfrm.appendChild(make5(slide, NS_A, "a:ext", { cx: emu(w), cy: emu(h) }));
+  xfrm.appendChild(make5(slide, NS_A, "a:chOff", { x: emu(x), y: emu(y) }));
+  xfrm.appendChild(make5(slide, NS_A, "a:chExt", { cx: emu(w), cy: emu(h) }));
   grpSpPr.appendChild(xfrm);
   group.appendChild(grpSpPr);
   parent.insertBefore(group, sorted[sorted.length - 1]);
@@ -62653,9 +63095,9 @@ var narrateTemplate = (info, source, sidecar) => {
   head.push(`# Template: ${source}`);
   head.push("");
   head.push(`Slide size: ${info.slideSize.w}" x ${info.slideSize.h}" -- fonts: ${info.fonts.major} (headings), ${info.fonts.minor} (body)`);
-  const accents = ["accent1", "accent2", "accent3"].map((k) => info.colors[k]).filter((c) => c !== void 0);
-  if (accents.length > 0)
-    head.push(`Accent colors: ${accents.map((c) => `#${c}`).join(", ")}`);
+  const accents2 = ["accent1", "accent2", "accent3"].map((k) => info.colors[k]).filter((c) => c !== void 0);
+  if (accents2.length > 0)
+    head.push(`Accent colors: ${accents2.map((c) => `#${c}`).join(", ")}`);
   head.push("");
   head.push(`Layouts: ${info.layouts.length} -- addressable in \`slide.add\` by index or name.`);
   head.push("Placeholders are filled in `slide.fill` via their `idx` number.");

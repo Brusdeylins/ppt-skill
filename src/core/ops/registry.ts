@@ -47,7 +47,7 @@ export interface PlannedFill {
 export type PlannedBackground =
     | { kind: "color", color: string }
     | { kind: "image", image: string, fit: "crop" | "stretch" | "tile", focus: { x: number, y: number } | null }
-    | { kind: "gradient", stops: { color: string, pos: number }[], type: "linear" | "radial", angle: number }
+    | { kind: "gradient", stops: { color: string, pos: number, transparency?: number | undefined }[], type: "linear" | "radial", angle: number }
     | { kind: "layout" }
 
 /**  one end of a connector planned in the document, glued to an element:

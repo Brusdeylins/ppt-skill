@@ -1,0 +1,1839 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden 1.4: design fields and styles > writes the design fields and styles on an empty deck from the fixture 1`] = `
+[
+  {
+    "customProps": {},
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "CONTENT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "PptcPh-0|placeholder|0|null|Design|null",
+          "PptcPh-1|placeholder|1|null||null",
+          "Date Placeholder 3|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 4|placeholder|11|null||null",
+          "Slide Number Placeholder 5|placeholder|12|null|‹#›|null",
+          "Karte-*|shape||{"x":0.5,"y":1.8,"w":2.5,"h":1.6}|Karte|null",
+          "Balken-*|shape||{"x":3.5,"y":1.8,"w":3,"h":0.3}||null",
+          "Glas-*|shape||{"x":7,"y":1.8,"w":2.5,"h":1.6}|Glas|null",
+          "Linie-*|shape||{"x":0.5,"y":1.6,"w":9,"h":0}||null",
+          "Kreis-*|shape||{"x":3.5,"y":3,"w":1.5,"h":1.5}||null",
+          "Lasche-*|shape||{"x":5.5,"y":3,"w":2,"h":1}||null",
+          "Pfeil-*|connector||{"x":3,"y":2.6,"w":4,"h":0}||null",
+        ],
+        "title": "Design",
+      },
+    ],
+    "ops": [
+      {
+        "layout": "CONTENT",
+        "op": "slide.add",
+        "placeholders": {
+          "title": {
+            "text": [
+              {
+                "gradient": {
+                  "angle": 0,
+                  "stops": [
+                    {
+                      "color": "accent1",
+                    },
+                    {
+                      "color": "accent2",
+                      "pos": 60,
+                    },
+                    {
+                      "color": "accent3",
+                    },
+                  ],
+                },
+                "text": "Design",
+              },
+            ],
+          },
+        },
+        "ref": "s",
+      },
+      {
+        "elements": [
+          {
+            "frame": {
+              "h": 1.6,
+              "w": 2.5,
+              "x": 0.5,
+              "y": 1.8,
+            },
+            "name": "Karte",
+            "shape": "roundRect",
+            "style": "card",
+            "text": "Karte",
+            "type": "shape",
+          },
+          {
+            "frame": {
+              "h": 0.3,
+              "w": 3,
+              "x": 3.5,
+              "y": 1.8,
+            },
+            "name": "Balken",
+            "shape": "roundRect",
+            "style": "pill",
+            "type": "shape",
+          },
+          {
+            "frame": {
+              "h": 1.6,
+              "w": 2.5,
+              "x": 7,
+              "y": 1.8,
+            },
+            "name": "Glas",
+            "style": "glass",
+            "text": "Glas",
+            "type": "textbox",
+          },
+          {
+            "frame": {
+              "w": 9,
+              "x": 0.5,
+              "y": 1.6,
+            },
+            "name": "Linie",
+            "shape": "line",
+            "style": "heading-rule",
+            "type": "shape",
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 90,
+                "stops": [
+                  {
+                    "color": "accent1",
+                  },
+                  {
+                    "color": "accent2",
+                  },
+                ],
+              },
+            },
+            "borderPt": 1.5,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "lt1",
+                  },
+                  {
+                    "color": "accent1",
+                    "transparency": 30,
+                  },
+                ],
+                "type": "radial",
+              },
+            },
+            "frame": {
+              "h": 1.5,
+              "w": 1.5,
+              "x": 3.5,
+              "y": 3,
+            },
+            "glow": {
+              "sizePt": 6,
+            },
+            "name": "Kreis",
+            "shadow": {
+              "angle": 90,
+              "blurPt": 9,
+              "color": "accent2",
+              "distPt": 2,
+              "transparency": 50,
+            },
+            "shape": "ellipse",
+            "type": "shape",
+          },
+          {
+            "fill": "accent4",
+            "frame": {
+              "h": 1,
+              "w": 2,
+              "x": 5.5,
+              "y": 3,
+            },
+            "name": "Lasche",
+            "radius": 0.25,
+            "shape": "round2SameRect",
+            "type": "shape",
+          },
+          {
+            "endArrow": "triangle",
+            "from": {
+              "el": "Karte",
+              "side": "right",
+            },
+            "name": "Pfeil",
+            "route": "elbow",
+            "style": "heading-rule",
+            "to": {
+              "el": "Glas",
+            },
+            "type": "connector",
+          },
+        ],
+        "op": "el.add",
+        "slide": "$s",
+      },
+    ],
+    "slides": [
+      {
+        "gradientRuns": [
+          "<a:rPr lang="en-US" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="60000"><a:schemeClr val="accent2"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent3"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill></a:rPr>",
+        ],
+        "shapes": [
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-0",
+            "radius": null,
+            "runs": [
+              {
+                "gradient": {
+                  "angle": 0,
+                  "stops": [
+                    {
+                      "color": "4F81BD",
+                      "pos": 0,
+                    },
+                    {
+                      "color": "C0504D",
+                      "pos": 60,
+                    },
+                    {
+                      "color": "9BBB59",
+                      "pos": 100,
+                    },
+                  ],
+                },
+                "text": "Design",
+              },
+            ],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-1",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Date Placeholder 3",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Footer Placeholder 4",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Slide Number Placeholder 5",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": "FFFFFF",
+            "glow": null,
+            "name": "Karte-*",
+            "radius": 0.08,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Balken-*",
+            "radius": "full",
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 40,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 85,
+                  },
+                ],
+              },
+            },
+            "borderPt": 0.75,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 80,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 95,
+                  },
+                ],
+              },
+            },
+            "fontColor": "000000",
+            "glow": null,
+            "name": "Glas-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 2,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Linie-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 1.5,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "FFFFFF",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "4F81BD",
+                    "pos": 100,
+                    "transparency": 30,
+                  },
+                ],
+                "type": "radial",
+              },
+            },
+            "fontColor": null,
+            "glow": {
+              "color": "4F81BD",
+              "sizePt": 6,
+              "transparency": 60,
+            },
+            "name": "Kreis-*",
+            "radius": null,
+            "runs": [],
+            "shadow": {
+              "angle": 90,
+              "blurPt": 9,
+              "color": "C0504D",
+              "distPt": 2,
+              "transparency": 50,
+            },
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": "8064A2",
+            "fontColor": null,
+            "glow": null,
+            "name": "Lasche-*",
+            "radius": 0.25,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Pfeil-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+        ],
+        "spPr": [
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="1645920"/><a:ext cx="2743200" cy="274320"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="6400800" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="rect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="20000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="5000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="9525" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="60000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="15000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1463040"/><a:ext cx="8229600" cy="0"/></a:xfrm><a:prstGeom prst="line" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="2743200"/><a:ext cx="1371600" cy="1371600"/></a:xfrm><a:prstGeom prst="ellipse" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="lt1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent1"><a:alpha val="70000"/></a:schemeClr></a:gs></a:gsLst><a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path><a:tileRect/></a:gradFill><a:ln w="19050" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:glow rad="76200"><a:schemeClr val="accent1"><a:alpha val="40000"/></a:schemeClr></a:glow><a:outerShdw blurRad="114300" dist="25400" dir="5400000" algn="tl" rotWithShape="0"><a:schemeClr val="accent2"><a:alpha val="50000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="5029200" y="2743200"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="round2SameRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 25000"/><a:gd name="adj2" fmla="val 0"/></a:avLst></a:prstGeom><a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:schemeClr val="accent4"/></a:solidFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="2743200" y="2377440"/><a:ext cx="3657600" cy="0"/></a:xfrm><a:prstGeom prst="bentConnector3" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 50000"/></a:avLst></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/><a:tailEnd type="triangle"/></a:ln></p:spPr>",
+        ],
+      },
+    ],
+    "warnings": [
+      "W_ELEMENT_OVERLAP",
+      "W_ELEMENT_OVERLAP",
+      "W_ELEMENT_OVERLAP",
+      "W_ELEMENT_OVERLAP",
+      "W_ELEMENT_OVERLAP",
+    ],
+  },
+  {
+    "customProps": {
+      "pptcDesignStyle": "card",
+    },
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "CONTENT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "PptcPh-0|placeholder|0|null|Design|null",
+          "PptcPh-1|placeholder|1|null||null",
+          "Date Placeholder 3|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 4|placeholder|11|null||null",
+          "Slide Number Placeholder 5|placeholder|12|null|‹#›|null",
+          "Karte-*|shape||{"x":0.5,"y":1.8,"w":2.5,"h":1.6}|Karte|null",
+          "Balken-*|shape||{"x":3.5,"y":1.8,"w":3,"h":0.3}||null",
+          "Glas-*|shape||{"x":7,"y":1.8,"w":2.5,"h":1.6}|Glas|null",
+          "Linie-*|shape||{"x":0.5,"y":1.6,"w":9,"h":0}||null",
+          "Kreis-*|shape||{"x":3.5,"y":3,"w":1.5,"h":1.5}||null",
+          "Lasche-*|shape||{"x":5.5,"y":3,"w":2,"h":1}||null",
+          "Pfeil-*|connector||{"x":3,"y":2.6,"w":4,"h":0}||null",
+          "Standard-*|shape||{"x":0.5,"y":5,"w":2,"h":1}|Standard|null",
+          "Schlicht-*|shape||{"x":3,"y":5,"w":2,"h":1}||null",
+        ],
+        "title": "Design",
+      },
+    ],
+    "ops": [
+      {
+        "op": "meta.props",
+        "set": {
+          "custom": {
+            "pptcDesignStyle": "card",
+          },
+        },
+      },
+      {
+        "elements": [
+          {
+            "frame": {
+              "h": 1,
+              "w": 2,
+              "x": 0.5,
+              "y": 5,
+            },
+            "name": "Standard",
+            "shape": "rect",
+            "text": "Standard",
+            "type": "shape",
+          },
+          {
+            "fill": "accent5",
+            "frame": {
+              "h": 1,
+              "w": 2,
+              "x": 3,
+              "y": 5,
+            },
+            "name": "Schlicht",
+            "shape": "roundRect",
+            "style": "plain",
+            "type": "shape",
+          },
+        ],
+        "op": "el.add",
+        "slide": "0",
+      },
+    ],
+    "slides": [
+      {
+        "gradientRuns": [
+          "<a:rPr lang="en-US" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="60000"><a:schemeClr val="accent2"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent3"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill></a:rPr>",
+        ],
+        "shapes": [
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-0",
+            "radius": null,
+            "runs": [
+              {
+                "gradient": {
+                  "angle": 0,
+                  "stops": [
+                    {
+                      "color": "4F81BD",
+                      "pos": 0,
+                    },
+                    {
+                      "color": "C0504D",
+                      "pos": 60,
+                    },
+                    {
+                      "color": "9BBB59",
+                      "pos": 100,
+                    },
+                  ],
+                },
+                "text": "Design",
+              },
+            ],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-1",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Date Placeholder 3",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Footer Placeholder 4",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Slide Number Placeholder 5",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": "FFFFFF",
+            "glow": null,
+            "name": "Karte-*",
+            "radius": 0.08,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Balken-*",
+            "radius": "full",
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 40,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 85,
+                  },
+                ],
+              },
+            },
+            "borderPt": 0.75,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 80,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 95,
+                  },
+                ],
+              },
+            },
+            "fontColor": "000000",
+            "glow": null,
+            "name": "Glas-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 2,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Linie-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 1.5,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "FFFFFF",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "4F81BD",
+                    "pos": 100,
+                    "transparency": 30,
+                  },
+                ],
+                "type": "radial",
+              },
+            },
+            "fontColor": null,
+            "glow": {
+              "color": "4F81BD",
+              "sizePt": 6,
+              "transparency": 60,
+            },
+            "name": "Kreis-*",
+            "radius": null,
+            "runs": [],
+            "shadow": {
+              "angle": 90,
+              "blurPt": 9,
+              "color": "C0504D",
+              "distPt": 2,
+              "transparency": 50,
+            },
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": "8064A2",
+            "fontColor": null,
+            "glow": null,
+            "name": "Lasche-*",
+            "radius": 0.25,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Pfeil-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": "FFFFFF",
+            "glow": null,
+            "name": "Standard-*",
+            "radius": null,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": "4BACC6",
+            "fontColor": null,
+            "glow": null,
+            "name": "Schlicht-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+        ],
+        "spPr": [
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="1645920"/><a:ext cx="2743200" cy="274320"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="6400800" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="rect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="20000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="5000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="9525" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="60000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="15000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1463040"/><a:ext cx="8229600" cy="0"/></a:xfrm><a:prstGeom prst="line" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="2743200"/><a:ext cx="1371600" cy="1371600"/></a:xfrm><a:prstGeom prst="ellipse" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="lt1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent1"><a:alpha val="70000"/></a:schemeClr></a:gs></a:gsLst><a:path path="circle"><a:fillToRect l="50000" t="50000" r="50000" b="50000"/></a:path><a:tileRect/></a:gradFill><a:ln w="19050" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:glow rad="76200"><a:schemeClr val="accent1"><a:alpha val="40000"/></a:schemeClr></a:glow><a:outerShdw blurRad="114300" dist="25400" dir="5400000" algn="tl" rotWithShape="0"><a:schemeClr val="accent2"><a:alpha val="50000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="5029200" y="2743200"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="round2SameRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 25000"/><a:gd name="adj2" fmla="val 0"/></a:avLst></a:prstGeom><a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:schemeClr val="accent4"/></a:solidFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="2743200" y="2377440"/><a:ext cx="3657600" cy="0"/></a:xfrm><a:prstGeom prst="bentConnector3" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 50000"/></a:avLst></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/><a:tailEnd type="triangle"/></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="4572000"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="rect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="2743200" y="4572000"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:schemeClr val="accent5"/></a:solidFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+        ],
+      },
+    ],
+    "warnings": [
+      "W_ELEMENT_OVERLAP",
+      "W_ELEMENT_OVERLAP",
+    ],
+  },
+  {
+    "customProps": {
+      "pptcDesignStyle": "card",
+    },
+    "fingerprint": [
+      {
+        "hidden": false,
+        "id": 256,
+        "layout": "CONTENT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "PptcPh-0|placeholder|0|null|Design|null",
+          "PptcPh-1|placeholder|1|null||null",
+          "Date Placeholder 3|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 4|placeholder|11|null||null",
+          "Slide Number Placeholder 5|placeholder|12|null|‹#›|null",
+          "Karte-*|shape||{"x":0.5,"y":1.8,"w":2.5,"h":1.6}|Karte|null",
+          "Balken-*|shape||{"x":3.5,"y":1.8,"w":3,"h":0.3}||null",
+          "Glas-*|shape||{"x":7,"y":1.8,"w":2.5,"h":1.6}|Glas|null",
+          "Linie-*|shape||{"x":0.5,"y":1.6,"w":9,"h":0}||null",
+          "Kreis-*|shape||{"x":3.5,"y":3,"w":1.5,"h":1.5}||null",
+          "Lasche-*|shape||{"x":5.5,"y":3,"w":2,"h":1}||null",
+          "Pfeil-*|connector||{"x":3,"y":2.6,"w":4,"h":0}||null",
+          "Standard-*|shape||{"x":0.5,"y":5,"w":2,"h":1}|Standard|null",
+          "Schlicht-*|shape||{"x":3,"y":5,"w":2,"h":1}||null",
+        ],
+        "title": "Design",
+      },
+      {
+        "hidden": false,
+        "id": 257,
+        "layout": "CONTENT",
+        "notes": null,
+        "related": [],
+        "section": null,
+        "shapes": [
+          "PptcPh-0|placeholder|0|null|Design|null",
+          "PptcPh-1|placeholder|1|null||null",
+          "Date Placeholder 3|placeholder|10|null|1/27/13|null",
+          "Footer Placeholder 4|placeholder|11|null||null",
+          "Slide Number Placeholder 5|placeholder|12|null|‹#›|null",
+          "Karte-*|shape||{"x":0.5,"y":1.8,"w":2.5,"h":1.6}|Karte|null",
+          "Balken-*|shape||{"x":3.5,"y":2.5,"w":3,"h":0.3}||null",
+          "Glas-*|shape||{"x":7,"y":1.8,"w":2.5,"h":1.6}|Glas|null",
+          "Linie-*|shape||{"x":0.5,"y":1.6,"w":9,"h":0}||null",
+          "Kreis-*|shape||{"x":3.5,"y":3,"w":1.5,"h":1.5}||null",
+          "Lasche-*|shape||{"x":5.5,"y":3,"w":2,"h":1}||null",
+          "Pfeil-*|connector||{"x":3,"y":2.6,"w":4,"h":0}||null",
+          "Standard-*|shape||{"x":0.5,"y":5,"w":2,"h":1}|Standard|null",
+          "Schlicht-*|shape||{"x":3,"y":5,"w":2,"h":1}||null",
+        ],
+        "title": "Design",
+      },
+    ],
+    "ops": [
+      {
+        "name": "Schlicht-*",
+        "op": "el.set",
+        "shadow": "soft",
+        "slide": "0",
+        "style": "glass",
+      },
+      {
+        "fill": {
+          "gradient": {
+            "angle": 45,
+            "stops": [
+              {
+                "color": "accent1",
+              },
+              {
+                "color": "accent2",
+              },
+            ],
+          },
+        },
+        "glow": "none",
+        "name": "Kreis-*",
+        "op": "el.set",
+        "shadow": "none",
+        "slide": "0",
+      },
+      {
+        "border": {
+          "gradient": {
+            "angle": 0,
+            "stops": [
+              {
+                "color": "accent1",
+              },
+              {
+                "color": "accent2",
+              },
+            ],
+          },
+        },
+        "name": "Lasche-*",
+        "op": "el.set",
+        "radius": "full",
+        "slide": "0",
+      },
+      {
+        "changes": [
+          {
+            "frame": {
+              "y": 2.5,
+            },
+            "name": "Balken-*",
+            "op": "el.set",
+            "style": "card",
+          },
+        ],
+        "from": "0",
+        "op": "slide.morph",
+      },
+    ],
+    "slides": [
+      {
+        "gradientRuns": [
+          "<a:rPr lang="en-US" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="60000"><a:schemeClr val="accent2"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent3"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill></a:rPr>",
+        ],
+        "shapes": [
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-0",
+            "radius": null,
+            "runs": [
+              {
+                "gradient": {
+                  "angle": 0,
+                  "stops": [
+                    {
+                      "color": "4F81BD",
+                      "pos": 0,
+                    },
+                    {
+                      "color": "C0504D",
+                      "pos": 60,
+                    },
+                    {
+                      "color": "9BBB59",
+                      "pos": 100,
+                    },
+                  ],
+                },
+                "text": "Design",
+              },
+            ],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-1",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Date Placeholder 3",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Footer Placeholder 4",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Slide Number Placeholder 5",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": "FFFFFF",
+            "glow": null,
+            "name": "Karte-*",
+            "radius": 0.08,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Balken-*",
+            "radius": "full",
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 40,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 85,
+                  },
+                ],
+              },
+            },
+            "borderPt": 0.75,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 80,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 95,
+                  },
+                ],
+              },
+            },
+            "fontColor": "000000",
+            "glow": null,
+            "name": "Glas-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 2,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Linie-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 1.5,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Kreis-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": null,
+            "fill": "8064A2",
+            "fontColor": null,
+            "glow": null,
+            "name": "Lasche-*",
+            "radius": "full",
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Pfeil-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": "FFFFFF",
+            "glow": null,
+            "name": "Standard-*",
+            "radius": null,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 40,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 85,
+                  },
+                ],
+              },
+            },
+            "borderPt": 0.75,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 80,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 95,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Schlicht-*",
+            "radius": null,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+        ],
+        "spPr": [
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="1645920"/><a:ext cx="2743200" cy="274320"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 50000"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="6400800" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="rect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="20000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="5000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="9525" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="60000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="15000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1463040"/><a:ext cx="8229600" cy="0"/></a:xfrm><a:prstGeom prst="line" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="2743200"/><a:ext cx="1371600" cy="1371600"/></a:xfrm><a:prstGeom prst="ellipse" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="19050" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="5029200" y="2743200"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="round2SameRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 50000"/><a:gd name="adj2" fmla="val 0"/></a:avLst></a:prstGeom><a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:schemeClr val="accent4"/></a:solidFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="2743200" y="2377440"/><a:ext cx="3657600" cy="0"/></a:xfrm><a:prstGeom prst="bentConnector3" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 50000"/></a:avLst></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/><a:tailEnd type="triangle"/></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="4572000"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="rect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="2743200" y="4572000"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="20000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="5000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="9525" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="60000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="15000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+        ],
+      },
+      {
+        "gradientRuns": [
+          "<a:rPr lang="en-US" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="60000"><a:schemeClr val="accent2"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent3"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill></a:rPr>",
+        ],
+        "shapes": [
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-0",
+            "radius": null,
+            "runs": [
+              {
+                "gradient": {
+                  "angle": 0,
+                  "stops": [
+                    {
+                      "color": "4F81BD",
+                      "pos": 0,
+                    },
+                    {
+                      "color": "C0504D",
+                      "pos": 60,
+                    },
+                    {
+                      "color": "9BBB59",
+                      "pos": 100,
+                    },
+                  ],
+                },
+                "text": "Design",
+              },
+            ],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "PptcPh-1",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Date Placeholder 3",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Footer Placeholder 4",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Slide Number Placeholder 5",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": "FFFFFF",
+            "glow": null,
+            "name": "Karte-*",
+            "radius": 0.08,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Balken-*",
+            "radius": 0.08,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 40,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 85,
+                  },
+                ],
+              },
+            },
+            "borderPt": 0.75,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 80,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 95,
+                  },
+                ],
+              },
+            },
+            "fontColor": "000000",
+            "glow": null,
+            "name": "Glas-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 2,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Linie-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": 1.5,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Kreis-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": null,
+            "fill": "8064A2",
+            "fontColor": null,
+            "glow": null,
+            "name": "Lasche-*",
+            "radius": "full",
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": {
+              "gradient": {
+                "angle": 0,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "borderPt": null,
+            "fill": null,
+            "fontColor": null,
+            "glow": null,
+            "name": "Pfeil-*",
+            "radius": null,
+            "runs": [],
+            "shadow": null,
+          },
+          {
+            "border": null,
+            "borderPt": null,
+            "fill": {
+              "gradient": {
+                "angle": 45,
+                "stops": [
+                  {
+                    "color": "4F81BD",
+                    "pos": 0,
+                  },
+                  {
+                    "color": "C0504D",
+                    "pos": 100,
+                  },
+                ],
+              },
+            },
+            "fontColor": "FFFFFF",
+            "glow": null,
+            "name": "Standard-*",
+            "radius": null,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+          {
+            "border": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 40,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 85,
+                  },
+                ],
+              },
+            },
+            "borderPt": 0.75,
+            "fill": {
+              "gradient": {
+                "stops": [
+                  {
+                    "color": "000000",
+                    "pos": 0,
+                    "transparency": 80,
+                  },
+                  {
+                    "color": "000000",
+                    "pos": 100,
+                    "transparency": 95,
+                  },
+                ],
+              },
+            },
+            "fontColor": null,
+            "glow": null,
+            "name": "Schlicht-*",
+            "radius": null,
+            "runs": [],
+            "shadow": {
+              "angle": 45,
+              "blurPt": 6,
+              "color": "000000",
+              "distPt": 3,
+              "transparency": 60,
+            },
+          },
+        ],
+        "spPr": [
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 5000"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="2286000"/><a:ext cx="2743200" cy="274320"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj" fmla="val 26667"/></a:avLst></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="6400800" y="1645920"/><a:ext cx="2286000" cy="1463040"/></a:xfrm><a:prstGeom prst="rect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="20000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="5000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="9525" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="60000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="15000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="1463040"/><a:ext cx="8229600" cy="0"/></a:xfrm><a:prstGeom prst="line" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="3200400" y="2743200"/><a:ext cx="1371600" cy="1371600"/></a:xfrm><a:prstGeom prst="ellipse" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="19050" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="5029200" y="2743200"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="round2SameRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 50000"/><a:gd name="adj2" fmla="val 0"/></a:avLst></a:prstGeom><a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:schemeClr val="accent4"/></a:solidFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="2743200" y="2377440"/><a:ext cx="3657600" cy="0"/></a:xfrm><a:prstGeom prst="bentConnector3" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst><a:gd name="adj1" fmla="val 50000"/></a:avLst></a:prstGeom><a:noFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:ln w="25400" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/><a:tileRect/></a:gradFill><a:prstDash val="solid"/><a:tailEnd type="triangle"/></a:ln></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="457200" y="4572000"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="rect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="accent1"/></a:gs><a:gs pos="100000"><a:schemeClr val="accent2"/></a:gs></a:gsLst><a:lin ang="2700000" scaled="0"/><a:tileRect/></a:gradFill><a:ln xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+          "<p:spPr xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><a:xfrm xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:off x="2743200" y="4572000"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="roundRect" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:avLst/></a:prstGeom><a:gradFill flip="none" rotWithShape="1" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="20000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="5000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill><a:ln w="9525" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:gradFill flip="none" rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="tx1"><a:alpha val="60000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="tx1"><a:alpha val="15000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/><a:tileRect/></a:gradFill></a:ln><a:effectLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:outerShdw blurRad="76200" dist="38100" dir="2700000" algn="tl" rotWithShape="0"><a:schemeClr val="dk1"><a:alpha val="40000"/></a:schemeClr></a:outerShdw></a:effectLst></p:spPr>",
+        ],
+      },
+    ],
+    "warnings": [
+      "W_ELEMENT_OVERLAP",
+    ],
+  },
+]
+`;

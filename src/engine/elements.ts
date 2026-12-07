@@ -18,8 +18,9 @@ import type { Document, Element } from "@xmldom/xmldom"
 import type JSZip from "jszip"
 import { inchToEmu } from "../core/model.js"
 import { layoutTable } from "../core/table-grid.js"
-import { SCHEME_COLORS, focusPoint, isSchemeColor, seriesTypeOf, type ChartData, type Dash, type ElementSpec, type Paragraph, type RichText,
-    type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
+import { SCHEME_COLORS, focusPoint, isSchemeColor, seriesTypeOf, type ChartData, type Dash, type ElementSpec, type Fill, type Paragraph,
+    type RichText, type SchemeColor, type TableCell, type TextDirection } from "../schema/payloads.js"
+import { setEffects, setLineFill, setRadius, setShapeFill } from "./effects.js"
 import { fitImage, imageSize, type ImageSize } from "./image-size.js"
 import { seriesOf } from "./chart.js"
 import { placeSeries, seriesOnSecondary, type SeriesKind } from "./chart-groups.js"
@@ -129,11 +130,12 @@ export class GenColors {
      *  A transparent fill is judged as it shows: blended over the
      *  background (`bg1`) by its transparency.
      *
-     *  @param fill - a validated fill color (RRGGBB or theme slot)
-     *  @param transparency - the fill's transparency in percent (0-100)
+     *  @param fill - a validated fill: a color (RRGGBB or theme slot) or
+     *               a gradient (judged by its stops' mean as they show)
+     *  @param transparency - a solid fill's transparency in percent (0-100)
      *  @returns the color to hand to PptxGenJS (a token)
      */
-    onFill(fill: string, transparency?: number): string {
+    onFill(fill: Fill, transparency?: number): string {
         return this.gen(contrastSlot(fill, transparency, this.palette))
     }
 }
@@ -143,23 +145,30 @@ export class GenColors {
  *  mapped), whichever contrasts more with the fill (a theme fill resolved
  *  by the palette, `dk1` when it does not resolve). A transparent fill is
  *  judged as it shows: blended over the background (`bg1`) by its
- *  transparency.
+ *  transparency; a gradient by the mean of its stops as they show.
  *
- *  @param fill - a validated fill color (RRGGBB or theme slot)
- *  @param transparency - the fill's transparency in percent (0-100)
+ *  @param fill - a validated fill: a color (RRGGBB or theme slot) or a
+ *                gradient
+ *  @param transparency - a solid fill's transparency in percent (0-100)
  *  @param palette - the theme slots as RRGGBB (`readPalette`)
  *  @returns the theme slot of the text color
  */
-export const contrastSlot = (fill: string, transparency: number | undefined,
+export const contrastSlot = (fill: Fill, transparency: number | undefined,
     palette: Partial<Record<SchemeColor, string>>): "dk1" | "lt1" => {
-    const hex = (isSchemeColor(fill) ? palette[fill] : fill) ?? null
     const dark = palette.dk1 ?? "000000"
     const light = palette.lt1 ?? "FFFFFF"
-    if (hex === null)
+    const shownOf = (color: string, alpha: number | undefined): string | null => {
+        const hex = (isSchemeColor(color) ? palette[color] : color) ?? null
+        return hex === null || alpha === undefined || alpha <= 0 ? hex
+            : blend(hex, palette.bg1 ?? light, Math.min(alpha, 100) / 100)
+    }
+    const shown = typeof fill === "string" ? [ shownOf(fill, transparency) ]
+        : fill.gradient.stops.map((stop) => shownOf(stop.color, stop.transparency))
+    if (shown.some((hex) => hex === null))
         return "dk1"
-    const shown = transparency === undefined || transparency <= 0 ? hex
-        : blend(hex, palette.bg1 ?? light, Math.min(transparency, 100) / 100)
-    return contrast(shown, dark) >= contrast(shown, light) ? "dk1" : "lt1"
+    const mean = [ 0, 2, 4 ].map((i) => Math.round((shown as string[]).reduce((sum, hex) => sum + parseInt(hex.slice(i, i + 2), 16), 0)
+        / shown.length).toString(16).toUpperCase().padStart(2, "0")).join("")
+    return contrast(mean, dark) >= contrast(mean, light) ? "dk1" : "lt1"
 }
 
 /**  an RRGGBB color shown over another with the given transparency (0-1)  */
@@ -565,6 +574,19 @@ const CELL_BORDERS = [ "a:lnL", "a:lnR", "a:lnT", "a:lnB" ]
      `border` loses the empty cell borders PptxGenJS writes, which would
      hide the style's  */
 const finishTable = (shape: Element, el: Extract<ElementSpec, { type: "table" }>): void => {
+    /*  a gradient text of a cell (PptxGenJS writes none): the cells a
+        span covers are left out of the payload and marked merged here  */
+    const rows: unknown[][] = [ ...(el.data.headers !== undefined ? [ el.data.headers ] : []), ...el.data.rows ]
+    elements(shape, "a:tr").forEach((tr, r) => {
+        const tcs = elements(tr, "a:tc").filter((tc) => tc.parentNode === tr && !tc.hasAttribute("hMerge") && !tc.hasAttribute("vMerge"))
+        rows[r]?.forEach((cell, k) => {
+            const text = typeof cell === "object" && cell !== null ? (cell as TableCell).text : null
+            const txBody = tcs[k] === undefined ? null : firstElement(tcs[k] as Element, "a:txBody")
+            if (Array.isArray(text) && txBody !== null
+                && text.some((p) => p.gradient !== undefined || p.runs?.some((run) => run.gradient !== undefined) === true))
+                finishText(txBody, text)
+        })
+    })
     const tblPr = firstElement(shape, "a:tblPr")
     if (tblPr === null)
         return
@@ -629,6 +651,24 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
         setColumns(txBody, el.columns, el.columnGap)
     }
 
+    /*  the design fields PptxGenJS cannot write: gradient fills and
+        outlines, shadow and glow, the corner radius  */
+    const spPr = firstElement(shape, "p:spPr")
+    if (spPr !== null) {
+        const ln = firstElement(spPr, "a:ln")
+        if ((el.type === "textbox" || el.type === "shape") && el.fill !== undefined && typeof el.fill !== "string")
+            setShapeFill(spPr, el.fill)
+        const outline = el.type === "textbox" || el.type === "shape" ? el.border : el.type === "connector" ? el.color : undefined
+        if (outline !== undefined && typeof outline !== "string" && ln !== null)
+            setLineFill(ln, outline)
+        if ((el.type === "textbox" || el.type === "shape" || el.type === "image") && (el.shadow !== undefined || el.glow !== undefined))
+            setEffects(spPr, el.shadow, el.glow)
+        if (el.type === "shape" && el.radius !== undefined) {
+            const ext = firstElement(spPr, "a:ext")
+            setRadius(spPr, el.radius, Math.min(Number(ext?.getAttribute("cx") ?? "0"), Number(ext?.getAttribute("cy") ?? "0")))
+        }
+    }
+
     if (el.type === "table")
         finishTable(shape, el)
     if (el.type !== "image" || (el.fit !== "crop" && el.fit !== "contain"))
@@ -646,6 +686,11 @@ export const finishShape = (shape: Element, el: ElementSpec): void => {
         blipFill.removeChild(old)
     blipFill.insertBefore(srcRect, firstElement(blipFill, "a:stretch") ?? firstElement(blipFill, "a:tile"))
 }
+
+/**  the colour PptxGenJS writes an outline in: a solid one, or a
+     gradient's first stop -- `finishShape` writes the gradient  */
+const lineColor = (fill: Fill | undefined): string | undefined =>
+    fill === undefined ? undefined : typeof fill === "string" ? fill : fill.gradient.stops[0]?.color
 
 /**
  *  The OOXML preset dash (`a:prstDash@val`) of a dash style.
@@ -681,7 +726,7 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
             flipH: to[0] < from[0],
             flipV: to[1] < from[1],
             line: {
-                color: colors.gen(el.color ?? "4A4A4A"),
+                color: colors.gen(lineColor(el.color) ?? "4A4A4A"),
                 width: el.widthPt ?? 1.5,
                 ...(el.dash !== undefined && el.dash !== "solid" && { dashType: ooxmlDash(el.dash) }),
                 /*  the flips keep the path start at `from`: head = start  */
@@ -706,9 +751,9 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
                 color: el.fill !== undefined ? colors.onFill(el.fill, el.transparency) : colors.inherit,
                 valign: "top",
                 ...boxTextOptions(el),
-                ...(el.fill !== undefined && { fill: { color: colors.gen(el.fill),
+                ...(typeof el.fill === "string" && { fill: { color: colors.gen(el.fill),
                     ...(el.transparency !== undefined && { transparency: el.transparency }) } }),
-                ...(el.border !== undefined && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1,
+                ...(el.border !== undefined && { line: { color: colors.gen(lineColor(el.border) as string), width: el.borderPt ?? 1,
                     ...(el.dash !== undefined && { dashType: ooxmlDash(el.dash) }) } })
             })
             break
@@ -779,9 +824,9 @@ export const addElement = (slide: GenSlide, gen: GenRoot, el: ElementSpec, lang:
                 shape: gen.ShapeType[el.shape],
                 align: "center",
                 ...boxTextOptions(el),
-                ...(el.fill !== undefined && { fill: { color: colors.gen(el.fill),
+                ...(typeof el.fill === "string" && { fill: { color: colors.gen(el.fill),
                     ...(el.transparency !== undefined && { transparency: el.transparency }) } }),
-                ...(el.border !== undefined && { line: { color: colors.gen(el.border), width: el.borderPt ?? 1,
+                ...(el.border !== undefined && { line: { color: colors.gen(lineColor(el.border) as string), width: el.borderPt ?? 1,
                     ...(el.dash !== undefined && { dashType: ooxmlDash(el.dash) }) } }),
                 /*  a line is nothing but its outline (PptxGenJS needs one):
                     without a border, the connector's default stroke  */

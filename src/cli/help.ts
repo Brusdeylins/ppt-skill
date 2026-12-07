@@ -600,7 +600,8 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "background": { "color": "1F4E79" },  // or a picture
                                             // { "image", "fit": crop|stretch|tile,
                                             //   "focus" }, a gradient { "gradient":
-                                            //   { "stops": [{ "color", "pos" }],
+                                            //   { "stops": [{ "color", "pos",
+                                            //   "transparency" }],
                                             //   "type": linear|radial, "angle" } },
                                             // "layout": the layout's again
                  "hidden": true,            // optional: hide/show the slide
@@ -643,6 +644,29 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  "textDirection": horizontal|rotate90|rotate270|stacked,
                  "columns": 2 (text columns, 1-16), "columnGap": 0.3 (")
                  (shape also "shape", "fontColor", "fontSize")
+               design fields (theme colours, nothing loaded): "fill" and
+                 "border" also take a gradient { "gradient": { "stops":
+                 [{ "color", "pos", "transparency" }], "type": linear|
+                 radial, "angle" } } (90: top to bottom, 0: left to
+                 right; "transparency" then per stop, not beside it);
+                 textbox/shape/image "shadow": "soft" | { "blurPt",
+                 "distPt", "angle", "color", "transparency" } (soft: 6
+                 pt blur, 3 pt down right, dk1 at 60 %), "glow": {
+                 "color", "sizePt", "transparency" } (accent1, 8 pt,
+                 60 %); shape "radius": inches | "full" (roundRect
+                 round1Rect round2SameRect snip1Rect only; a pill:
+                 "full"); text runs "gradient" (in place of "color")
+               "style" (textbox/shape/connector; a table's "style" is
+                 its table style): card (gradient accent1 to accent2,
+                 soft shadow, a 0.08" radius on a rounded shape) | pill
+                 (a rounded shape: full radius, gradient left to right,
+                 no shadow) | glass (tx1 nearly transparent, fading; a
+                 0.75 pt hairline; no shadow) | heading-rule (a line/connector: 2 pt
+                 gradient) | plain (none) -- the fields given beside it
+                 win; textbox: card|glass|plain, connector:
+                 heading-rule|plain. The custom property
+                 "pptcDesignStyle" (meta.props: card|glass|plain) gives
+                 every new shape without "style" (not a line) that style
                shape presets: rect roundRect round1Rect round2SameRect
                  snip1Rect ellipse diamond triangle parallelogram
                  trapezoid pentagon hexagon octagon plus donut pie
@@ -706,7 +730,7 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                  in later applies, also one glued in PowerPoint), and
                  sides on different axes give a two-segment path (an
                  elbow from or into a side facing away: a stub first);
-                 "color", "widthPt", "dash" (as above),
+                 "color" (solid or a gradient), "widthPt", "dash" (as above),
                  "startArrow"/"endArrow": none|arrow|triangle|stealth|
                  diamond|oval
                every element also takes "altText", "title" and
@@ -760,6 +784,15 @@ Every <op> is an object with an "op" discriminator. The vocabulary:
                    the new fill, else of the element's own solid fill;
                    a new fill keeps it),
                  "border", "borderPt", "dash" (also picture/connector),
+                 "fill"/"border" also a gradient (as el.add; no
+                   "transparency" with a gradient),
+                 "shadow", "glow" (placeholder/textbox/shape/picture;
+                   "none" removes), "radius" (a rounded shape; the
+                   ratio stays when its frame changes later),
+                 "style" (textbox/shape/connector: a design style as
+                   el.add -- its fields replace the element's, the
+                   fields given beside it win; a new fill keeps the
+                   text colour: give "fontColor"),
                  "altText", "title" (any element; "" removes),
                  "hyperlink" (placeholder/textbox/shape/picture: URL or
                    slide link; "" removes),
@@ -957,7 +990,8 @@ first line against "indent": positive indents it, negative hangs it),
 "tabs": [{ "pos": 2, "align": left|center|right|decimal }] (inches from
 the box's left edge; a tab character in the text jumps to the next) },
 runs { "text", "bold", "italic", "underline", "strike", "superscript",
-"subscript", "size", "font", "color", "highlight", "hyperlink", "lang",
+"subscript", "size", "font", "color" or "gradient" ({ "stops", "type",
+"angle" } as fills), "highlight", "hyperlink", "lang",
 "charSpacing" (pt: + expands, - condenses), "caps": all|small|none };
 character fields on a paragraph apply to its runs that do not set them;
 speaker notes take the same rich text ('state' reads formatted notes

@@ -15,7 +15,7 @@ import { lintFontSize, lintPlaceholderText, richTextSizes, richTextToPlain } fro
 import { isFooterKind, seedPlaceholderName, type BandType, type Layout, type Placeholder, type PlaceholderKind,
     type ShapeInfo } from "../model.js"
 import type { PlaceholderFill } from "../../schema/ops.js"
-import { focusPoint, type Background, type DateField, type RichText, type Transition } from "../../schema/payloads.js"
+import { focusPoint, gradientStops, type Background, type DateField, type RichText, type Transition } from "../../schema/payloads.js"
 import { planTransition } from "./transition.js"
 import { dropEdits, fileBand, fileStep, selectableEntries, slideAddrOf, stepTarget, supersedeText, type PlanContext,
     type DateSetting, type PlannedBackground, type SlidePlanEntry, type SlideStep } from "./registry.js"
@@ -313,19 +313,7 @@ const plannedBackground = (bg: Background): PlannedBackground => {
         return { kind: "color", color: bg.color }
     if ("image" in bg)
         return { kind: "image", image: bg.image, fit: bg.fit ?? "crop", focus: bg.focus === undefined ? null : focusPoint(bg.focus) }
-    const stops = bg.gradient.stops
-    const pos = stops.map((s) => s.pos ?? null)
-    pos[0] ??= 0
-    pos[pos.length - 1] ??= 100
-    /*  the stops without a position spread between their neighbours  */
-    for (let i = 1; i < pos.length - 1; i++)
-        if (pos[i] === null) {
-            const next = pos.findIndex((p, k) => k > i && p !== null)
-            const a = pos[i - 1] as number
-            const b = pos[next] as number
-            pos[i] = Math.round((a + (b - a) / (next - i + 1)) * 100) / 100
-        }
-    return { kind: "gradient", stops: stops.map((s, i) => ({ color: s.color, pos: pos[i] as number })), type: bg.gradient.type ?? "linear",
+    return { kind: "gradient", stops: gradientStops(bg.gradient.stops), type: bg.gradient.type ?? "linear",
         angle: bg.gradient.angle ?? 90 }
 }
 

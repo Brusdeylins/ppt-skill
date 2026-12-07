@@ -12,7 +12,8 @@
 import { z } from "zod"
 import { AnimSequenceSchema, AnimStepSchema, BackgroundSchema, CellAlignSchema, ChartDataPatchSchema, ColorSchema, ColumnGapSchema, DashSchema, DateFieldSchema, ElementAddressSchema,
     ElementSchema, ExplainDefaultsSchema, ExplainStepSchema, FocusSchema, FramePatchSchema, HyperlinkSchema, RichTextSchema, TableBandingSchema, TableStyleSchema, TextColumnsSchema,
-    TextStringSchema, TransitionAdvanceSchema, TransitionSchema, TransparencySchema, XmlStringSchema, ZOrderSchema } from "./payloads.js"
+    TextStringSchema, TransitionAdvanceSchema, TransitionSchema, TransparencySchema, XmlStringSchema, ZOrderSchema, FillSchema,
+    GlowSchema, RadiusSchema, ShadowSchema } from "./payloads.js"
 
 /**
  *  Slide selector grammar:
@@ -166,7 +167,8 @@ export const ElRmSchema = z.object({
 const RowCellSchema = z.union([RichTextSchema, z.number(), z.boolean()])
 
 /**  the fields of `el.set` that change something  */
-const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "dash", "fontColor", "altText", "title",
+const EL_SET_FIELDS = [ "text", "frame", "fill", "transparency", "border", "borderPt", "dash", "shadow", "glow", "radius",
+    "fontColor", "altText", "title",
     "hyperlink", "image", "cells", "addRows", "removeRows", "addCols", "removeCols", "style", "banding", "data", "zOrder",
     "rename", "columns", "columnGap", "focus" ] as const
 
@@ -181,17 +183,24 @@ const elSetFields = {
     text: RichTextSchema.optional(),
     /**  move, resize or rotate: the given keys change, the others stay  */
     frame: FramePatchSchema.optional(),
-    /**  solid fill (placeholders, textboxes, shapes); keeps the element's
-         transparency  */
-    fill: ColorSchema.optional(),
+    /**  fill (placeholders, textboxes, shapes): a solid colour -- it
+         keeps the element's transparency -- or a gradient  */
+    fill: FillSchema.optional(),
     /**  transparency of the solid fill in percent (0 opaque - 100
          invisible): of the new `fill`, else of the element's own  */
     transparency: TransparencySchema.optional(),
-    /**  outline color and width in pt (also pictures and connectors)  */
-    border: ColorSchema.optional(),
+    /**  outline colour -- solid or a gradient -- and width in pt (also
+         pictures and connectors)  */
+    border: FillSchema.optional(),
     borderPt: z.number().positive().optional(),
     /**  dash style of the outline (also pictures and connectors)  */
     dash: DashSchema.optional(),
+    /**  shadow and glow (placeholders, textboxes, shapes, pictures);
+         `none` removes them  */
+    shadow: ShadowSchema.optional(),
+    glow: GlowSchema.optional(),
+    /**  corner radius of a rounded shape in inches or `full`  */
+    radius: RadiusSchema.optional(),
     /**  color of every text run (placeholders, textboxes, shapes)  */
     fontColor: ColorSchema.optional(),
     /**  alt text (`cNvPr@descr`) and title (`cNvPr@title`) of any element;
@@ -249,7 +258,10 @@ const elSetFields = {
     removeCols: z.array(z.number().int().min(0)).min(1).optional(),
     /**  table: the table style (built-in name or GUID, or the deck's) --
          the cells' own fills, borders, text colours and bold go, so the
-         style shows; applied after rows and columns, before `cells`  */
+         style shows; applied after rows and columns, before `cells`.
+         A textbox, shape or connector: its design style (`card`, `pill`,
+         `glass`, `heading-rule`; `plain` changes nothing) -- the fields
+         given beside it win  */
     style: TableStyleSchema.optional(),
     /**  table: the table style options (header row, total row, first and
          last column, banded rows and columns); the given flags change  */

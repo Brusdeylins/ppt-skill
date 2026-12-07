@@ -18,6 +18,7 @@ import JSZip from "jszip"
 import { DeckArchive, readTemplateInfo } from "../../src/engine/reader.js"
 import { readPalette } from "../../src/engine/elements.js"
 import { apply, freshDeck, stateOf } from "../util/elements.js"
+import type { FillInfo } from "../../src/core/model.js"
 
 const MASTER = "ppt/slideMasters/slideMaster1.xml"
 
@@ -37,7 +38,7 @@ const slot = (xml: string, name: string, hex: string): string =>
     xml.replace(new RegExp(`<a:${name}>[\\s\\S]*?</a:${name}>`), `<a:${name}><a:srgbClr val="${hex}"/></a:${name}>`)
 
 /**  the fill state reports for a shape of the first slide  */
-const fills = async (): Promise<Record<string, string | undefined>> => {
+const fills = async (): Promise<Record<string, FillInfo | undefined>> => {
     const shapes = (await stateOf(deck)).slides[0]?.shapes ?? []
     return Object.fromEntries([ "A4", "A5", "T1", "B1" ].map((n) =>
         [ n, shapes.find((sh) => sh.name.startsWith(`${n}-`))?.fill ]))

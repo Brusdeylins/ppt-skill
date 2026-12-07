@@ -98,6 +98,27 @@ export interface TemplateInfo {
     contentArea?: Frame
 }
 
+/**  A gradient (read model) in the form el.add and slide.fill take it:
+     stops with their positions in percent (and a transparency when one
+     is not opaque), colours as RRGGBB; `type` radial, a linear one's
+     `angle` when not 90.  */
+export interface GradientInfo {
+    stops: { color: string, pos: number, transparency?: number }[]
+    type?: "radial"
+    angle?: number
+}
+
+/**  A fill or outline colour (read model): RRGGBB or a gradient;
+     mirrors el.add / el.set `fill` and `border`.  */
+export type FillInfo = string | { gradient: GradientInfo }
+
+/**  A shadow (read model, an outer shadow); mirrors el.add / el.set
+     `shadow` in its object form.  */
+export interface ShadowInfo { blurPt: number, distPt: number, angle: number, color: string, transparency?: number }
+
+/**  A glow (read model); mirrors el.add / el.set `glow`.  */
+export interface GlowInfo { color: string, sizePt: number, transparency?: number }
+
 /**  A shape found on an existing slide (read model).  */
 /**  One styled text run (read model). Mirrors the run vocabulary of a
      slide.fill / el.add `runs[]` entry, so a run read here passes straight
@@ -117,6 +138,8 @@ export interface RunInfo {
     underline?: boolean
     /**  font color RRGGBB (theme colors resolved) when set on the run  */
     color?: string
+    /**  the text's gradient when the run is filled with one  */
+    gradient?: GradientInfo
     /**  struck through when set on the run  */
     strike?: boolean
     /**  raised (positive baseline) when set on the run  */
@@ -277,17 +300,25 @@ export interface ShapeInfo {
     /**  preset autoshape geometry (rect, roundRect, diamond, ...) when the
          shape carries an `a:prstGeom`; pass back as el.add `shape` to recreate  */
     shape?: string
-    /**  solid fill color RRGGBB (theme colors resolved) when present; mirrors
-         el.add `fill`  */
-    fill?: string
+    /**  fill when present: a solid color RRGGBB (theme colors resolved)
+         or a gradient; mirrors el.add `fill`  */
+    fill?: FillInfo
     /**  transparency of the solid fill in percent when it has one (its
          color's `a:alpha`); mirrors el.add / el.set `transparency`  */
     transparency?: number
-    /**  outline color RRGGBB (theme colors resolved) when present; mirrors
-         el.add `border`  */
-    border?: string
+    /**  outline color when present: RRGGBB (theme colors resolved) or a
+         gradient; mirrors el.add `border` (a connector's `color`)  */
+    border?: FillInfo
     /**  outline width in points when present; mirrors el.add `borderPt`  */
     borderPt?: number
+    /**  shadow and glow when the element has them (its effect list);
+         mirror el.add / el.set `shadow` and `glow`  */
+    shadow?: ShadowInfo
+    glow?: GlowInfo
+    /**  corner radius of a rounded shape in inches (`full`: the half of
+         its shorter side) when it sets one; mirrors el.add / el.set
+         `radius`  */
+    radius?: number | "full"
     /**  font size in points of the first text run when present; mirrors
          el.add `fontSize`  */
     fontSize?: number
@@ -335,7 +366,7 @@ export interface ShapeInfo {
 export type BackgroundInfo =
     | { color: string }
     | { image?: string, fit: "crop" | "stretch" | "tile", focus?: { x: number, y: number } }
-    | { gradient: { stops: { color: string, pos: number }[], type?: "radial", angle?: number } }
+    | { gradient: GradientInfo }
     | { other: string }
 
 /**  One glued end of a connector (read model): the element and the side

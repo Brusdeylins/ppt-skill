@@ -372,6 +372,11 @@ Protocols
         ALL slides -- structural and chapter slides alike. The plan's fixed
         labels stay in ENGLISH (they are `ppt`'s contract); only the
         VALUES carry the deck language.
+        <design-style>the recommended look of the free elements `ppt`
+        draws: `card` for most decks, `glass` when the deck is photo-led
+        or the template dark, `plain` for a restrained, document-like
+        deck</design-style> -- a recommendation the user confirms at this
+        gate; colours always stay the template's.
 
         <template>
         # Presentation plan: <deck-title/>
@@ -386,6 +391,7 @@ Protocols
         - Call to action: <cta/>
         </if>
         - Storyline (SCR): <storyline/>
+        - Design style: <design-style/>
 
         ## Slides
 

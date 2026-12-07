@@ -278,7 +278,9 @@ the deck's self-describing memory) and the `slides`.
   style, else its GUID), the style options that are on (`banding`) and
   the cells with a fill of their own (`cellFills`: row, col, fill,
   `transparency`), autoshape
-  preset/fill (with its `transparency`)/border/font, the `textDirection`, `valign` and `margin` of a
+  preset/fill (with its `transparency`; a gradient as `{gradient}`)/border
+  (solid or a gradient)/font, the design fields `shadow`, `glow` and a
+  rounded shape's `radius`, a connector's gradient line (`border`), the `textDirection`, `valign` and `margin` of a
   text body, the `rotation`, `altText` and `title` of a shape, its click
   target (`hyperlink`: URL or `slide:id:N`), connector
   `startArrow`/`endArrow`, the outline's `dash` (when not solid), a
@@ -568,9 +570,9 @@ Anatomy:
   `{image, fit, focus}` (`fit`: `crop` -- the default -- covers the slide
   and cuts the overhang off at the `focus`, `stretch` distorts it to the
   slide, `tile` repeats it at its own size; a bitmap, not an SVG); a
-  gradient `{gradient: {stops: [{color, pos}], type, angle}}` (two to
+  gradient `{gradient: {stops: [{color, pos, transparency}], type, angle}}` (two to
   ten stops, theme colours welcome, `pos` in percent -- evenly spaced
-  where left out --, `type` `linear` (default, `angle` in degrees, 90:
+  where left out --, `transparency` in percent per stop, `type` `linear` (default, `angle` in degrees, 90:
   top to bottom) or `radial` (from the centre, no `angle`); positions
   must not fall, a `focus` needs `crop` -- else `E_SCHEMA`; a missing
   picture file fails with `E_FILE`, an unknown image type with
@@ -611,7 +613,9 @@ Anatomy:
   "decimal" }]`: inches from the box's left edge, `left`, `center`,
   `right`, `decimal`; a tab character jumps to the next stop); a run
   takes `bold`, `italic`, `underline`, `strike`,
-  `superscript`, `subscript`, `size`, `font`, `color`, `highlight`,
+  `superscript`, `subscript`, `size`, `font`, `color` -- or `gradient`
+  (the text filled with a gradient, `{stops, type, angle}` as for fills;
+  not both: `E_SCHEMA`) --, `highlight`,
   `hyperlink` (see *Links*), `lang`, `charSpacing` (pt: positive spreads
   the letters, negative condenses them) and `caps` (`all`, `small`;
   `none` undoes inherited capitals) (character fields given on a
@@ -712,7 +716,8 @@ then one shape up/down) and -- except connectors -- a
   or `[left, top, right, bottom]`), `textDirection` (`horizontal`,
   `rotate90`, `rotate270`, `stacked`), `columns` (1-16 text columns) and
   `columnGap` (inches); `hyperlink` (URL or slide link: the click target
-  of the whole box).
+  of the whole box); the design fields below, `style` `card`, `glass` or
+  `plain`.
 - **`shape`**: `shape` -- a preset geometry: basic `rect`, `roundRect`,
   `round1Rect`, `round2SameRect`, `snip1Rect`, `ellipse`, `diamond`,
   `triangle`, `parallelogram`, `trapezoid`, `pentagon`, `hexagon`,
@@ -731,7 +736,8 @@ then one shape up/down) and -- except connectors -- a
   `borderPt`, `dash` (as on a textbox; a `line` takes it without a
   `border`), `fontColor`, `fontSize`, `lang`, `valign`, `margin`,
   `textDirection`, `columns`, `columnGap`, `hyperlink` (e.g. a back
-  button to `slide:title:Agenda`).
+  button to `slide:title:Agenda`); the design fields below, `radius` and
+  `style`.
 - **`table`**: `data: {headers, rows, style}` (`style`: `headerBg`,
   `headerFg`, `altRowBg`, `fontSize`, `border`, `headerHeight`,
   `rowHeight`); `colWidths` (inches per column, as `state` reports them;
@@ -809,8 +815,9 @@ then one shape up/down) and -- except connectors -- a
   element: `{"el": "Box", "side": "right"}` (`el` a name or a group
   child's path, `side` `top`, `right`, `bottom`, `left` or `auto` -- the
   default: the side facing the other end); `route` (`straight` -- the
-  default --, `elbow`, `curved`); `color`, `widthPt`, `dash` (as on a
-  textbox), `startArrow`/`endArrow` (`none`, `arrow`, `triangle`,
+  default --, `elbow`, `curved`); `color` (solid or a gradient along the
+  line), `widthPt`, `dash` (as on a
+  textbox), `style` (`heading-rule` or `plain`), `startArrow`/`endArrow` (`none`, `arrow`, `triangle`,
   `stealth`, `diamond`, `oval`) at the `from`/`to` end. A glued end
   attaches to the element's connection site of that side (`a:stCxn`/
   `a:endCxn`, as PowerPoint glues): pptc glues to rectangles (`rect`,
@@ -900,6 +907,49 @@ slide edge (full-bleed). A textbox counts by its box: its edge on the
 guide is enough -- give it `margin: [0, t, 0, b]` when its text must start
 flush with the guide. Decks without guides never warn.
 
+**Design fields and styles.** Free elements take what makes a slide look
+designed rather than drawn, written as plain DrawingML (nothing is loaded
+at runtime) and in the template's theme colours wherever a colour is
+given as a slot:
+
+- `fill` (textbox, shape) and `border` (textbox, shape; a connector's
+  `color`) take a gradient `{"gradient": {"stops": [{"color", "pos",
+  "transparency"}], "type": "linear"|"radial", "angle"}}` in place of a
+  colour -- the form of a slide background, plus a transparency per stop
+  (a glass look, a line fading out, a dark overlay over a photo); a
+  gradient fill takes no `transparency` beside it (`E_SCHEMA`). Text on a
+  gradient without a color of its own contrasts with the stops' mean.
+- `shadow` (textbox, shape, image): `"soft"` (6 pt blur, 3 pt down right,
+  the theme's `dk1` at 60 % transparency) or `{blurPt, distPt, angle,
+  color, transparency}` (the ones not given as soft; `angle` in degrees,
+  the direction it falls).
+- `glow` (textbox, shape, image): `{color, sizePt, transparency}` (default
+  the theme's `accent1`, 8 pt, 60 %).
+- `radius` (shape): the corner radius of `roundRect`, `round1Rect`,
+  `round2SameRect` or `snip1Rect` in inches -- the same on every size of
+  shape -- or `"full"` (a pill); another shape: `E_SCHEMA`.
+- `gradient` on a run or paragraph: the text filled with a gradient (in
+  place of `color`), in text boxes, shapes, placeholders, table cells and
+  notes alike.
+
+`style` names a design style built from these fields and the theme colours
+only, so it follows every template (the fields given beside it win):
+
+| Style | Elements | Fields |
+|---|---|---|
+| `card` | textbox, shape | gradient `accent1` → `accent2` at 45°, soft shadow, on a rounded shape a 0.08" radius |
+| `pill` | rounded shape | gradient `accent1` → `accent2` left to right, `radius: "full"`, no shadow |
+| `glass` | textbox, shape | `tx1` at 80 % → 95 % transparency top to bottom, a 0.75 pt `tx1` hairline fading out, no shadow -- on light and dark templates alike (a slide with its own dark background in a light template: give `lt1` stops) |
+| `heading-rule` | line (`shape: "line"`), connector | a 2 pt gradient `accent1` → `accent2` left to right |
+| `plain` | textbox, shape, connector | none (a shape without the deck's default style) |
+
+A style that does not fit the element fails with `E_SCHEMA`. The custom
+document property `pptcDesignStyle` (`meta.props`: `card`, `glass` or
+`plain`) is the deck's default style: every new shape without a `style`
+of its own -- not a line, not a textbox -- takes it; elements already on
+the slides keep theirs. `state --level full` reads the fields back in the
+form the ops take (colours as RRGGBB), a style as the fields it wrote.
+
 ### `el.set` fields
 
 `el.set` changes an element in place -- a top-level element by `name`,
@@ -912,9 +962,11 @@ and needs at least one field; each is checked against the element's type
 |---|---|---|
 | `text` | placeholder, textbox, shape | new rich text in the first paragraph's and run's format (alignment, bullets, font, size, color, language): a paragraph or run that sets fields of its own changes only those |
 | `frame` | every element (rotation: not table/chart) | `{x, y, w, h, rotation}` -- the given keys move, resize or rotate it, the others stay (`w` or `h` 0 only on a line or connector: a horizontal or vertical one -- not both, a line keeps a length: `E_SCHEMA`); a placeholder that inherits its frame gets the layout's frame written into the slide; a group keeps its children's coordinates (they scale with it); a group's child takes its frame on the slide (as `state` reports it) -- converted into its group's coordinates, the group fitted to its children again as PowerPoint does; not inside a rotated or mirrored group (`E_SCHEMA`); a table's columns and rows scale to the new size (with `addRows`/`addCols`/`removeRows`/`removeCols` in the same op: after them -- the table takes the size given, its new rows and columns scaled with it); the connectors glued to the element are routed anew; a glued connector takes none (`E_SCHEMA`) |
-| `fill` | placeholder, textbox, shape | solid fill; keeps the element's transparency and its text color -- give `fontColor` with a fill the text must contrast with |
+| `fill` | placeholder, textbox, shape | a solid fill -- keeps the element's transparency -- or a gradient `{gradient}`; the text keeps its color -- give `fontColor` with a fill the text must contrast with |
 | `transparency` | placeholder, textbox, shape | transparency of the solid fill in percent (`0` opaque - `100` invisible): of the new `fill`, else of the element's own (one without a solid fill of its own needs `fill`: `E_SCHEMA`) |
-| `border`, `borderPt` | placeholder, textbox, shape, picture, connector | outline color and width in pt |
+| `border`, `borderPt` | placeholder, textbox, shape, picture, connector | outline color (solid or a gradient) and width in pt |
+| `shadow`, `glow` | placeholder, textbox, shape, picture | as on `el.add`; `"none"` removes one (an empty effect list stays, so no theme effect shows either) |
+| `radius` | shape (rounded: `roundRect`, `round1Rect`, `round2SameRect`, `snip1Rect`) | the corner radius in inches or `full`, from the shape's frame as it is then (a later frame change keeps the ratio, as in PowerPoint: give `radius` again); another shape: `E_SCHEMA` |
 | `dash` | placeholder, textbox, shape, picture, connector | the outline's dash style (`solid`, `dash`, `dot`, `dashDot`, `longDash`, `longDashDot`, `longDashDotDot`, `sysDash`, `sysDot`, `sysDashDot`, `sysDashDotDot`) |
 | `fontColor` | placeholder, textbox, shape | color of every run |
 | `altText`, `title` | every element | alt text (`cNvPr@descr`) and title; `""` removes them |
@@ -926,7 +978,7 @@ and needs at least one field; each is checked against the element's type
 | `removeRows` | table | `[indices]` -- rows taken out; a row of a vertical merge fails; removing row 0 of a table with a header row leaves it without one |
 | `addCols` | table | `{at?, cols}` or `{at?, count}` -- columns inserted at `at` (default: appended): `cols` one array per new column with one value per row, header row first, `count` empty columns; each takes the format of its left neighbour (the first column at 0) and its width, the frame widens (checked like a moved element; past the slide's edge: `W_OFF_SLIDE`); not inside a horizontal merge |
 | `removeCols` | table | `[indices]` -- columns taken out, the frame narrows by their width; a column of a horizontal merge fails, a table keeps one column |
-| `style` | table | the table style (as on `el.add`): the cells' own fills (a picture fill stays), borders, text colours and bold go, so the style shows |
+| `style` | table, textbox, shape, connector | a table: the table style (as on `el.add`): the cells' own fills (a picture fill stays), borders, text colours and bold go, so the style shows. A textbox, shape or connector: a design style (as on `el.add`, checked against the element) -- its fields replace the element's, the fields the op gives beside it win; the text keeps its color (give `fontColor`) |
 | `banding` | table | `{firstRow, lastRow, firstCol, lastCol, bandRow, bandCol}` -- the given style options change, the others stay; `firstRow: false` lets `addRows` insert at 0 |
 | `data` | chart | new data in the `el.add` chart vocabulary: `{categories, series: [{name, values, type, axis}]}`, scatter/bubble `{series: [{name, x, y, size}]}` (`x` shared by every series) -- without `categories` a category chart keeps its own; `null` is an empty point; a series' `type`/`axis` moves it (combination charts); see below |
 | `zOrder` | every element | stacking order: `front`/`back` to the top/bottom of the slide's shapes, `forward`/`backward` one shape up/down; the moves follow the op order, after the elements the document adds are placed; a group's child moves within its group |

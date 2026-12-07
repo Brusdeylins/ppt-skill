@@ -29,6 +29,7 @@ import { readTransition } from "./transition.js"
 import { commentAuthors, readComments } from "./comments.js"
 import { smartArtLayout, smartArtNodes } from "./smartart.js"
 import { readBackground } from "./background.js"
+import { radiusOf, readEffects, readGradient } from "./effects.js"
 import { focusOf } from "./image-size.js"
 import { textLayoutOf } from "./text.js"
 import type {
@@ -637,6 +638,23 @@ const colorOf = (el: Element | null, colors: Record<string, string>): string | u
     return scheme === null || base === undefined ? undefined : modifiedColor(base, scheme)
 }
 
+/**  the outline of shape properties: its colour (solid or a gradient)
+     and width  */
+const outlineOf = (spPr: Element | null, colors: Record<string, string>): Pick<ShapeInfo, "border" | "borderPt"> => {
+    const out: Pick<ShapeInfo, "border" | "borderPt"> = {}
+    const ln = childOf(spPr, ["a:ln"])
+    const border = colorOf(childOf(ln, ["a:solidFill"]), colors)
+    if (border !== undefined)
+        out.border = border
+    const gradient = childOf(ln, ["a:gradFill"])
+    if (gradient !== null)
+        out.border = { gradient: readGradient(gradient, (el) => colorOf(el, colors)) }
+    const lnW = ln?.getAttribute("w")
+    if (lnW !== null && lnW !== undefined && lnW !== "")
+        out.borderPt = Math.round((Number(lnW) / 12700) * 100) / 100
+    return out
+}
+
 /**  autoshape style of a `p:sp` (preset, fill, border, first-run font),
      theme colors resolved -- the read mirror of el.add's shape vocabulary  */
 const shapeStyle = (sp: Element, colors: Record<string, string>): Partial<ShapeInfo> => {
@@ -649,16 +667,18 @@ const shapeStyle = (sp: Element, colors: Record<string, string>): Partial<ShapeI
     const fill = colorOf(solid, colors)
     if (fill !== undefined)
         out.fill = fill
+    const gradient = childOf(spPr, ["a:gradFill"])
+    if (gradient !== null)
+        out.fill = { gradient: readGradient(gradient, (el) => colorOf(el, colors)) }
     const alpha = Number(solid === null ? NaN : firstElement(solid, "a:alpha")?.getAttribute("val") ?? NaN)
     if (Number.isFinite(alpha) && alpha < 100000)
         out.transparency = Math.round((100000 - alpha) / 10) / 100
-    const ln = childOf(spPr, ["a:ln"])
-    const border = colorOf(childOf(ln, ["a:solidFill"]), colors)
-    if (border !== undefined)
-        out.border = border
-    const lnW = ln?.getAttribute("w")
-    if (lnW !== null && lnW !== undefined && lnW !== "")
-        out.borderPt = Math.round((Number(lnW) / 12700) * 100) / 100
+    Object.assign(out, outlineOf(spPr, colors))
+    const ext = childOf(childOf(spPr, ["a:xfrm"]), ["a:ext"])
+    const radius = ext === null ? null
+        : radiusOf(spPr, Math.min(Number(ext.getAttribute("cx") ?? "0"), Number(ext.getAttribute("cy") ?? "0")))
+    if (radius !== null)
+        out.radius = radius
     const rPr = firstElement(sp, "a:rPr")
     const sz = rPr?.getAttribute("sz")
     if (sz !== null && sz !== undefined)
@@ -771,6 +791,9 @@ const runStyle = (r: Element, colors: Record<string, string>, linkOf: LinkOf): R
     const color = colorOf(childOf(rPr, ["a:solidFill"]), colors)
     if (color !== undefined)
         out.color = color
+    const gradient = childOf(rPr, ["a:gradFill"])
+    if (gradient !== null)
+        out.gradient = readGradient(gradient, (el) => colorOf(el, colors))
     const highlight = colorOf(childOf(rPr, ["a:highlight"]), colors)
     if (highlight !== undefined)
         out.highlight = highlight
@@ -882,7 +905,8 @@ const richParagraphs = (txBody: Element, colors: Record<string, string>, linkOf:
         const runs = paragraphRuns(p, colors, linkOf, lang)
         if (runs.some((rn) => rn.font !== undefined || rn.bold === true || rn.italic === true || rn.underline === true
             || rn.strike === true || rn.superscript === true || rn.subscript === true || rn.highlight !== undefined
-            || rn.hyperlink !== undefined || rn.lang !== undefined || rn.charSpacing !== undefined || rn.caps !== undefined))
+            || rn.hyperlink !== undefined || rn.lang !== undefined || rn.charSpacing !== undefined || rn.caps !== undefined
+            || rn.gradient !== undefined))
             formatted = true
         const para: ParaInfo = { runs }
         const pPr = firstElement(p, "a:pPr")
@@ -1042,6 +1066,12 @@ export const readDeckState = async (archive: DeckArchive): Promise<DeckState> =>
                 shape.hyperlink = hyperlink
             if (node.nodeName === "p:sp")
                 Object.assign(shape, shapeStyle(node, colors))
+            /*  a connector's gradient line (el.add `color`)  */
+            const line = node.nodeName === "p:cxnSp" ? outlineOf(childOf(node, ["p:spPr"]), colors).border : undefined
+            if (typeof line === "object")
+                shape.border = line
+            if (node.nodeName === "p:sp" || node.nodeName === "p:pic")
+                Object.assign(shape, readEffects(childOf(node, ["p:spPr"]), (el) => colorOf(el, colors)))
             /*  the size and alignment the text box estimate takes  */
             const layout = node.nodeName === "p:sp" ? textLayoutOf(node) : null
             if (layout !== null)

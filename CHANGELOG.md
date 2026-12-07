@@ -1,5 +1,63 @@
 # Changelog
 
+## 1.4.0
+
+- **Design fields.** Free elements take what makes a slide look designed
+  rather than drawn, as plain DrawingML (nothing loaded at runtime):
+  `fill` and `border` of a textbox or shape -- and a connector's `color`
+  -- also take a gradient `{gradient: {stops: [{color, pos,
+  transparency}], type: linear|radial, angle}}` (the form of a slide
+  background, plus a transparency per stop: glass looks, lines fading
+  out, dark overlays over photos); `shadow` (`"soft"`: 6 pt blur, 3 pt
+  down right, the theme's `dk1` at 60 % -- or `{blurPt, distPt, angle,
+  color, transparency}`) and `glow` (`{color, sizePt, transparency}`,
+  default the theme's `accent1`) on textboxes, shapes and pictures;
+  `radius` -- a fixed corner radius in inches, or `"full"` -- on
+  `roundRect`, `round1Rect`, `round2SameRect` and `snip1Rect` (a
+  `round2SameRect` gets its second adjust value beside the corner's:
+  PowerPoint repairs one without it); a run's
+  or paragraph's `gradient` fills its text (titles, key figures), in
+  boxes, placeholders, table cells and notes alike. Text without a colour
+  on a gradient fill contrasts with the stops' mean. A gradient fill takes
+  no `transparency` beside it, a radius on another shape and a text
+  `color` beside a `gradient` fail -- `E_SCHEMA`.
+- **Design styles.** `style` on a textbox, shape or connector names a
+  look built from the template's theme colours only, so it follows every
+  template: `card` (gradient `accent1` → `accent2`, soft shadow, a 0.08"
+  radius on a rounded shape), `pill` (a rounded shape fully rounded,
+  gradient left to right, no shadow), `glass` (`tx1` nearly transparent,
+  fading, a 0.75 pt hairline, no shadow -- light and dark templates
+  alike), `heading-rule` (a
+  line or connector: a 2 pt gradient), `plain`. The fields given beside a
+  style win; a style that does not fit the element fails with `E_SCHEMA`.
+  The custom property `pptcDesignStyle` (`card`, `glass` or `plain`, via
+  `meta.props`) is the deck's default: every new shape without a style of
+  its own takes it (not lines, not textboxes; existing elements keep
+  theirs).
+- **el.set** takes the design fields on existing elements -- `fill` and
+  `border` gradients, `shadow` and `glow` (`"none"` removes one), `radius`
+  -- and `style` on a textbox, shape or connector (its fields replace the
+  element's, the fields given beside it win; on a table `style` stays its
+  table style), on planned elements and in `slide.morph` changes alike.
+- **state** reads the design fields back in the form the ops take: a
+  gradient `fill`/`border` (also a connector's line), `shadow`, `glow`, a
+  rounded shape's `radius`, a run's `gradient`; a slide background's
+  stops with their `transparency`.
+- **The skill designs.** New reference `design-craft.md`: the tools, how
+  to choose the deck style, the rules of colour (template slots only,
+  60-30-10, at most three colours per slide, fixed colour meaning with a
+  second cue, contrast), shape and depth (one radius, shadows only on
+  raised elements, hairlines over frames), typography, layout (grid,
+  proximity, white space, one focal point), imagery (one image style, text
+  on photos over a dark gradient overlay) and recipes (heading rule, tile
+  grid, roadmap pills, matrix, photo with a message, focus, key figure).
+  `SKILL.md` gives every free element a style, recommends the deck's
+  design style at setup and stores it as `pptcDesignStyle`;
+  `ppt-prepare` plans it in the plan header.
+- Without the new fields pptc writes exactly what 1.3 wrote (the 1.0.11,
+  1.2 and 1.3 goldens are unchanged); a new golden pins the design
+  fields and styles.
+
 ## 1.3.0
 
 - **Native animations.** `anim.add` appends one effect to a slide's

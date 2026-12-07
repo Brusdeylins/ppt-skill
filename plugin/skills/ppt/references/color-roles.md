@@ -46,3 +46,6 @@ Usage rules
     stays faint or absent. Pair a dark backdrop with light overlay text,
     a light backdrop with dark overlay text -- see
     `prompt-formula.md` → "Background image vs. negative space".
+-   Free elements (boxes, bars, lines) follow the same slots through
+    pptc's design styles and gradients -- the rules of colour count,
+    meaning and contrast for them are in `design-craft.md`.

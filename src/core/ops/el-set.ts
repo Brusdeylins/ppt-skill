@@ -18,7 +18,9 @@
 
 import { PptcError } from "../../infra/errors.js"
 import type { ElSetOp } from "../../schema/ops.js"
-import { focusPoint, type ElementSpec, type Paragraph, type RichText } from "../../schema/payloads.js"
+import { DESIGN_STYLES, ROUNDED_SHAPES, focusPoint, type DesignStyle, type ElementSpec, type Paragraph,
+    type RichText } from "../../schema/payloads.js"
+import { designFields, designTarget, isDesignStyle } from "../styles.js"
 import type { DeckTableStyle } from "../table-styles.js"
 import type { Frame, ShapeInfo } from "../model.js"
 import { lintElementOverlap, lintFontSize, lintSlideBounds, richTextSizes, richTextToPlain } from "../lint.js"
@@ -46,6 +48,9 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     border: [ "placeholder", "textbox", "shape", "picture", "connector" ],
     borderPt: [ "placeholder", "textbox", "shape", "picture", "connector" ],
     dash: [ "placeholder", "textbox", "shape", "picture", "connector" ],
+    shadow: [ "placeholder", "textbox", "shape", "picture" ],
+    glow: [ "placeholder", "textbox", "shape", "picture" ],
+    radius: [ "shape" ],
     fontColor: [ "placeholder", "textbox", "shape" ],
     altText: ALL,
     title: ALL,
@@ -56,7 +61,7 @@ const EXISTING_TYPES: Record<keyof ElementPatch, EditType[]> = {
     removeRows: [ "table" ],
     addCols: [ "table" ],
     removeCols: [ "table" ],
-    style: [ "table" ],
+    style: [ "table", "textbox", "shape", "connector" ],
     banding: [ "table" ],
     data: [ "chart" ],
     zOrder: ALL,
@@ -75,6 +80,9 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     border: [ "textbox", "shape", "connector" ],
     borderPt: [ "textbox", "shape", "connector" ],
     dash: [ "textbox", "shape", "connector" ],
+    shadow: [ "textbox", "shape", "image" ],
+    glow: [ "textbox", "shape", "image" ],
+    radius: [ "shape" ],
     fontColor: [ "textbox", "shape" ],
     altText: [ "textbox", "shape", "table", "chart", "image", "connector" ],
     title: [ "textbox", "shape", "table", "chart", "image", "connector" ],
@@ -85,7 +93,7 @@ const PLANNED_TYPES: Record<keyof ElementPatch, ElementSpec["type"][]> = {
     removeRows: [ "table" ],
     addCols: [ "table" ],
     removeCols: [ "table" ],
-    style: [ "table" ],
+    style: [ "table", "textbox", "shape", "connector" ],
     banding: [ "table" ],
     data: [ "chart" ],
     zOrder: [ "textbox", "shape", "table", "chart", "image", "connector" ],
@@ -118,9 +126,32 @@ const colored = (text: RichText, color: string): RichText =>
         ? text.split("\n").map((line) => ({ text: line, color }))
         : text.map((p): Paragraph => p.runs === undefined ? { ...p, color } : { ...p, runs: p.runs.map((r) => ({ ...r, color })) })
 
+/**  a design style's name checked: a textbox, shape or connector takes
+     one of DESIGN_STYLES  */
+const designStyleOf = (name: string, style: string): DesignStyle => {
+    if (!isDesignStyle(style))
+        throw new PptcError("E_SCHEMA", `element '${name}': '${style}' is no design style -- one of ${DESIGN_STYLES.join(", ")} `
+            + "(a table style is for tables)")
+    return style
+}
+
 /**  patch the spec of an element planned earlier in the same document  */
 const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: DeckTableStyle[]): void => {
     checkFields(name, spec.type, fieldsOf(set), PLANNED_TYPES)
+    /*  a design style restyles the element: its fields replace the
+        element's, the fields the op gives win (they follow)  */
+    const target = designTarget(spec)
+    if (set.style !== undefined && spec.type !== "table" && target !== null) {
+        const fields = designFields(designStyleOf(name, set.style), target, name)
+        const own = spec as Record<string, unknown>
+        for (const [ key, value ] of Object.entries(fields))
+            if (spec.type === "connector" && (key === "border" || key === "borderPt"))
+                own[key === "border" ? "color" : "widthPt"] = value
+            else if (spec.type !== "connector" && (key !== "radius" || spec.type === "shape"))
+                own[key] = value
+        if (typeof own.fill === "object" && fields.fill !== undefined)
+            delete own.transparency
+    }
     if (set.frame?.w === 0 || set.frame?.h === 0)
         throw new PptcError("E_SCHEMA", `element '${name}' is a ${spec.type} -- a zero 'w' or 'h' `
             + "applies to existing lines and connectors only")
@@ -143,12 +174,26 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
         case "shape":
             if (set.text !== undefined)
                 spec.text = set.text
-            if (set.fill !== undefined)
+            if (set.fill !== undefined) {
                 spec.fill = set.fill
+                if (typeof set.fill !== "string")
+                    delete spec.transparency
+            }
             if (set.transparency !== undefined) {
-                if (spec.fill === undefined)
-                    throw new PptcError("E_SCHEMA", `element '${name}' has no fill -- give 'fill' with 'transparency'`)
+                if (typeof spec.fill !== "string")
+                    throw new PptcError("E_SCHEMA", `element '${name}' has no solid fill -- give 'fill' with 'transparency' `
+                        + "(a gradient's stops take their own)")
                 spec.transparency = set.transparency
+            }
+            if (set.shadow !== undefined)
+                spec.shadow = set.shadow
+            if (set.glow !== undefined)
+                spec.glow = set.glow
+            if (set.radius !== undefined && spec.type === "shape") {
+                if (!(ROUNDED_SHAPES as readonly string[]).includes(spec.shape))
+                    throw new PptcError("E_SCHEMA", `element '${name}' is a ${spec.shape} -- 'radius' needs a rounded shape `
+                        + `(${ROUNDED_SHAPES.join(", ")})`)
+                spec.radius = set.radius
             }
             if (set.border !== undefined)
                 spec.border = set.border
@@ -177,6 +222,10 @@ const patchSpec = (spec: ElementSpec, set: ElementPatch, name: string, styles: D
                 spec.dash = set.dash
             break
         case "image":
+            if (set.shadow !== undefined)
+                spec.shadow = set.shadow
+            if (set.glow !== undefined)
+                spec.glow = set.glow
             if (set.image !== undefined)
                 spec.path = set.image
             /*  a focus: the image covers the frame, cut at it  */
@@ -309,6 +358,21 @@ export const elSet: OpHandler<ElSetOp> = {
             throw new PptcError("E_SCHEMA",
                 `element '${label}' is an empty picture placeholder -- fill it with slide.fill 'image'`)
         checkFields(label, type, fieldsOf(set), EXISTING_TYPES)
+        if (set.radius !== undefined && !(ROUNDED_SHAPES as readonly string[]).includes(target.shape ?? ""))
+            throw new PptcError("E_SCHEMA", `element '${label}' is a ${target.shape ?? "shape"} -- 'radius' needs a rounded shape `
+                + `(${ROUNDED_SHAPES.join(", ")})`)
+        if (typeof set.fill === "object" && set.transparency !== undefined)
+            throw new PptcError("E_SCHEMA", `element '${label}': 'transparency' needs a solid 'fill' (a gradient's stops take their own)`)
+        /*  a design style becomes the fields it stands for, the fields the
+            op gives win  */
+        if (set.style !== undefined && type !== "table") {
+            const shape = type === "connector" ? "line" : target.shape ?? "rect"
+            const fields = designFields(designStyleOf(label, set.style), type === "connector" ? "line"
+                : (ROUNDED_SHAPES as readonly string[]).includes(shape) ? "rounded" : "box", label)
+            for (const [ key, value ] of Object.entries(fields))
+                (set as Record<string, unknown>)[key] ??= value
+            delete set.style
+        }
         if (set.frame?.rotation !== undefined && [ "table", "chart", "other" ].includes(type))
             throw new PptcError("E_SCHEMA", `element '${label}' is a ${type} -- it cannot be rotated`)
         /*  only a line or connector may be flat (a horizontal or vertical one)  */
@@ -368,8 +432,8 @@ export const elSet: OpHandler<ElSetOp> = {
         }
         /*  a transparency applies to a solid fill: the new one, one an
             earlier el.set gave, or the element's own  */
-        if (set.transparency !== undefined && set.fill === undefined && target.fill === undefined
-            && !entry.edits.some((e) => e.name === key && e.set.fill !== undefined))
+        const lastFill = entry.edits.findLast((e) => e.name === key && e.set.fill !== undefined)?.set.fill ?? target.fill
+        if (set.transparency !== undefined && set.fill === undefined && typeof lastFill !== "string")
             throw new PptcError("E_SCHEMA", `element '${label}' has no solid fill of its own -- `
                 + "give 'fill' with 'transparency'")
         if (type === "table") {

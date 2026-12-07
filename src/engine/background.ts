@@ -15,6 +15,7 @@ import type { Document, Element } from "@xmldom/xmldom"
 import type { BackgroundInfo } from "../core/model.js"
 import type { PlannedBackground } from "../core/ops/registry.js"
 import type { SrcRect } from "./image-size.js"
+import { gradientFill, readGradient } from "./effects.js"
 import { NS_A, NS_P, NS_R, childOf, childrenOf, colorElement, firstElement, relRefs } from "./xml.js"
 
 /**  a new element of a namespace with attributes  */
@@ -32,25 +33,8 @@ const fillOf = (doc: Document, bg: Exclude<PlannedBackground, { kind: "layout" }
         fill.appendChild(colorElement(doc, bg.color))
         return fill
     }
-    if (bg.kind === "gradient") {
-        const fill = make(doc, NS_A, "a:gradFill", { flip: "none", rotWithShape: "1" })
-        const list = make(doc, NS_A, "a:gsLst")
-        for (const stop of bg.stops) {
-            const gs = make(doc, NS_A, "a:gs", { pos: String(Math.round(stop.pos * 1000)) })
-            gs.appendChild(colorElement(doc, stop.color))
-            list.appendChild(gs)
-        }
-        fill.appendChild(list)
-        if (bg.type === "radial") {
-            const shade = make(doc, NS_A, "a:path", { path: "circle" })
-            shade.appendChild(make(doc, NS_A, "a:fillToRect", { l: "50000", t: "50000", r: "50000", b: "50000" }))
-            fill.appendChild(shade)
-        }
-        else
-            fill.appendChild(make(doc, NS_A, "a:lin", { ang: String(Math.round(bg.angle * 60000)), scaled: "0" }))
-        fill.appendChild(make(doc, NS_A, "a:tileRect"))
-        return fill
-    }
+    if (bg.kind === "gradient")
+        return gradientFill(doc, { stops: bg.stops, type: bg.type, angle: bg.angle })
     const fill = make(doc, NS_A, "a:blipFill", { dpi: "0", rotWithShape: "1" })
     const blip = make(doc, NS_A, "a:blip")
     blip.setAttributeNS(NS_R, "r:embed", rid ?? "")
@@ -132,13 +116,8 @@ export const readBackground = (slide: Document, colorOf: (el: Element | null) =>
         const color = colorOf(fill)
         return color === undefined ? { other: "solidFill" } : { color }
     }
-    if (fill?.nodeName === "a:gradFill") {
-        const stops = childrenOf(childOf(fill, [ "a:gsLst" ]), [ "a:gs" ]).map((gs) => ({ color: colorOf(gs) ?? "000000",
-            pos: Math.round(percent(gs, "pos") * 100) / 100 }))
-        const radial = childOf(fill, [ "a:path" ]) !== null
-        const angle = Math.round(Number(childOf(fill, [ "a:lin" ])?.getAttribute("ang") ?? "0") / 600) / 100
-        return { gradient: { stops, ...radial ? { type: "radial" as const } : angle !== 90 && { angle } } }
-    }
+    if (fill?.nodeName === "a:gradFill")
+        return { gradient: readGradient(fill, colorOf) }
     if (fill?.nodeName === "a:blipFill") {
         const rid = childOf(fill, [ "a:blip" ])?.getAttributeNS(NS_R, "embed") ?? ""
         const image = imageOf(rid)

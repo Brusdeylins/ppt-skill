@@ -20,6 +20,7 @@ import { inchToEmu } from "../../core/model.js"
 import { elementKey, keyPath, type PlannedEdit, type PlannedReplace } from "../../core/ops/registry.js"
 import { focusPoint, type RichText, type SchemeColor } from "../../schema/payloads.js"
 import { contrastSlot, ooxmlDash } from "../elements.js"
+import { setEffects, setLineFill, setRadius, setShapeFill } from "../effects.js"
 import { digestBytes } from "../guard.js"
 import { fitImage, imageSize, type ImageFit, type ImageSize, type SrcRect } from "../image-size.js"
 import { REL } from "../parts.js"
@@ -690,13 +691,20 @@ export const applyEdit = async (pkg: Package, slidePart: string, rels: Document,
         /*  a new fill keeps the element's transparency  */
         const alpha = childrenOf(color(), [ "a:alpha" ])[0]?.getAttribute("val") ?? null
         if (props !== null && set.fill !== undefined)
-            setSolidFill(props, set.fill, [ "a:ln", "a:effectLst", "a:effectDag", "a:scene3d", "a:sp3d", "a:extLst" ])
+            setShapeFill(props, set.fill)
         const transparency = set.transparency ?? (alpha === null ? 0 : (100000 - Number(alpha)) / 1000)
-        setAlpha(color(), transparency)
+        if (typeof set.fill !== "object")
+            setAlpha(color(), transparency)
     }
     if (set.border !== undefined)
-        setSolidFill(outlineOf(shape), set.border, [ "a:prstDash", "a:custDash", "a:round", "a:bevel", "a:miter",
-            "a:headEnd", "a:tailEnd", "a:extLst" ])
+        setLineFill(outlineOf(shape), set.border)
+    const props = shapeProps(shape)
+    if (props !== null && (set.shadow !== undefined || set.glow !== undefined))
+        setEffects(props, set.shadow, set.glow)
+    if (props !== null && set.radius !== undefined) {
+        const box = boxOf(transformOf(shape))
+        setRadius(props, set.radius, box === null ? 0 : Math.min(box.w, box.h))
+    }
     if (set.borderPt !== undefined)
         outlineOf(shape).setAttribute("w", String(Math.round(set.borderPt * 12700)))
     if (set.dash !== undefined) {

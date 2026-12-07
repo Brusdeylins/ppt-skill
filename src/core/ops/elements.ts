@@ -9,6 +9,7 @@
 **  shared element lookup and overlap obstacles (el.set: core/ops/el-set).
 */
 
+import { applyDesign, deckDesignStyle } from "../styles.js"
 import { PptcError } from "../../infra/errors.js"
 import type { Op } from "../../schema/ops.js"
 import type { ElementSpec, RichText } from "../../schema/payloads.js"
@@ -627,6 +628,12 @@ export const elAdd: OpHandler<Extract<Op, { op: "el.add" }>> = {
         for (const spec of op.elements) {
             const frame = specFrame(spec)
             const name = spec.name ?? spec.type
+            /*  a design style becomes the fields it stands for; a new
+                shape without one takes the deck's default style  */
+            const style = "style" in spec && spec.type !== "table" ? spec.style
+                : spec.type === "shape" && spec.shape !== "line" && !name.startsWith(PROMPT_BOX_PREFIX)
+                    ? deckDesignStyle(ctx.plan.customProps, ctx.deck.customProps) : undefined
+            applyDesign(spec, style, name)
             if (spec.type === "table") {
                 checkTable(spec, name)
                 if (spec.style !== undefined)

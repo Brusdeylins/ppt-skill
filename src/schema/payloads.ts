@@ -188,6 +188,120 @@ export const HyperlinkSchema = z.string()
     /*  a URL is written into the relationships; a slide link only selects  */
     .superRefine((v, ctx) => xmlChars(v.startsWith("slide:"))(v, ctx))
 
+/**  Transparency of a solid fill in percent: 0 opaque, 100 invisible
+     (written as the color's `a:alpha`).  */
+export const TransparencySchema = z.number().min(0).max(100)
+
+/**  One colour stop of a gradient: its colour, its position in percent
+     along the gradient (default: evenly spaced) and its transparency in
+     percent (default: opaque).  */
+export const GradientStopSchema = z.object({
+    color: ColorSchema,
+    pos: z.number().min(0).max(100).optional(),
+    transparency: TransparencySchema.optional()
+}).strict()
+
+/**  A gradient (`a:gradFill`): `stops` of two to ten colours, `type`
+     linear -- the default -- at an `angle` in degrees (90: top to
+     bottom, 0: left to right) or radial from the centre.  */
+export const GradientSchema = z.object({
+    stops: z.array(GradientStopSchema).min(2).max(10),
+    type: z.enum([ "linear", "radial" ]).optional(),
+    angle: z.number().min(0).max(359.99).optional()
+}).strict().refine((g) => g.angle === undefined || g.type !== "radial", { message: "a radial gradient takes no 'angle'",
+    path: [ "angle" ] })
+    .refine((g) => {
+        const known = g.stops.flatMap((s) => s.pos === undefined ? [] : [ s.pos ])
+        return known.every((p, i) => i === 0 || (known[i - 1] as number) <= p)
+    }, { message: "the stops' positions rise along the gradient", path: [ "stops" ] })
+
+/**  a gradient  */
+export type Gradient = z.infer<typeof GradientSchema>
+
+/**
+ *  The stops of a gradient at their positions: the first at 0 and the
+ *  last at 100 unless given, a stop without a position spread evenly
+ *  between its neighbours.
+ *
+ *  @param stops - the stops as given
+ *  @returns the stops, each with its position in percent
+ */
+export const gradientStops = (stops: Gradient["stops"]): (Gradient["stops"][number] & { pos: number })[] => {
+    const pos = stops.map((s) => s.pos ?? null)
+    pos[0] ??= 0
+    pos[pos.length - 1] ??= 100
+    for (let i = 1; i < pos.length - 1; i++)
+        if (pos[i] === null) {
+            const next = pos.findIndex((p, k) => k > i && p !== null)
+            const a = pos[i - 1] as number
+            const b = pos[next] as number
+            pos[i] = Math.round((a + (b - a) / (next - i + 1)) * 100) / 100
+        }
+    return stops.map((s, i) => ({ ...s, pos: pos[i] as number }))
+}
+
+/**  A fill or line colour: a solid colour (hex or theme slot) or a
+     gradient (`{ gradient }`).  */
+export const FillSchema = z.union([ ColorSchema, z.object({ gradient: GradientSchema }).strict() ])
+
+/**  a fill or line colour  */
+export type Fill = z.infer<typeof FillSchema>
+
+/**  the solid colour of a fill, null for a gradient  */
+export const solidOf = (fill: Fill | undefined): string | null =>
+    typeof fill === "string" ? fill : null
+
+/**  A shadow behind an element (`a:outerShdw`): `soft` (6 pt blur, 3 pt
+     down right, the theme's `dk1` at 60 % transparency), `none` (an
+     el.set removes it), or its own `blurPt`, `distPt`, `angle` (degrees,
+     the direction it falls: 45 down right), `color` and `transparency`
+     -- the ones not given as `soft`.  */
+export const ShadowSchema = z.union([ z.enum([ "soft", "none" ]), z.object({
+    blurPt: z.number().min(0).max(100).optional(),
+    distPt: z.number().min(0).max(100).optional(),
+    angle: z.number().min(0).max(359.99).optional(),
+    color: ColorSchema.optional(),
+    transparency: TransparencySchema.optional()
+}).strict() ])
+
+/**  a shadow  */
+export type Shadow = z.infer<typeof ShadowSchema>
+
+/**  A glow around an element (`a:glow`): its `color` (default the
+     theme's `accent1`), `sizePt` (default 8) and `transparency` (default
+     60); `none` (an el.set removes it).  */
+export const GlowSchema = z.union([ z.literal("none"), z.object({
+    color: ColorSchema.optional(),
+    sizePt: z.number().positive().max(150).optional(),
+    transparency: TransparencySchema.optional()
+}).strict() ])
+
+/**  a glow  */
+export type Glow = z.infer<typeof GlowSchema>
+
+/**  The shapes whose corners take a `radius` (rounded, or snipped for
+     `snip1Rect`).  */
+export const ROUNDED_SHAPES = [ "roundRect", "round1Rect", "round2SameRect", "snip1Rect" ] as const
+
+/**  The corner radius of a rounded shape: inches -- the same on any size
+     of the shape --, or `full` (the short side's half: a pill).  */
+export const RadiusSchema = z.union([ z.number().min(0).max(50), z.literal("full") ])
+
+/**  The design styles of free elements, built from the template's theme
+     colours: `card` (gradient accent1 to accent2, rounded corners on a
+     rounded shape, soft shadow), `pill` (a rounded shape fully rounded,
+     gradient left to right), `glass` (the text colour, nearly
+     transparent, fading out; a hairline of it), `heading-rule` (a line
+     or connector: a 2 pt gradient accent1 to accent2), `plain` (none: no
+     deck default style).  */
+export const DESIGN_STYLES = [ "card", "pill", "glass", "heading-rule", "plain" ] as const
+
+/**  a design style  */
+export type DesignStyle = typeof DESIGN_STYLES[number]
+
+/**  The design style of a textbox, shape or connector.  */
+export const DesignStyleSchema = z.enum(DESIGN_STYLES)
+
 /**  Character-level formatting shared by paragraphs and runs.  */
 const fontProps = {
     bold: z.boolean().optional(),
@@ -199,6 +313,8 @@ const fontProps = {
     size: z.number().positive().optional(),
     font: XmlStringSchema.min(1).optional(),
     color: ColorSchema.optional(),
+    /**  the text filled with a gradient (in place of `color`)  */
+    gradient: GradientSchema.optional(),
     /**  text highlight (marker) color  */
     highlight: ColorSchema.optional(),
     /**  text language; a paragraph's applies to its runs  */
@@ -215,6 +331,13 @@ const fontProps = {
 const oneBaseline = (f: { superscript?: boolean | undefined, subscript?: boolean | undefined }): boolean =>
     f.superscript !== true || f.subscript !== true
 
+/**  a text colour and a text gradient exclude each other  */
+const oneTextFill = (f: { color?: string | undefined, gradient?: unknown }): boolean =>
+    f.color === undefined || f.gradient === undefined
+
+/**  the issue of a text colour with a text gradient  */
+const ONE_TEXT_FILL = { message: "text takes either 'color' or 'gradient' (not both)", path: [ "gradient" ] }
+
 /**  One tab stop of a paragraph: its position from the left edge of the
      box in inches and how text aligns at it.  */
 export const TabStopSchema = z.object({
@@ -227,7 +350,7 @@ export const RunSchema = z.object({
     text: TextStringSchema,
     hyperlink: HyperlinkSchema.optional(),
     ...fontProps
-}).strict().refine(oneBaseline, "a run is either 'superscript' or 'subscript' (not both)")
+}).strict().refine(oneBaseline, "a run is either 'superscript' or 'subscript' (not both)").refine(oneTextFill, ONE_TEXT_FILL)
 
 /**  One paragraph of rich text: plain `text` or formatted `runs`.  */
 export const ParagraphSchema = z.object({
@@ -256,7 +379,7 @@ export const ParagraphSchema = z.object({
     ...fontProps
 }).strict().refine((p) => (p.text !== undefined) !== (p.runs !== undefined),
     "a paragraph needs either 'text' or 'runs' (not both)")
-    .refine(oneBaseline, "a paragraph is either 'superscript' or 'subscript' (not both)")
+    .refine(oneBaseline, "a paragraph is either 'superscript' or 'subscript' (not both)").refine(oneTextFill, ONE_TEXT_FILL)
 
 /**  Rich text content: a single plain string or a list of paragraphs.  */
 export const RichTextSchema = z.union([TextStringSchema, z.array(ParagraphSchema).min(1)])
@@ -264,16 +387,14 @@ export const RichTextSchema = z.union([TextStringSchema, z.array(ParagraphSchema
 /**  Horizontal alignment of a table column or cell.  */
 export const CellAlignSchema = z.enum(["left", "center", "right"])
 
-/**  Transparency of a solid fill in percent: 0 opaque, 100 invisible
-     (written as the color's `a:alpha`).  */
-export const TransparencySchema = z.number().min(0).max(100)
+/**  a transparency needs a solid fill to apply to (a gradient's stops
+     carry their own)  */
+const fillForTransparency = (e: { fill?: Fill | undefined, transparency?: number | undefined }): boolean =>
+    e.transparency === undefined || typeof e.fill === "string"
 
-/**  a transparency needs a fill to apply to  */
-const fillForTransparency = (e: { fill?: string | undefined, transparency?: number | undefined }): boolean =>
-    e.transparency === undefined || e.fill !== undefined
-
-/**  the issue of a transparency without a fill  */
-const TRANSPARENCY_NEEDS_FILL = { message: "'transparency' needs a 'fill'", path: [ "transparency" ] }
+/**  the issue of a transparency without a solid fill  */
+const TRANSPARENCY_NEEDS_FILL = { message: "'transparency' needs a solid 'fill' (a gradient's stops take their own)",
+    path: [ "transparency" ] }
 
 /**  A styled table cell; `colspan`/`rowspan` merge it with its neighbours
      to the right / below, whose cells are then omitted from their rows
@@ -594,7 +715,7 @@ export const ConnectorEndSchema = z.union([
 export const ConnectorRouteSchema = z.enum([ "straight", "elbow", "curved" ])
 
 /**  a dash on a new element needs an outline to apply to  */
-const borderForDash = (e: { border?: string | undefined, dash?: string | undefined, shape?: string | undefined }): boolean =>
+const borderForDash = (e: { border?: Fill | undefined, dash?: string | undefined, shape?: string | undefined }): boolean =>
     e.dash === undefined || e.border !== undefined || e.shape === "line"
 
 /**  the issue of a dash without a border  */
@@ -624,6 +745,12 @@ const describedProps = {
      `forward` and `backward` one element up or down.  */
 export const ZOrderSchema = z.enum([ "front", "back", "forward", "backward" ])
 
+/**  Depth effects of a textbox, shape or picture: a shadow and a glow.  */
+const effectProps = {
+    shadow: ShadowSchema.optional(),
+    glow: GlowSchema.optional()
+}
+
 /**  The stacking order of a new element: placed in front, then moved.  */
 const orderedProps = {
     zOrder: ZOrderSchema.optional()
@@ -635,13 +762,18 @@ export const ElementSchema = z.discriminatedUnion("type", [
         type: z.literal("textbox"),
         frame: FrameSchema,
         text: RichTextSchema,
-        fill: ColorSchema.optional(),
-        /**  transparency of `fill` in percent (0-100)  */
+        /**  a solid colour or a gradient  */
+        fill: FillSchema.optional(),
+        /**  transparency of a solid `fill` in percent (0-100)  */
         transparency: TransparencySchema.optional(),
-        border: ColorSchema.optional(),
+        /**  outline: a solid colour or a gradient  */
+        border: FillSchema.optional(),
         borderPt: z.number().positive().optional(),
         /**  dash style of the border  */
         dash: DashSchema.optional(),
+        ...effectProps,
+        /**  design style: `card`, `glass` or `plain`  */
+        style: z.enum([ "card", "glass", "plain" ]).optional(),
         ...boxTextProps,
         /**  text language of the element (paragraphs and runs may override)  */
         lang: LangSchema.optional(),
@@ -688,13 +820,22 @@ export const ElementSchema = z.discriminatedUnion("type", [
         frame: FrameSchema,
         shape: ShapeTypeSchema,
         text: RichTextSchema.optional(),
-        fill: ColorSchema.optional(),
-        /**  transparency of `fill` in percent (0-100)  */
+        /**  a solid colour or a gradient  */
+        fill: FillSchema.optional(),
+        /**  transparency of a solid `fill` in percent (0-100)  */
         transparency: TransparencySchema.optional(),
-        border: ColorSchema.optional(),
+        /**  outline (of a `line`: its stroke): a solid colour or a gradient  */
+        border: FillSchema.optional(),
         borderPt: z.number().positive().optional(),
         /**  dash style of the border (of a `line`: its stroke)  */
         dash: DashSchema.optional(),
+        ...effectProps,
+        /**  corner radius of a rounded shape (roundRect, round1Rect,
+             round2SameRect, snip1Rect): inches or `full`  */
+        radius: RadiusSchema.optional(),
+        /**  design style: `card`, `pill` (a rounded shape), `glass`,
+             `heading-rule` (a `line`) or `plain`  */
+        style: DesignStyleSchema.optional(),
         fontColor: ColorSchema.optional(),
         fontSize: z.number().positive().optional(),
         ...boxTextProps,
@@ -706,7 +847,14 @@ export const ElementSchema = z.discriminatedUnion("type", [
         ...describedProps,
         ...orderedProps,
         name: XmlStringSchema.optional()
-    }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER),
+    }).strict().refine(fillForTransparency, TRANSPARENCY_NEEDS_FILL).refine(borderForDash, DASH_NEEDS_BORDER)
+        .refine((e) => e.radius === undefined || (ROUNDED_SHAPES as readonly string[]).includes(e.shape),
+            { message: `'radius' needs a rounded shape (${ROUNDED_SHAPES.join(", ")})`, path: [ "radius" ] })
+        .refine((e) => e.style !== "pill" || (ROUNDED_SHAPES as readonly string[]).includes(e.shape),
+            { message: `style 'pill' needs a rounded shape (${ROUNDED_SHAPES.join(", ")})`, path: [ "style" ] })
+        .refine((e) => (e.style === "heading-rule") === (e.shape === "line") || e.style === undefined || e.style === "plain",
+            { message: "style 'heading-rule' is for a 'line' (or a connector); a line takes 'heading-rule' or 'plain'",
+                path: [ "style" ] }),
     z.object({
         type: z.literal("image"),
         frame: FrameSchema,
@@ -720,6 +868,7 @@ export const ElementSchema = z.discriminatedUnion("type", [
         focus: FocusSchema.optional(),
         /**  click target of the picture (URL or slide link)  */
         hyperlink: HyperlinkSchema.optional(),
+        ...effectProps,
         ...describedProps,
         ...orderedProps,
         name: XmlStringSchema.optional()
@@ -732,12 +881,15 @@ export const ElementSchema = z.discriminatedUnion("type", [
         to: ConnectorEndSchema,
         /**  the path between the ends (default `straight`)  */
         route: ConnectorRouteSchema.optional(),
-        color: ColorSchema.optional(),
+        /**  a solid colour or a gradient along the line  */
+        color: FillSchema.optional(),
         widthPt: z.number().positive().optional(),
         dash: DashSchema.optional(),
         /**  decoration at the `from` / `to` end  */
         startArrow: ArrowSchema.optional(),
         endArrow: ArrowSchema.optional(),
+        /**  design style: `heading-rule` or `plain`  */
+        style: z.enum([ "heading-rule", "plain" ]).optional(),
         ...describedProps,
         ...orderedProps,
         name: XmlStringSchema.optional()
@@ -970,13 +1122,6 @@ export const TransitionSchema = z.union([ z.literal("none"), z.object({
     advance: TransitionAdvanceSchema.optional()
 }).strict() ])
 
-/**  One colour stop of a gradient: its colour and its position in
-     percent along the gradient (default: evenly spaced).  */
-export const GradientStopSchema = z.object({
-    color: ColorSchema,
-    pos: z.number().min(0).max(100).optional()
-}).strict()
-
 /**  A slide's own background (slide.add / slide.fill `background`): a
      solid `color`; a picture (`image`, `fit`: `crop` -- the default --
      covers the slide and cuts the overhang off at the `focus`, `stretch`
@@ -995,18 +1140,7 @@ export const BackgroundSchema = z.union([
         path: [ "focus" ] })
         .refine((b) => !/\.svg$/i.test(b.image), { message: "a background picture is a bitmap (PNG, JPEG, GIF, BMP, WebP) -- not an SVG",
             path: [ "image" ] }),
-    z.object({
-        gradient: z.object({
-            stops: z.array(GradientStopSchema).min(2).max(10),
-            type: z.enum([ "linear", "radial" ]).optional(),
-            angle: z.number().min(0).max(359.99).optional()
-        }).strict().refine((g) => g.angle === undefined || g.type !== "radial", { message: "a radial gradient takes no 'angle'",
-            path: [ "angle" ] })
-            .refine((g) => {
-                const known = g.stops.flatMap((s) => s.pos === undefined ? [] : [ s.pos ])
-                return known.every((p, i) => i === 0 || (known[i - 1] as number) <= p)
-            }, { message: "the stops' positions rise along the gradient", path: [ "stops" ] })
-    }).strict(),
+    z.object({ gradient: GradientSchema }).strict(),
     z.literal("layout")
 ])
 

@@ -34,7 +34,7 @@ import { verifyContent } from "../../src/engine/guard.js"
 import { PptcError } from "../../src/infra/errors.js"
 import { verifyFile } from "../../src/engine/verify.js"
 import { elements, firstElement, serializeElement } from "../../src/engine/xml.js"
-import type { AnimStepInfo, SlideAnimations } from "../../src/core/model.js"
+import type { AnimStepInfo, FillInfo, SlideAnimations } from "../../src/core/model.js"
 import { OPTS, apply, craftSlide, freshDeck, shapeNamed, slideDoc, stateOf } from "../util/elements.js"
 
 let deck: string
@@ -607,8 +607,8 @@ describe("anim.explain: sends, rings, dims, item effects, ease, curves", () => {
         frame: { x: 3.2, y: 2, w: 1.6, h: 0.3 }, text: "GET /", fill: "accent2" } ] }
 
     /**  the elements of a slide by name, the generated suffixes left out  */
-    const shapesOf = async (index: number): Promise<{ name: string, frame: { x: number, y: number } | null, border?: string,
-        borderPt?: number, fill?: string }[]> =>
+    const shapesOf = async (index: number): Promise<{ name: string, frame: { x: number, y: number } | null, border?: FillInfo,
+        borderPt?: number, fill?: FillInfo }[]> =>
         ((await stateOf(deck)).slides[index]?.shapes ?? []).map((sh) => ({ name: sh.name.replace(/-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/, ""),
             frame: sh.frame, ...sh.border !== undefined && { border: sh.border }, ...sh.borderPt !== undefined && { borderPt: sh.borderPt },
             ...sh.fill !== undefined && { fill: sh.fill } }))

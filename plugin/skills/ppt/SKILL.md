@@ -226,7 +226,8 @@ stop -- for aligned label/value lines, never several spaces) -- `bullet:
 true` is the placeholder's own bullet where its level shows one,
 elsewhere (subtitle, caption, textbox, shape, cell) a bullet character; runs
 take `bold`, `italic`, `underline`, `strike`, `superscript`, `subscript`,
-`size`, `font`, `color`, `highlight`, `hyperlink`, `lang`, `charSpacing`
+`size`, `font`, `color` (or `gradient` -- `{stops, type, angle}`, not
+both), `highlight`, `hyperlink`, `lang`, `charSpacing`
 (pt; positive spreads the letters, negative condenses), `caps` (`all`,
 `small`; `none` undoes capitals the template gives) -- the same
 fields on a paragraph apply to its runs that do not set them (`{size: 28,
@@ -277,10 +278,13 @@ and `bullet` paragraphs, never with the asterisks.
 ```text
 textbox   frame, text, fill, transparency, border, borderPt, dash, lang, hyperlink,
           valign top|middle|bottom, margin 0.1|[l,t,r,b] (in),
-          textDirection horizontal|rotate90|rotate270|stacked
+          textDirection horizontal|rotate90|rotate270|stacked,
+          shadow, glow, style card|glass|plain
 shape     shape (preset), text (rich), fill, transparency, border, borderPt,
           dash, fontColor, fontSize, lang, valign, margin, textDirection,
-          hyperlink -- dash (with a border): solid dash dot dashDot longDash
+          hyperlink, shadow, glow, radius (rounded shapes: in | "full"),
+          style card|pill|glass|heading-rule|plain
+          -- dash (with a border): solid dash dot dashDot longDash
           longDashDot longDashDotDot sysDash sysDot sysDashDot sysDashDotDot
           presets: rect roundRect round1Rect round2SameRect snip1Rect
           ellipse diamond triangle parallelogram trapezoid pentagon
@@ -309,12 +313,18 @@ chart     frame, data {type, categories, series, title, colors, fontSize,
           "Combination charts"): a series' type column|columnStacked|
           line|area|areaStacked and axis primary|secondary, axes.y2
 image     frame, path, fit stretch|crop|contain, focus (crop: the part
-          kept, see "Crop focus"), hyperlink
+          kept, see "Crop focus"), hyperlink, shadow, glow
 connector from, to: a point [x, y] OR glued {el: name | [group, child],
           side: top|right|bottom|left|auto (default)}; route straight
-          (default)|elbow|curved; color, widthPt, dash,
+          (default)|elbow|curved; color (solid or a gradient), widthPt,
+          dash, style heading-rule|plain,
           startArrow/endArrow none|arrow|triangle|stealth|diamond|oval
           (see "Diagrams, groups and connectors")
+design    fill/border/color also {gradient: {stops: [{color, pos,
+          transparency}], type linear|radial, angle}}; shadow "soft" |
+          {blurPt, distPt, angle, color, transparency}; glow {color,
+          sizePt, transparency}; a run's gradient in place of color --
+          see "Professional design" and references/design-craft.md
 every     name, altText, title (accessibility: give images and charts an
           altText in <deck-lang/>), zOrder front (default)|back|forward|
           backward (a background panel: back -- it covers nothing)
@@ -359,11 +369,15 @@ frame        {x, y, w, h, rotation}: given keys change (any element; no
              on the slide (as state reports it); the connectors glued
              to the element follow it; a glued connector takes none
 fill, fontColor              placeholder, textbox, shape (a new fill
-                             keeps the text color: give fontColor too)
+                             keeps the text color: give fontColor too;
+                             fill may be a gradient, then no transparency)
 transparency                 placeholder, textbox, shape: 0-100 % of the
                              new fill, else of the element's own solid
                              fill (a new fill keeps it)
-border, borderPt, dash       + picture, connector
+border, borderPt, dash       + picture, connector (border: a gradient too)
+shadow, glow                 placeholder, textbox, shape, picture ("none"
+                             removes)
+radius                       rounded shape: inches | "full"
 altText, title               any element ("" removes)
 hyperlink    placeholder, textbox, shape, picture: click target, URL or
              slide link ("" removes)
@@ -385,7 +399,10 @@ addCols      table: {at?, cols: [[one value per row, header first], ...]}
              the frame widens; not inside a horizontal merge)
 removeCols   table: [indices] (the frame narrows; not a merged column)
 style        table: table style (the cells' own fills, borders, colours
-             and bold go so the style shows)
+             and bold go so the style shows); textbox, shape, connector:
+             a design style (card, pill, glass, heading-rule) -- its
+             fields replace the element's, the fields given beside it
+             win; the text keeps its color (give fontColor)
 banding      table: {firstRow, lastRow, firstCol, lastCol, bandRow,
              bandCol} -- the given flags change
              (table order: removeRows, removeCols, addRows, addCols,
@@ -492,7 +509,7 @@ in a brand gradient) -- the layout's background is the brand's default,
 keep it otherwise. `background` on slide.add / slide.fill: `{color}`, a
 picture `{image, fit: crop (default) | stretch | tile, focus}` (a
 bitmap; crop covers the slide and keeps the `focus` part visible), a
-gradient `{gradient: {stops: [{color, pos}], type: linear|radial,
+gradient `{gradient: {stops: [{color, pos, transparency}], type: linear|radial,
 angle}}` in the template's theme colours (`accent1`, `dk2`, ...) --
 never invent brand colours -- or `"layout"` to go back to the layout's
 background. Read `state --level full` first: a slide's own
@@ -564,6 +581,25 @@ automatically; `bold`/`align` for emphasis and number columns. What stays:
 the table's frame position, row heights, fonts, other cells' formats and
 the style of everything you do not name. Rows added to a table banded by
 its own fills are banded again automatically.
+
+**Professional design.** Every free element gets a designed look, never
+pptc's flat default: a `style` (`card` for boxes and tiles, `pill` for
+bars and tags on a `roundRect`, `glass` on dark or photo slides,
+`heading-rule` for the line under a heading or a separator) -- or the
+deck's `pptcDesignStyle` does it for new shapes. Colours come ONLY from
+the template: theme slots (`accent1`-`accent6`, `tx1`, `bg1`, `dk1`,
+`lt1`), never a hex code of your own -- the styles are built that way.
+One style family, one corner radius and one gradient direction per deck;
+hairlines (0.75 pt, `tx1`/`bg2`) instead of 1 pt black frames; a shadow
+only on raised cards, never on text or lines; text on a photo only over
+a dark gradient overlay (`fill` gradient `dk1` from 0 % to 100 %
+transparency); highlight by dimming the rest (`anim.explain` `dim`,
+`slide.morph`) plus one accent. A gradient title (`gradient` on its run)
+at most once per deck, on the title or a key slide. The rules of colour
+and layout (how many colours, colour meaning, contrast, hierarchy, grid,
+white space, image language) and the recipes are in
+`references/design-craft.md` -- read it before the first free element.
+What stays: the template's colours, fonts and layouts.
 
 **Animations.** Animate only when it explains something -- a build-up
 the presenter talks through, a highlight of the point being made, a
@@ -977,12 +1013,20 @@ with `E_TEMPLATE`; then drop `--template`.
         choice; they are NOT an auto-pick default. WAIT for the choice.
         </if>
         Keep both chosen blocks verbatim in every prompt.
+    -   **Design style** -- the look of the free elements pptc draws
+        (boxes, bars, lines): the deck's `customProps` `pptcDesignStyle`,
+        else the plan's, else RECOMMEND one from
+        `references/design-craft.md` ("Choosing the deck style": `card` for
+        most decks, `glass` for dark or photo-led templates, `plain` for a
+        deliberately quiet look) and confirm it at this step's gate (the
+        recommendation first). It never changes the template's colours.
 
     **Persist** the resolved setup INSIDE THE DECK as custom document
     properties -- one `meta.props` op with a `custom` map, applied with the
-    first write. Store image style, info-graphic style, deck language, title
-    and topic under the keys `pptcImageStyle`, `pptcInfoStyle`, `pptcDeckLang`,
-    `pptcTitle`, `pptcTopic`; store the deck language as a language tag
+    first write. Store image style, info-graphic style, design style, deck
+    language, title and topic under the keys `pptcImageStyle`,
+    `pptcInfoStyle`, `pptcDesignStyle`, `pptcDeckLang`, `pptcTitle`,
+    `pptcTopic` (pptc gives every new shape the `pptcDesignStyle`); store the deck language as a language tag
     (`de-DE`, `en-US`) -- pptc writes it as the proofing language of all
     text. Because they live in the `.pptx`, the deck is
     self-describing: hand it to anyone and their `ppt` run reads the styles
@@ -998,7 +1042,7 @@ with `E_TEMPLATE`; then drop `--template`.
     </if>
     <else>
     **Gate:** present the resolved setup (deck language, title, image
-    style, info-graphic style) and confirm it via the **Asking the User**
+    style, info-graphic style, design style) and confirm it via the **Asking the User**
     procedure before any slide is created. A required value that is still
     unresolved -- the deck language above all -- is ASKED here, never guessed.
     Do not defer any of these to the STEP 5 outline gate.
@@ -1069,6 +1113,8 @@ with `E_TEMPLATE`; then drop `--template`.
 6.  <step id="STEP 6: Content">
 
     Read `references/content-rules.md` (skip if already read in STEP 5).
+    Before the first free element (box, bar, line, diagram) read
+    `references/design-craft.md`.
     Build ONE ops document for the change set, obeying all of its rules.
     (Exception: a single-shape, text-only fix may use the quick-edit
     commands from the Command Reference instead of an ops document --

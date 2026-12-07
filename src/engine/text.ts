@@ -15,6 +15,7 @@ import type { Document, Element, Node } from "@xmldom/xmldom"
 import { PptcError } from "../infra/errors.js"
 import { inchToEmu } from "../core/model.js"
 import { NS_A, childrenOf, colorElement, elements, firstElement, paragraphText } from "./xml.js"
+import { gradientFill } from "./effects.js"
 import type { TextLayout } from "../core/geometry.js"
 import type { Paragraph, RichText, Run } from "../schema/payloads.js"
 import { replaceRuns, type ReplaceSpec } from "../core/text-replace.js"
@@ -124,6 +125,8 @@ const applyRunFormat = (doc: Document, rPr: Element, run: Partial<Run>, merge: b
         fill.appendChild(colorElement(doc, run.color))
         place(rPr, fill, RPR_ORDER, RUN_FILLS)
     }
+    if (run.gradient !== undefined)
+        place(rPr, gradientFill(doc, run.gradient), RPR_ORDER, RUN_FILLS)
     if (run.highlight !== undefined) {
         const highlight = doc.createElementNS(NS_A, "a:highlight")
         highlight.appendChild(colorElement(doc, run.highlight))
@@ -155,7 +158,7 @@ const buildRunProps = (doc: Document, run: Partial<Run>, lang: string): Element 
 /**  whether a run sets any character format of its own  */
 const runFormatted = (run: Partial<Run>): boolean =>
     [ run.bold, run.italic, run.underline, run.strike, run.superscript, run.subscript, run.size, run.font,
-        run.color, run.highlight, run.hyperlink, run.charSpacing, run.caps ].some((v) => v !== undefined)
+        run.color, run.gradient, run.highlight, run.hyperlink, run.charSpacing, run.caps ].some((v) => v !== undefined)
 
 /**  the kept run properties: a copy without links (they belong to the old
      text) and spelling marks, in the run's language, else the kept one,
@@ -232,6 +235,7 @@ export const paragraphRun = (p: Paragraph): Run => ({
     ...(p.size !== undefined && { size: p.size }),
     ...(p.font !== undefined && { font: p.font }),
     ...(p.color !== undefined && { color: p.color }),
+    ...(p.gradient !== undefined && { gradient: p.gradient }),
     ...(p.highlight !== undefined && { highlight: p.highlight }),
     ...(p.charSpacing !== undefined && { charSpacing: p.charSpacing }),
     ...(p.caps !== undefined && { caps: p.caps })
@@ -241,7 +245,12 @@ export const paragraphRun = (p: Paragraph): Run => ({
      of the paragraph it does not set itself, else one run of the
      paragraph's text  */
 export const runsOf = (p: Paragraph): Run[] =>
-    p.runs?.map((r) => ({ ...paragraphRun(p), ...r })) ?? [ paragraphRun(p) ]
+    p.runs?.map((r) => {
+        /*  a run's own colour or gradient replaces the paragraph's either  */
+        const { color, gradient, ...inherited } = paragraphRun(p)
+        return { ...inherited, ...(r.color === undefined && r.gradient === undefined && { ...color !== undefined && { color },
+            ...gradient !== undefined && { gradient } }), ...r }
+    }) ?? [ paragraphRun(p) ]
 
 /**  what the list style a placeholder inherits gives one paragraph
      level: a bullet (character, picture or number) and a hanging indent  */
@@ -424,7 +433,7 @@ export const setColumns = (txBody: Element, columns: number | undefined, gap: nu
 /**
  *  Finish text a generator wrote from rich text (el.add through
  *  PptxGenJS) with what the generator cannot write: a paragraph's indents
- *  and tab stops, a run's character spacing and capitals. The generator
+ *  and tab stops, a run's character spacing, capitals and gradient. The generator
  *  writes one `a:p` per paragraph and one `a:r` per non-empty piece of a
  *  run (a vertical tab splits it), so the pieces map onto the runs in
  *  order; a body that does not match is left as it is.
@@ -453,13 +462,13 @@ export const finishText = (txBody: Element, text: RichText): void => {
         if (rs.length !== pieces.length)
             return
         pieces.forEach((run, k) => {
-            if (run.charSpacing === undefined && run.caps === undefined)
+            if (run.charSpacing === undefined && run.caps === undefined && run.gradient === undefined)
                 return
             const rPr = childrenOf(rs[k] as Element, [ "a:rPr" ])[0]
             if (rPr === undefined)
                 return
             applyRunFormat(doc, rPr, { ...(run.charSpacing !== undefined && { charSpacing: run.charSpacing }),
-                ...(run.caps !== undefined && { caps: run.caps }) }, false)
+                ...(run.caps !== undefined && { caps: run.caps }), ...(run.gradient !== undefined && { gradient: run.gradient }) }, false)
         })
     })
 }
